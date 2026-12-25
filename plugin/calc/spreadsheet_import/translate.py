@@ -335,6 +335,11 @@ def _check_sumx_single_cells(node: Any, what: str) -> None:
                 _check_sumx_single_cells(b, what)
 
 
+def _blank_cell_positions(arg_nodes: list[Any], start: int = 0) -> set[int]:
+    """Indices of cell arguments at or after start, for the blank-cell marking in _emit_function."""
+    return {i for i, arg in enumerate(arg_nodes) if i >= start and _ref_kind(arg) == "cell"}
+
+
 def _blank_cell(node: Any, state: _CodegenState) -> str:
     """Code for a one-cell reference where an empty cell must not read as 0 (a text argument, &,
     a comparison with ""): the cell is passed as A1:A1, so an empty cell arrives as None. A cell
@@ -833,22 +838,22 @@ def _emit_function(node: FunctionNode, state: _CodegenState) -> str:
             # which Calc drops: SUMX2PY2(A1;B1) is 0 when A1 is empty and B1 is 3.
             for arg in arg_nodes:
                 _check_sumx_single_cells(arg, "SUMX2MY2 or SUMX2PY2")
-            blank_cells.update(i for i, arg in enumerate(arg_nodes) if _ref_kind(arg) == "cell")
+            blank_cells.update(_blank_cell_positions(arg_nodes))
         if name in _NUMBERS_FUNCTIONS:
             # AVERAGE(A1;B1) skips an empty cell; passed as A1 it would arrive as 0 and count.
-            blank_cells.update(i for i, arg in enumerate(arg_nodes) if _ref_kind(arg) == "cell")
+            blank_cells.update(_blank_cell_positions(arg_nodes))
         if name in _LOOKUP_VALUE_FUNCTIONS and _ref_kind(first) == "cell":
             # An empty lookup cell finds nothing in Calc (#N/A); passed as A1 it would be 0 and find 0.
             blank_cells.add(0)
         if name in _CELL_AS_RANGE:
             for arg in arg_nodes:
                 _check_sumx_single_cells(arg, name)
-            blank_cells.update(i for i, arg in enumerate(arg_nodes) if _ref_kind(arg) == "cell")
+            blank_cells.update(_blank_cell_positions(arg_nodes))
         if name == "NPV":
             # NPV skips an empty cell without counting a period, so its value cells are passed as ranges.
             for arg in arg_nodes[1:]:
                 _check_sumx_single_cells(arg, name)
-            blank_cells.update(i for i, arg in enumerate(arg_nodes) if i > 0 and _ref_kind(arg) == "cell")
+            blank_cells.update(_blank_cell_positions(arg_nodes, 1))
         args = [
             c or (_blank_cell(arg, state) if i in blank_cells else _emit_expr(arg, state))
             for i, (c, arg) in enumerate(zip(crossed, node.args or []))
