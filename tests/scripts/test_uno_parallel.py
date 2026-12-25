@@ -16,7 +16,7 @@ import time
 
 import pytest
 
-from plugin.testing_runner import UNO_SHARD_COUNT
+from plugin.testing.shards import UNO_SHARD_COUNT
 from scripts import lo_kill
 from scripts import uno_parallel as up
 

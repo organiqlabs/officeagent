@@ -35,7 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from plugin.testing_runner import UNO_SHARD_COUNT, pack_uno_subset  # noqa: E402
+from plugin.testing.shards import UNO_SHARD_COUNT, pack_uno_subset  # noqa: E402
 from scripts import lo_kill, lo_paths  # noqa: E402
 
 # LibreOffice startup dominates below ~6 files, so spawning multiple workers is slower than 1 process.

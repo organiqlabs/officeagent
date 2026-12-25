@@ -57,7 +57,7 @@ def get_always_include_plugin(base_dir):
     includes: list[str] = []
     if os.path.isdir(plugin_dir):
         for entry in sorted(os.listdir(plugin_dir)):
-            if entry in ("tests", "__pycache__", "lib") or entry.startswith("."):
+            if entry in ("tests", "testing", "__pycache__", "lib") or entry.startswith("."):
                 continue
             entry_path = os.path.join(plugin_dir, entry)
             if os.path.isdir(entry_path):
@@ -72,6 +72,7 @@ def get_always_include_plugin(base_dir):
 # Only included when --with-tests (make release)
 RELEASE_INCLUDE_PLUGIN = [
     "plugin/testing_runner.py",
+    "plugin/testing/",
     "plugin/tests/",
     "tests/",
 ]

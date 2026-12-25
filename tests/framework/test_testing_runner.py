@@ -19,20 +19,24 @@ import plugin.framework.config as config_mod
 import plugin.testing_runner as tr
 from tests.harness.strip_bundle import skip_if_release_build
 
-from plugin.testing_runner import (
-    _APPLICATION_ERROR_MARKER,
-    _exit_after_summary,
+from plugin.testing import platform_diag, shards
+
+from plugin.testing.cli_parse import (
     _dotted_functions_for,
     _expand_bare_test_filters,
     _function_name_matches,
     _is_case_id,
     _module_matches_filters,
     _parse_dotted_selector,
-    _native_suite_sort_key,
     _test_function_filters,
+    expand_soak_pair,
+)
+from plugin.testing_runner import (
+    _APPLICATION_ERROR_MARKER,
+    _exit_after_summary,
+    _native_suite_sort_key,
     collect_post_test_death,
     current_office,
-    expand_soak_pair,
     probe_uno_bridge,
     record_test_end,
     record_test_start,
@@ -651,16 +655,16 @@ def test_uno_shards_cover_every_suite_file() -> None:
     """Each discovered *_uno.py lands in exactly one shard, and no shard is empty."""
     repo_root = Path(__file__).resolve().parents[2]
     paths = sorted(p.relative_to(repo_root).as_posix() for p in (repo_root / "tests").rglob("test_*_uno.py"))
-    assigned = tr._uno_shards_for(paths)
+    assigned = shards._uno_shards_for(paths)
     assert set(assigned) == set(paths)
-    assert set(assigned.values()) == set(range(1, tr.UNO_SHARD_COUNT + 1))
+    assert set(assigned.values()) == set(range(1, shards.UNO_SHARD_COUNT + 1))
 
 
 def test_uno_shard_durations_pack_nearly_even() -> None:
     """Recorded durations should pack into nearly equal shards; refresh the file when they drift."""
-    durations = tr._load_uno_shard_durations()
-    assigned = tr._uno_shards_for(list(durations))
-    totals = [0.0] * tr.UNO_SHARD_COUNT
+    durations = shards._load_uno_shard_durations()
+    assigned = shards._uno_shards_for(list(durations))
+    totals = [0.0] * shards.UNO_SHARD_COUNT
     for path, seconds in durations.items():
         totals[assigned[path] - 1] += seconds
     assert max(totals) - min(totals) <= 1.0
@@ -668,18 +672,18 @@ def test_uno_shard_durations_pack_nearly_even() -> None:
 
 def test_new_suite_file_does_not_move_recorded_files() -> None:
     """A new suite path joins a shard without changing where any recorded file runs."""
-    durations = tr._load_uno_shard_durations()
+    durations = shards._load_uno_shard_durations()
     new_paths = ["tests/writer/test_zz_new_suite_uno.py", "tests/calc/test_aa_new_suite_uno.py"]
     assert not set(new_paths) & set(durations)
-    before = tr._uno_shards_for(list(durations))
-    after = tr._uno_shards_for([*durations, *new_paths])
+    before = shards._uno_shards_for(list(durations))
+    after = shards._uno_shards_for([*durations, *new_paths])
     assert {path: after[path] for path in durations} == before
-    assert all(after[path] in range(1, tr.UNO_SHARD_COUNT + 1) for path in new_paths)
+    assert all(after[path] in range(1, shards.UNO_SHARD_COUNT + 1) for path in new_paths)
 
 
 def test_pack_uno_subset_balances_durations_and_fills_every_worker(monkeypatch: pytest.MonkeyPatch) -> None:
     """Subset packing balances known durations and keeps every worker non-empty."""
-    assert tr.pack_uno_subset([]) == []
+    assert shards.pack_uno_subset([]) == []
     fake_durations = {
         "tests/a/test_slow_uno.py": 40.0,
         "tests/a/test_med1_uno.py": 20.0,
@@ -689,8 +693,8 @@ def test_pack_uno_subset_balances_durations_and_fills_every_worker(monkeypatch: 
         "tests/a/test_fast3_uno.py": 10.0,
         "tests/a/test_fast4_uno.py": 10.0,
     }
-    monkeypatch.setattr(tr, "_load_uno_shard_durations", lambda: fake_durations)
-    groups = tr.pack_uno_subset(list(fake_durations), workers=3)
+    monkeypatch.setattr(shards, "_load_uno_shard_durations", lambda: fake_durations)
+    groups = shards.pack_uno_subset(list(fake_durations), workers=3)
     assert len(groups) == 3
     assert all(groups)
     flat = [item for group in groups for item in group]
@@ -700,19 +704,19 @@ def test_pack_uno_subset_balances_durations_and_fills_every_worker(monkeypatch: 
 
     # Unknown paths all take the median duration and split evenly by count.
     unknown = [f"tests/x/test_unknown_{idx}_uno.py" for idx in range(7)]
-    unknown_groups = tr.pack_uno_subset(unknown, workers=3)
+    unknown_groups = shards.pack_uno_subset(unknown, workers=3)
     assert sorted(len(group) for group in unknown_groups) == [2, 2, 3]
     assert sorted(item for group in unknown_groups for item in group) == sorted(unknown)
 
     with pytest.raises(ValueError):
-        tr.pack_uno_subset(["tests/a/test_slow_uno.py"], workers=0)
+        shards.pack_uno_subset(["tests/a/test_slow_uno.py"], workers=0)
 
 
 def test_deleted_suite_file_does_not_move_the_rest() -> None:
-    durations = tr._load_uno_shard_durations()
+    durations = shards._load_uno_shard_durations()
     paths = list(durations)
-    full = tr._uno_shards_for(paths)
-    without_one = tr._uno_shards_for(paths[1:])
+    full = shards._uno_shards_for(paths)
+    without_one = shards._uno_shards_for(paths[1:])
     assert {path: full[path] for path in paths[1:]} == without_one
 
 
@@ -722,7 +726,7 @@ def test_pr_ci_shard_matrix_runs_every_shard() -> None:
     yaml = pytest.importorskip("yaml")
     workflow = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "pr-ci.yml"
     jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
-    assert jobs["test-uno-shard"]["strategy"]["matrix"]["shard"] == list(range(1, tr.UNO_SHARD_COUNT + 1))
+    assert jobs["test-uno-shard"]["strategy"]["matrix"]["shard"] == list(range(1, shards.UNO_SHARD_COUNT + 1))
     assert "test-uno" not in jobs
 
 
@@ -735,7 +739,7 @@ def test_shard_option_limits_discovery_to_its_files(monkeypatch, tmp_path) -> No
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("from os import no_such_writeragent_pkg_shard\n", encoding="utf-8")
 
-    assigned = tr._uno_shards_for(list(rels))
+    assigned = shards._uno_shards_for(list(rels))
     chosen = rels[-1]
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr.current_office().options, "filters", [])
@@ -805,17 +809,17 @@ def test_run_all_tests_skips_wa_probe_dirs_unless_explicitly_filtered(
 
 def test_parse_cli_args_shard(monkeypatch) -> None:
     monkeypatch.setattr(tr.current_office().options, "shard", 0)
-    assert tr._parse_cli_args(["--shard", "2", "test_cells_uno"]) == ["test_cells_uno"]
+    assert tr._parse_cli_args(["--shard", "2", "test_cells_uno"], tr.current_office().options) == ["test_cells_uno"]
     assert tr.current_office().options.shard == 2
     with pytest.raises(SystemExit):
-        tr._parse_cli_args(["--shard", str(tr.UNO_SHARD_COUNT + 1)])
+        tr._parse_cli_args(["--shard", str(shards.UNO_SHARD_COUNT + 1)], tr.current_office().options)
 
 
 def test_parse_cli_args_visible_and_filters(monkeypatch) -> None:
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
     monkeypatch.delenv("WRITERAGENT_UNO_SOAK", raising=False)
     monkeypatch.setattr(tr.current_office().options, "show_window", False)
-    assert tr._parse_cli_args(["--visible", "tests/x/test_cells_uno.py", "E"]) == [
+    assert tr._parse_cli_args(["--visible", "tests/x/test_cells_uno.py", "E"], tr.current_office().options) == [
         "tests/x/test_cells_uno.py",
         "E",
     ]
@@ -823,21 +827,21 @@ def test_parse_cli_args_visible_and_filters(monkeypatch) -> None:
 
 
 def test_parse_cli_args_repeat_forms() -> None:
-    assert tr._parse_cli_args(["--repeat", "3"]) == []
+    assert tr._parse_cli_args(["--repeat", "3"], tr.current_office().options) == []
     assert tr.current_office().options.soak_repeat == 3
-    assert tr._parse_cli_args(["--repeat=3"]) == []
+    assert tr._parse_cli_args(["--repeat=3"], tr.current_office().options) == []
     assert tr.current_office().options.soak_repeat == 3
 
 
 def test_parse_cli_args_rejects_bad_repeat() -> None:
     with pytest.raises(SystemExit):
-        tr._parse_cli_args(["--repeat", "abc"])
+        tr._parse_cli_args(["--repeat", "abc"], tr.current_office().options)
 
 
 def test_parse_cli_args_pair_expands(monkeypatch) -> None:
     # _parse_cli_args sets office options; restore it so later run_module_suite tests on the same xdist worker are not filtered.
     monkeypatch.setattr(tr.current_office().options, "exact_function_names", [])
-    assert tr._parse_cli_args(["--pair", "tree-math"]) == [
+    assert tr._parse_cli_args(["--pair", "tree-math"], tr.current_office().options) == [
         "test_get_draw_tree",
         "test_insert_math_draw",
     ]
@@ -850,7 +854,7 @@ def test_parse_cli_args_pair_expands(monkeypatch) -> None:
 def test_parse_cli_args_user_profile_sets_env(monkeypatch) -> None:
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
-    tr._parse_cli_args(["--user-profile"])
+    tr._parse_cli_args(["--user-profile"], tr.current_office().options)
     assert tr.current_office().options.use_user_profile is True
     assert os.environ["WRITERAGENT_UNO_USER_PROFILE"] == "1"
 
@@ -1307,13 +1311,13 @@ def test_soffice_resources_note_samples_only_soffice_bin(monkeypatch) -> None:
     )
     monkeypatch.setattr(tr.subprocess, "check_output", lambda *_a, **_k: csv_out)
 
-    def fake_resources(pid: int) -> tr._ProcessResources:
+    def fake_resources(pid: int) -> platform_diag._ProcessResources:
         recorded_pids.append(pid)
-        return tr._ProcessResources(
+        return platform_diag._ProcessResources(
             gdi=10, gdi_peak=20, user=30, user_peak=40, handles=50, private_mb=128
         )
 
-    monkeypatch.setattr(tr, "_win32_process_resources", fake_resources)
+    monkeypatch.setattr(platform_diag, "_win32_process_resources", fake_resources)
     note = tr._soffice_resources_note()
     assert recorded_pids == [200]
     assert "pid=200 gdi=10/20 user=30/40 handles=50 private_mb=128" in note
@@ -1324,7 +1328,7 @@ def test_soffice_resources_note_samples_only_soffice_bin(monkeypatch) -> None:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Win32 API test")
 def test_win32_process_resources_reads_this_process() -> None:
-    r = tr._win32_process_resources(os.getpid())
+    r = platform_diag._win32_process_resources(os.getpid())
     assert r.handles > 0
     assert r.private_mb >= 1
     assert r.gdi_peak >= r.gdi

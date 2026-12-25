@@ -19,13 +19,10 @@
 # cannot fail make test-uno (GHA 35527291175).
 # docs/framework/uno-test-lifecycle.md
 
-import argparse
-import ctypes
 import inspect
 import json
 import logging
 import os
-import re
 import secrets
 import shutil
 import subprocess
@@ -35,14 +32,28 @@ import threading
 import time
 import traceback
 import unittest
-from ctypes import wintypes
-from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, NamedTuple, Sequence, final
+from typing import Any, Dict, List
 
 from plugin.framework.managed_subprocess import kill_process_tree
 from plugin.framework.worker_pool import run_in_background
+from plugin.testing.cli_parse import (
+    RunOptions,
+    _dotted_functions_for,
+    _expand_bare_test_filters,
+    _function_name_matches,
+    _module_matches_filters,
+    _parse_cli_args,
+    _test_function_filters,
+)
+from plugin.testing.platform_diag import (
+    _format_exit_code,
+    _soffice_pids,
+    _soffice_resources_note,
+    _windows_crash_event_lines,
+)
+from plugin.testing.shards import _uno_shards_for
 
 log = logging.getLogger(__name__)
 
@@ -61,146 +72,29 @@ _APPLICATION_ERROR_MARKER = "Unspecified Application Error"
 _OFFICE_STDERR_TAIL = 30
 _OFFICE_EXIT_WAIT_SEC = 10
 
+# Only these modules run under ``--user-profile`` (and they are skipped otherwise).
+_USER_PROFILE_ONLY_UNO = frozenset(
+    {
+        "test_mock_llm_sidebar_uno.py",
+        "test_mock_llm_peer_sidebar_uno.py",
+    }
+)
 
-@dataclass
-class RunOptions:
-    """CLI flags and filters for one harness invocation."""
+# Product-video scenes (make demo-video). Never load under make test / test-uno /
+# test-mock-sidebar: setup raises SkipTest without WRITERAGENT_DEMO=1, and the
+# Demo UNO modules skip without WRITERAGENT_DEMO=1—that skip must not count as failure.
+_DEMO_ONLY_UNO = frozenset({"test_demo_video_uno.py"})
 
-    # Suite/function substring or packet/case CLI filter tokens.
-    filters: list[str] = field(default_factory=list)
-    exact_function_names: list[str] = field(default_factory=list)
-    soak_repeat: int = 1
-    show_window: bool = False
-    use_user_profile: bool = False
-    # 1-based ``--shard`` from ``UNO_SHARD_COUNT``; 0 runs every suite file.
-    shard: int = 0
-
-
-# PR CI and local parallel UNO runs share this worker count and duration table.
-# Every file listed in ``uno_shard_durations.json`` is packed by longest-
-# processing-time, ties by path, so full-suite shard assignments depend only on
-# that file: adding or deleting a test file never moves the others. A file the
-# JSON does not list gets the median recorded duration and joins the lightest
-# shard. The ``shard`` matrix of ``test-uno-shard`` in
-# ``.github/workflows/pr-ci.yml`` must list 1 .. UNO_SHARD_COUNT. Three workers
-# matches CI and fits memory under uno-probe's 4G MemoryMax per worker.
-UNO_SHARD_COUNT = 3
-_UNO_SHARD_DURATIONS_NAME = "uno_shard_durations.json"
-_uno_shard_durations_cache: dict[str, float] | None = None
+# uno-probe.sh copies throwaway probes into tests/_wa_probe_<tag>/ during a run
+# and refuses to run them directly (uno-probe.sh:71-72). Shared with
+# scripts/test_incremental.py so neither test-bot nor full-suite discovery sweeps
+# up a sibling probe's temporary copy unless a CLI filter explicitly names it.
+PROBE_DIR_PREFIX = "_wa_probe_"
 
 
-def _load_uno_shard_durations() -> dict[str, float]:
-    """Repo-relative suite path -> seconds. Keys starting with ``_`` are ignored."""
-    global _uno_shard_durations_cache
-    if _uno_shard_durations_cache is not None:
-        return _uno_shard_durations_cache
-    path = Path(__file__).with_name(_UNO_SHARD_DURATIONS_NAME)
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError, TypeError):
-        _uno_shard_durations_cache = {}
-        return _uno_shard_durations_cache
-    out: dict[str, float] = {}
-    if isinstance(raw, dict):
-        for key, value in raw.items():
-            if not isinstance(key, str) or key.startswith("_"):
-                continue
-            try:
-                out[key] = float(value)
-            except (TypeError, ValueError):
-                continue
-    _uno_shard_durations_cache = out
-    return out
 
 
-def _uno_shard_default_seconds(durations: dict[str, float]) -> float:
-    values = sorted(durations.values())
-    if not values:
-        return 3.0
-    mid = len(values) // 2
-    if len(values) % 2:
-        return values[mid]
-    return (values[mid - 1] + values[mid]) / 2.0
 
-
-def _uno_shards_for(rel_paths: list[str]) -> dict[str, int]:
-    """Map repo-relative suite paths (``/`` separators) to a 1-based shard."""
-    durations = _load_uno_shard_durations()
-    totals = [0.0] * UNO_SHARD_COUNT
-    known: dict[str, int] = {}
-    for path in sorted(durations, key=lambda name: (-durations[name], name)):
-        index = min(range(UNO_SHARD_COUNT), key=lambda i: (totals[i], i))
-        known[path] = index + 1
-        totals[index] += durations[path]
-    default = _uno_shard_default_seconds(durations)
-    assigned: dict[str, int] = {}
-    for path in sorted(rel_paths):
-        if path not in known:
-            index = min(range(UNO_SHARD_COUNT), key=lambda i: (totals[i], i))
-            known[path] = index + 1
-            totals[index] += default
-        assigned[path] = known[path]
-    return assigned
-
-
-def pack_uno_subset(rel_paths: Sequence[str], workers: int = UNO_SHARD_COUNT) -> list[list[str]]:
-    """Pack a selected subset of UNO paths into *workers* duration-balanced groups.
-
-    Uses the checked-in ``uno_shard_durations.json`` weights with longest-first
-    greedy packing; paths absent from the JSON take the median recorded
-    duration. Packs only *rel_paths* so every worker gets at least one file
-    when ``len(rel_paths) >= workers``.
-    """
-    if workers < 1:
-        raise ValueError("workers must be >= 1")
-    items = list(rel_paths)
-    if not items:
-        return []
-    count = min(workers, len(items))
-    durations = _load_uno_shard_durations()
-    default = _uno_shard_default_seconds(durations)
-    norm = {path: path.replace("\\", "/") for path in items}
-    weighted = sorted(
-        items,
-        key=lambda path: (-durations.get(norm[path], default), norm[path]),
-    )
-    totals = [0.0] * count
-    groups: list[list[str]] = [[] for _idx in range(count)]
-    for path in weighted:
-        index = min(range(count), key=lambda i: (len(groups[i]) > 0, totals[i], len(groups[i]), i))
-        groups[index].append(path)
-        totals[index] += durations.get(norm[path], default)
-    return [sorted(group) for group in groups]
-
-
-@final
-class _ProcessMemoryCountersEx(ctypes.Structure):
-    """Windows PROCESS_MEMORY_COUNTERS_EX layout for K32GetProcessMemoryInfo."""
-
-    _fields_ = [
-        ("cb", wintypes.DWORD),
-        ("PageFaultCount", wintypes.DWORD),
-        ("PeakWorkingSetSize", ctypes.c_size_t),
-        ("WorkingSetSize", ctypes.c_size_t),
-        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-        ("QuotaPagedPoolUsage", ctypes.c_size_t),
-        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-        ("PagefileUsage", ctypes.c_size_t),
-        ("PeakPagefileUsage", ctypes.c_size_t),
-        ("PrivateUsage", ctypes.c_size_t),
-    ]
-
-
-class _ProcessResources(NamedTuple):
-    """Per-process GDI, USER, kernel handle, and private memory snapshot."""
-
-    gdi: int
-    gdi_peak: int
-    user: int
-    user_peak: int
-    handles: int
-    private_mb: int
 
 
 class HarnessOffice:
@@ -427,177 +321,6 @@ def _arm_native_test_watchdog(qual: str, min_timeout_sec: int | None = None) -> 
     return _NativeTestWatchdog(qual, _native_test_timeout_sec(min_timeout_sec))
 
 
-def _tasklist_soffice_rows() -> list[tuple[str, str]]:
-    """Return ``(image_name_lower, pid)`` pairs for running soffice processes.
-
-    ``pgrep`` is absent on GHA windows-latest (33699746211 printed
-    ``soffice.bin=-`` while leftover dump still had soffice.exe / soffice.bin).
-    """
-    try:
-        out = subprocess.check_output(
-            ["tasklist", "/FO", "CSV", "/NH"],
-            timeout=2,
-            text=True,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception:
-        return []
-    rows: list[tuple[str, str]] = []
-    for line in out.splitlines():
-        parts = line.split(",")
-        if len(parts) < 2:
-            continue
-        image = parts[0].strip().strip('"').lower()
-        if image not in ("soffice.bin", "soffice.exe"):
-            continue
-        pid = parts[1].strip().strip('"')
-        if pid.isdigit():
-            rows.append((image, pid))
-    return rows
-
-
-def _soffice_pids_win32() -> str:
-    """Parse ``tasklist`` CSV. ``pgrep`` is absent on GHA windows-latest."""
-    return ",".join(dict.fromkeys(pid for _image, pid in _tasklist_soffice_rows())) or "-"
-
-
-def _soffice_pids() -> str:
-    """Best-effort soffice PIDs for correlating aborts with this run.
-
-    Linux uses ``soffice.bin``; macOS Homebrew/app bundles name the process
-    ``soffice``. ``pgrep -x soffice.bin`` on Darwin is why CI 33453203864
-    printed ``soffice.bin=-`` while ``lo-kill`` still found PID 18456.
-    Windows GHA has no ``pgrep`` — use ``tasklist``.
-    """
-    if sys.platform == "win32":
-        return _soffice_pids_win32()
-
-    pids: list[str] = []
-    for name in ("soffice.bin", "soffice"):
-        try:
-            out = subprocess.check_output(
-                ["pgrep", "-x", name],
-                timeout=2,
-                text=True,
-                stderr=subprocess.DEVNULL,
-            )
-        except Exception:
-            log.debug("soffice pid probe %s failed", name, exc_info=True)
-            continue
-        pids.extend(token for token in out.split() if token)
-    return ",".join(dict.fromkeys(pids)) or "-"
-
-
-def _win32_process_resources(pid: int) -> _ProcessResources:
-    """Read GDI/USER counts, handle count, and private bytes for a Win32 PID."""
-    if sys.platform != "win32":
-        raise OSError("Win32 only")
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-
-    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-    kernel32.OpenProcess.restype = wintypes.HANDLE
-    kernel32.K32GetProcessMemoryInfo.argtypes = [
-        wintypes.HANDLE,
-        ctypes.POINTER(_ProcessMemoryCountersEx),
-        wintypes.DWORD,
-    ]
-    kernel32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
-    kernel32.GetProcessHandleCount.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-    kernel32.GetProcessHandleCount.restype = wintypes.BOOL
-    user32.GetGuiResources.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-    user32.GetGuiResources.restype = wintypes.DWORD
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    kernel32.CloseHandle.restype = wintypes.BOOL
-
-    # PROCESS_QUERY_INFORMATION (0x0400) | PROCESS_VM_READ (0x0010)
-    handle = kernel32.OpenProcess(0x0400 | 0x0010, False, pid)
-    if not handle:
-        raise ctypes.WinError(ctypes.get_last_error())
-    try:
-        counters = _ProcessMemoryCountersEx()
-        counters.cb = ctypes.sizeof(_ProcessMemoryCountersEx)
-        if not kernel32.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
-            raise ctypes.WinError(ctypes.get_last_error())
-        handles = wintypes.DWORD(0)
-        if not kernel32.GetProcessHandleCount(handle, ctypes.byref(handles)):
-            raise ctypes.WinError(ctypes.get_last_error())
-        # GetGuiResources flags: 0=GDI, 2=GDI peak, 1=USER, 4=USER peak.
-        gdi = user32.GetGuiResources(handle, 0)
-        gdi_peak = user32.GetGuiResources(handle, 2)
-        user = user32.GetGuiResources(handle, 1)
-        user_peak = user32.GetGuiResources(handle, 4)
-        return _ProcessResources(
-            gdi=int(gdi),
-            gdi_peak=int(gdi_peak),
-            user=int(user),
-            user_peak=int(user_peak),
-            handles=int(handles.value),
-            private_mb=int(counters.PrivateUsage) // (1024 * 1024),
-        )
-    finally:
-        kernel32.CloseHandle(handle)
-
-
-def _soffice_resources_note() -> str:
-    """Format per-process Win32 resource usage for running ``soffice.bin`` processes."""
-    rows = [(image, pid) for image, pid in _tasklist_soffice_rows() if image == "soffice.bin"]
-    if not rows:
-        return "soffice.bin=-"
-    parts: list[str] = []
-    for _image, pid_str in rows:
-        try:
-            r = _win32_process_resources(int(pid_str))
-            parts.append(
-                "pid=%s gdi=%d/%d user=%d/%d handles=%d private_mb=%d"
-                % (pid_str, r.gdi, r.gdi_peak, r.user, r.user_peak, r.handles, r.private_mb)
-            )
-        except OSError as exc:
-            parts.append("pid=%s error=%s" % (pid_str, exc))
-    return " ".join(parts)
-
-
-def _windows_crash_event_lines(max_events: int = 5) -> list[str]:
-    """Query recent Windows Application EventID 1000 entries mentioning soffice."""
-    try:
-        out = subprocess.check_output(
-            [
-                "wevtutil",
-                "qe",
-                "Application",
-                "/q:*[System[(EventID=1000)]]",
-                "/c:%d" % max_events,
-                "/rd:true",
-                "/f:text",
-            ],
-            timeout=10,
-            text=True,
-            errors="replace",
-            stderr=subprocess.STDOUT,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        return ["unavailable: %s" % exc]
-    lines: list[str] = []
-    for block in out.split("Event[")[1:]:
-        text = "Event[" + block
-        if "soffice" not in text.lower():
-            continue
-        for line in text.splitlines():
-            stripped = line.strip()
-            if stripped:
-                lines.append(stripped)
-    return lines
-
-
-def _format_exit_code(code: int | None, missing: str = "-") -> str:
-    """Format an exit code, appending unsigned hex for large Windows status codes."""
-    if code is None:
-        return missing
-    if code <= 255:
-        return str(code)
-    return "%d (0x%08X)" % (code, code & 0xFFFFFFFF)
-
-
 def _report_office_exit() -> None:
     """Wait briefly for the dead office launcher and report its exit code and crash events.
 
@@ -635,14 +358,6 @@ def _fail_reason(exc: BaseException) -> str:
     return text
 
 
-# Named Draw pairs for ``--pair`` / ``make test-uno-soak PAIR=…`` (same office).
-_SOAK_PAIRS: Dict[str, List[str]] = {
-    "tree-math": ["test_get_draw_tree", "test_insert_math_draw"],
-    "dup-move": [
-        "test_duplicate_slide_copies_shapes",
-        "test_duplicate_rename_move_slide",
-    ],
-}
 
 
 def _drain_soffice_stderr(stream: Any) -> None:
@@ -807,305 +522,12 @@ def format_lifecycle_breadcrumb() -> str:
     )
 
 
-def expand_soak_pair(name: str) -> List[str]:
-    """Return ``test_*`` names for a Draw soak pair alias, or empty if unknown."""
-    return list(_SOAK_PAIRS.get(str(name).strip().lower(), ()))
-
 
 def _fail_reason_with_lifecycle(exc: BaseException) -> str:
     """FAIL reason plus previous-test breadcrumb (never truncated off the crumb)."""
     return "%s | %s" % (_fail_reason(exc), format_lifecycle_breadcrumb())
 
 
-def _is_case_id(token: str) -> bool:
-    """True for packet case ids like ``f3a``, ``b1a``, ``e9`` (not a lone packet letter)."""
-    if len(token) < 2 or not token[0].isalpha():
-        return False
-    i = 1
-    if not token[1].isdigit():
-        return False
-    while i < len(token) and token[i].isdigit():
-        i += 1
-    if i == len(token):
-        return True
-    return i == len(token) - 1 and token[i].isalpha()
-
-
-def _parse_dotted_selector(token: str) -> tuple[str, list[str]] | None:
-    """Parse tests/dir/test_foo.func1,func2 or tests/dir/test_foo.py.func1,func2.
-
-    Returns (file path with .py, function names), or None for a whole-file
-    ``*.py`` path or an older packet/name filter.
-    """
-    tok = token.replace("\\", "/")
-    if ".py." in tok:
-        left, right = tok.split(".py.", 1)
-        funcs = [part for part in right.split(",") if part]
-        if not left or not funcs:
-            return None
-        return f"{left}.py", funcs
-    if tok.endswith(".py"):
-        return None
-    if "/" in tok:
-        dir_part, base = tok.rsplit("/", 1)
-    else:
-        dir_part, base = "", tok
-    if "." not in base:
-        return None
-    stem, rest = base.split(".", 1)
-    funcs = [part for part in rest.split(",") if part]
-    if not stem or not funcs:
-        return None
-    path = f"{dir_part}/{stem}.py" if dir_part else f"{stem}.py"
-    return path, funcs
-
-
-def _paths_refer_to_same_uno_file(full_path: str, file_token: str) -> bool:
-    """True if file_token (a *.py path or basename) names full_path."""
-    norm = os.path.normpath(full_path.replace("\\", "/")).replace("\\", "/")
-    tok = os.path.normpath(file_token.replace("\\", "/")).replace("\\", "/")
-    if not tok.endswith(".py"):
-        return False
-    if os.path.basename(norm) != os.path.basename(tok):
-        return False
-    if os.path.isabs(tok):
-        return os.path.normcase(norm) == os.path.normcase(tok)
-    if "/" not in tok:
-        return True
-    return norm.endswith("/" + tok) or norm.endswith(tok)
-
-
-def _dotted_functions_for(full_path: str, filters: Sequence[str]) -> list[str] | None:
-    """Function names from dotted selectors that target full_path, else None."""
-    if not full_path:
-        return None
-    names: list[str] = []
-    found = False
-    for token in filters:
-        parsed = _parse_dotted_selector(token)
-        if parsed is None:
-            continue
-        file_tok, funcs = parsed
-        if _paths_refer_to_same_uno_file(full_path, file_tok):
-            found = True
-            names.extend(funcs)
-    if not found:
-        return None
-    return names
-
-
-def _tests_named(basename: str, candidates: Sequence[str]) -> list[str]:
-    """Return candidate paths whose basename equals *basename*."""
-    return [path for path in candidates if os.path.basename(path) == basename]
-
-
-def _bare_name_error(basename: str, hits: Sequence[str], repo_root: str) -> str:
-    """Error for a bare test_foo.py / test_foo.func selector under tests/."""
-    if not hits:
-        return f"no test file named {basename} under tests/"
-    listed = "\n".join(
-        f"  {os.path.relpath(path, repo_root)}" for path in sorted(hits)
-    )
-    return f"{basename} matches more than one file; pass a path:\n{listed}"
-
-
-def _expand_bare_test_filters(
-    filters: Sequence[str],
-    candidates: Sequence[str],
-    repo_root: str,
-) -> tuple[list[str], str | None]:
-    """Resolve bare test_foo, test_foo.py, and test_foo.func1,func2 under tests/.
-
-    Path selectors are left unchanged. A bare stem with no matching file is
-    left unchanged so older function-name filters still work. 2+ file hits
-    always return an error asking for a path.
-    """
-    expanded: list[str] = []
-    for token in filters:
-        parsed = _parse_dotted_selector(token)
-        if parsed is not None:
-            file_tok, funcs = parsed
-            norm_tok = file_tok.replace("\\", "/")
-            if "/" in norm_tok or os.path.isabs(file_tok):
-                expanded.append(token)
-                continue
-            hits = _tests_named(os.path.basename(file_tok), candidates)
-            if len(hits) != 1:
-                return [], _bare_name_error(os.path.basename(file_tok), hits, repo_root)
-            hit = hits[0]
-            stem = hit[:-3] if hit.endswith(".py") else hit
-            expanded.append(f"{stem}.{','.join(funcs)}")
-            continue
-        tok = token.replace("\\", "/")
-        if tok.endswith(".py") and "/" not in tok and not os.path.isabs(token):
-            hits = _tests_named(os.path.basename(tok), candidates)
-            if len(hits) != 1:
-                return [], _bare_name_error(os.path.basename(tok), hits, repo_root)
-            expanded.append(hits[0])
-            continue
-        if "/" not in tok and "." not in tok:
-            hits = _tests_named(f"{tok}.py", candidates)
-            if len(hits) > 1:
-                return [], _bare_name_error(f"{tok}.py", hits, repo_root)
-            if len(hits) == 1:
-                expanded.append(hits[0])
-                continue
-        expanded.append(token)
-    return expanded, None
-
-
-def _test_function_filters(filters: Sequence[str]) -> list[str]:
-    """Return CLI tokens that select tests (packet letter, case id, or ``test_*``).
-
-    Skips path / ``*_uno`` module tokens. Packet letters are single A–Z;
-    case ids are ``f3a`` / ``e9`` / ``r1``-style; full names start with ``test_``.
-    """
-    names: list[str] = []
-    for token in filters:
-        if _parse_dotted_selector(token) is not None:
-            continue
-        if "/" in token or "\\" in token or token.endswith(".py"):
-            continue
-        if token.endswith("_uno"):
-            continue
-        if token.startswith("test_"):
-            names.append(token)
-        elif len(token) == 1 and token.isalpha():
-            names.append(token)
-        elif _is_case_id(token.lower()):
-            names.append(token)
-    return names
-
-
-def _function_name_matches(name: str, filters: Sequence[str]) -> bool:
-    """True if ``name`` matches any packet letter, case id, or ``test_*`` filter.
-
-    Packet ``F`` matches ``test_f18_…`` / ``test_f3a_…`` but not ``test_foo``.
-    Case ``f1`` matches ``test_f1_…`` but not ``test_f10_…``.
-    Full ``test_*`` tokens match exact name or a prefix ending at ``_``.
-    """
-    for token in filters:
-        t = token.strip()
-        if not t:
-            continue
-        if len(t) == 1 and t.isalpha():
-            prefix = f"test_{t.lower()}"
-            if name.startswith(prefix) and len(name) > len(prefix) and name[len(prefix)].isdigit():
-                return True
-            continue
-        if t.startswith("test_"):
-            if name == t:
-                return True
-            if name.startswith(t) and len(name) > len(t) and name[len(t)] == "_":
-                return True
-            continue
-        low = t.lower()
-        if _is_case_id(low):
-            if name == f"test_{low}" or name.startswith(f"test_{low}_"):
-                return True
-    return False
-
-
-def _module_matches_filters(full_path: str, filters: Sequence[str]) -> bool:
-    """True if this UNO file should load given CLI filters (path or test selector)."""
-    if not filters:
-        return True
-    if any(
-        (parsed := _parse_dotted_selector(token)) is not None
-        and _paths_refer_to_same_uno_file(full_path, parsed[0])
-        for token in filters
-    ):
-        return True
-    func_filters = _test_function_filters(filters)
-    path_filters = [f for f in filters if f not in func_filters]
-    norm_full_path = full_path.replace("\\", "/")
-    if any(token.replace("\\", "/") in norm_full_path for token in path_filters):
-        return True
-    if not func_filters:
-        return False
-    try:
-        source = Path(full_path).read_text(encoding="utf-8")
-    except OSError:
-        return False
-    for def_name in re.findall(r"(?m)^\s*def (test_\w*)", source):
-        if _function_name_matches(def_name, func_filters):
-            return True
-    return False
-
-# Only these modules run under ``--user-profile`` (and they are skipped otherwise).
-_USER_PROFILE_ONLY_UNO = frozenset(
-    {
-        "test_mock_llm_sidebar_uno.py",
-        "test_mock_llm_peer_sidebar_uno.py",
-    }
-)
-
-# Product-video scenes (make demo-video). Never load under make test / test-uno /
-# test-mock-sidebar: setup raises SkipTest without WRITERAGENT_DEMO=1, and the
-# Demo UNO modules skip without WRITERAGENT_DEMO=1—that skip must not count as failure.
-_DEMO_ONLY_UNO = frozenset({"test_demo_video_uno.py"})
-
-# uno-probe.sh copies throwaway probes into tests/_wa_probe_<tag>/ during a run
-# and refuses to run them directly (uno-probe.sh:71-72). Shared with
-# scripts/test_incremental.py so neither test-bot nor full-suite discovery sweeps
-# up a sibling probe's temporary copy unless a CLI filter explicitly names it.
-PROBE_DIR_PREFIX = "_wa_probe_"
-
-
-def _parse_cli_args(argv: Sequence[str]) -> list[str]:
-    """Split runner flags from suite filters.
-
-    Mirror ``--user-profile`` into ``WRITERAGENT_UNO_USER_PROFILE`` as well.
-
-    ``--repeat N`` (or ``WRITERAGENT_UNO_SOAK``) re-runs selected suites in the
-    same soffice process to stress native-doc open/close. ``--pair tree-math``
-    / ``dup-move`` expands to the two Draw tests that historically sandwich a
-    URP death. See ``docs/framework/uno-test-lifecycle.md``.
-    """
-    _office.options.soak_repeat = 1
-    _office.options.exact_function_names = []
-    _office.options.show_window = False
-    _office.options.use_user_profile = False
-
-    parser = argparse.ArgumentParser(prog="plugin.testing_runner", allow_abbrev=False)
-    parser.add_argument("--visible", "--show-window", action="store_true", dest="show_window")
-    parser.add_argument("--user-profile", action="store_true")
-    parser.add_argument("--repeat", type=int, default=None)
-    parser.add_argument("--pair", default=None)
-    parser.add_argument("--shard", type=int, choices=range(1, UNO_SHARD_COUNT + 1), default=0)
-    known, filters = parser.parse_known_args(list(argv))
-    _office.options.shard = known.shard
-
-    if known.show_window:
-        _office.options.show_window = True
-    if known.user_profile:
-        _office.options.use_user_profile = True
-        _office.options.show_window = True
-        os.environ["WRITERAGENT_UNO_USER_PROFILE"] = "1"
-    if known.repeat is not None:
-        _office.options.soak_repeat = max(1, known.repeat)
-    else:
-        raw = os.environ.get("WRITERAGENT_UNO_SOAK")
-        if raw:
-            try:
-                _office.options.soak_repeat = max(1, int(raw))
-            except ValueError:
-                pass
-    if known.pair is not None:
-        names = expand_soak_pair(known.pair)
-        if names:
-            filters.extend(names)
-            _office.options.exact_function_names = list(names)
-        else:
-            filters.append(str(known.pair))
-    if os.environ.get("WRITERAGENT_UNO_USER_PROFILE") == "1":
-        _office.options.use_user_profile = True
-        _office.options.show_window = True
-    # UNO runs use a throwaway profile but inherit the real D-Bus session; disable
-    # the OS keystore so tests do not write keys into the developer's login keyring.
-    if not _office.options.use_user_profile:
-        os.environ.setdefault("WRITERAGENT_KEYSTORE", "0")
-    return filters
 
 
 def on_github_actions() -> bool:
@@ -2457,7 +1879,7 @@ def main() -> int:
         print("  (%s: %s)" % (type(exc).__name__, exc), flush=True)
         return 1
 
-    _office.options.filters = _parse_cli_args(sys.argv[1:])
+    _office.options.filters = _parse_cli_args(sys.argv[1:], _office.options)
 
     # WRITERAGENT_TESTING only short-circuits MainThread inline execution; it does
     # NOT disable Layer A (WRITERAGENT_UNO_THREAD_GUARD). Use make lo-test-threadguard

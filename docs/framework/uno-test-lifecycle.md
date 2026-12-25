@@ -1123,8 +1123,12 @@ Each native test arms `_NativeTestWatchdog` (30 s default, or `@native_test(time
 PR CI runs the full UNO set as three parallel `UNO Shard N/3 (<os>)` jobs
 (`test-uno-shard` in `.github/workflows/pr-ci.yml`), each with its own
 soffice, through `make test-uno-full FILTER="--shard N"`. `--shard N` keeps
-only the suite files that `_uno_shards_for` (`plugin/testing_runner.py`)
-assigns to shard N. The assignment packs every file listed in
+only the suite files that `_uno_shards_for` (`plugin/testing/shards.py`)
+assigns to shard N. The runner's pure axes live in `plugin/testing/`:
+`shards.py` (duration packing), `platform_diag.py` (soffice PID/resource/
+crash diagnostics), and `cli_parse.py` (argv, `RunOptions`, and filter
+selectors); office lifecycle, suite execution, and `main()` stay in
+`plugin/testing_runner.py`, which imports those helpers. The assignment packs every file listed in
 `plugin/uno_shard_durations.json` (suite seconds) by longest-processing-time,
 so it depends only on that file: adding or deleting a test file never moves
 the others. A file the JSON does not list is still discovered; it takes the

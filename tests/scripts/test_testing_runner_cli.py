@@ -164,7 +164,7 @@ def test_soffice_bootstrap_command_argv0_is_bare_path(
 def test_main_returns_1_when_bootstrap_raises(monkeypatch, _fake_officehelper) -> None:
     """Silent SKIP hid broken soffice= command strings on rolling LibreOffice."""
     monkeypatch.setattr(tr, "_ensure_libreoffice_python_path", lambda: None)
-    monkeypatch.setattr(tr, "_parse_cli_args", lambda _argv: [])
+    monkeypatch.setattr(tr, "_parse_cli_args", lambda _argv, _options: [])
 
     def boom():
         raise RuntimeError("simulated bootstrap fail")
@@ -331,7 +331,7 @@ def test_parse_cli_user_profile_sets_flags(monkeypatch) -> None:
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr.current_office().options, "show_window", False)
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
-    rest = tr._parse_cli_args(["--user-profile", "tests/chatbot/test_mock_llm_sidebar_uno.py"])
+    rest = tr._parse_cli_args(["--user-profile", "tests/chatbot/test_mock_llm_sidebar_uno.py"], tr.current_office().options)
     assert tr.current_office().options.use_user_profile is True
     assert tr.current_office().options.show_window is True
     assert rest == ["tests/chatbot/test_mock_llm_sidebar_uno.py"]
@@ -421,30 +421,30 @@ def test_parse_cli_repeat_and_soak_env(monkeypatch) -> None:
     monkeypatch.setattr(tr.current_office().options, "show_window", False)
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
     monkeypatch.delenv("WRITERAGENT_UNO_SOAK", raising=False)
-    rest = tr._parse_cli_args(["--repeat", "7", "test_draw_uno"])
+    rest = tr._parse_cli_args(["--repeat", "7", "test_draw_uno"], tr.current_office().options)
     assert rest == ["test_draw_uno"]
     assert tr.current_office().options.soak_repeat == 7
 
-    rest = tr._parse_cli_args(["--repeat=3", "test_get_draw_tree"])
+    rest = tr._parse_cli_args(["--repeat=3", "test_get_draw_tree"], tr.current_office().options)
     assert rest == ["test_get_draw_tree"]
     assert tr.current_office().options.soak_repeat == 3
 
     monkeypatch.setenv("WRITERAGENT_UNO_SOAK", "11")
-    rest = tr._parse_cli_args(["test_draw_uno"])
+    rest = tr._parse_cli_args(["test_draw_uno"], tr.current_office().options)
     assert rest == ["test_draw_uno"]
     assert tr.current_office().options.soak_repeat == 11
 
-    rest = tr._parse_cli_args(["--repeat", "2", "test_draw_uno"])
+    rest = tr._parse_cli_args(["--repeat", "2", "test_draw_uno"], tr.current_office().options)
     assert tr.current_office().options.soak_repeat == 2
 
     # K160 moved CLI parsing to argparse: a non-integer --repeat is a usage error.
     with pytest.raises(SystemExit):
-        tr._parse_cli_args(["--repeat", "nope", "test_draw_uno"])
+        tr._parse_cli_args(["--repeat", "nope", "test_draw_uno"], tr.current_office().options)
 
-    rest = tr._parse_cli_args(["--pair", "tree-math", "--repeat", "4"])
+    rest = tr._parse_cli_args(["--pair", "tree-math", "--repeat", "4"], tr.current_office().options)
     assert rest == ["test_get_draw_tree", "test_insert_math_draw"]
     assert tr.current_office().options.soak_repeat == 4
-    rest = tr._parse_cli_args(["--pair=dup-move"])
+    rest = tr._parse_cli_args(["--pair=dup-move"], tr.current_office().options)
     assert rest == [
         "test_duplicate_slide_copies_shapes",
         "test_duplicate_rename_move_slide",
@@ -453,7 +453,7 @@ def test_parse_cli_repeat_and_soak_env(monkeypatch) -> None:
         "test_duplicate_slide_copies_shapes",
         "test_duplicate_rename_move_slide",
     ]
-    rest = tr._parse_cli_args(["--pair", "tree-math"])
+    rest = tr._parse_cli_args(["--pair", "tree-math"], tr.current_office().options)
     assert rest == ["test_get_draw_tree", "test_insert_math_draw"]
     assert tr.current_office().options.exact_function_names == ["test_get_draw_tree", "test_insert_math_draw"]
     assert "test_get_draw_tree_marks_blank_and_label_hint" not in tr.current_office().options.exact_function_names
@@ -592,7 +592,7 @@ def test_parse_cli_default_is_headless_suite(monkeypatch) -> None:
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr.current_office().options, "show_window", False)
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
-    rest = tr._parse_cli_args(["--visible", "test_charts_uno"])
+    rest = tr._parse_cli_args(["--visible", "test_charts_uno"], tr.current_office().options)
     assert tr.current_office().options.use_user_profile is False
     assert tr.current_office().options.show_window is True
     assert rest == ["test_charts_uno"]
