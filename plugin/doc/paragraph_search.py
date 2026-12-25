@@ -1,0 +1,243 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+"""Shared paragraph text search helpers for document research grep and document analysis."""
+
+from __future__ import annotations
+
+import logging
+import re as re_mod
+from typing import Any
+
+from plugin.doc.text_helpers import PARAGRAPH_SERVICE, iter_elements
+from plugin.framework.errors import reraise_if_disposed, uno_read
+from plugin.framework.send_cancellation import SendCancellation, is_cancelled
+from plugin.framework.uno_context import supports_service
+
+
+def compile_search_pattern(
+    pattern: str,
+    *,
+    regex: bool = False,
+    case_sensitive: bool = False,
+) -> re_mod.Pattern[str]:
+    """Compile a search pattern into a regex Pattern.
+
+    Literal text is escaped, so one compiled matcher serves both modes.
+    """
+    flags = 0 if case_sensitive else re_mod.IGNORECASE
+    try:
+        # Case-insensitive literals use re.IGNORECASE on escaped patterns so offsets stay on original text.
+        return re_mod.compile(pattern if regex else re_mod.escape(pattern), flags)
+    except re_mod.error as e:
+        raise ValueError(f"Invalid regex: {e}") from e
+
+
+def search_paragraph_texts(
+    pattern: str,
+    para_texts: list[str],
+    *,
+    regex: bool = False,
+    case_sensitive: bool = False,
+    max_results: int = 20,
+    context_paragraphs: int = 1,
+    cancel: SendCancellation | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Search *para_texts* for *pattern*; return (matches up to max_results, truncated).
+
+    truncated is True when another hit exists beyond the returned matches.
+    The scan stops on that extra hit. A cancel break is not truncation.
+    """
+    if not pattern:
+        return [], False
+
+    para_count = len(para_texts)
+    compiled = compile_search_pattern(pattern, regex=regex, case_sensitive=case_sensitive)
+    matches: list[dict[str, Any]] = []
+
+    for i, ptext in enumerate(para_texts):
+        if is_cancelled(cancel):
+            break
+        if not ptext:
+            continue
+        for m in compiled.finditer(ptext):
+            if len(matches) >= max_results:
+                return matches, True
+            ctx_lo = max(0, i - context_paragraphs)
+            ctx_hi = min(para_count, i + context_paragraphs + 1)
+            context = [{"index": j, "text": para_texts[j]} for j in range(ctx_lo, ctx_hi)]
+            matches.append({"text": m.group(), "paragraph_index": i, "context": context})
+
+    return matches, False
+
+
+def get_paragraph_ranges(model: Any) -> list[Any]:
+    """Return top-level text-enumeration elements, including tables.
+
+    Tables stay in the list. Heading trees, bookmarks, and grep treat the
+    enumeration index as the paragraph index and count every element, so
+    dropping tables here would shift every later index. Range lookup skips
+    non-paragraphs in :func:`find_paragraph_for_range`.
+    """
+    text = model.getText()
+    enum = text.createEnumeration()
+    return list(iter_elements(enum))
+
+
+def _anchor_contains_point(text_obj: Any, match_start: Any, element: Any) -> bool:
+    """True when *element*'s anchor contains *match_start*.
+
+    Used only for non-paragraph slots (tables). The element itself is not an
+    ``XTextRange``; its anchor is.
+    """
+    def _check() -> bool:
+        anchor = element.getAnchor()
+        # compareRegionStarts: 1 if the first starts before the second, 0 if equal, -1 if after.
+        cmp_start = text_obj.compareRegionStarts(match_start, anchor.getStart())
+        if cmp_start > 0:
+            return False
+        cmp_end = text_obj.compareRegionStarts(match_start, anchor.getEnd())
+        return cmp_end >= 0
+
+    return uno_read(_check, False)
+
+
+def _index_outside_paragraphs(
+    text_obj: Any,
+    match_start: Any,
+    para_ranges: list[Any],
+    entries: list[tuple[int, Any]],
+    low: int,
+) -> int | None:
+    """Map a point that is not inside any paragraph onto the table in that gap.
+
+    A table anchor starts after the previous paragraph's end and before the
+    next paragraph's start, so it never falls inside a paragraph. The slot
+    between those paragraphs is the table's enumeration index. Returns None
+    when the point is in no paragraph or table slot.
+    """
+    prev_enum = entries[low - 1][0] if low > 0 else -1
+    next_enum = entries[low][0] if low < len(entries) else len(para_ranges)
+    slots = range(prev_enum + 1, next_enum)
+    if len(slots) == 1:
+        return slots[0]
+    for slot in slots:
+        if _anchor_contains_point(text_obj, match_start, para_ranges[slot]):
+            return slot
+    return None
+
+
+def paragraph_entries(para_ranges: list[Any]) -> list[tuple[int, Any]]:
+    """Filtered enumeration entries for text paragraphs."""
+    return [(idx, para) for idx, para in enumerate(para_ranges) if supports_service(para, PARAGRAPH_SERVICE)]
+
+
+def find_paragraph_for_range(
+    match_range: Any,
+    para_ranges: list[Any],
+    text_obj: Any = None,
+    entries: list[tuple[int, Any]] | None = None,
+) -> int | None:
+    # text_obj is typed Any, not Any | None, so the checker does not flag
+    # compareRegionStarts as optional access; None is still the default.
+    """Return the enumeration index of the element that contains *match_range*, or None when it cannot be placed.
+
+    Binary search calls ``getStart`` / ``getEnd`` only on
+    ``com.sun.star.text.Paragraph`` elements. ``SwXTextTable`` is
+    not an ``XTextRange``. The returned index is still the
+    full-enumeration index (tables keep their slots). A point in the
+    gap between paragraphs maps to that slot.
+    """
+    try:
+        if text_obj is None:
+            text_obj = match_range.getText()
+        match_start = match_range.getStart()
+        if entries is None:
+            entries = paragraph_entries(para_ranges)
+        low = 0
+        high = len(entries) - 1
+
+        while low <= high:
+            mid = (low + high) // 2
+            idx, para = entries[mid]
+            # compareRegionStarts: -1 if first is after second, 1 if before, 0 if equal
+            cmp_start = text_obj.compareRegionStarts(match_start, para.getStart())
+            if cmp_start > 0:
+                high = mid - 1
+            else:
+                cmp_end = text_obj.compareRegionStarts(match_start, para.getEnd())
+                if cmp_end < 0:
+                    low = mid + 1
+                else:
+                    return idx
+        return _index_outside_paragraphs(text_obj, match_start, para_ranges, entries, low)
+    except Exception as exc:
+        reraise_if_disposed(exc)
+        # Unplaced anchors (stale bookmarks, compare failures) are expected misses,
+        # so log at DEBUG instead of logging an ERROR traceback.
+        logging.getLogger(__name__).debug("paragraph placement missed", exc_info=True)
+        return None
+
+
+def paragraph_index_for_anchor(
+    anchor: Any,
+    para_ranges: list[Any],
+    text_obj: Any = None,
+    entries: list[tuple[int, Any]] | None = None,
+) -> int | None:
+    """Return the confirmed 0-based paragraph index for *anchor*, or None when unplaced."""
+    if text_obj is None:
+        try:
+            text_obj = anchor.getText()
+        except Exception:
+            text_obj = None
+    raw_idx = find_paragraph_for_range(anchor, para_ranges, text_obj, entries=entries)
+    return _confirm_paragraph_index(text_obj, anchor, para_ranges, raw_idx)
+
+
+def _confirm_paragraph_index(text_obj: Any, anchor: Any, para_ranges: list[Any], para_idx: int | None) -> int | None:
+    """Return *para_idx* when it is a real hit, or None for the unplaced fallback.
+
+    ``find_paragraph_for_range`` returns None when it cannot place the anchor, but
+    it can still return 0 for a point in a leading gap. Index 0 is accepted only
+    when the anchor start lies in element 0. Without this check, a stale ``_mcp_``
+    bookmark (after save/reopen or ``bookmark_cleanup``) still has a name, so the
+    missing-name error never runs, and a ``bookmark:`` locator would edit paragraph
+    0 and report success. Any other non-negative index is a real hit.
+    """
+    if para_idx is None:
+        return None
+    if para_idx != 0:
+        return para_idx
+    if _anchor_is_at_index(text_obj, anchor, para_ranges):
+        return 0
+    return None
+
+
+def _anchor_is_at_index(text_obj: Any, anchor: Any, para_ranges: list[Any]) -> bool:
+    """True when *anchor*'s start lies in ``para_ranges[0]``.
+
+    Same region test as :func:`find_paragraph_for_range`: ``compareRegionStarts``
+    is 1 when the first position starts before the second, 0 when equal, and -1
+    when after. A paragraph contains the point when the point does not start
+    before the paragraph and does not start after the paragraph end.
+    """
+    if not para_ranges:
+        return False
+    element = para_ranges[0]
+
+    def _test() -> bool:
+        match_start = anchor.getStart()
+        if supports_service(element, PARAGRAPH_SERVICE):
+            cmp_start = text_obj.compareRegionStarts(match_start, element.getStart())
+            cmp_end = text_obj.compareRegionStarts(match_start, element.getEnd())
+            if cmp_start > 0:
+                return False
+            return cmp_end >= 0
+        return _anchor_contains_point(text_obj, match_start, element)
+
+    return uno_read(_test, False)

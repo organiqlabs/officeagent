@@ -1,0 +1,434 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for scripts/test_incremental.py."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts import test_incremental as tst
+from scripts.typecheck_incremental import EXIT_FALLBACK_FULL
+from tests.scripts.script_test_support import git
+
+
+def _touch(root: Path, rel: str) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("x = 1\n", encoding="utf-8")
+
+
+def _init_repo(root: Path) -> None:
+    _touch(root, "plugin/base.py")
+    _touch(root, "tests/test_base.py")
+    git(root, "init", "-b", "master")
+    git(root, "config", "user.name", "Test")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "add", ".")
+    git(root, "commit", "-m", "base")
+
+
+@pytest.mark.parametrize(
+    ("changed_path", "expected_reason"),
+    [
+        ("pyproject.toml", "config"),
+        ("Makefile", "config"),
+        ("tests/conftest.py", "conftest"),
+        ("tests/writer/conftest.py", "conftest"),
+        ("tests/uno_fakes.py", "shared test helper"),
+        ("tests/framework/stream_test_helpers.py", "shared test helper"),
+    ],
+)
+def test_find_full_fallback_trigger_matches_config_conftest_and_helpers(
+    changed_path: str, expected_reason: str
+) -> None:
+    hit = tst.find_full_fallback_trigger([changed_path])
+    assert hit == (expected_reason, changed_path)
+
+
+def test_find_full_fallback_trigger_ignores_normal_tests_uno_and_semgrep() -> None:
+    assert (
+        tst.find_full_fallback_trigger(
+            [
+                "plugin/a/foo.py",
+                "tests/a/test_foo.py",
+                "tests/a/test_foo_uno.py",
+                "tests/__init__.py",
+                "tests/semgrep/uno_thread_safety.ok.py",
+                "README.md",
+            ]
+        )
+        is None
+    )
+
+
+def test_select_pytest_files_maps_modules_and_excludes_uno(tmp_path: Path) -> None:
+    for rel in (
+        "plugin/a/b/foo.py",
+        "plugin/pkg/__init__.py",
+        "tests/a/test_foo.py",
+        "tests/a/test_foo_edge.py",
+        "tests/a/test_foo_uno.py",
+        "tests/a/test_foobar.py",
+        "tests/pkg/test_pkg.py",
+        "tests/other/test_direct.py",
+        "tests/other/test_direct_uno.py",
+    ):
+        _touch(tmp_path, rel)
+
+    selected = tst.select_pytest_files(
+        [
+            "plugin/a/b/foo.py",
+            "plugin/pkg/__init__.py",
+            "tests/other/test_direct.py",
+            "tests/other/test_direct_uno.py",
+            "tests/other/test_deleted.py",
+            "README.md",
+        ],
+        repo_root=tmp_path,
+    )
+    assert selected == [
+        "tests/a/test_foo.py",
+        "tests/a/test_foo_edge.py",
+        "tests/other/test_direct.py",
+        "tests/pkg/test_pkg.py",
+    ]
+
+
+def _write(root: Path, rel: str, text: str) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_select_narrow_ignores_module_importers_and_package_wildcards(tmp_path: Path) -> None:
+    _write(tmp_path, "plugin/draw/__init__.py", "from plugin.draw import shapes\n")
+    _write(tmp_path, "plugin/draw/shapes.py", "def add():\n    return 1\n")
+    _write(tmp_path, "plugin/draw/placeholders.py", "from plugin.draw.shapes import add\n")
+    _write(tmp_path, "plugin/calc/__init__.py", "x = 1\n")
+    _write(tmp_path, "plugin/writer/__init__.py", "x = 1\n")
+    _write(tmp_path, "plugin/framework/tool.py", "x = 1\n")
+    _write(tmp_path, "plugin/chatbot/tool_loop.py", "x = 1\n")
+
+    _write(tmp_path, "tests/draw/test_shapes.py", "import plugin.draw.shapes\n")
+    _write(tmp_path, "tests/draw/test_shapes_uno.py", "import plugin.draw.shapes\n")
+    _write(tmp_path, "tests/draw/test_draw_shapes_extra.py", "from plugin.draw.shapes import add\n")
+    _write(tmp_path, "tests/draw/test_draw_tables.py", "import plugin.draw.tables\n")
+    _write(tmp_path, "tests/draw/test_draw_uno.py", "from plugin.draw.shapes import add\n")
+    _write(tmp_path, "tests/draw/test_draw_forms_uno.py", "from plugin.draw.shapes import add\n")
+    _write(tmp_path, "tests/draw/test_placeholders.py", "import plugin.draw.placeholders\n")
+    _write(tmp_path, "tests/draw/test_placeholders_uno.py", "import plugin.draw.placeholders\n")
+    _write(tmp_path, "tests/framework/test_tool.py", 'PATCH = "plugin.draw.shapes.add"\n')
+    _write(tmp_path, "tests/framework/test_tool_extra.py", "x = 1\n")
+    _write(tmp_path, "tests/chatbot/test_tool_loop.py", "x = 1\n")
+    _write(tmp_path, "tests/chatbot/test_tool_loop_actions.py", "x = 1\n")
+    _write(tmp_path, "tests/chatbot/test_tool_loop_uno.py", "x = 1\n")
+    _write(tmp_path, "tests/calc/test_calc_utils.py", "import plugin.calc.utils\n")
+    _write(tmp_path, "tests/calc/test_calc_uno.py", "import plugin.calc.cells\n")
+    _write(tmp_path, "tests/calc/test_calc_analysis_uno.py", "import plugin.calc.analysis\n")
+    _write(tmp_path, "tests/writer/test_writer_module_registration.py", "import plugin.writer\n")
+    _write(tmp_path, "tests/notebook/test_writer_importer_uno.py", "import plugin.writer.search\n")
+
+    assert tst.select_pytest_files(["plugin/draw/shapes.py"], repo_root=tmp_path) == [
+        "tests/draw/test_shapes.py",
+    ]
+    assert tst.select_uno_files(["plugin/draw/shapes.py"], repo_root=tmp_path) == [
+        "tests/draw/test_shapes_uno.py",
+    ]
+    # Prefix matches claimed by a longer existing module stem stay with that module.
+    assert tst.select_pytest_files(["plugin/framework/tool.py"], repo_root=tmp_path) == [
+        "tests/framework/test_tool.py",
+        "tests/framework/test_tool_extra.py",
+    ]
+    assert tst.select_uno_files(["plugin/framework/tool.py"], repo_root=tmp_path) == []
+    # Package __init__.py selects only exact test_<pkg>[_uno].py, not domain-wide test_<pkg>_*.py.
+    assert tst.select_pytest_files(["plugin/draw/__init__.py"], repo_root=tmp_path) == []
+    assert tst.select_uno_files(["plugin/draw/__init__.py"], repo_root=tmp_path) == [
+        "tests/draw/test_draw_uno.py",
+    ]
+    assert tst.select_pytest_files(["plugin/calc/__init__.py"], repo_root=tmp_path) == []
+    assert tst.select_uno_files(["plugin/calc/__init__.py"], repo_root=tmp_path) == [
+        "tests/calc/test_calc_uno.py",
+    ]
+    assert tst.select_pytest_files(["plugin/writer/__init__.py"], repo_root=tmp_path) == []
+    assert tst.select_uno_files(["plugin/writer/__init__.py"], repo_root=tmp_path) == []
+
+
+def test_select_pytest_files_maps_data_files_by_name(tmp_path: Path) -> None:
+    _write(tmp_path, "plugin/writer/prompts/summary_prompt.md", "prompt\n")
+    _write(tmp_path, "plugin/writer/module.yaml", "x: 1\n")
+    _write(tmp_path, "tests/w/test_reads_prompt.py", 'NAME = "summary_prompt.md"\n')
+    _write(tmp_path, "tests/w/test_reads_yaml.py", 'NAME = "module.yaml"\n')
+    _write(tmp_path, "tests/w/test_unrelated.py", "x = 1\n")
+
+    selected = tst.select_pytest_files(
+        ["plugin/writer/prompts/summary_prompt.md", "plugin/writer/module.yaml"], repo_root=tmp_path
+    )
+    assert selected == ["tests/w/test_reads_prompt.py"]
+
+
+def test_main_exits_zero_when_no_changed_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+
+    rc = tst.main(["--", sys.executable, "-c", "raise SystemExit(9)"], repo_root=tmp_path)
+    assert rc == 0
+    assert "no changed files" in capsys.readouterr().out
+
+
+def test_main_exits_zero_when_nothing_maps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "plugin/untested_mod.py")
+    _touch(tmp_path, "tests/test_only_uno.py")
+
+    rc = tst.main(["--", sys.executable, "-c", "raise SystemExit(9)"], repo_root=tmp_path)
+    assert rc == 0
+    assert "no matching pytest files" in capsys.readouterr().out
+
+
+def test_main_returns_fallback_code_on_conftest_change(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "tests/conftest.py")
+
+    rc = tst.main(["--", sys.executable, "-c", "raise SystemExit(9)"], repo_root=tmp_path)
+    assert rc == EXIT_FALLBACK_FULL
+    assert "falling back to full pytest" in capsys.readouterr().out
+
+
+def test_main_runs_pytest_command_on_selected_files_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "plugin/alpha.py")
+    _touch(tmp_path, "tests/test_alpha.py")
+    _touch(tmp_path, "tests/test_alpha_extra.py")
+    _touch(tmp_path, "tests/test_alpha_uno.py")
+    git(tmp_path, "add", "plugin/alpha.py", "tests/test_alpha.py", "tests/test_alpha_extra.py", "tests/test_alpha_uno.py")
+    git(tmp_path, "commit", "-m", "committed alpha")
+
+    # Dirty change to plugin/alpha.py (unstaged) and tests/test_beta.py (untracked)
+    (tmp_path / "plugin/alpha.py").write_text("x = 2\n", encoding="utf-8")
+    _touch(tmp_path, "tests/test_beta.py")
+
+    marker = tmp_path / "seen.txt"
+    rc = tst.main(
+        [
+            "--",
+            sys.executable,
+            "-c",
+            f"import pathlib, sys; pathlib.Path({str(marker)!r}).write_text('\\n'.join(sys.argv[1:]))",
+        ],
+        repo_root=tmp_path,
+    )
+    assert rc == 0
+    assert marker.read_text(encoding="utf-8").splitlines() == [
+        "tests/test_alpha.py",
+        "tests/test_alpha_extra.py",
+        "tests/test_beta.py",
+    ]
+    out = capsys.readouterr().out
+    assert "running pytest on 3 file(s)" in out
+
+
+def test_select_uno_files_maps_modules_and_excludes_non_uno_and_user_profile(tmp_path: Path) -> None:
+    for rel in (
+        "plugin/a/b/foo.py",
+        "plugin/pkg/__init__.py",
+        "tests/a/test_foo.py",
+        "tests/a/test_foo_uno.py",
+        "tests/a/test_foo_edge_uno.py",
+        "tests/a/test_foobar_uno.py",
+        "tests/pkg/test_pkg_uno.py",
+        "tests/other/test_direct.py",
+        "tests/other/test_direct_uno.py",
+        "tests/chatbot/test_mock_llm_sidebar_uno.py",
+        "tests/demo/test_demo_video_uno.py",
+    ):
+        _touch(tmp_path, rel)
+
+    selected = tst.select_uno_files(
+        [
+            "plugin/a/b/foo.py",
+            "plugin/pkg/__init__.py",
+            "tests/other/test_direct.py",
+            "tests/other/test_direct_uno.py",
+            "tests/chatbot/test_mock_llm_sidebar_uno.py",
+            "tests/demo/test_demo_video_uno.py",
+            "tests/other/test_deleted_uno.py",
+            "README.md",
+        ],
+        repo_root=tmp_path,
+    )
+    assert selected == [
+        "tests/a/test_foo_edge_uno.py",
+        "tests/a/test_foo_uno.py",
+        "tests/other/test_direct_uno.py",
+        "tests/pkg/test_pkg_uno.py",
+    ]
+
+
+def test_main_uno_exits_zero_when_nothing_maps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "plugin/untested_mod.py")
+    _touch(tmp_path, "tests/test_only_unit.py")
+
+    rc = tst.main(["--uno", "--", sys.executable, "-c", "raise SystemExit(9)"], repo_root=tmp_path)
+    assert rc == 0
+    assert "no matching UNO files" in capsys.readouterr().out
+
+
+def test_main_uno_returns_fallback_code_on_conftest_change(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "tests/conftest.py")
+
+    rc = tst.main(["--uno", "--", sys.executable, "-c", "raise SystemExit(9)"], repo_root=tmp_path)
+    assert rc == EXIT_FALLBACK_FULL
+    assert "falling back to full UNO" in capsys.readouterr().out
+
+
+def test_main_uno_runs_command_on_selected_files_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "plugin/alpha.py")
+    _touch(tmp_path, "tests/test_alpha.py")
+    _touch(tmp_path, "tests/test_alpha_uno.py")
+    _touch(tmp_path, "tests/test_alpha_extra_uno.py")
+    git(tmp_path, "add", "plugin/alpha.py", "tests/test_alpha.py", "tests/test_alpha_uno.py", "tests/test_alpha_extra_uno.py")
+    git(tmp_path, "commit", "-m", "committed alpha")
+
+    (tmp_path / "plugin/alpha.py").write_text("x = 2\n", encoding="utf-8")
+    _touch(tmp_path, "tests/test_beta_uno.py")
+
+    marker = tmp_path / "seen_uno.txt"
+    rc = tst.main(
+        [
+            "--uno",
+            "--",
+            sys.executable,
+            "-c",
+            f"import pathlib, sys; pathlib.Path({str(marker)!r}).write_text('\\n'.join(sys.argv[1:]))",
+        ],
+        repo_root=tmp_path,
+    )
+    assert rc == 0
+    assert marker.read_text(encoding="utf-8").splitlines() == [
+        "tests/test_alpha_extra_uno.py",
+        "tests/test_alpha_uno.py",
+        "tests/test_beta_uno.py",
+    ]
+    assert "running UNO on 3 file(s)" in capsys.readouterr().out
+
+
+def test_main_uno_print_filter_outputs_space_separated_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "plugin/alpha.py")
+    _touch(tmp_path, "tests/test_alpha_uno.py")
+    _touch(tmp_path, "tests/test_beta_uno.py")
+
+    rc = tst.main(["--uno", "--print-filter"], repo_root=tmp_path)
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "tests/test_alpha_uno.py tests/test_beta_uno.py"
+    assert "running UNO on 2 file(s)" in captured.err
+
+
+def test_main_uno_print_filter_empty_stdout_when_nothing_maps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    _touch(tmp_path, "tests/test_only_unit.py")
+
+    rc = tst.main(["--uno", "--print-filter"], repo_root=tmp_path)
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "no matching UNO files" in captured.err
+
+
+def test_select_does_not_expand_importers_and_keeps_direct_test_edits(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, "plugin/a/helper.py", "def fn():\n    return 1\n")
+    _write(tmp_path, "plugin/a/consumer.py", "from .helper import fn\n")
+    _write(tmp_path, "tests/a/test_helper.py", "x = 1\n")
+    _write(tmp_path, "tests/a/test_helper_uno.py", "x = 1\n")
+    _write(tmp_path, "tests/a/test_consumer.py", "import plugin.a.helper\n")
+    _write(tmp_path, "tests/a/test_consumer_uno.py", "import plugin.a.helper\n")
+    _write(tmp_path, "tests/b/test_edited.py", "x = 1\n")
+    _write(tmp_path, "tests/b/test_edited_uno.py", "x = 1\n")
+
+    assert tst.select_pytest_files(["plugin/a/helper.py", "tests/b/test_edited.py"], repo_root=tmp_path) == [
+        "tests/a/test_helper.py",
+        "tests/b/test_edited.py",
+    ]
+    assert tst.select_uno_files(["plugin/a/helper.py", "tests/b/test_edited_uno.py"], repo_root=tmp_path) == [
+        "tests/a/test_helper_uno.py",
+        "tests/b/test_edited_uno.py",
+    ]
+
+
+def test_main_includes_committed_branch_changes_vs_master_and_origin_master(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    git(tmp_path, "checkout", "-b", "feature")
+    _write(tmp_path, "plugin/branch_mod.py", "x = 1\n")
+    _write(tmp_path, "tests/test_branch_mod.py", "x = 1\n")
+    git(tmp_path, "add", "plugin/branch_mod.py", "tests/test_branch_mod.py")
+    git(tmp_path, "commit", "-m", "committed feature work")
+
+    rc = tst.main(["--print-filter"], repo_root=tmp_path)
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "tests/test_branch_mod.py"
+    assert "running pytest on 1 file(s)" in captured.err
+
+    # origin/master is preferred over master when both exist.
+    head_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=tmp_path,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    ).stdout.strip()
+    git(tmp_path, "update-ref", "refs/remotes/origin/master", head_sha)
+    rc2 = tst.main(["--print-filter"], repo_root=tmp_path)
+    assert rc2 == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_main_fallback_is_not_sticky_after_conftest_commit_and_handles_no_base_ref(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_repo(tmp_path)
+    git(tmp_path, "checkout", "-b", "feature")
+    _write(tmp_path, "tests/conftest.py", "x = 1\n")
+    git(tmp_path, "add", "tests/conftest.py")
+    git(tmp_path, "commit", "-m", "commit conftest")
+
+    _write(tmp_path, "plugin/alpha.py", "x = 1\n")
+    _write(tmp_path, "tests/test_alpha.py", "x = 1\n")
+    rc = tst.main(["--print-filter"], repo_root=tmp_path)
+    assert rc == 0
+    assert capsys.readouterr().out.strip() == "tests/test_alpha.py"
+
+    # When neither origin/master nor master exists, falls back to uncommitted changes.
+    git(tmp_path, "branch", "-D", "master")
+    assert tst.get_branch_changed_files(tmp_path) == ["plugin/alpha.py", "tests/test_alpha.py"]

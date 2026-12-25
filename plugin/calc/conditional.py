@@ -1,0 +1,297 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+# Copyright (c) 2026 LibreCalc AI Assistant (Calc integration features, originally MIT)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""Calc conditional formatting tools."""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Any
+
+from plugin.framework.errors import make_tool_ok, name_miss_details
+from plugin.framework.uno_context import create_property_value
+from plugin.calc.address_utils import format_range_address
+from plugin.calc.base import CALC_SHEET_PREFIX_NOTE, ToolCalcConditionalBase
+from plugin.calc.bridge import CalcBridge
+from plugin.calc.calc_utils import range_args
+from plugin.calc.cells import opt_color
+from plugin.calc.formula_dialect import make_cell_address, to_api
+from plugin.calc.manipulator import check_editable
+from plugin.doc.visual_helpers import color_param
+
+from com.sun.star.awt import FontWeight
+
+if TYPE_CHECKING:
+    from plugin.framework.tool import ToolContext
+
+log = logging.getLogger(__name__)
+
+_OPS: list[str] = [
+    "NONE",
+    "EQUAL",
+    "NOT_EQUAL",
+    "GREATER",
+    "GREATER_EQUAL",
+    "LESS",
+    "LESS_EQUAL",
+    "BETWEEN",
+    "NOT_BETWEEN",
+    "FORMULA",
+    "DUPLICATE",
+    "NOT_DUPLICATE",
+]
+
+
+def _entry_to_dict(entry: Any, idx: int) -> dict[str, Any]:
+    """Convert a conditional entry to a readable dict."""
+    result: dict[str, Any] = {"index": idx}
+    op_code = int(entry.getConditionOperator())
+    op_name = _OPS[op_code] if 0 <= op_code < len(_OPS) else str(op_code)
+    result["operator_code"] = op_code
+    result["operator"] = op_name
+    f1 = entry.getFormula1()
+    if f1:
+        result["formula1"] = f1
+    f2 = entry.getFormula2()
+    if op_name in ("BETWEEN", "NOT_BETWEEN") and f2 is not None:
+        result["formula2"] = f2
+    sn = entry.getStyleName()
+    if sn:
+        result["style"] = sn
+
+    return result
+
+
+def _ensure_table_conditional_format(ctx: Any, cell_range: Any) -> Any:
+    """Return ``TableConditionalFormat`` for *cell_range*, creating it if missing.
+
+    LibreOffice's ``cellsuno.cxx ScCellRangesBase::GetOnePropertyValue``
+    (``SC_WID_UNO_CONDFMT``) returns an entries object whenever the range has
+    an attribute pattern, so creation is only the fallback for a range with none.
+    """
+    formats = cell_range.getPropertyValue("ConditionalFormat")
+    if formats is not None:
+        return formats
+    created = ctx.ctx.getServiceManager().createInstanceWithContext("com.sun.star.sheet.TableConditionalFormat", ctx.ctx)
+    cell_range.setPropertyValue("ConditionalFormat", created)
+    return created
+
+
+class ListConditionalFormats(ToolCalcConditionalBase):
+    """List conditional formatting rules on a cell range."""
+
+    name: str | None = "conditional_formatting_list"
+    description: str = "List conditional formatting rules on a Calc cell range. Returns operator, formulas, and applied cell style for each rule. Extended LibreOffice operators (e.g. DUPLICATE) use operator_code when present."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"range": {"type": "array", "items": {"type": "string"}, "description": f"Cell range (A1:D10 or a named range); omit to scan the used area. {CALC_SHEET_PREFIX_NOTE}"}}, "required": []}
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        bridge = CalcBridge(ctx.doc)
+        raw_range = kwargs.get("range")
+        # Omitted or empty: list the used area. Given: it must name exactly one block.
+        range_str = range_args(raw_range, exactly_one=True)[0] if raw_range else None
+
+        if range_str is not None:
+            cell_range = bridge.resolve_range_or_address(range_str)
+            resolved_range_name = range_str
+        else:
+            sheet = bridge.get_active_sheet()
+            cursor = sheet.createCursor()
+            cursor.gotoStartOfUsedArea(False)
+            cursor.gotoEndOfUsedArea(True)
+            cell_range = cursor
+            addr = cell_range.getRangeAddress()
+            resolved_range_name = format_range_address(addr)
+
+        formats = cell_range.getPropertyValue("ConditionalFormat")
+        rules = [_entry_to_dict(formats.getByIndex(i), i) for i in range(formats.getCount())] if formats is not None else []
+
+        return make_tool_ok(range=resolved_range_name, rules=rules, count=len(rules))
+
+
+def _inline_style_name(bg: int | None, font: int | None, bold: bool | None) -> str:
+    """Return a deterministic hidden CellStyle name for inline conditional formatting."""
+    parts = ["WA CF"]
+    if bg is not None:
+        parts.append(f"bg #{bg:06X}")
+    if font is not None:
+        parts.append(f"font #{font:06X}")
+    if bold is not None:
+        parts.append("bold" if bold else "not bold")
+    return " ".join(parts)
+
+
+class AddConditionalFormat(ToolCalcConditionalBase):
+    """Add a conditional formatting rule to a cell range."""
+
+    name: str | None = "conditional_formatting_add"
+    description: str = (
+        "Add a conditional formatting rule to a Calc cell range. "
+        "Applies a cell style when the condition is met. "
+        "Pass style or inline formatting (bg_color, font_color, bold), not both. "
+        "DUPLICATE and NOT_DUPLICATE highlight duplicate or unique values in the range; "
+        "formula1 may be omitted or empty for those. "
+        "Use formula2 for BETWEEN and NOT_BETWEEN."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "range": {"type": "array", "items": {"type": "string"}, "description": f"Cell range to apply the rule to (A1:D10 or a named range). {CALC_SHEET_PREFIX_NOTE}"},
+            "operator": {"type": "string", "enum": _OPS[1:], "description": "Condition operator."},
+            "formula1": {"type": "string", "description": ("First formula/value. For FORMULA, the condition in Calc syntax (e.g. 'A1>100' or 'AND($A1>1;$A1<5)'). For value comparisons, the threshold (e.g. '50'). Omit or leave empty for DUPLICATE / NOT_DUPLICATE.")},
+            "formula2": {"type": "string", "description": "Second value (required for BETWEEN and NOT_BETWEEN)."},
+            "style": {"type": "string", "description": ("Cell style to apply when condition is true. Use style_list with family='CellStyles' to see available styles.")},
+            "bg_color": color_param("Inline formatting instead of style: creates (or reuses) a hidden cell style named from the formatting."),
+            "font_color": color_param("Inline formatting instead of style: creates (or reuses) a hidden cell style named from the formatting."),
+            "bold": {"type": "boolean", "description": "Inline formatting instead of style: creates (or reuses) a hidden cell style named from the formatting."},
+        },
+        "required": ["range", "operator"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        bridge = CalcBridge(ctx.doc)
+        range_str = range_args(kwargs.get("range"), exactly_one=True)[0]
+
+        operator = kwargs["operator"]
+        style_name = kwargs.get("style")
+        bg, err = opt_color(kwargs, "bg_color")
+        if err:
+            return self._tool_error(err, code="INVALID_PARAM")
+        font, err = opt_color(kwargs, "font_color")
+        if err:
+            return self._tool_error(err, code="INVALID_PARAM")
+        bold = kwargs.get("bold")
+        inline = bg is not None or font is not None or bold is not None
+
+        if style_name and inline:
+            return self._tool_error("Pass style or inline formatting (bg_color, font_color, bold), not both.", code="INVALID_PARAM")
+        if not style_name and not inline:
+            return self._tool_error("Pass style, or bg_color / font_color / bold.", code="INVALID_PARAM")
+
+        formula1 = kwargs.get("formula1") or ""
+        formula2 = kwargs.get("formula2") or ""
+
+        # The schema enum only admits _OPS[1:]'s upper-case names; the index is the ConditionOperator2 code.
+        idx = _OPS.index(operator)
+
+        if operator in ("BETWEEN", "NOT_BETWEEN") and not formula2.strip():
+            return self._tool_error("formula2 is required for BETWEEN and NOT_BETWEEN.", code="MISSING_FORMULA")
+        if operator not in ("DUPLICATE", "NOT_DUPLICATE") and not formula1.strip():
+            return self._tool_error("formula1 is required for this operator.", code="MISSING_FORMULA")
+
+        cell_styles = ctx.doc.getStyleFamilies().getByName("CellStyles")
+        if style_name and not cell_styles.hasByName(style_name):
+            return self._tool_error(
+                f"Unknown cell style '{style_name}'.",
+                code="INVALID_STYLE",
+                **name_miss_details(
+                    style_name,
+                    list(cell_styles.getElementNames()),
+                    "style_list with family='CellStyles'",
+                ),
+            )
+
+        # Resolve the target range and check protection before creating an inline
+        # style so an invalid range or protected sheet leaves no orphan style.
+        # ScDocFunc::ReplaceConditionalFormat (sc/source/ui/docshell/docfunc.cxx:5732)
+        # refuses any protected sheet regardless of cell lock.
+        cell_range = bridge.resolve_range_or_address(range_str)
+        check_editable(ctx.doc, cell_range=cell_range, allow_unlocked=False)
+        ra = cell_range.getRangeAddress()
+        addr = make_cell_address(ra.Sheet, ra.StartColumn, ra.StartRow)
+
+        created: bool | None = None
+        if inline:
+            resolved_style = _inline_style_name(bg, font, bold)
+            if cell_styles.hasByName(resolved_style):
+                st = cell_styles.getByName(resolved_style)
+                created = False
+            else:
+                st = ctx.doc.createInstance("com.sun.star.style.CellStyle")
+                cell_styles.insertByName(resolved_style, st)
+                created = True
+            # Re-apply properties even on reuse so user edits to the hidden style do not stick.
+            if bg is not None:
+                st.setPropertyValue("CellBackColor", bg)
+            if font is not None:
+                st.setPropertyValue("CharColor", font)
+            if bold is not None:
+                st.setPropertyValue("CharWeight", FontWeight.BOLD if bold else FontWeight.NORMAL)
+            # Hidden keeps the Styles deck clean while Calc's Conditional Formatting dialog
+            # still lists the style (condformatdlgentry.cxx FillStyleListBox uses SfxStyleSearchBits::All,
+            # include/svl/style.hxx). Style insertion is not undoable (styleuno.cxx
+            # ScStyleFamilyObj::insertByName), so Ctrl+Z removes the rule and leaves the unused style.
+            st.setPropertyValue("Hidden", True)
+        else:
+            assert isinstance(style_name, str)
+            resolved_style = style_name
+
+        formula1 = to_api(ctx.doc, formula1, addr)
+        formula2 = to_api(ctx.doc, formula2, addr)
+
+        props = [
+            create_property_value("Operator", idx),
+            create_property_value("Formula1", formula1),
+            create_property_value("SourcePosition", addr),
+        ]
+        if formula2:
+            props.append(create_property_value("Formula2", formula2))
+        props.append(create_property_value("StyleName", resolved_style))
+
+        formats = _ensure_table_conditional_format(ctx, cell_range)
+        formats.addNew(tuple(props))
+        cell_range.setPropertyValue("ConditionalFormat", formats)
+
+        log.info("Conditional format added to %s.", range_str.upper())
+        if inline:
+            return make_tool_ok(range=range_str, rule_count=formats.getCount(), style=resolved_style, style_created=created)
+        return make_tool_ok(range=range_str, rule_count=formats.getCount())
+
+
+class RemoveConditionalFormats(ToolCalcConditionalBase):
+    """Remove or clear conditional formatting rules from a cell range."""
+
+    name: str | None = "conditional_formatting_remove"
+    description: str = "Remove a conditional formatting rule from a Calc cell range by index, or clear all rules if no index is provided. Use conditional_formatting_list to see current rules and their indices."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"range": {"type": "array", "items": {"type": "string"}, "description": f"Cell range (A1:D10 or a named range). {CALC_SHEET_PREFIX_NOTE}"}, "rule_index": {"type": "integer", "description": "0-based index of the rule to remove. If omitted, all rules are cleared."}},
+        "required": ["range"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        bridge = CalcBridge(ctx.doc)
+        range_str = range_args(kwargs.get("range"), exactly_one=True)[0]
+        index = kwargs.get("rule_index")
+
+        cell_range = bridge.resolve_range_or_address(range_str)
+        check_editable(ctx.doc, cell_range=cell_range, allow_unlocked=False)
+        formats = cell_range.getPropertyValue("ConditionalFormat")
+
+        if index is not None:
+            if formats is None or formats.getCount() == 0:
+                return self._tool_error(f"No conditional formats on {range_str}.", code="INVALID_PARAM")
+            if 0 <= index < formats.getCount():
+                formats.removeByIndex(index)
+                cell_range.setPropertyValue("ConditionalFormat", formats)
+                return make_tool_ok(range=range_str, removed_index=index)
+            return self._tool_error(f"Rule index {index} not found on {range_str}.", code="INVALID_PARAM")
+        if formats is not None:
+            formats.clear()
+            cell_range.setPropertyValue("ConditionalFormat", formats)
+        return make_tool_ok(range=range_str, cleared=True)

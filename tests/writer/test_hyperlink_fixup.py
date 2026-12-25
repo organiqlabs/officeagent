@@ -1,0 +1,637 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+"""Outline-hyperlink capture/restore without LibreOffice.
+
+The fake document is only a text cursor and portion enumeration — enough to
+run capture_outline_hyperlinks / restore_outline_hyperlinks. Substitution
+rules are tested on the pure planner as well.
+"""
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+
+from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
+from plugin.writer.hyperlink_fixup import (
+    OutlineLink,
+    OutlineSnapshot,
+    _paint,
+    _paragraph_portions,
+    _renamed_url,
+    _select_replacement,
+    _set_prop,
+    capture_outline_hyperlinks,
+    heading_renames,
+    plan_outline_updates,
+    public_hyperlink_reports,
+    restore_outline_hyperlinks,
+    substitute_if_present,
+    write_link,
+)
+from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
+
+
+_OUTLINE = "#1.Old title|outline"
+_BOOKMARK = "#__RefHeading___Toc123"
+
+
+def test_substitute_if_present_uses_the_matched_text():
+    assert substitute_if_present(_OUTLINE, "Old title", "New title") == "#1.New title|outline"
+    assert substitute_if_present(_BOOKMARK, "Old title", "New title") is None
+    assert substitute_if_present(_OUTLINE, "", "New title") is None
+
+
+def test_substitute_skips_the_outline_suffix_and_a_repeated_title():
+    """str.replace would turn |outline into |outrow, and rename both copies of a repeated word."""
+    assert substitute_if_present("#1.The line.|outline", "line", "row") == "#1.The row.|outline"
+    assert substitute_if_present(
+        "#1.outline of the method|outline", "outline", "summary") == "#1.summary of the method|outline"
+    assert substitute_if_present("#1.foo foo|outline", "foo", "bar") is None
+
+
+def test_plan_leaves_a_repeated_title_and_a_repeated_name():
+    repeated = OutlineLink("#1.foo foo|outline", "foo", "foo")
+    plans = plan_outline_updates([repeated], "foo", "bar", None)
+    assert plans[0]["new_url"] is None
+    assert public_hyperlink_reports(plans)[0]["hyperlink_updated"] is False
+    once = OutlineLink("#1.foo|outline", "foo foo", "foo")
+    plans = plan_outline_updates([once], "foo", "bar", None)
+    assert plans[0]["new_url"] == "#1.bar|outline"
+    assert plans[0]["new_name"] is None
+    assert plans[0]["new_target"] == "bar"
+
+
+def test_plan_skips_bookmark_and_a_url_that_does_not_contain_the_match():
+    bookmark = OutlineLink(_BOOKMARK, "Old title", "")
+    unrelated = OutlineLink("#1.Other|outline", "Old title", "Old title")
+    assert plan_outline_updates([bookmark], "Old title", "New title", None) == []
+    plans = plan_outline_updates([unrelated], "Old title", "New title", None)
+    assert plans[0]["new_url"] is None
+    assert plans[0]["new_name"] is None
+    assert public_hyperlink_reports(plans)[0]["hyperlink_updated"] is False
+    assert public_hyperlink_reports(plans)[0]["hyperlink_url_after"] == "#1.Other|outline"
+
+
+def test_plan_rewrites_url_and_only_name_or_target_that_contain_the_match():
+    link = OutlineLink(_OUTLINE, "Old title", "keep")
+    plans = plan_outline_updates([link], "Old title", "New title", None)
+    assert plans[0]["new_url"] == "#1.New title|outline"
+    assert plans[0]["new_name"] == "New title"
+    assert plans[0]["new_target"] is None
+    assert public_hyperlink_reports(plans)[0]["hyperlink_updated"] is True
+
+
+def test_plan_override_replaces_the_url_without_substitution():
+    link = OutlineLink(_OUTLINE, "Old title", "Old title")
+    plans = plan_outline_updates([link], "Old title", "New title", "#9.Custom|outline")
+    assert plans[0]["new_url"] == "#9.Custom|outline"
+    assert plans[0]["new_name"] == "New title"
+    assert plans[0]["new_target"] == "New title"
+
+
+class _Pos:
+    def __init__(self, n):
+        self.n = n
+
+
+class _Slice:
+    def __init__(self, text, url="", name="", target="", color=None, underline=None,
+                 text_type="Text", raise_props=False, direct=True, link_style=""):
+        self.text = text
+        self.url = url
+        self.name = name
+        self.target = target
+        self.color = color
+        self.underline = underline
+        self.text_type = text_type
+        self.raise_props = raise_props
+        self.direct = direct
+        self.link_style = link_style
+
+
+class _Doc:
+    """One paragraph of slices. compareRegion* uses the point index, matching collapsed positions."""
+
+    def __init__(self, slices, stomp_look_on_url=False):
+        self.slices = slices
+        # LibreOffice reapplies Internet-link defaults when HyperLinkURL is set.
+        self.stomp_look_on_url = stomp_look_on_url
+        self.writes = []
+
+    def text(self):
+        return "".join(sl.text for sl in self.slices)
+
+    def slice_bounds(self, sl):
+        start = 0
+        for item in self.slices:
+            end = start + len(item.text)
+            if item is sl:
+                return start, end
+            start = end
+        raise KeyError(sl)
+
+    def _n(self, obj):
+        return obj.n if isinstance(obj, _Pos) else obj.start
+
+    def compareRegionStarts(self, left, right):
+        a, b = self._n(left), self._n(right)
+        if a < b:
+            return 1
+        if a > b:
+            return -1
+        return 0
+
+    def compareRegionEnds(self, left, right):
+        return self.compareRegionStarts(left, right)
+
+    def createTextCursorByRange(self, pos):
+        n = self._n(pos)
+        return _Cursor(self, n, n)
+
+
+class _Cursor:
+    def __init__(self, doc, start, end):
+        self.doc = doc
+        self.start = start
+        self.end = end
+
+    def getText(self):
+        return self.doc
+
+    def getStart(self):
+        return _Pos(self.start)
+
+    def getEnd(self):
+        return _Pos(self.end)
+
+    def getString(self):
+        return self.doc.text()[self.start:self.end]
+
+    def gotoStartOfParagraph(self, expand):
+        if expand:
+            self.start = 0
+        else:
+            self.start = 0
+            self.end = 0
+
+    def gotoEndOfParagraph(self, expand):
+        end = len(self.doc.text())
+        if expand:
+            self.end = end
+        else:
+            self.start = end
+            self.end = end
+
+    def gotoRange(self, pos, expand):
+        n = self.doc._n(pos)
+        if not expand:
+            self.start = n
+            self.end = n
+            return
+        if n < self.start:
+            self.start = n
+        else:
+            self.end = n
+
+    def goRight(self, count, expand):
+        nxt = self.end + count
+        if nxt > len(self.doc.text()):
+            self.end = len(self.doc.text())
+            return False
+        if expand:
+            self.end = nxt
+        else:
+            self.start = nxt
+            self.end = nxt
+        return True
+
+    def getPropertyValue(self, name):
+        for sl in self.doc.slices:
+            start, end = self.doc.slice_bounds(sl)
+            if start < self.end and end > self.start:
+                if name == "HyperLinkURL":
+                    return sl.url
+                if name == "HyperLinkName":
+                    return sl.name
+                if name == "HyperLinkTarget":
+                    return sl.target
+                if name == "CharColor":
+                    return sl.color
+                if name == "CharUnderline":
+                    return sl.underline
+                if name in ("UnvisitedCharStyleName", "VisitedCharStyleName"):
+                    return sl.link_style or None
+        raise AttributeError(name)
+
+    def createEnumeration(self):
+        return FakeUnoEnum([_Paragraph(self.doc)])
+
+    def setPropertyValue(self, name, value):
+        self.doc.writes.append((name, value))
+        for sl in self.doc.slices:
+            start, end = self.doc.slice_bounds(sl)
+            if start < self.end and end > self.start:
+                if name == "HyperLinkURL":
+                    sl.url = value
+                    if self.doc.stomp_look_on_url:
+                        sl.color = 128
+                        sl.underline = 1
+                        sl.link_style = "Internet Link"
+                elif name == "HyperLinkName":
+                    sl.name = value
+                elif name == "HyperLinkTarget":
+                    sl.target = value
+                elif name == "CharColor":
+                    sl.color = value
+                elif name == "CharUnderline":
+                    sl.underline = value
+                elif name in ("UnvisitedCharStyleName", "VisitedCharStyleName"):
+                    sl.link_style = value
+
+    def setPropertyToDefault(self, name):
+        self.doc.writes.append((f"DEFAULT:{name}", None))
+        for sl in self.doc.slices:
+            start, end = self.doc.slice_bounds(sl)
+            if start < self.end and end > self.start and name == "HyperLinkURL":
+                sl.url = ""
+                sl.name = ""
+                sl.target = ""
+                sl.link_style = ""
+
+
+class _Paragraph:
+    def __init__(self, doc):
+        self.doc = doc
+
+    def supportsService(self, name):
+        return name == "com.sun.star.text.Paragraph"
+
+    def createEnumeration(self):
+        return FakeUnoEnum(_Portion(self.doc, sl) for sl in self.doc.slices)
+
+
+class _Portion:
+    def __init__(self, doc, sl):
+        self.doc = doc
+        self.sl = sl
+
+    def getText(self):
+        return self.doc
+
+    def getString(self):
+        return self.sl.text
+
+    def getStart(self):
+        start, _end = self.doc.slice_bounds(self.sl)
+        return _Pos(start)
+
+    def getEnd(self):
+        _start, end = self.doc.slice_bounds(self.sl)
+        return _Pos(end)
+
+    def getPropertyState(self, name):
+        if self.sl.raise_props:
+            raise AttributeError(name)
+        val = None
+        if name == "CharColor":
+            val = self.sl.color
+        elif name == "CharUnderline":
+            val = self.sl.underline
+        elif hasattr(self.sl, name):
+            val = getattr(self.sl, name)
+        if self.sl.direct and val is not None:
+            return SimpleNamespace(value="DIRECT_VALUE")
+        return SimpleNamespace(value="DEFAULT_VALUE")
+
+    def getPropertyValue(self, name):
+        if name == "TextPortionType":
+            return self.sl.text_type
+        if name in ("RedlineType", "IsStart") and hasattr(self.sl, name):
+            return getattr(self.sl, name)
+        if name == "IsCollapsed" and self.sl.text_type == "Redline":
+            return False
+        if self.sl.raise_props:
+            raise AttributeError(name)
+        if name == "HyperLinkURL":
+            return self.sl.url
+        if name == "HyperLinkName":
+            return self.sl.name
+        if name == "HyperLinkTarget":
+            return self.sl.target
+        if name == "CharColor":
+            return self.sl.color
+        if name == "CharUnderline":
+            return self.sl.underline
+        if name in ("UnvisitedCharStyleName", "VisitedCharStyleName"):
+            return self.sl.link_style or None
+        raise AttributeError(name)
+
+
+def _match(doc, start, end):
+    return _Cursor(doc, start, end)
+
+
+def _replace_equal(sl, new_text):
+    assert len(new_text) == len(sl.text)
+    sl.text = new_text
+
+
+def test_restore_puts_a_table_url_back_when_the_replace_clears_it():
+    """A table target is a stable name. A title change must not turn it into an outline URL."""
+    table_url = "#Taula69|table"
+    title = _Slice("Annex", table_url)
+    doc = _Doc([title])
+    snapshot = capture_outline_hyperlinks(_match(doc, 0, 5))
+    assert snapshot.links == []
+    assert snapshot.preserve_url == table_url
+    _replace_equal(title, "Cover")
+    title.url = ""
+    reports = restore_outline_hyperlinks(doc, _match(doc, 0, 0), snapshot, "Cover", None)
+    assert title.url == table_url
+    assert "|outline" not in title.url
+    assert reports == []
+
+
+def test_restore_does_not_paint_a_bookmark_across_an_overlapping_outline_link():
+    left = _Slice("Alpha ", "#1.Other|outline")
+    right = _Slice("Beta", _BOOKMARK)
+    doc = _Doc([left, right])
+    snapshot = capture_outline_hyperlinks(_match(doc, 0, 10))
+    assert snapshot.preserve_url == _BOOKMARK
+    assert len(snapshot.links) == 1
+    _replace_equal(left, "Gamma ")
+    restore_outline_hyperlinks(doc, _match(doc, 0, 0), snapshot, "Gamma Beta", None)
+    assert left.url == "#1.Other|outline"
+    assert right.url == _BOOKMARK
+
+
+@pytest.mark.timeout(5)
+def test_capture_outline_hyperlinks_magicmock_range_does_not_spin():
+    """MagicMock.hasMoreElements() is truthy; the walker must stop."""
+    snap = capture_outline_hyperlinks(MagicMock())
+    assert snap.links == []
+
+
+def test_paint_refuses_a_selection_that_does_not_match_the_replacement():
+    title = _Slice("Old title!", _OUTLINE)
+    doc = _Doc([title])
+    snapshot = OutlineSnapshot([OutlineLink(_OUTLINE, "", "")], "X", "", "Old title", True)
+    with pytest.raises(ToolExecutionError, match="Could not select the replaced text") as exc_info:
+        _paint(doc, _Pos(0), snapshot, "New title", "#1.New title|outline", {}, required=True)
+    assert exc_info.value.code == "HYPERLINK_UPDATE_FAILED"
+    assert title.url == _OUTLINE
+    assert _paint(doc, _Pos(0), snapshot, "New title", "#1.New title|outline", {}, required=False) is False
+    assert title.url == _OUTLINE
+
+
+def test_restore_without_anchor_raises_hyperlink_update_failed():
+    snapshot = OutlineSnapshot([OutlineLink(_OUTLINE, "", "")], "X", "", "Old title", True)
+    with pytest.raises(ToolExecutionError, match="Could not locate the replaced text") as exc_info:
+        restore_outline_hyperlinks(_Doc([]), None, snapshot, "x", None)
+    assert exc_info.value.code == "HYPERLINK_UPDATE_FAILED"
+
+
+def test_paragraph_portions_skips_redline_markers():
+    doc = _Doc([_Slice("Old title", _OUTLINE), _Slice("", text_type="Redline")])
+    assert "Redline" not in [p.getPropertyValue("TextPortionType") for p in _paragraph_portions(doc, _Pos(0))]
+
+
+def test_restore_ignores_a_marker_without_link_properties():
+    title = _Slice("Old title", _OUTLINE)
+    marker = _Slice("", text_type="Bookmark", raise_props=True)
+    doc = _Doc([title, marker])
+    snapshot = capture_outline_hyperlinks(_match(doc, 0, 9))
+    _replace_equal(title, "New title")
+    reports = restore_outline_hyperlinks(doc, _match(doc, 0, 0), snapshot, "New title", None)
+    assert title.url == "#1.New title|outline"
+    assert reports[0]["hyperlink_updated"] is True
+    assert reports[0]["hyperlink_url_after"] == "#1.New title|outline"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "edits", "expected_renames", "expected_lost"),
+    [
+        # One title renamed in place with no resemblance
+        ([(1, "Scope"), (1, "Fees")], [(1, "Alcance"), (1, "Fees")], 1, {"Scope": "Alcance"}, []),
+        # Number-only title renamed in place
+        ([(1, "Appendix A"), (1, "Costs")], [(1, "Appendix B"), (1, "Costs")], 1, {"Appendix A": "Appendix B"}, []),
+        # Two renames around a kept title within edit budget
+        ([(1, "A"), (1, "Keep"), (2, "B")], [(1, "A2"), (1, "Keep"), (2, "B2")], 2, {"A": "A2", "B": "B2"}, []),
+        # Two renames exceed a single-edit budget and are left unpaired
+        ([(1, "A"), (1, "Keep"), (2, "B")], [(1, "A2"), (1, "Keep"), (2, "B2")], 1, {}, ["A", "B"]),
+        # Two retitled headings in one edit may have swapped places
+        (
+            [(1, "Project scope"), (1, "Delivery costs")],
+            [(1, "Total delivery costs"), (1, "Agreed project scope")],
+            1,
+            {},
+            ["Project scope", "Delivery costs"],
+        ),
+        # Added heading changes count so A is left unpaired
+        ([(1, "A"), (1, "B")], [(1, "A2"), (1, "B"), (1, "C")], 1, {}, ["A"]),
+        # Removed heading changes count so remaining retitle is left unpaired
+        (
+            [(1, "Old annex"), (1, "Project scope"), (1, "Costs")],
+            [(1, "Agreed project scope"), (1, "Costs")],
+            1,
+            {},
+            ["Old annex", "Project scope"],
+        ),
+        # Shifted series leaves Q1 results unpaired (every pair's old or new title is held by another heading)
+        (
+            [(1, "Q1 results"), (1, "Q2 results"), (1, "Q3 results")],
+            [(1, "Q2 results"), (1, "Q3 results"), (1, "Q4 results")],
+            3,
+            {},
+            ["Q1 results"],
+        ),
+        # Level change gives none and is reported lost
+        ([(1, "A")], [(2, "A2")], 1, {}, ["A"]),
+        # A swap gives none
+        ([(1, "A"), (1, "B")], [(1, "B"), (1, "A")], 1, {}, []),
+        # Repeated old title gives none and is reported lost
+        ([(1, "Dup"), (2, "Dup")], [(1, "X"), (2, "Y")], 2, {}, ["Dup"]),
+        # Two headings renamed to the same title gives none
+        ([(1, "A"), (1, "B")], [(1, "Same"), (1, "Same")], 2, {}, ["A", "B"]),
+        # New title held by another heading before is left unpaired
+        ([(1, "A"), (1, "B")], [(1, "B"), (1, "C")], 2, {}, ["A"]),
+    ],
+)
+def test_heading_renames(before, after, edits, expected_renames, expected_lost):
+    assert heading_renames(before, after, edits) == (expected_renames, expected_lost)
+
+
+@pytest.mark.parametrize(
+    ("url", "successors", "expected"),
+    [
+        ("#Old title|outline", {"Old title": "New title"}, "#New title|outline"),
+        ("#1.Old title|outline", {"Old title": "New title"}, "#1.New title|outline"),
+        ("#1.2.Old title|outline", {"Old title": "New title"}, "#1.2.New title|outline"),
+        ("#Old%20title|outline", {"Old title": "New title"}, "#New%20title|outline"),
+        ("#1.Old%20title|outline", {"Old title": "New title"}, "#1.New%20title|outline"),
+        ("#Old%20title%7Coutline", {"Old title": "New title"}, "#New%20title%7Coutline"),
+        ("#2026. Plan|outline", {"2026. Plan": "2027. Plan"}, "#2027. Plan|outline"),
+        ("#1.2026. Plan|outline", {"2026. Plan": "2027. Plan"}, "#1.2027. Plan|outline"),
+        ("#50% off|outline", {"50% off": "40% off"}, "#40% off|outline"),
+        ("#Other|outline", {"Old title": "New title"}, "#Other|outline"),
+        ("#__RefHeading___Toc123", {"Old title": "New title"}, "#__RefHeading___Toc123"),
+        ("#2.1 Scope|outline", {"1 Scope": "1 Aim", "2.1 Scope": "2.1 Scope"}, "#2.1 Scope|outline"),
+        ("#1.Scope|outline", {"Scope": "1.Scope", "1.Scope": "1.Scope"}, "#1.Scope|outline"),
+        ("#1.1.Plan|outline", {"Plan": None, "1.Plan": "1.Plan"}, "#1.1.Plan|outline"),
+        ("#1.Plan|outline", {"Plan": None}, None),
+        ("#caf%c3%a9|outline", {"café": "café"}, "#caf%c3%a9|outline"),
+    ],
+)
+def test_renamed_url(url, successors, expected):
+    assert _renamed_url(url, successors) == expected
+
+
+def test_restore_reports_a_dropped_link():
+    left = _Slice("Alpha ", "#1.Alpha Beta|outline")
+    right = _Slice("Beta", "#1.Other|outline")
+    doc = _Doc([left, right])
+    snapshot = capture_outline_hyperlinks(_match(doc, 0, 10))
+    doc.slices = [_Slice("New title")]
+    reports = restore_outline_hyperlinks(doc, _match(doc, 0, 0), snapshot, "New title", None)
+    assert doc.slices[0].url == ""
+    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in reports] == [
+        ("", False),
+        ("", False),
+    ]
+
+    left2 = _Slice("Alpha ", "#1.Alpha Beta|outline")
+    right2 = _Slice("Beta", "#1.Other|outline")
+    tail2 = _Slice(" rest", "#1.Alpha Beta|outline")
+    doc2 = _Doc([left2, right2, tail2])
+    snapshot2 = capture_outline_hyperlinks(_match(doc2, 0, 10))
+    doc2.slices = [_Slice("New title"), tail2]
+    reports2 = restore_outline_hyperlinks(doc2, _match(doc2, 0, 0), snapshot2, "New title", None)
+    assert [(r["hyperlink_url_after"], r["hyperlink_updated"]) for r in reports2] == [
+        ("#1.New title|outline", True),
+        ("", False),
+    ]
+
+
+def test_restore_whole_row_with_different_names_keeps_them():
+    url = "#1.Other|outline"
+    s1 = _Slice("1. ", url, name="n1")
+    s2 = _Slice("Old title", url, name="n2")
+    s3 = _Slice("\t5", url, name="n3")
+    doc = _Doc([s1, s2, s3])
+    snapshot = capture_outline_hyperlinks(_match(doc, 12, 14))
+    assert snapshot.whole_paragraph is False
+    s3.text = "\t6"
+    s3.url = ""
+    s3.name = ""
+    restore_outline_hyperlinks(doc, _match(doc, 12, 12), snapshot, "\t6", None)
+    assert s1.name == "n1"
+    assert s2.name == "n2"
+    assert s3.name == "n3"
+    assert s3.url == url
+
+
+def test_hyperlink_fields_omits_empty_and_wraps_non_empty():
+    from plugin.writer.hyperlink_fixup import hyperlink_fields
+
+    assert hyperlink_fields([]) == {}
+    reports = [{"hyperlink_url": "#1.A|outline", "hyperlink_url_after": "#1.B|outline", "hyperlink_updated": True}]
+    assert hyperlink_fields(reports) == {"hyperlinks": reports}
+
+
+def test_restore_links_while_recording_without_anchor():
+    from plugin.writer.hyperlink_fixup import restore_links
+
+    doc = _Doc([])
+    doc._recording = True
+    doc.getPropertyValue = lambda k: True if k == "RecordChanges" else None
+
+    empty_snap = OutlineSnapshot([], "X", "", "plain", True)
+    assert restore_links(doc, None, empty_snap, "new", None) == []
+
+    linked_snap = OutlineSnapshot([OutlineLink(_OUTLINE, "", "")], "X", "", "Old title", True)
+    with pytest.raises(ToolExecutionError, match="Could not locate the replaced text") as exc_info:
+        restore_links(doc, None, linked_snap, "new", None)
+    assert exc_info.value.code == "HYPERLINK_UPDATE_FAILED"
+
+
+def test_capture_outline_hyperlinks_reraises_disposal():
+    text = MagicMock()
+    text.createTextCursorByRange.side_effect = DisposedException("gone")
+    text_range = MagicMock()
+    text_range.getText.return_value = text
+    text_range.getString.return_value = "Old title"
+
+    with pytest.raises(DocumentDisposedError):
+        capture_outline_hyperlinks(text_range)
+
+
+def test_capture_outline_hyperlinks_maps_edge_error():
+    text = MagicMock()
+    text.createTextCursorByRange.side_effect = RuntimeError("invalid range")
+    text_range = MagicMock()
+    text_range.getText.return_value = text
+    text_range.getString.return_value = "Old title"
+
+    with pytest.raises(ToolExecutionError) as exc_info:
+        capture_outline_hyperlinks(text_range)
+    assert exc_info.value.code == "HYPERLINK_UPDATE_FAILED"
+
+
+def test_set_prop_reraises_disposal():
+    cursor = MagicMock()
+    cursor.setPropertyValue.side_effect = DisposedException("gone")
+    with pytest.raises(DocumentDisposedError):
+        _set_prop(cursor, "HyperLinkURL", "#1.New|outline")
+
+
+def test_write_link_reraises_disposal():
+    cursor = MagicMock()
+    cursor.setPropertyToDefault.side_effect = DisposedException("gone")
+    with pytest.raises(DocumentDisposedError):
+        write_link(cursor, "#1.New|outline", {})
+
+
+def test_select_replacement_reraises_disposal():
+    snapshot = OutlineSnapshot([OutlineLink(_OUTLINE, "", "")], "", "", "Old title", True)
+    anchor_text = MagicMock()
+    anchor_text.createEnumeration.side_effect = DisposedException("gone")
+    sel_text = MagicMock()
+    sel_text.createTextCursorByRange.return_value = anchor_text
+    with pytest.raises(DocumentDisposedError):
+        _select_replacement(sel_text, MagicMock(), snapshot, "New title")
+
+
+def test_restore_outline_hyperlinks_anchor_get_text_reraises_disposal():
+    doc = _Doc([_Slice("Old title", _OUTLINE)])
+    snapshot = OutlineSnapshot([OutlineLink(_OUTLINE, "", "")], "", "", "Old title", False)
+    bad_anchor = MagicMock()
+    bad_anchor.getText.side_effect = DisposedException("gone")
+    with pytest.raises(DocumentDisposedError):
+        restore_outline_hyperlinks(doc, bad_anchor, snapshot, "New title", None)
+
+
+def test_restore_outline_hyperlinks_portion_reraises_disposal():
+    doc = _Doc([_Slice("Old title", _OUTLINE)])
+    snapshot = OutlineSnapshot([OutlineLink(_OUTLINE, "", "")], "", "", "Old title", True)
+    portion = MagicMock()
+    portion.getString.return_value = "New title"
+    portion.getPropertyValue.side_effect = lambda name: _OUTLINE if name == "HyperLinkURL" else ""
+    portion.getStart.side_effect = DisposedException("gone")
+    para = MagicMock()
+    para.supportsService.return_value = True
+    para.createEnumeration.side_effect = lambda: FakeUnoEnum([portion])
+    para_cur = MagicMock()
+    para_cur.getString.return_value = "New title"
+    para_cur.createEnumeration.side_effect = lambda: FakeUnoEnum([para])
+    text = MagicMock()
+    text.createTextCursorByRange.return_value = para_cur
+    anchor = MagicMock()
+    anchor.getText.return_value = text
+    with pytest.raises(DocumentDisposedError):
+        restore_outline_hyperlinks(doc, anchor, snapshot, "New title", None)

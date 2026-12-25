@@ -1,0 +1,451 @@
+[project]
+name = "WriterAgent"
+dynamic = ["version"]
+description = "LibreOffice AI writing assistant with MCP server"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+dependencies = ["polib", "ty", "bowler"]
+
+[tool.uv]
+default-groups = ["dev"]
+# fg-data-profiling (every release through 4.20.0) declares pandas<3.0, which
+# would hold the whole dev lock on pandas 2.3 while the compute image runs
+# pandas 3. describe_data's tests pass with fg-data-profiling on pandas 3.1.1,
+# so override that cap. Delete this line once fg-data-profiling allows pandas 3.
+override-dependencies = ["pandas>=3.1.1"]
+
+[tool.setuptools.dynamic]
+version = { attr = "plugin.version.EXTENSION_VERSION" }
+
+[tool.setuptools.packages.find]
+include = ["plugin*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 60
+timeout_method = "signal"
+addopts = "-p no:platformdirs --ignore=build --ignore-glob=*_uno.py --ignore=tests/scripting/test_serialization_verification.py --import-mode=importlib"
+# Pytest's default norecursedirs includes "venv", which also hid tests/embeddings/venv
+# and tests/vision/venv. Drop only that basename. Real virtualenvs stay skipped:
+# ".*" covers .venv, and pytest ignores any directory with pyvenv.cfg (or conda-meta).
+# importlib mode: one parent/venv pair shares a basename (test_embeddings_index).
+# Prepend import mode raises "import file mismatch" when both are collected.
+# importlib gives each path its own module name so both trees run.
+norecursedirs = [
+  "*.egg",
+  ".*",
+  "_darcs",
+  "build",
+  "CVS",
+  "dist",
+  "node_modules",
+  "{arch}",
+]
+markers = [
+  "slow: excluded from default pytest; run via make slowtests",
+  "integration: real subprocess (worker IPC, soffice/unopkg, build scripts); opt-in via -m integration",
+  "verification: formal verification, Hypothesis, and CrossHair tests",
+  "xdist_group(name): serialize tests that share a host path (pytest-xdist loadgroup)",
+  "requires_asserts: tests that expect assert statements to be executed (skipped in release builds)",
+]
+filterwarnings = [
+  "ignore::DeprecationWarning:matplotlib.*",
+  "ignore::DeprecationWarning:pyparsing.*",
+  "ignore::pyparsing.PyparsingDeprecationWarning",
+  "ignore:Precision loss occurred in moment calculation:RuntimeWarning:scipy.*",
+  "ignore::statsmodels.tools.sm_exceptions.ValueWarning",
+  "ignore:invalid value encountered in sqrt:RuntimeWarning:sklearn.*",
+]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[dependency-groups]
+dev = [
+  "latex2mathml",
+  "mathml-to-latex==1.0.0",
+  "isodate",
+  "json-repair",
+  "snowballstemmer",
+  "websockets>=17.4,<18",
+  # pytest 9.2 stores node ids in Node._id, so pytest-xdist 3.8.0 can no longer
+  # tag xdist_group tests and --dist=loadgroup stops grouping (xdist #1386,
+  # fixed upstream but unreleased). Lift the cap after the next xdist release.
+  "pytest<9.2",
+  "pytest-xdist",
+  "pytest-timeout",
+  "pyyaml",
+  "sounddevice",
+  "mypy",
+  "types-requests",
+  "types-unopy",
+  "basedpyright>=1.39.0",
+  "bandit[toml]>=1.8.0",
+  # No CPython 3.13 Windows wheel (0.2.x ships cp312 win_amd64 and Linux).
+  # The sdist builds a Rust extension and needs kernel32.lib from the
+  # Windows SDK, so a default uv sync must not try to compile it there.
+  "pyspector>=0.2.1; sys_platform != 'win32' or python_version < '3.13'",
+  "ruff>=0.9.0",
+  "pyrefly>=0.61.0",
+  "openpyxl>=3.1.0",
+  "odfpy>=1.4.0",
+  "python-docx>=1.1.0",
+  "xlrd>=2.0.0",
+  "numpy",
+  # Annuity helpers (PMT, PV, FV, NPER, IPMT, MIRR) call this in the user venv.
+  "numpy-financial>=1.0.0",
+  "pandas",
+  # duckdb 2.0.0 breaks test_query_folder_sql_reregister_refreshes_stale_snapshot and
+  # test_saved_doc_jails_then_reads_sibling_csv ("unfinished result from execute()");
+  # tests/scripting/test_duckdb_sql.py importorskips without it.
+  "duckdb>=1.1,<2.0",
+  "scipy",
+  "scikit-learn",
+  "spacy",
+  "textdescriptives",
+  "statsmodels",
+  "fg-data-profiling",
+  "pandas-montecarlo",
+  "sympy",
+  # pint 0.26 requires Python >= 3.12; 3.11 stays on 0.25.x.
+  "pint>=0.25.3,<0.26; python_version < '3.12'",
+  "pint>=0.26.2; python_version >= '3.12'",
+  "matplotlib",
+  "deal",
+  "crosshair-tool",
+  "hypothesis",
+  "Cython",
+  "setuptools",
+  "build",
+  "sqlite-vec",
+  # python.org macOS CPython omits sqlite3.Connection.enable_load_extension.
+  "pysqlite3",
+  "css-inline",
+  "icu4py",
+  "py-spy",
+  "Pillow",
+]
+
+[tool.ruff]
+line-length = 300
+# Explicit default excludes without "venv" so plugin/*/venv/ is linted.
+exclude = [
+  ".bzr",
+  ".direnv",
+  ".eggs",
+  ".git",
+  ".git-rewrite",
+  ".hg",
+  ".ipynb_checkpoints",
+  ".mypy_cache",
+  ".nox",
+  ".pants.d",
+  ".pyenv",
+  ".pytest_cache",
+  ".pytype",
+  ".ruff_cache",
+  ".svn",
+  ".tox",
+  ".venv",
+  ".vscode",
+  "__pypackages__",
+  "_build",
+  "buck-out",
+  "dist",
+  "node_modules",
+  "site-packages",
+]
+extend-exclude = [
+  "plugin/contrib/calc_formula_parser",
+  "plugin/contrib/cdp",
+  "plugin/contrib/fstype_network",
+  "plugin/contrib/lsp",
+  "plugin/contrib/nbformat",
+  "plugin/contrib/oddcell",
+  "plugin/contrib/pooch",
+  "plugin/contrib/ppt_master",
+  "plugin/contrib/scripting",
+  "plugin/contrib/smolagents",
+  "plugin/contrib/tool_call_parsers",
+  "plugin/contrib/vec_pack",
+  "plugin/contrib/compiled_python_executor/_gates.py",
+  "plugin/lib",
+  "plugin/tests",
+  "plugin/scripting/venv/text_analytics.py",
+]
+
+# Collapse multi-line calls when they fit line-length; do not treat a trailing comma as “keep expanded”.
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint]
+# W391 is a preview rule in ruff 0.17; explicit-preview-rules enables only the preview rules named here.
+preview = true
+explicit-preview-rules = true
+select = [
+  "E4",
+  "E7",
+  "E9",
+  "F",
+  "S110",
+  "S112",
+  "TC",
+  "B017",
+  "W291",
+  "W292",
+  "W293",
+  "W391",
+]
+# UNO/bootstrap often uses imports after path setup; one-line if/for with colon is legacy style.
+extend-ignore = ["E402", "E701"]
+
+[tool.ruff.lint.per-file-ignores]
+# tests/ are not in ty/mypy/basedpyright scope; TYPE_CHECKING moves are busywork there.
+"tests/**" = ["S110", "S112", "TC001", "TC002", "TC003"]
+"plugin/framework/client/http_transport.py" = ["TC001"]
+"plugin/framework/client/request_controls.py" = ["TC001"]
+"plugin/framework/client/requests.py" = ["TC001"]
+"plugin/audio/tts_endpoint.py" = ["TC001"]
+"plugin/audio/tts_service.py" = ["TC001"]
+# CrossHair resolves type hints at run time, so ExcelWorkbookModel cannot move under TYPE_CHECKING.
+"plugin/calc/excel_py_convert/resolve_refs.py" = ["TC001"]
+"scripts/**" = ["S110", "S112"]
+"compute_service/**" = ["S110", "S112"]
+# Parked modules: keep untouched and suppress only their existing hits.
+"plugin/embeddings/venv/embeddings_lancedb.py" = ["S110", "S112"]
+"plugin/embeddings/venv/embeddings_zvec.py" = ["S112"]
+"plugin/scripting/venv/analysis.py" = ["TC003"]
+
+[tool.ruff.lint.flake8-type-checking]
+quote-annotations = true
+# Dataclass field types are evaluated at class creation; keep first-party imports out of TYPE_CHECKING.
+runtime-evaluated-decorators = ["dataclasses.dataclass"]
+
+[tool.mypy]
+python_version = "3.11"
+explicit_package_bases = true
+ignore_missing_imports = true
+disable_error_code = ["annotation-unchecked"]
+packages = ["plugin", "compute_service"]
+exclude = [
+  "plugin/contrib/",
+  "plugin/lib/",
+  "plugin/scripting/samples/",
+  "plugin/tests/",
+  "tests/",
+  "plugin/scripting/venv/text_analytics.py",
+]
+
+[[tool.mypy.overrides]]
+module = "officehelper"
+ignore_missing_imports = true
+
+# `exclude` does not skip subpackages when using `packages = ["plugin"]`; mirror ty scope.
+[[tool.mypy.overrides]]
+module = "plugin.contrib.*"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "plugin.lib.*"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "plugin.scripting.venv.text_analytics"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "sounddevice"
+ignore_missing_imports = true
+disable_error_code = ["import-untyped"]
+
+# Do not typecheck pint internals. plugin.scripting.venv_diagnostics / units
+# import pint; follow_imports=normal then parses site-packages. pint 0.26
+# PEP 695 type-params break mypy at python_version=3.11 (GHA 34520496629).
+# Keep python_version=3.11 (LO/dev floor). Not a product API change.
+[[tool.mypy.overrides]]
+module = ["pint", "pint.*"]
+follow_imports = "skip"
+ignore_errors = true
+
+[tool.bandit]
+# Same scope as ty/mypy/pyright: extension code only (see Makefile `bandit` target).
+exclude_dirs = [
+  "plugin/contrib",
+  "plugin\\contrib",
+  "plugin/lib",
+  "plugin\\lib",
+  "plugin/tests",
+  "plugin\\tests",
+  "tests",
+  "plugin/scripting/venv/text_analytics.py",
+  "plugin\\scripting\\venv\\text_analytics.py",
+]
+# urllib is used intentionally for HTTP (see modules/http); B314 is ET on trusted small update.xml.
+skips = ["B310", "B314", "B608"]
+
+[tool.ty.src]
+# Optional: explicitly set what to include (defaults to common patterns)
+include = ["plugin", "compute_service"]
+# ty skips directories named venv by default; "!**/venv/" brings the plugin/*/venv/ source packages back. Keep it first so later entries still exclude.
+exclude = [
+  "!**/venv/",
+  "plugin/contrib/calc_formula_parser",
+  "plugin/contrib/cdp",
+  "plugin/contrib/fstype_network",
+  "plugin/contrib/lsp",
+  "plugin/contrib/nbformat",
+  "plugin/contrib/oddcell",
+  "plugin/contrib/pooch",
+  "plugin/contrib/ppt_master",
+  "plugin/contrib/scripting",
+  "plugin/contrib/smolagents",
+  "plugin/contrib/tool_call_parsers",
+  "plugin/contrib/vec_pack",
+  "plugin/contrib/compiled_python_executor/_gates.py",
+  "plugin/lib",
+  "plugin/scripting/samples",
+  "plugin/tests",
+  "plugin/xdl_strings.py",
+  "tests",
+  "plugin/scripting/venv/text_analytics.py",
+]
+
+[tool.ty.analysis]
+# Optional packages of the user's Python that the dev group does not install. psutil can still
+# resolve on a machine where uno.pth adds the system site-packages.
+allowed-unresolved-imports = [
+  "rocher",
+  "webview",
+  "lancedb",
+  "pyarrow",
+  "zvec",
+  "psutil",
+  "langdetect.**",
+  "huggingface_hub.**",
+]
+
+[tool.ty.rules]
+redundant-cast = "ignore"
+# Optional-dependency import guards (e.g. `import language_tool_python  # type: ignore`)
+# read as "unused" once that optional package happens to be installed in the dev venv, but
+# the ignore is required where the package is absent (LibreOffice's bundled Python). Don't
+# fail the type gate based on which optional extras a given checkout has installed.
+unused-type-ignore-comment = "ignore"
+
+
+# Pyrefly (CLI: make pyrefly) — experimental; same scope as ty/mypy/pyright; not part of make test
+[tool.pyrefly]
+project-includes = ["plugin", "compute_service"]
+project-excludes = [
+  "plugin/contrib/**",
+  "plugin/lib/**",
+  "plugin/scripting/samples/**",
+  "plugin/tests/**",
+  "tests/**",
+  "plugin/scripting/venv/text_analytics.py",
+]
+python-version = "3.11"
+# Repo root so `from plugin...` inside `if TYPE_CHECKING:` resolves; Pyrefly treats TYPE_CHECKING as true.
+search-path = ["."]
+check-unannotated-defs = true
+infer-return-types = "checked"
+infer-with-first-use = true
+
+# Basedpyright (CLI: make basedpyright) — same scope as ty/mypy; uses .venv for stubs (types-unopy) and UNO via make fix-uno
+[tool.basedpyright]
+# typeCheckingMode options: "off", "basic", "standard" (default), "strict", "all"
+typeCheckingMode = "all"
+pythonVersion = "3.11"
+venvPath = "."
+venv = ".venv"
+include = ["plugin", "compute_service"]
+# Skip parsing numpy/pandas/etc. implementation (faster). Release uses pyrightconfig.full.json.
+useLibraryCodeForTypes = false
+# quant.py (like text_analytics.py) targets optional heavy deps not in the dev group; when
+# those extras are installed for QA, basedpyright type-checks against them and flags issues
+# that don't apply to the normal dev scope. Exclude it to keep the gate scope stable.
+exclude = [
+  "plugin/contrib/calc_formula_parser",
+  "plugin/contrib/cdp",
+  "plugin/contrib/fstype_network",
+  "plugin/contrib/lsp",
+  "plugin/contrib/nbformat",
+  "plugin/contrib/oddcell",
+  "plugin/contrib/pooch",
+  "plugin/contrib/ppt_master",
+  "plugin/contrib/scripting",
+  "plugin/contrib/smolagents",
+  "plugin/contrib/tool_call_parsers",
+  "plugin/contrib/vec_pack",
+  "plugin/contrib/compiled_python_executor/_gates.py",
+  "plugin/lib",
+  "plugin/scripting/samples",
+  "plugin/tests",
+  "tests",
+  "plugin/scripting/venv/text_analytics.py",
+  "plugin/scripting/venv/quant.py",
+]
+reportMissingModuleSource = false
+reportMissingImports = "none"
+
+# Disable rules that conflict with dynamic PyUNO / Python idioms
+reportAny = false
+reportExplicitAny = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownParameterType = false
+reportMissingParameterType = true
+reportUnknownArgumentType = false
+# UNO try/except fallback: NAME = cast(Any, n) after ImportError (see docs/framework/type-checking.md)
+reportConstantRedefinition = false
+# Tool *Base classes intentionally omit execute; concrete tools implement it
+reportImplicitAbstractClass = false
+# Public facades re-export helpers (scripting/calc analysis, client packages)
+reportPrivateLocalImportUsage = false
+# Defensive isinstance/cast/comparison on Any/UNO values; often intentional
+reportUnnecessaryIsInstance = false
+reportUnnecessaryCast = false
+reportUnnecessaryComparison = false
+# ImportError / optional-import branches look unreachable under stubs
+reportUnreachable = false
+# Optional scientific / venv packages without stubs
+reportMissingTypeStubs = false
+# ClassVar / default factory calls in tool bases (e.g. frozenset(...))
+reportCallInDefaultInitializer = false
+# Rare mixin patterns (e.g. compute_service TCPServer)
+reportUnsafeMultipleInheritance = false
+# UNO listeners / mixins / lightweight helpers often skip super().__init__()
+reportMissingSuperCall = false
+
+# Disable stylistic / noisy rules
+# Instance attrs mopped in #864–#867; Enum members stay exempt. Do not silence with @final.
+reportUnannotatedClassAttribute = true
+reportUnknownLambdaType = false
+reportPrivateUsage = false
+reportUnusedParameter = false
+reportDeprecated = false
+reportImplicitOverride = false
+reportUnusedCallResult = false
+reportImportCycles = false
+# Adjacent string literals for long prompts / tool descriptions
+reportImplicitStringConcatenation = false
+# Cross-checker # type: ignore[...] comments for ty/mypy
+reportUnnecessaryTypeIgnoreComment = false
+# Bare Queue/Field/array leftovers mopped; keep generics parameterized (dict[str, Any], list[str]).
+reportMissingTypeArgument = true
+
+[tool.coverage.run]
+source = ["plugin/framework"]
+
+[tool.coverage.report]
+show_missing = true
+
+[tool.vulture]
+paths = ["plugin", "vulture_whitelist.py"]
+exclude = ["plugin/scripting/writeragent_api.py"]
+min_confidence = 60

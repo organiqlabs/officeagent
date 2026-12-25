@@ -1,0 +1,176 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from plugin.calc.calc_addin_data import resolve_python_data
+from plugin.calc.python.venv import RunVenvPythonScript
+from plugin.tests.testing_utils import TestingFactory
+
+
+def test_resolve_python_data_prefers_data_range():
+    from plugin.scripting.payload_codec import is_calc_range_payload
+
+    ctx = MagicMock()
+    ctx.doc = MagicMock()
+    with patch("plugin.calc.calc_addin_data.CalcBridge"), patch("plugin.calc.calc_addin_data.CellInspector") as insp_cls:
+        insp = insp_cls.return_value
+        insp.read_range.return_value = [[{"value": 1}, {"value": 2}]]
+        py_data, err = resolve_python_data(ctx, data_range="A1:B1", data=[[99]])
+        assert err is None
+        assert is_calc_range_payload(py_data)
+        assert py_data["data"] == [[1, 2]]
+        assert py_data["address"] == "A1:B1"
+        insp.read_range.assert_called_once_with("A1:B1")
+
+
+def test_resolve_python_data_uses_data_param():
+    from plugin.scripting.payload_codec import is_calc_range_payload
+
+    ctx = MagicMock()
+    py_data, err = resolve_python_data(ctx, data_range=None, data=[[1, 2]])
+    assert err is None
+    assert is_calc_range_payload(py_data)
+    assert py_data["data"] == [[1, 2]]
+
+
+@patch("plugin.calc.python.venv.run_code_in_user_venv")
+def test_execute_passes_data(mock_run):
+    from plugin.scripting.payload_codec import is_calc_range_payload
+
+    mock_run.return_value = {"status": "ok", "result": 1}
+    tool = RunVenvPythonScript()
+    ctx = TestingFactory.create_context(doc_type="calc")
+    packed = {"__wa_payload__": "calc_range", "shape": [1, 1], "data": [[10]]}
+    with (
+        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
+        patch("plugin.framework.queue_executor.main.call", return_value=(packed, None)),
+    ):
+        out = tool.execute(ctx, code="result = float(np.sum(data))")
+    assert out["status"] == "ok"
+    mock_run.assert_called_once()
+    assert is_calc_range_payload(mock_run.call_args.kwargs["data"])
+    assert mock_run.call_args.kwargs["data"] == packed
+
+
+@patch("plugin.framework.queue_executor.main.is_current", return_value=False)
+@patch("plugin.framework.queue_executor.main.call")
+@patch("plugin.calc.python.venv.run_code_in_user_venv")
+def test_run_venv_python_resolves_calc_data_on_main_thread(mock_run, mock_main_thread, mock_on_main):
+    mock_run.return_value = {"status": "ok", "result": 1}
+    call_order: list[str] = []
+
+    def main_thread(fn, *args, **kwargs):
+        call_order.append("main")
+        return fn(*args, **kwargs)
+
+    mock_main_thread.side_effect = main_thread
+
+    tool = RunVenvPythonScript()
+    ctx = TestingFactory.create_context(doc_type="calc")
+    with patch("plugin.calc.python.venv.resolve_python_data", return_value=([42], None)) as mock_resolve:
+        out = tool.execute(ctx, code="result = data[0]", data_range="A1")
+
+    assert out["status"] == "ok"
+    assert call_order == ["main"]
+    mock_resolve.assert_called_once()
+
+
+@patch("plugin.calc.python.venv.run_code_in_user_venv")
+def test_execute_writer_ignores_data(mock_run):
+    mock_run.return_value = {"status": "ok", "result": 0}
+    tool = RunVenvPythonScript()
+    ctx = TestingFactory.create_context(doc_type="writer")
+    with patch("plugin.framework.queue_executor.main.call") as mock_resolve:
+        out = tool.execute(ctx, code="result = 1", data=[[1, 2]], data_range="A1:A2")
+    assert out["status"] == "ok"
+    mock_resolve.assert_not_called()
+    assert mock_run.call_args.kwargs["data"] is None
+
+
+def test_get_parameters_calc_vs_writer():
+    tool = RunVenvPythonScript()
+    calc_props = tool.get_parameters("calc")["properties"]
+    writer_props = tool.get_parameters("writer")["properties"]
+    assert "data_range" in calc_props
+    assert "data" in calc_props
+    assert "data_range" not in writer_props
+    assert "data" not in writer_props
+
+
+@patch("plugin.calc.python.venv.run_code_in_user_venv")
+def test_execute_pins_ctx_doc_for_script_tools(mock_run):
+    """wa.draw / wa.shape must see ctx.doc, not a shared worker namespace."""
+    mock_run.return_value = {"status": "ok", "result": 1}
+    tool = RunVenvPythonScript()
+    ctx = TestingFactory.create_context(doc_type="draw")
+    with (
+        patch("plugin.calc.python.venv.pin_script_document", return_value="doc:deck") as mock_pin,
+        patch("plugin.calc.python.venv.release_script_document") as mock_release,
+    ):
+        out = tool.execute(ctx, code="import writeragent as wa")
+    assert out["status"] == "ok"
+    mock_pin.assert_called_once_with(ctx.doc)
+    assert mock_run.call_args.kwargs["script_session_id"] == "doc:deck"
+    assert "session_id" not in mock_run.call_args.kwargs
+    mock_release.assert_called_once_with("doc:deck")
+
+
+@patch("plugin.calc.python.venv.run_code_in_user_venv")
+def test_execute_releases_doc_pin_when_script_raises(mock_run):
+    mock_run.side_effect = RuntimeError("worker down")
+    tool = RunVenvPythonScript()
+    ctx = TestingFactory.create_context(doc_type="draw")
+    with (
+        patch("plugin.calc.python.venv.pin_script_document", return_value="doc:deck"),
+        patch("plugin.calc.python.venv.release_script_document") as mock_release,
+        pytest.raises(RuntimeError, match="worker down"),
+    ):
+        tool.execute(ctx, code="import writeragent as wa")
+    mock_release.assert_called_once_with("doc:deck")
+
+
+def test_strip_image_payloads():
+    from plugin.scripting.payload_codec import strip_image_payloads
+
+    image = {"__wa_payload__": "image", "data": b"123", "format": "png"}
+
+    # An image dict becomes "<image>"
+    assert strip_image_payloads(image) == "<image>"
+
+    # [1, None, image, 3] stays length 4 with None kept
+    res_list = strip_image_payloads([1, None, image, 3])
+    assert res_list == [1, None, "<image>", 3]
+    assert len(res_list) == 4
+
+    # [[1, 2]] stays [[1, 2]]
+    assert strip_image_payloads([[1, 2]]) == [[1, 2]]
+
+    # { "a": None, "b": image } keeps both keys
+    res_dict = strip_image_payloads({"a": None, "b": image})
+    assert res_dict == {"a": None, "b": "<image>"}
+
+
+def test_execute_data_resolution_error_has_tool_error_code():
+    tool = RunVenvPythonScript()
+    ctx = TestingFactory.create_context(doc_type="calc")
+    with (
+        patch("plugin.framework.queue_executor.main.is_current", return_value=False),
+        patch("plugin.framework.queue_executor.main.call", return_value=(None, "no such sheet")),
+    ):
+        out = tool.execute(ctx, code="result = 1", data_range="Nope.A1")
+    assert out["status"] == "error"
+    assert out["code"] == "DATA_RESOLUTION_ERROR"
+    assert out["message"] == "no such sheet"
+
+
+def test_run_venv_python_advertises_superset_when_doc_unknown():
+    params = RunVenvPythonScript().get_parameters(None)
+    assert "data_range" in params["properties"]

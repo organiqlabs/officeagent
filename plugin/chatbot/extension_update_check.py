@@ -1,0 +1,228 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+"""Extension version check vs published ``update.xml`` (weekly GitHub fetch; not chat logic).
+
+Shared by WriterAgent, LibrePy, and LibreHarper. Scheduling is once per process per
+product (sidebar wire / StartupJob / HarperProofreader); this module owns fetch,
+compare, notify, and the schedule helper. A transient fetch/parse failure records a
+~6 h retry instead of waiting a full week.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+import xml.etree.ElementTree as ET  # nosemgrep: use-defused-xml  # trusted small update.xml from project repo (Bandit B314)
+from dataclasses import dataclass
+from typing import Any
+
+from plugin.framework.constants import (
+    EXTENSION_ID_LIBREHARPER,
+    EXTENSION_ID_LIBREPY,
+    EXTENSION_ID_WRITERAGENT,
+)
+from plugin.framework.thread_guard import background
+
+log = logging.getLogger(__name__)
+
+_WEEK_SECONDS = 7 * 24 * 3600
+_FAILURE_RETRY_SECONDS = 6 * 3600
+_FETCH_TIMEOUT = 15
+_GITHUB_RAW = "https://raw.githubusercontent.com/KeithCu/writeragent/refs/heads/master"
+
+_scheduled_extension_ids: set[str] = set()
+_schedule_lock = threading.Lock()
+
+
+@dataclass(frozen=True)
+class UpdateCheckProfile:
+    display_name: str
+    update_xml_url: str
+    config_key_epoch: str
+
+
+UPDATE_CHECK_PROFILES: dict[str, UpdateCheckProfile] = {
+    EXTENSION_ID_WRITERAGENT: UpdateCheckProfile(
+        display_name="WriterAgent",
+        update_xml_url=f"{_GITHUB_RAW}/update.xml",
+        config_key_epoch="extension_update_check_epoch",
+    ),
+    EXTENSION_ID_LIBREPY: UpdateCheckProfile(
+        display_name="LibrePy",
+        update_xml_url=f"{_GITHUB_RAW}/update-librepy.xml",
+        config_key_epoch="librepy_update_check_epoch",
+    ),
+    EXTENSION_ID_LIBREHARPER: UpdateCheckProfile(
+        display_name="LibreHarper",
+        update_xml_url=f"{_GITHUB_RAW}/update-libreharper.xml",
+        config_key_epoch="libreharper_update_check_epoch",
+    ),
+}
+
+
+def version_tuple(s: str) -> tuple[int, ...] | None:
+    """Parse a dotted numeric version into a tuple for ordering. Returns None if invalid."""
+    s = s.strip()
+    if not s:
+        return None
+    parts: list[int] = []
+    for part in s.split("."):
+        if not part.isdigit():
+            return None
+        parts.append(int(part))
+    return tuple(parts)
+
+
+def parse_update_xml(data: bytes) -> tuple[str | None, str | None]:
+    """Return (identifier, version) from update.xml bytes, or (None, None) on parse failure."""
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as e:
+        log.debug("extension update check: XML parse error: %s", e)
+        return None, None
+    ident: str | None = None
+    ver: str | None = None
+    for el in root:
+        tag = el.tag.split("}")[-1]
+        if tag == "identifier":
+            ident = el.get("value")
+        elif tag == "version":
+            ver = el.get("value")
+    return ident, ver
+
+
+def schedule_extension_update_check_once(ctx: Any, extension_id: str) -> None:
+    """Run weekly update check at most once per process per product, after init_logging."""
+    profile = UPDATE_CHECK_PROFILES.get(extension_id)
+    if profile is None:
+        log.info("extension update check: no profile for %r, not scheduling", extension_id)
+        return
+    with _schedule_lock:
+        if extension_id in _scheduled_extension_ids:
+            log.debug("extension update check: already queued this process for %s, skipping", extension_id)
+            return
+        _scheduled_extension_ids.add(extension_id)
+    # Lazy: startup weight (keep extension registration fast).
+    from plugin.framework.worker_pool import run_in_background
+
+    log.debug("extension update check: scheduling background worker for %s", extension_id)
+    run_in_background(
+        run_extension_update_check,
+        ctx,
+        profile,
+        extension_id,
+        name=f"extension_update_check_{profile.display_name}",
+        dedicated=True,
+    )
+
+
+def reset_extension_update_check_schedule_for_tests() -> None:
+    """Clear once-per-process schedule set (unit tests only)."""
+    with _schedule_lock:
+        _scheduled_extension_ids.clear()
+
+
+@background
+def run_extension_update_check(ctx: Any, profile: UpdateCheckProfile, extension_id: str) -> None:
+    """Background worker: fetch update.xml, compare versions, optionally notify. Call after init_logging."""
+    # Lazy: startup weight and UNO-free boundary (dialogs imports UNO).
+    from plugin.framework.config import get_config, save
+    from plugin.chatbot.dialogs import msgbox
+    from plugin.framework.client.requests import sync_request
+    from plugin.version import EXTENSION_VERSION
+
+    retry_delay: float | None = None
+    try:
+        log.debug(
+            "extension update check: worker started (product=%s local EXTENSION_VERSION=%r, url=%s)",
+            profile.display_name,
+            EXTENSION_VERSION,
+            profile.update_xml_url,
+        )
+        now = time.time()
+
+        last_ts = float(get_config(profile.config_key_epoch) or 0.0)
+        age = now - last_ts
+        if age < _WEEK_SECONDS:
+            log.info(
+                "extension update check: skipped %s (last attempt %.1f h ago; next fetch in %.1f h). Remove key %r from writeragent.json to force a run sooner.",
+                profile.display_name,
+                age / 3600.0,
+                (_WEEK_SECONDS - age) / 3600.0,
+                profile.config_key_epoch,
+            )
+            return
+
+        retry_delay = _FAILURE_RETRY_SECONDS
+        log.debug("extension update check: fetching %s …", profile.update_xml_url)
+        raw = sync_request(profile.update_xml_url, parse_json=False, timeout=_FETCH_TIMEOUT, max_bytes=64 * 1024)
+        if not isinstance(raw, bytes):
+            log.warning("extension update check: unexpected response type %s", type(raw).__name__)
+            return
+        log.debug("extension update check: received %s bytes", len(raw))
+        ident, remote_ver = parse_update_xml(raw)
+        log.debug("extension update check: parsed identifier=%r remote_version=%r", ident, remote_ver)
+        if ident != extension_id:
+            log.info(
+                "extension update check: identifier mismatch (got %r, expected %r), not notifying",
+                ident,
+                extension_id,
+            )
+            return
+        if not remote_ver:
+            log.info("extension update check: no version in XML, not notifying")
+            return
+        rt = version_tuple(remote_ver)
+        lt = version_tuple(EXTENSION_VERSION)
+        log.debug("extension update check: comparing remote_tuple=%s local_tuple=%s (local %r)", rt, lt, EXTENSION_VERSION)
+        if rt is None:
+            log.info("extension update check: malformed remote version %r, retrying later", remote_ver)
+            return
+        retry_delay = _WEEK_SECONDS
+        if lt is None or rt <= lt:
+            log.info(
+                "extension update check: not notifying (remote %s is not newer than local %s)",
+                remote_ver,
+                EXTENSION_VERSION,
+            )
+            return
+
+        from plugin.framework.i18n import _
+
+        product_name = profile.display_name
+
+        def _show() -> None:
+            title = _("Update available")
+            message = _(
+                "A newer %(name)s (%(version)s) is available. Use Tools → Extension Manager to check for updates and install the latest extension."
+            ) % {"name": product_name, "version": remote_ver}
+            msgbox(ctx, title, message)
+
+        log.info(
+            "extension update check: posting update dialog for %s (remote %s > local %s)",
+            product_name,
+            remote_ver,
+            EXTENSION_VERSION,
+        )
+        # A throwaway MainThread is not drained by pump_ui_idle. If
+        # AsyncCallback is not ready, post() parks the dialog on that
+        # instance and the object is collected. main is pumped.
+        from plugin.framework.queue_executor import main
+
+        main.post(_show)
+    except Exception as e:
+        log.warning("extension update check failed (%s): %s", profile.display_name, e, exc_info=True)
+    finally:
+        if retry_delay is not None:
+            try:
+                save({profile.config_key_epoch: time.time() - _WEEK_SECONDS + retry_delay})
+                log.debug("extension update check: recorded %s in config (next check in %.1f h)", profile.config_key_epoch, retry_delay / 3600.0)
+            except Exception as e:
+                log.warning("extension update check: failed to record %s in config: %s", profile.config_key_epoch, e)

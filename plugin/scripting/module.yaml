@@ -1,0 +1,198 @@
+name: scripting
+title: Python
+requires: [config]
+
+actions:
+  reset_python_session:
+    title: "Reset Python Session"
+  edit_python_cell:
+    title: "Edit Python in Cell..."
+  run_python_dialog:
+    title: "Run Python Script..."
+
+# Calc Python keys live in extension/Accelerators.xcu and extension-core/Accelerators.xcu.
+
+config:
+  python_venv_path:
+    type: string
+    default: ""
+    widget: text
+    label: Python venv path
+    helper: If set, runs =PY() and Run Python Script in that venv (bin/python, Scripts/python.exe, or conda/pyenv-win env-root python.exe). Paste the path without surrounding quotes. If empty, uses this process's sys.executable (basic stdlib); use a venv for numpy/pandas and Vision Helpers (paddleocr, paddlepaddle).
+    width: 200
+    inline: true
+
+  test_venv:
+    type: string
+    default: ""
+    widget: button
+    label: Test
+    inline_no_label: true
+    settings_persist: false
+    x: 314
+    width: 48
+
+  download_audio_binaries:
+    type: string
+    default: ""
+    widget: button
+    label: "Download platform-specific audio and serialization binaries:"
+    button_text: "Download"
+    show_button_label: true
+    label_width: 280
+    settings_persist: false
+    x: 297
+    width: 65
+
+  python_exec_timeout:
+    type: int
+    default: 10
+    min: 1
+    max: 600
+    widget: number
+    label: Python script timeout (seconds)
+    helper: Wall-clock limit for Run Python Script and =PYTHON() / =PY().
+
+  python_max_data_cells:
+    type: int
+    default: 250000
+    min: 1000
+    max: 2000000
+    widget: number
+    label: Max Calc data cells
+    helper: Maximum cells in =PYTHON() data or Run Python Script data/data_range. Larger values use more RAM and time; UNO range read still dominates.
+    public: true
+
+  python_session_mode:
+    type: string
+    default: isolated
+    widget: select
+    label: Python session mode
+    helper: "Isolated: each =PYTHON() cell gets a fresh namespace. Shared: one namespace per workbook (variables carry between cells)."
+    public: true
+    options:
+      - value: isolated
+        label: Isolated (default)
+      - value: shared
+        label: Shared kernel
+
+  python_geometric_recalc_order:
+    type: bool
+    default: false
+    widget: checkbox
+    label: Geometric Recalc Order (Experimental)
+    helper: Ensures PY cells evaluate in sheet order. Most useful with Shared kernel.
+    public: true
+    width: 250
+
+  python_auto_spill:
+    type: bool
+    default: true
+    widget: checkbox
+    label: Python auto spill in Calc
+    helper: Automatically spill multi-cell array/DataFrame results from =PYTHON() into adjacent cells.
+    public: true
+    # Same row as xl_static_rewrite (SettingsDialog add_fields: inline skips y advance).
+    inline: true
+    width: 200
+
+  # Experimental: Edit Python in Cell save (any editor, including =PY($A$1) code-cell saves)
+  # lifts xl("A1:…") onto =PY data args and rewrites call sites to data / data[i] / .to_pandas(). Default off.
+  xl_static_rewrite:
+    type: bool
+    default: false
+    widget: checkbox
+    label: Rewrite xl() ranges
+    helper: >-
+      On Edit Python in Cell save, lift static xl("A1:…") onto =PY data args
+      and rewrite to data / data[i] / .to_pandas().
+    public: true
+    x: 220
+    width: 200
+
+  python_allow_network:
+    type: boolean
+    default: false
+    widget: checkbox
+    label: Allow network access
+    helper: When checked, Python may open network connections (socket, requests, http, urllib, ssl, and the other network imports). When unchecked, those imports are blocked.
+    public: true
+    inline: true
+    x: 8
+    width: 130
+
+  python_allow_files:
+    type: boolean
+    default: false
+    widget: checkbox
+    label: Allow file access
+    helper: When checked, Python may read and write files anywhere (open, io, pathlib, shutil, tempfile, sqlite3, glob, and os file calls such as listdir and stat). When unchecked, those reads and writes are blocked; in-memory buffers (io.BytesIO, io.StringIO) and the document file helpers (wa.document.open, wa.document.save, wa.document.export, which are MCP and Python-script reachable, not offered to the sidebar chat model) stay available.
+    public: true
+    inline: true
+    x: 142
+    width: 110
+
+  python_allow_os:
+    type: boolean
+    default: false
+    widget: checkbox
+    label: Allow OS access
+    helper: When checked, Python gets the real os module and may run other programs (subprocess, multiprocessing, pty, os.system). Includes file read and write. When unchecked, process spawning is blocked.
+    public: true
+    x: 256
+    width: 120
+
+  python_extra_modules:
+    type: string
+    default: ""
+    widget: text
+    label: Extra allowed modules
+    helper: Comma-separated extra modules Python may import (each name also allows name.*). Overrides the sandbox blocklist, including the file, network, and process lists (os, socket, subprocess).
+    public: true
+    label_width: 120
+    x: 132
+    width: 280
+
+  # ppt_master_data_path:
+  #   type: string
+  #   default: ""
+  #   widget: folder
+  #   label: PPT-Master data path
+  #   helper: Path to the ppt-master skill tree (SKILL.md, templates/, scripts/svg_to_pptx/). Clone hugohe3/ppt-master on GitHub and point here at the clone root (.../ppt-master) or the inner skill dir (.../ppt-master/skills/ppt-master). Leave empty to auto-detect (dev clone beside repo, then env).
+  #   width: 200
+  #   inline: true
+  #   librepy_exclude: true
+
+  # test_ppt_master_data:
+  #   type: string
+  #   default: ""
+  #   widget: button
+  #   label: Test
+  #   inline_no_label: true
+  #   settings_persist: false
+  #   x: 314
+  #   width: 48
+  #   librepy_exclude: true
+
+  python_editor:
+    type: string
+    default: codemirror
+    widget: select
+    label: Python editor
+    helper: "Editor window for Edit Python in Cell, Run Python Script, the init script and LaTeX."
+    public: true
+    options:
+      - value: codemirror
+        label: CodeMirror
+      - value: monaco
+        label: Monaco
+
+  force_internal_script_editor:
+    type: bool
+    default: false
+    internal: true
+
+  native_run_script_modeless:
+    type: bool
+    default: true
+    internal: true

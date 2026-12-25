@@ -1,0 +1,167 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Sidebar hamburger popup menu controller.
+
+Opens a native LibreOffice PopupMenu with the full suite of WriterAgent actions
+when the hamburger button in the sidebar panel header is clicked.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from plugin.framework.doc_type import is_calc, is_draw, is_writer
+from plugin.framework.errors import best_effort
+from plugin.framework.i18n import _
+from plugin.framework.main_shared import get_action_handler, get_menu_label
+from plugin.framework.menu_icon_dpi import (
+    STOCK_ICON_MATH,
+    STOCK_ICON_SEARCH,
+    STOCK_ICON_SETTINGS,
+    load_menu_graphic,
+    menu_icon_filename,
+)
+from plugin.framework.thread_guard import main_thread_only
+from plugin.framework.uno_context import get_document_from_frame
+
+log = logging.getLogger(__name__)
+
+
+@main_thread_only
+def show_hamburger_menu(ctx: Any, frame: Any, button_ctrl: Any) -> None:
+    """Build and execute the hamburger popup menu directly beneath button_ctrl."""
+    if ctx is None or button_ctrl is None:
+        return
+
+    try:
+        model = get_document_from_frame(frame)
+
+        is_calc_doc = is_calc(model)
+        is_writer_doc = is_writer(model)
+        is_draw_doc = is_draw(model)
+
+        smgr = ctx.getServiceManager()
+        if smgr is None:
+            return
+
+        popup = smgr.createInstanceWithContext("com.sun.star.awt.PopupMenu", ctx)
+
+        item_actions: dict[int, str] = {}
+        next_id = 1
+        pos = 0
+
+        def add_item(menu: Any, action: str, pos: int, icon: str | None = None, *, label: str | None = None) -> int:
+            nonlocal next_id
+            n_id = next_id
+            next_id += 1
+            menu.insertItem(n_id, label if label is not None else get_menu_label(action), 0, pos)
+            item_actions[n_id] = action
+            menu.setCommand(n_id, "org.extension.writeragent:" + action)
+            if icon:
+                g = load_menu_graphic(ctx, icon)
+                if g is not None:
+                    best_effort(lambda: menu.setItemImage(n_id, g, False), f"setItemImage failed for {icon}")
+            return pos + 1
+
+        def add_separator(menu: Any, pos: int) -> int:
+            menu.insertSeparator(pos)
+            return pos + 1
+
+        # Edit / Extend selection
+        pos = add_item(popup, "chatbot.extend_selection", pos)
+        pos = add_item(popup, "chatbot.edit_selection", pos)
+
+        pos = add_separator(popup, pos)
+
+        # Main feature actions
+        pos = add_item(popup, "scripting.run_python_dialog", pos, menu_icon_filename("python", ctx=ctx))
+
+        if is_calc_doc:
+            pos = add_item(popup, "scripting.edit_python_cell", pos, menu_icon_filename("python_cell", ctx=ctx))
+            pos = add_item(popup, "calc.convert_spreadsheet_to_python", pos)
+            pos = add_item(popup, "calc.convert_vba_functions", pos)
+
+        pos = add_item(popup, "embeddings.search_dialog", pos, STOCK_ICON_SEARCH)
+
+        if is_writer_doc:
+            pos = add_item(popup, "writer.insert_latex_dialog", pos, STOCK_ICON_MATH)
+            pos = add_item(popup, "textanalytics.open_dialog", pos)
+
+        pos = add_separator(popup, pos)
+
+        # Settings & Servers with Dynamic MCP Status
+        pos = add_item(popup, "main.settings", pos, STOCK_ICON_SETTINGS)
+        pos = add_item(popup, "vision.open_settings", pos)
+
+        from plugin.app import get_menu_icon, get_menu_text, tests_bundled
+
+        mcp_toggle_text = best_effort(lambda: get_menu_text("mcp.toggle_server"), "mcp toggle menu text") or get_menu_label("mcp.toggle_server")
+        pos = add_item(popup, "mcp.toggle_server", pos, label=mcp_toggle_text)
+
+        mcp_running = best_effort(lambda: get_menu_icon("mcp.server_status"), "mcp status menu icon") == "running"
+        mcp_status_icon = menu_icon_filename(
+            "running" if mcp_running else "stopped", ctx=ctx
+        )
+        mcp_status_text = _("MCP Server (Running)") if mcp_running else _("MCP Server (Stopped)")
+        pos = add_item(popup, "mcp.server_status", pos, mcp_status_icon, label=mcp_status_text)
+
+        pos = add_item(popup, "scripting.reset_python_session", pos)
+        # Not every Writer file: only an imported notebook that still has code cells.
+        # Addons.xcu cannot express that, so these stay hamburger-only.
+        from plugin.librepy.sidebar_menus import document_has_notebook_registry
+
+        if is_writer_doc and document_has_notebook_registry(model):
+            pos = add_item(popup, "notebook.run_all", pos)
+            pos = add_item(popup, "notebook.run_from_here", pos)
+            pos = add_item(popup, "notebook.stop", pos)
+
+        # Release builds strip Debug from Addons.xcu; omit commands when tests are unbundled.
+        if tests_bundled():
+            pos = add_separator(popup, pos)
+
+            # Debug Submenu
+            debug_popup = smgr.createInstanceWithContext("com.sun.star.awt.PopupMenu", ctx)
+            d_pos = 0
+            if is_writer_doc:
+                d_pos = add_item(debug_popup, "main.RunFormatTests", d_pos)
+            if is_calc_doc:
+                d_pos = add_item(debug_popup, "main.RunCalcTests", d_pos)
+                d_pos = add_item(debug_popup, "main.RunCalcIntegrationTests", d_pos)
+            if is_draw_doc:
+                d_pos = add_item(debug_popup, "main.RunDrawTests", d_pos)
+            d_pos = add_item(debug_popup, "main.EvaluationDashboard", d_pos)
+
+            sub_id = next_id
+            next_id += 1
+            # Debug submenu's Addons.xcu node URL is main.NoOp, so its title lives under that command.
+            popup.insertItem(sub_id, get_menu_label("main.NoOp"), 0, pos)
+            popup.setPopupMenu(sub_id, debug_popup)
+            pos += 1
+
+        # Report bug
+        pos = add_item(popup, "main.report_bug", pos)
+
+        from plugin.librepy.sidebar_menus import execute_popup_under_button, invoke_action_handler
+
+        chosen_id = execute_popup_under_button(popup, button_ctrl)
+        if chosen_id in item_actions:
+            action_name = item_actions[chosen_id]
+            log.info("Hamburger menu selected: %s", action_name)
+            handler = get_action_handler(action_name)
+            if handler is not None:
+                invoke_action_handler(handler, frame, command=action_name)
+            else:
+                # Toggle MCP Server and MCP Server Status are built here and
+                # never registered (mcp.toggle_server, mcp.server_status), so
+                # get_action_handler is None. The toolbar reaches
+                # McpModule.on_action through dispatch_command; use that path
+                # when the registry has no handler. Registered items still
+                # get the sidebar frame.
+                from plugin.app import dispatch_command
+
+                dispatch_command(action_name)
+    except Exception as e:
+        log.exception("show_hamburger_menu failed: %s", e)

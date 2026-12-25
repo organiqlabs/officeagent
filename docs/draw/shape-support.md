@@ -1,0 +1,217 @@
+# LibreOffice UNO Shape Support
+
+LibreOffice provides a comprehensive and flexible API for drawing shapes through the `com.sun.star.drawing` module. This document outlines the different shape types available in the UNO API and how they are exposed to the AI assistant.
+
+## Base Shapes
+
+The most common and simple shapes are implemented as direct UNO classes. These include:
+
+- `com.sun.star.drawing.RectangleShape` (available by full UNO name; the `rectangle` alias creates a `CustomShape`)
+- `com.sun.star.drawing.EllipseShape` (available by full UNO name; the `ellipse` alias creates a `CustomShape`)
+- `com.sun.star.drawing.TextShape`
+- `com.sun.star.drawing.LineShape` — an axis-aligned line has a zero width (vertical) or a zero height (horizontal). `shape_upsert` with `shape_type` `line` accepts that box and also accepts negative `width`/`height` spans (preserving start→end direction via `PolyPolygon`). Other shapes need both sides positive (non-line shapes normalize negative spans to top-left + positive size). Both sides zero is always rejected (`DRAW_INVALID_SIZE`).
+- `com.sun.star.drawing.ConnectorShape`
+
+These shapes are straightforward to instantiate and configure. They have dedicated properties for styling (e.g., `FillColor`, `LineColor`).
+
+## Custom Shapes (The Gallery of Shapes)
+
+For more complex standard shapes like stars, smileys, arrows, and notably **octagons**, LibreOffice uses `com.sun.star.drawing.CustomShape`.
+
+Instead of having a unique UNO class for every single geometric possibility (e.g., no `OctagonShape`), a `CustomShape` acts as a container whose geometry is defined by its properties.
+
+To create one of these specific shapes:
+
+1. Instantiate `com.sun.star.drawing.CustomShape`.
+2. Set `CustomShapeEngine` to `com.sun.star.drawing.EnhancedCustomShapeEngine` and configure `CustomShapeGeometry` **before** `page.add`. This property accepts a sequence of `com.sun.star.beans.PropertyValue`.
+3. Set a `PropertyValue` with `Name="Type"` and `Value="<shape_name>"`.
+4. Add the shape to the drawing page, then set `CustomShapeGeometry` (`Type`) again after `page.add`. The pre-add write (`SvxShape::setPropertyValue` buffers `Type` in `maUrsAnys`, `svx/source/unodraw/unoshape.cxx:566`) ensures the inserted `SdrObjCustomShape` already has that `Type` instead of swapping a live default `SdrRectObj` (which can abort in `SfxItemPool::unregisterNameOrIndex`); the post-add write (`SvxCustomShape::setPropertyValue` → `MergeDefaultAttributes()`, `svx/source/unodraw/unoshap2.cxx:1733-1749`) expands the preset geometry (`ViewBox`, `Path`, `Equations`, `Handles`) so the shape paints across Writer, Calc, Draw, and Impress.
+
+Writer-only: set `AnchorType=AT_PAGE` before add (already inside `create_shape`). Fill/line properties stay after add.
+
+Commonly supported `<shape_name>` values include:
+
+- `octagon`
+- `star5` (5-pointed star)
+- `smiley`
+- `heart`
+- `cloud`
+- `sun`
+- `moon`
+- `up-arrow`
+- `diamond`
+- `flowchart-process`
+
+By leveraging `CustomShape`, the AI assistant can draw a vast array of geometric figures and symbols without needing to specify complex paths.
+
+## Arbitrary Polygons and Paths (Advanced API)
+
+For truly arbitrary shapes that don't fit into the predefined custom shape types, LibreOffice provides:
+
+- `com.sun.star.drawing.PolyPolygonShape`: A shape defined by an array of arrays of points (allowing for holes).
+- `com.sun.star.drawing.PolyLineShape`: A line defined by multiple points.
+- `com.sun.star.drawing.PolyPolygonPathShape`: Similar to PolyPolygon but using bezier paths.
+- `com.sun.star.drawing.PolyLinePathShape`: A multi-segment bezier line.
+
+These require specifying the `Polygon` or `PolyPolygon` properties, which expect an array of `com.sun.star.awt.Point` structures. _(Supported in `shape_upsert` via `shape_type='polygon'`—or explicit `PolyPolygonShape` / `PolyLineShape`—with `points: [[x, y], ...]`; see [Polygons and Presets](#polygons-and-presets))._
+
+## WriterAgent Shape Implementation
+
+The `shape_upsert` tool unifies the simple and CustomShape UNO APIs into a single interface. Its results carry `action` (`"create"` or `"edit"`) and the read-back `name` (`""` when unnamed), while `shape_connect`, `shape_group`, and `shape_delete` results carry the resolved `page` index. `shape_connect` and `shape_create_diagram` connections accept `line_start` and `line_end` (`"arrow"` or `"none"`) like `shape_upsert`.
+
+When the user requests a `shape_type`:
+
+1. **Base Aliases**: `text`, `line`, and `connector` map to the corresponding base UNO shape (`TextShape`, `LineShape`, `ConnectorShape`).
+2. **UNO Classes**: If it matches a specific UNO class name, it instantiates that class directly.
+3. **Custom Shapes**: If it's none of the above (including `"rectangle"`, `"ellipse"`, `"round-rectangle"`, `"octagon"`, or `"smiley"`), the tool instantiates a `CustomShape` and applies the requested string to the `Type` geometry property. Empty custom shapes are created with autogrow off (`TextAutoGrowHeight=False`, `TextAutoGrowWidth=False`) so later text writes do not resize the box.
+
+The tool's JSON schema summarizes CustomShape types **by category** (with a few examples each); the full set is defined by LibreOffice (see `svx/source/customshapes/EnhancedCustomShapeTypeNames.cxx` in LibreOffice core). Any valid type string from that catalog can be passed as `shape_type`.
+
+New shapes created by `shape_upsert` (and the nodes of `shape_create_diagram`, returned as `nodes[].name`; its `connections[]` entries carry only `index`), `shape_connect`, `shape_group`, `table_insert` (Draw/Impress), and `math_insert` always carry a page-unique `Name` (`Shape<n>` when omitted on Draw, Impress, and Calc; Writer's `SwFmDrawPage::add` already assigns one) and return it as `name`. Explicit duplicate `name` values on create or index-addressed rename are rejected (`INVALID_PARAM`). When `shape_upsert` (edit by `name`), `shape_delete`, `shape_connect`, `shape_group`, `shape_align`, or `shape_distribute` gets a Name that is not on the page or sheet, the error carries `details.available` (up to 40 shape Names on that page, group children included), `hint`, and `similar`.
+
+### Text styling and box options
+
+`shape_upsert` exposes six optional text and box parameters:
+
+- `bold` / `italic`: forwarded to `apply_character_properties` (`CharWeight` 150.0 / 100.0 and `CharPosture` `FontSlant.ITALIC` / `NONE`).
+- `h_align` (`left`, `center`, `right`, `justify`): sets `TextHorizontalAdjust=BLOCK` and then `ParaAdjust` via `para_adjust_to_uno`. Setting `BLOCK` is required so the text area spans the shape width and `ParaAdjust` aligns against the shape edges; raw or existing `RectangleShape` and `EllipseShape` primitives default to `TextHorizontalAdjust=CENTER`, which centres the text block at its own width and ignores left/right `ParaAdjust`. Custom shapes (including `rectangle` and `ellipse`) made by `shape_upsert` default to `center`, and `set_shape_string` (used by `shape_upsert`, `shape_fill_fields`, and `placeholder_set_text`) re-applies any direct `ParaAdjust` on the shape when writing text into a previously empty shape so the new paragraph inherits it.
+- `v_align` (`top`, `center`, `bottom`): sets `TextVerticalAdjust` (`TOP`, `CENTER`, `BOTTOM`). Custom shapes (including `rectangle` and `ellipse`) made by `shape_upsert` default to `center` (same as `RectangleShape` and `EllipseShape`); `TextShape` remains top-left (`TextHorizontalAdjust=BLOCK`, `TextVerticalAdjust=TOP`).
+- `wrap_text`: sets `TextWordWrap`. Custom shapes (including `rectangle` and `ellipse`) wrap by default in all four apps because `shape_upsert` sets it (LibreOffice's own default is off in Writer and Calc, `svx/source/svdraw/svdmodel.cxx:185`, and on in Draw and Impress, `sd/source/core/drawdoc4.cxx:270`); `TextShape` always wraps; raw or existing `RectangleShape` and `EllipseShape` primitives never wrap at a fixed `font_size` (they only wrap under the default `TextFitToSize=AUTOFIT`).
+- `corner_radius`: sets `CornerRadius` in `1/100 mm` on primitive shapes (`RectangleShape`, plus text, circle, connector, and caption maps), or maps `rectangle` / `round-rectangle` custom shapes to the `round-rectangle` preset's `AdjustmentValues` (`round(21600 * radius / min(width, height))`, clamped to `10800`; `0` switches back to `rectangle` with square corners). Because the adjustment is relative to the shorter side, a later resize scales the corner radius until `corner_radius` is passed again. On other `CustomShape` presets (such as `ellipse`) it fails because `CustomShape` has no `CornerRadius` and is reported as a `corner_radius` warning.
+
+`shape_upsert` (action `"edit"`) refuses a changed `x` on a page-level `AS_CHARACTER` shape (`INVALID_PARAM`), and also refuses a negative `width` on a non-line inline shape (`INVALID_PARAM`, parameter `width`); `y` alone sets the vertical offset from the baseline, and group children can still move in `x`. `shape_align` (`left`, `center_horizontal`, `right`) and `shape_distribute` (`horizontal`) refuse page-level inline shapes before moving anything, while vertical alignment still works.
+
+### Reading shape text
+
+`shape_text` and `shape_has_text` in `plugin/draw/bridge.py` are the single owner for reading and checking Draw/Impress shape text. PyUNO resolves `hasattr(shape, "getString")` from the shape's `XTypeProvider::getTypes()` (`pyuno/source/module/pyuno.cxx` `PyUNO_getattr` → `hasMethod`), so the check depends only on the shape type and never raises; `GroupShape`, `TableShape`, the notes-page `PageShape`, and Draw/Impress/Writer `ControlShape`s (`SvxShapeControl::getTypes`, `svx/source/unodraw/unoshap2.cxx:509`; `SwXShape::getTypes`, `sw/source/core/unocore/unodraw.cxx:1015`) expose no `XTextRange` interface (`shape_has_text` returns `False` and `shape_text` returns `None`). In Calc, `ScShapeObj` adds `XText` for any `SvxShapeText` aggregate, controls included (`sc/source/ui/unoobj/shapeuno.cxx:108,1375`). On a closed document, `SvxUnoTextRangeBase::getString` (`editeng/source/uno/unotext.cxx`) returns `""`, while a bridge `DisposedException` propagates as `DocumentDisposedError`.
+
+## Grouping
+
+`shape_group` (`GroupShapes` in `plugin/draw/shapes.py`, shared across Writer, Calc, Draw, and Impress) passes a temporary `com.sun.star.drawing.ShapeCollection` to `XDrawPage.group`. That service is the global implementation `com.sun.star.drawing.SvxShapeCollection`. Create it with the component-context service manager (`createInstanceWithContext`). Document `createInstance` does not provide it: Writer and Draw raise `ServiceNotRegisteredException`, and Calc returns None.
+
+Writer shapes must not use an as-character anchor (`XShapeGrouper` rejects those). `shape_upsert` sets `AnchorType=AT_PAGE` before `page.add`, which grouping accepts.
+
+`shape_group` returns the group's real page `index` (its topmost member's slot), read from `ZOrder`. Each shape may be passed once, whether by index or by Name; `shape_align` and `shape_distribute` enforce the same duplicate check. `FrameShape` members (Writer text frames, inline pictures, and embedded objects) are rejected before grouping (`INVALID_PARAM`), and `shape_group` reports the actual `group.getCount()` with a warning if hidden shapes or locked-layer shapes were left out. `shape_delete` in Writer refuses a group member that is or holds a text box (`TEXT_BOX_IN_GROUP`); deleting the whole group disposes its boxes' hidden frames and removes the group in one undo step. Deleting one group member records no undo step in any app, so the result always carries a `warning` saying so.
+
+## Edit Selection (Draw and Impress)
+
+Extend Selection and Edit Selection (menu, hamburger, and rewrite slash presets) stream LLM output into the selected text shape(s). A partial in-shape text highlight still rewrites the **whole** shape string (`setString` replaces all text). Character formatting inside the shape is dropped on write. Groups are descended in index order (children only); table shapes are skipped (cells are not read). Several selected shapes queue one stream task each, capped at 250 shapes, under one compound undo step for `/undo`. With no qualifying text target, the user is asked to select a text shape (with an extra note when only a table was selected). An empty slide selection does not fall back to rewriting the whole slide.
+
+## Shared Visual Helpers
+
+Cross-document visual-object mechanics live in `plugin/doc/visual_helpers.py`. Writer, Calc, Draw, and Impress tools reuse that module for safe UNO property access, document-kind detection, active draw-page lookup (including Writer `getDrawPage` for forms/shapes), graphic-object selection/listing, common `1/100 mm` unit conversions, and Char* property batching (`apply_character_properties`). Pure-Python colour parsing (`parse_color_to_uno_int`) and manipulation (`lerp`, `ramp`, `shade`, `hsl`) live in `plugin/framework/color.py` (exposed in scripts as `wa.color`). App-specific behavior still belongs in the app modules, especially Writer text-cursor image insertion and Writer page-anchored shape quirks.
+
+## Coordinates, `origin`, and `bbox`
+
+All coordinates and sizes are in **1/100 mm** (`1000` = 1 cm).
+
+- **Writer** defaults to `origin='margin'`: `(0, 0)` is the top-left of the printable area inside the page margins (`HoriOrientRelation`/`VertOrientRelation = PAGE_PRINT_AREA`). Pass `origin='page'` on create to measure from the paper corner (`PAGE_FRAME`).
+- **Draw, Impress, and Calc** always measure from the paper corner (`origin='page'`). Passing `origin='margin'` outside Writer is rejected (`INVALID_PARAM`).
+- For rotated box shapes, `shape_get_summary`, `shape_get_tree` (`geometry`), Writer `page_get_objects` (`geometry`), and the Writer chat snapshot (`pos`) report the **unrotated box** (`x, y, width, height`), with `rotation_angle` (degrees, counter-clockwise about the box centre) included in the shape and page-object tools. A turn about a non-centre `rotation_origin` reads back as the equivalent box turned about its centre. Shapes in `SNAP_RECT_SHAPES` (groups, lines, polygons, beziers, freehand, connectors, measures) and page-level `AS_CHARACTER` shapes report their outline `Position`/`Size` with no `rotation_angle`.
+- Editing `x`, `y`, `width`, or `height` on a rotated box shape moves or resizes the unrotated box (keeping the unrotated top-left fixed when resizing).
+- `shape_upsert` (create/edit) and `shape_get_summary` include `bbox: {x, y, width, height}` when readable—the painted bounding box after rotation, in the same coordinate frame as `x` and `y` (Writer subtracts `FrameRect.TL - getPosition()`, which accounts for page offset and `DOCUMENTBORDER`). `bbox` is omitted for Writer frames/pictures, empty geometry, or 0×0 bounds. An inline (`AS_CHARACTER`) Writer shape's `bbox.x` follows `getPosition().X == 0`, so it is not a page position. Because LibreOffice's `SdrObject::RecalcBoundRect` rounds primitive bounds with `floor`/`ceil` and inclusive `tools::Rectangle` widths in internal units (see `shape_bbox` in `plugin/draw/tree.py`), `bbox` can slightly exceed the set size even when `line_style='none'`. Shared vertices between adjacent polygons coincide exactly, while the `x`, `y`, `width`, and `height` reported in Writer still round to integer twips (±1 in 1/100 mm).
+- `page_get_info` returns paper size, margins, and `printable` in the requested `origin` frame (Writer reads the page style at the cursor, whereas `shape_upsert` anchors to page 1; these differ only in mixed-style documents). Passing `fit_width` and `fit_height` adds `fit: {x, y, width, height, scale}`, the largest box of that aspect ratio inside `printable`.
+- `wa.help('shape')`, `wa.help('page')`, their methods, and the top-level `wa.help()` listing begin with the live canvas line for the script's target document (paper, margins, printable area); when that line can't be read, namespace help ends with a pointer to `wa.page.get_info()`.
+
+## Rotation
+
+`rotation_angle` is in degrees, **counter-clockwise** on screen, about `rotation_origin` (matching `RotationDescriptor.idl`).
+
+- `rotation_origin` accepts `'center'` (default), `'top_left'` (the shape's own top-left corner), or `[x, y]` in the same coordinates as `x` and `y`, on both create and edit.
+- Both **Writer** and **Draw/Impress** turn about the box centre (or the requested `rotation_origin`).
+- Flipped `CustomShape` presets store a mirrored `RotateAngle` in LibreOffice (`36000 - a` for `flip_h`, `18000 - a` for `flip_v`), so non-centre `rotation_origin` is refused on flipped presets. Writer ignores x for character-anchored shapes (`SwXShape::GetAttrPosition`), so non-centre `rotation_origin` is also refused on page-level `AS_CHARACTER` shapes.
+
+## Polygons and Presets
+
+- `shape_type='triangle'` is an alias for `isosceles-triangle`.
+- Unknown `CustomShape` preset names (with empty `Path`/`ViewBox`) are removed and rejected with `INVALID_PARAM` instead of leaving an invisible shape.
+- `shape_type='polygon'` (and explicit `PolyPolygonShape`/`PolyLineShape`) requires `points: [[x, y], ...]` and must not pass `x`/`y`/`width`/`height`. `closed=True` (default, ≥3 points) creates a `PolyPolygonShape`; `closed=False` (≥2 points) creates a `PolyLineShape`. `points` is also accepted on edit for polygon and line shapes.
+
+## Z-order
+
+Pass `z='front'`, `z='back'`, or a 0-based integer slot to `shape_upsert` (create or edit) to set `ZOrder` among siblings in the parent list. Values past the end clamp to the front, and other siblings shift accordingly. In Writer, integer slots count hidden text-box frames (the returned `index` does not); `'front'` and `'back'` always work.
+
+## Groups, `match`, and `ungroup`
+
+- `shape_get_summary(match=..., fields=..., top_level_only=...)` filters rows at every depth with a case-sensitive `fnmatch` glob on `Name`, keeps only the requested keys (`index` is always kept), and when `top_level_only=True` omits group children with dotted indexes. Point-based shapes (`LineShape`, `PolyPolygonShape`, `PolyLineShape`) omit empty `text` rows while keeping non-empty `text`.
+- `shape_count(match=...)` counts top-level shapes without `match` (a group counts once), or every matching shape at any depth with `match`.
+- `shape_group(indices=..., match=..., name=...)` accepts `match` (top-level shapes) or `indices` and an optional unique `name`. Nested groups work via dotted indices, though DOCX export drops nested group names.
+- `shape_ungroup(index=..., name=...)` splits a top-level group back into its shapes and returns their `names`.
+
+## Batch Calls and Undo
+
+- A single `shape_upsert` runs inside one `WriterCompoundUndo` step, so one Ctrl+Z removes a created shape in Writer; in Draw/Impress, `SvxDrawPage::add` records no undo action.
+- `shape_upsert_many(shapes=[...])` runs a list of `shape_upsert` items (without `page`) under `lockControllers()` (deferring layout and repaint until unlock; on Writer, reading controller `PageCount` after unlock forces a synchronous `CalcLayout()` before refreshing `bbox` and invalidating once) with one page-wide name cache for explicit names and auto-naming. In Writer, `WriterCompoundUndo` wraps the batch into one Ctrl+Z; in Draw/Impress, `SvxDrawPage::add` records no undo action, so only Writer undoes adds in one step. If an item fails, shapes created earlier in the batch are removed while earlier edits remain. Because later `z` changes can shift earlier indices, scripts should address shapes by `name`.
+- `shape_create_diagram(...)` likewise runs its nodes and connectors under `ControllerLock` and `WriterCompoundUndo` with a shared page-name cache (invalidating Writer once after unlock) and rolls back created nodes and connectors on error or exception (except disposal).
+- `shape_delete_many(indices=..., match=...)` deletes deepest-first inside `UndoStepOrRollback` (one Ctrl+Z in both Writer and Draw, except group members which record no undo step). Writer pictures are refused (use `shape_delete`). `shape_group`, `shape_delete_many`, `shape_align`, and `shape_distribute` resolve unique top-level `Name` references to page slots in a single page walk.
+
+## Styles (`line_style`, Gradient, Transparency)
+
+- `line_style='none'` removes the outline (`LineStyle=NONE`) even when `line_color` or `line_width` is passed, and `LineWidth` does not pad `BoundRect` when `LineStyle=NONE`. Adjacent fill-only polygons sharing an edge can still show thin light seams under LibreOffice's anti-aliased rendering (two 50%-covered edges composite to 75% opacity over the page background); to close anti-aliasing seams between touching faces, match `line_color` to `fill_color` with a thin `line_width` (e.g. `15–20`, 0.15–0.20 mm).
+- `gradient=[c1, c2, ...]` (≥2 colours) and `gradient_angle` (degrees) build a linear `awt.Gradient2` with evenly spaced `ColorStops`.
+- `transparency` and `line_transparency` accept `0..100` percent (`FillTransparence` / `LineTransparence`).
+- `flip_h` / `flip_v` mirror `CustomShape` presets in place via `MirroredX`/`MirroredY` in `CustomShapeGeometry` without changing the bounding box in either Writer or Draw (non-custom shapes report them in `failed_props`). Negative `width`/`height` spans are normalized to top-left + positive size on non-line shapes and never mirror.
+
+## Colour Formats and `wa.color`
+
+Every colour parameter accepts hex (`#RGB`, `#RRGGBB`, `0xRRGGBB`), CSS/X11 names, `rgb()`/`rgba()`, non-negative 24-bit ints, or 3-element RGB tuples/lists. In Python scripts, `wa.color` provides:
+
+- `wa.color.lerp(a, b, t)` — linear interpolation (`t` clamped to `0..1`) returning `'#RRGGBB'`.
+- `wa.color.ramp(colors, n)` — `n` evenly spaced colours along `colors`.
+- `wa.color.shade(color, amount)` — darken (`-1..0`) toward black or lighten (`0..1`) toward white.
+- `wa.color.hsl(h, s, l)` — HSL (`h` in degrees mod 360, `s`/`l` in `0..1`) to `'#RRGGBB'`.
+
+## Worked Examples (Python Scripts)
+
+```python
+import math
+import writeragent as wa
+
+# 1. Page fit with page.get_info
+info = wa.page.get_info(fit_width=16, fit_height=9, align="center")
+box = info["fit"]  # {"x": ..., "y": ..., "width": ..., "height": ..., "scale": ...}
+
+# 2. Triangle grid with wa.color.ramp
+colors = wa.color.ramp(["#1D4ED8", "#93C5FD"], 6)
+wa.shape.upsert_many(shapes=[
+    {"action": "create", "shape_type": "triangle", "name": f"tri_{i}",
+     "x": box["x"] + (i % 3) * 3000, "y": box["y"] + (i // 3) * 3000,
+     "width": 2500, "height": 2500, "fill_color": colors[i], "line_style": "none"}
+    for i in range(6)
+])
+
+# 3. Triangle fan using polygon points
+cx, cy, r = box["x"] + box["width"] // 2, box["y"] + box["height"] // 2, 3000
+fan = []
+for k in range(6):
+    a0, a1 = math.radians(k * 60), math.radians((k + 1) * 60)
+    fan.append({
+        "action": "create", "shape_type": "polygon", "name": f"fan_{k}",
+        "points": [[cx, cy], [round(cx + r * math.cos(a0)), round(cy + r * math.sin(a0))],
+                   [round(cx + r * math.cos(a1)), round(cy + r * math.sin(a1))]],
+        "fill_color": wa.color.hsl(k * 60, 0.7, 0.55),
+    })
+wa.shape.upsert_many(shapes=fan)
+
+# 4. Group by match
+wa.shape.group(match="fan_*", name="color_wheel")
+
+# 5. Rotate about a point and inspect rendered pixels with wa.image.get_array
+wa.shape.upsert("create", shape_type="rectangle", name="arm", x=6000, y=5000,
+                width=4000, height=2000, rotation_angle=45, rotation_origin="top_left",
+                fill_color="#DC2626")
+rgba = wa.image.get_array(page=0)
+red_mask = (rgba[:, :, 0] > 200) & (rgba[:, :, 1] < 60) & (rgba[:, :, 2] < 60)
+```
+
+## Open
+
+- Vertical align/distribute still compares coordinates from mixed anchor frames (inline vs page, and so on) (`FU-GROUPED-SHAPES-3`).
+- `shape_align`, `shape_distribute`, and `_outside_page` use raw `Position` and `Size`; use the unrotated box or the `bbox` for rotated shapes `[3415]`.
+- The partial-group warning should also name mark-protected objects and objects on another page (`FU-GROUPED-SHAPES-3`).
+- Draw and Impress shapes added through UNO record no undo step (`SvxDrawPage::add`); a wrapper needs care for redo after `page.remove` `[3393]`. `shape_delete_many` cannot roll back group-member removals; a pre-check could refuse mixed deletes `[3402]`.
+- Support non-centre `rotation_origin` on flipped presets `[3416]` and verify the matrix-centre read for rotated children of Writer groups and on right-to-left Calc sheets `[3417]`.
+- The chat snapshot line prints the unrotated position with no rotation marker `[3420]`.
+- Verify `bbox` for Calc cell-anchored and RTL-sheet shapes and Writer `ZOrder` with text boxes `[3395]`. Map integer `z` to real slots in Writer documents with text boxes `[3406]`. Verify group-member coordinates after `shape_group`, seen in a probe `[3476]`.
+- `FillTransparenceGradient` `[3396]`. An opt-in "seal edges" hairline for `line_style='none'` seams `[3466]`. The Draw canvas line gives page size but not borders `[3459]`. Check `shape_upsert`'s parameter docs for the return-value and origin wording `[3460]`.
+- The sunset summary could tell "created then rolled back" from "created and grouped" `[3455]`.

@@ -1,0 +1,163 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""``tool_find`` -- MCP discovery meta-tool for the ``direct_discovery`` exposure mode.
+
+The MCP server advertises a small core tool set; the ~100+ specialized tools are
+callable by name but hidden from ``tools/list`` to keep it short. ``tool_find`` exposes
+the same full specialized **domain catalog** the sidebar/delegate gateway uses, then
+returns ready-to-call MCP schemas for a chosen ``domain`` -- so MCP-only hosts (no
+WriterAgent LLM endpoint configured) can reach the full tool set without bloating
+``tools/list``.
+
+Workflow: ``tool_find()`` → pick a domain from ``available_domains`` →
+``tool_find(domain=…)`` → ``tools/call`` by name.
+
+Direct modes intentionally skip the delegate sub-agent; the host model orchestrates
+specialized tools itself. Future enhancement: optional live context injection (Calc
+snapshot, shapes canvas, open-docs list) like ``specialized_base.py`` for delegated runs.
+
+Only advertised in ``tools/list`` when ``mcp.tool_exposure_mode == "direct_discovery"``
+(gated by name in ``plugin/mcp_server/mcp_protocol.py``); ``tier="mcp"`` keeps it off the chat
+agent's tool list.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from plugin.framework.doc_type import agent_label_for_doc_type
+from plugin.doc.specialized_catalog import FINISH_TOOL_NAME, get_specialized_domain_catalog, loop_hint
+from plugin.framework.prompts import (
+    IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS,
+    WRITER_SIDEBAR_ONLY_DOMAINS,
+    get_document_research_workflow_hint,
+    images_specialized_sub_agent_hint,
+    python_specialized_sub_agent_hint,
+)
+from plugin.framework.tool import ToolBase, ToolContext
+from plugin.vision.vision_availability import drop_unavailable_domains
+
+_SIDEBAR_ONLY_DOMAINS = WRITER_SIDEBAR_ONLY_DOMAINS | IMPRESS_DRAW_SIDEBAR_ONLY_DOMAINS
+
+
+def _doc_filter(doc: Any) -> dict[str, Any]:
+    """Registry kwargs for the active document.
+
+    With no open document the registry filters out every app-specific tool (by
+    ``uno_services``), which would leave discovery almost empty -- so pass
+    ``filter_doc_type=False`` to list the whole catalog instead.
+    """
+    return {} if doc is not None else {"filter_doc_type": False}
+
+
+def get_domain_guidance(domain: str, *, agent_label: str | None = "Writer") -> str:
+    """Extra per-domain usage hints for direct callers (beyond catalog descriptions).
+
+    Returns ``""`` when there is no supplementary hint beyond ``specialized_domain_description``.
+    """
+    if domain == "footnotes":
+        # Direct mode has no sub-agent executor, so every app gets the app-neutral sentence.
+        return loop_hint("footnotes", None)
+    if domain in ("charts", "shapes", "indexes"):
+        return loop_hint(domain, agent_label)
+    if domain == "images":
+        return images_specialized_sub_agent_hint().strip()
+    if domain == "python":
+        if agent_label is None:
+            return ("python_run_script: in Calc, pass `data_range` (an A1 address) to inject "
+                    "cell values as `data`; in Writer or Draw/Impress it does not inject "
+                    "spreadsheet data -- use document tools for content.")
+        return python_specialized_sub_agent_hint(agent_label).strip()
+    if domain == "document_research":
+        # MCP never advertises peer tools, so leave the peer-choice block out.
+        return get_document_research_workflow_hint().strip()
+    return ""
+
+
+class FindTools(ToolBase):
+    """Discover specialized tools by domain catalog + per-domain schema listing.
+
+    Returns the same domain catalog as the delegate gateway; call with ``domain`` to get
+    every MCP schema in that area. Document-optional.
+    """
+
+    name: str | None = "tool_find"
+    description: str = (
+        "Discover additional tools that are available but not listed here. This MCP "
+        "server exposes a small core tool set; many specialized capabilities are "
+        "callable by name but hidden from the default list to keep it short. Call "
+        "tool_find with no arguments to get the full specialized domain catalog "
+        "(same list as the delegate gateway). Then call tool_find with a `domain` to "
+        "get every tool schema in that area, ready to call directly. Always prefer "
+        "calling a tool returned by tool_find over giving up because a capability "
+        "seems missing."
+    )
+    tier: str = "mcp"
+    is_mutation: bool | None = False
+    requires_document: bool = False  # discovery needs no open document
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "domain": {
+                "type": "string",
+                "description": ("Specialized area to list tools for (e.g. 'footnotes', "
+                                "'charts', 'styles'). Call tool_find with no arguments first "
+                                "to see the available domains and their descriptions."),
+            },
+        },
+        "required": [],
+    }
+
+    def execute(self, ctx: ToolContext, domain: str | None = None, **kwargs: Any) -> dict[str, Any]:
+        registry = ctx.services.get("tools")
+
+        domain = domain.strip().lower() if domain and domain.strip() else None
+
+        doc = ctx.doc
+        agent_label = agent_label_for_doc_type(ctx.doc_type) if doc is not None else None
+        # for_discovery: this catalog is what a direct_discovery client uses to find tools, so it
+        # must cover everything the flat tool list exposes. Exclusions that only shape a chat
+        # prompt would otherwise make a listed, callable tool impossible to discover.
+        catalog = get_specialized_domain_catalog(agent_label=agent_label, ctx=ctx.ctx,
+                                                 for_discovery=True)
+
+        out: dict[str, Any] = {
+            "status": "ok",
+            "domain": domain,
+            "available_domains": catalog,
+            "tools": [],
+        }
+        if not domain:
+            if doc is None:
+                out["note"] = ("No document is open; the catalog lists all apps. "
+                               "Open the matching document before calling an app-specific tool.")
+            return out
+
+        # Catalog ids use underscores; only ppt-master has a hyphen.
+        if domain in _SIDEBAR_ONLY_DOMAINS or domain.replace("_", "-") in _SIDEBAR_ONLY_DOMAINS:
+            out["note"] = "Sidebar-only flow; its tools are not exposed over MCP."
+            return out
+        if domain not in {e["domain"] for e in catalog}:
+            return self._tool_error(
+                f"Unknown or unavailable specialized domain '{domain}'.",
+                code="UNKNOWN_DOMAIN",
+                available_domains=catalog,
+            )
+
+        schemas = registry.get_schemas("mcp", doc=doc, active_domain=domain, **_doc_filter(doc))
+        schemas = drop_unavailable_domains(schemas, registry, ctx.ctx)
+
+        tools = sorted(
+            (s for s in schemas if s["name"] != FINISH_TOOL_NAME),
+            key=lambda s: s["name"],
+        )
+
+        out["tools"] = tools
+        if doc is None:
+            out["note"] = ("No document is open, so results span all document types; "
+                           "open the matching document before calling an app-specific tool.")
+        guidance = get_domain_guidance(domain, agent_label=agent_label)
+        if guidance:
+            out["domain_guidance"] = {domain: guidance}
+        return out

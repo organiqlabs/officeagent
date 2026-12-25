@@ -1,0 +1,13 @@
+*
+!plugin/
+!plugin/**
+!compute_service/
+!compute_service/**
+!scripts/
+!scripts/__init__.py
+!scripts/librepy_bundle_paths.py
+!scripts/strip_code.py
+!scripts/build_compute_bundle.py
+**/__pycache__
+**/*.pyc
+**/*.pyo

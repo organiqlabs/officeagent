@@ -1,0 +1,230 @@
+"""safe_json_loads fallback stages log a name, never the payload."""
+
+from unittest.mock import MagicMock
+
+from plugin.framework.json_utils import safe_json_loads, safe_python_literal_eval
+import pytest
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_val", "stage"),
+    [
+        pytest.param("{'key': 'secret-literal'}", "secret-literal", "literal_eval", id="literal_eval_logs_stage_name_not_payload"),
+        pytest.param('{"key": "secret-repaired"', "secret-repaired", "json_repair", id="repaired_json_logs_stage_name_not_payload"),
+    ],
+)
+def test_fallback_stage_logs_stage_name_not_payload(
+    monkeypatch: pytest.MonkeyPatch, payload: str, expected_val: str, stage: str
+) -> None:
+    # Release bundles strip log.debug; skip this assertion there.
+    from tests.harness.strip_bundle import skip_if_release_build
+
+    skip_if_release_build("log.debug stripped in release bundle")
+    import plugin.framework.json_utils as json_utils
+
+    mock_log = MagicMock()
+    monkeypatch.setattr(json_utils, "log", mock_log)
+    assert safe_json_loads(payload) == {"key": expected_val}
+    mock_log.debug.assert_called_once()
+    args = mock_log.debug.call_args[0]
+    assert stage in args
+    joined = " ".join(str(part) for part in args)
+    assert expected_val not in joined
+    assert payload not in joined
+
+def test_strict_json_does_not_log_a_stage(monkeypatch) -> None:
+    import plugin.framework.json_utils as json_utils
+
+    mock_log = MagicMock()
+    monkeypatch.setattr(json_utils, "log", mock_log)
+    assert safe_json_loads('{"key": "plain"}') == {"key": "plain"}
+    mock_log.debug.assert_not_called()
+
+
+def test_safe_json_loads_long_malformed_returns_default() -> None:
+    """A body over DEAL_MAX_SOURCE must not raise deal.PreContractError."""
+    from plugin.framework.deal_shim import DEAL_MAX_SOURCE
+
+    filler = "x" * (DEAL_MAX_SOURCE + 1)
+    payload = '{"a": ' + filler
+    # Pytest pre is total, so json_repair closes the string the same way a
+    # stripped release bundle does. PreContractError must not escape.
+    assert safe_json_loads(payload, default="SENTINEL") == {"a": filler}
+
+
+def test_safe_json_loads_long_valid_json() -> None:
+    import json
+
+    payload = json.dumps({"a": "x" * 9000})
+    assert safe_json_loads(payload) == {"a": "x" * 9000}
+
+
+def test_safe_json_loads_keeps_json_escapes_that_look_like_latex() -> None:
+    """A dotted abbreviation is a newline, not the short LaTeX command.
+
+    ``\\ne`` inside ``\\ne.g.`` must decode as a newline, not double the escape.
+    The same word-boundary rule applies to ``\\ni.e.`` and to newlines already
+    in the text.
+    """
+    assert safe_json_loads('{"x": "line\\ne.g. more"}') == {"x": "line\ne.g. more"}
+    assert safe_json_loads('{"x": "see\\ni.e. more"}') == {"x": "see\ni.e. more"}
+    assert safe_json_loads('{"x": "the\\nu.s. flag"}') == {"x": "the\nu.s. flag"}
+    assert safe_json_loads('{"x": "line' + "\n" + 'e.g. more"}') == {"x": "line\ne.g. more"}
+
+
+def test_safe_json_loads_repairs_bfnrt_latex_clash_commands() -> None:
+    """Commands that start with a JSON escape are doubled before loads.
+
+    LaTeX commands that start with a JSON escape (``\\nabla``, ``\\times``, …)
+    must be doubled before ``json.loads``. Otherwise loads emits a control
+    character and later repair steps never run.
+    """
+    assert safe_json_loads('{"a": "\\nabla x"}') == {"a": "\\nabla x"}
+    assert safe_json_loads('{"a": "\\times"}') == {"a": "\\times"}
+    assert safe_json_loads('{"a": "\\frac{1}{2}"}') == {"a": "\\frac{1}{2}"}
+    assert safe_json_loads('{"a": "\\beta"}') == {"a": "\\beta"}
+    assert safe_json_loads('{"a": "\\not"}') == {"a": "\\not"}
+    assert safe_json_loads('{"a": "\\right"}') == {"a": "\\right"}
+    assert safe_json_loads('{"a": "\\alpha"}') == {"a": "\\alpha"}
+    # A command that is already escaped must not be doubled again.
+    assert safe_json_loads('{"a": "\\\\nabla"}') == {"a": "\\nabla"}
+
+
+def test_safe_json_loads_repairs_latex_clash_before_subscript_or_digit() -> None:
+    """A clash command followed by ``_`` or a digit keeps its backslash.
+
+    ``_LATEX_CLASH_RE`` must match clash commands before ``_`` or digits
+    (word characters after ``\\b``). Without that, ``json.loads`` turns
+    ``\\beta_i`` into a control character plus ``eta_i``.
+    """
+    cases = {
+        r'{"x": "\alpha_1"}': "\\alpha_1",
+        r'{"x": "\beta_i"}': "\\beta_i",
+        r'{"x": "\theta_1"}': "\\theta_1",
+        r'{"x": "\nabla_1"}': "\\nabla_1",
+        r'{"x": "\frac_1"}': "\\frac_1",
+        r'{"x": "\times2"}': "\\times2",
+        r'{"x": "\alpha x"}': "\\alpha x",
+        r'{"x": "\alpha^2"}': "\\alpha^2",
+        r'{"x": "\frac{1}{2}"}': "\\frac{1}{2}",
+    }
+    for raw, expected in cases.items():
+        assert safe_json_loads(raw) == {"x": expected}
+    # Already escaped: one backslash in the value, not a second doubling.
+    assert safe_json_loads(r'{"x": "\\alpha_1"}') == {"x": "\\alpha_1"}
+    # ``\alphax`` is not ``\alpha``. literal_eval keeps the bell from ``\a``.
+    assert safe_json_loads(r'{"x": "\alphax"}') == {"x": "\alphax"}
+
+
+class TestSafeJsonLoads:
+    def test_safe_json_loads_valid(self):
+        assert safe_json_loads('{"key": "value"}') == {"key": "value"}
+        assert safe_json_loads("[1, 2, 3]") == [1, 2, 3]
+        assert safe_json_loads('"string"') == "string"
+        assert safe_json_loads("123") == 123
+
+    def test_safe_json_loads_repair_truncated(self):
+        assert safe_json_loads('{"key": "value"') == {"key": "value"}
+        assert safe_json_loads("[1, 2") == [1, 2]
+        assert safe_json_loads('{"a": {"b": 1') == {"a": {"b": 1}}
+
+    def test_safe_json_loads_repair_trailing_comma(self):
+        assert safe_json_loads('{"key": "value",}') == {"key": "value"}
+        assert safe_json_loads("[1, 2, ]") == [1, 2]
+
+    def test_safe_json_loads_literal_eval(self):
+        assert safe_json_loads("{'key': 'value'}") == {"key": "value"}
+        assert safe_json_loads("[True, False, None]") == [True, False, None]
+
+    def test_safe_json_loads_invalid(self):
+        assert safe_json_loads("not json at all") is None
+        assert safe_json_loads("<<< completely broken garbage >>>") is None
+
+    def test_safe_json_loads_empty_whitespace_and_bytes(self):
+        assert safe_json_loads("", default=42) == 42
+        assert safe_json_loads("   \n\t", default=42) == 42
+        assert safe_json_loads(b"", default=7) == 7
+
+    def test_safe_json_loads_wrong_type(self):
+        assert safe_json_loads(None) is None
+        assert safe_json_loads(123) is None
+        assert safe_json_loads({"not": "a string"}) is None
+
+    def test_safe_json_loads_null_eval(self):
+        assert safe_json_loads("null") is None
+        assert safe_json_loads("null", default={}) is None
+
+    def test_safe_json_loads_custom_default(self):
+        assert safe_json_loads("invalid", default={"error": True}) == {"error": True}
+        assert safe_json_loads(None, default="default") == "default"
+
+    def test_safe_json_loads_silent_latex_corruption(self):
+        corrupted_json = '{"content": "\nabla \times \x0crac{1}{c}"}'
+        repaired = safe_json_loads(corrupted_json)
+        assert repaired == {"content": "\\nabla \\times \\frac{1}{c}"}
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("True", True),
+        ("None", None),
+        ("'hi'", "hi"),
+        ("{'a': 0x10}", {"a": 16}),
+    ],
+)
+def test_python_literals_parse_in_the_literal_eval_stage(text: str, expected: object) -> None:
+    assert safe_json_loads(text, default="D") == expected
+
+
+def test_literal_eval_stage_rejects_non_json_types() -> None:
+    assert not isinstance(safe_json_loads("(1, 2)", default="d"), tuple)
+    assert safe_json_loads("b'hi'", default="d") == "d"
+
+
+class TestSecurityFix:
+
+    def test_nested_structures_no_crash(self):
+        depth = 5000
+        nested_list_str = (('[' * depth) + (']' * depth))
+        try:
+            result = safe_python_literal_eval(nested_list_str, default='fallback')
+            assert isinstance(result, list) or (result == 'fallback')
+        except Exception as e:
+            pytest.fail(f'safe_python_literal_eval crashed with {type(e).__name__}: {e}')
+
+    def test_large_input_no_crash(self):
+        large_input = (('[' + ('1,' * 1000000)) + '1]')
+        try:
+            result = safe_python_literal_eval(large_input, default='fallback')
+            assert isinstance(result, list) or (result == 'fallback')
+        except Exception as e:
+            pytest.fail(f'safe_python_literal_eval crashed with {type(e).__name__}: {e}')
+
+    def test_common_literals(self):
+        assert safe_python_literal_eval('True') is True
+        assert safe_python_literal_eval('true') is True
+        assert safe_python_literal_eval('False') is False
+        assert safe_python_literal_eval('false') is False
+        assert safe_python_literal_eval('None') is None
+        assert safe_python_literal_eval('none') is None
+        assert safe_python_literal_eval('null') is None
+        assert safe_python_literal_eval('NULL') is None
+        assert safe_python_literal_eval('123') == 123
+        assert safe_python_literal_eval('"hello"') == 'hello'
+        assert safe_python_literal_eval("'hello'") == 'hello'
+
+    def test_json_structures(self):
+        assert safe_python_literal_eval('[1, 2, 3]') == [1, 2, 3]
+        assert safe_python_literal_eval('{"a": 1}') == {'a': 1}
+
+    def test_single_quoted_strings_restricted(self):
+        assert safe_python_literal_eval("'safe'") == 'safe'
+        assert safe_python_literal_eval("'it\\'s unsafe'", default='fallback') == 'fallback'
+
+    def test_non_json_python_literals_fallback(self):
+        assert safe_python_literal_eval('(1, 2)', default='(1, 2)') == '(1, 2)'
+        assert safe_python_literal_eval("{'a': 1}", default='fallback') == 'fallback'
+
+    def test_smolagents_deserializer(self):
+        assert safe_python_literal_eval('{"type": "string"}') == {'type': 'string'}

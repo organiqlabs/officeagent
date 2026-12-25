@@ -1,0 +1,209 @@
+# Chatbot review — simplify and harden
+
+Review of `plugin/chatbot` (about 33,000 lines, six read-only passes; original date: 2026-10-02). Sections and bullets marked **Shipped** have landed. Unmarked findings were not re-checked and may still be open. `## Open` lists the subset converted so far.
+
+The tree is in good structural shape. The pure tool-loop FSM, frame-only document lookup, `StreamQueueKind` draining, compaction v1, and the librarian/smol split should stay as they are. The problems worth fixing are places where the screen, the session, and the next request disagree, plus a few paths that keep going after the user has already said stop.
+
+Coverage:
+
+- Send / FSM: `tool_loop_state.py`, `tool_loop_actions.py`, `tool_loop.py`, `send_state.py`, `send_handlers.py`, `sticky_reply.py`, `chat_sidebar_mode.py`, `panel.py`
+- Panel shell: `panel_factory.py`, `panel_wiring.py`, `panel_resize.py`, `sidebar_state.py`, `sidebar_test_hooks.py`, `dialogs.py`
+- Settings: `dialog_views.py`, `settings_dialog.py`, `settings_fields.py`, `settings_tab_order.py`, `config_ui_helpers.py`, `module_config_dialog.py`, `quick_setup.py`, `eval_dashboard_ui.py`, `hamburger_menu.py`
+- Transcript: `rich_text.py`, `rich_text_control.py`, `rich_text_paste.py`, `slash_commands.py`, `slash_popup.py`, `selection.py`, `external_editor.py`
+- Research and history: `web_research.py`, `web_research_cache.py`, `web_research_chat.py`, `web_research_deep.py`, `research_cache_fluff.py`, `deep_research_session.py`, `compaction.py`, `history_db.py`
+- Modes and audio: `smol_agent.py`, `smol_examples.py`, `librarian.py`, `memory.py`, `brainstorming.py`, `writing.py`, `skills.py`, `agent_manual.py`, `ppt_master.py`, `audio_recorder.py`, `audio_recorder_state.py`, `record_gesture.py`, `grammar_status.py`, `bug_report.py`, `extension_update_check.py`
+
+Constraints for any follow-up (from `plugin/chatbot/AGENTS.md` and the root `AGENTS.md`):
+
+- Keep `next_state` pure. No UNO and no I/O inside it.
+- `send_handlers.py` and `tool_loop.py` stay mixins on `SendButtonListener`. Do not add `session.py` or `send.py`.
+- Do not merge smol or librarian into the main chat FSM. No second HTTP client. Smol stays on `WriterAgentSmolModel` → `LlmClient.request_with_tools`.
+- Send and the tool loop refresh through `ChatSession.refresh_document_context`. They must not import `get_document_context_for_chat` or `panel_factory`.
+- The factory resolves the document from the frame only and must not import `get_document_context_for_chat`.
+- Stop uses `SendCancellation` (spawn-time `host._send_cancellation` closed over in workers). Queue items start with a `StreamQueueKind` enum member. No raw threads.
+- Do not split `panel.py` or `dialog_views.py` just because they are long. Prefer one existing function over a new module.
+
+## Fix these first
+
+### 1. Stop and Clear do not match what the user sees
+
+**Shipped (`plugin/chatbot/tool_loop_actions.py` stop path):** Stopping persists the accumulated partial assistant text instead of `"No response."`, and closes any open tool-call ids with a stopped result so `sanitize_tool_pairs` keeps finished tool bodies.
+
+**Shipped (`plugin/chatbot/panel.py`, `plugin/chatbot/tool_loop_actions.py`):** Clear latches `STOP_CLICKED` and wipes the widget (`ClearButtonListener.on_action_performed`), and `_append_response` gates on `running_turn(self)` (which checks `TurnController.can_write`) when busy so queued chunks do not paint back onto an empty cleared transcript.
+
+**Shipped (`plugin/chatbot/panel.py`):** After drain `finally`, `sync_has_text_from_query` dispatches `TEXT_UPDATED` from the live query control so text typed while a reply streams is preserved.
+
+**Shipped (`plugin/chatbot/chat_session.py`):** `ChatSession.clear()` resets `compaction` along with messages.
+
+Related, same area:
+
+- **Shipped (`plugin/chatbot/tool_loop_actions.py`):** `execute_fn` checks `is_disposal` and ends the loop on disposal rather than returning a normal tool error payload.
+- **Shipped (`plugin/chatbot/send_handlers.py`):** Web, librarian, brainstorm, writing-plan, PPT, and deep-research answers are persisted on the drain rather than from the `chatbot-send-handler` worker.
+- **Shipped (`plugin/chatbot/tool_loop.py`):** `_handle_stream_error` persists the API-error banner via `persist_assistant_on_turn` (skipping when `on_error` handles overflow respawn or audio fallback).
+- **Shipped (`plugin/chatbot/tool_loop.py`):** The agent user line is appended and persisted together in `_append_user_message_for_send` after backend checks.
+- **Shipped (`plugin/chatbot/tool_loop_actions.py`):** Web-research approval setup fails closed (`WEB_RESEARCH_APPROVAL_UNAVAILABLE`) instead of continuing with `approval_cb = None`.
+
+### 2. A mode change during a send writes the other session
+
+**Shipped (`plugin/chatbot/panel_factory.py`, `plugin/chatbot/panel_voice.py`, `plugin/chatbot/tool_loop_actions.py`, `plugin/chatbot/tool_loop.py`):** `begin_send_turn` binds the turn's `ChatSession` at send start, `ChatModeListener.on_item_state_changed` ignores user mode-combo changes while `send.is_busy`, and TTS (`session_for_turn`), document refresh, and domain updates target `session_for_turn` / `running_turn`.
+
+`set_session` has one production caller, `_apply_sidebar_mode`. `session_for_turn` is what `spawn_llm_worker`, `persist_assistant_on_turn`, and `speak_reply` use.
+
+### 3. Deep Research Reject and query override (Shipped)
+
+**Shipped (`plugin/chatbot/web_research.py`):** Deep Research returns `USER_STOPPED` on Reject and passes the edited query override into both the preview and `run_deep_research`.
+
+### 4. Visited-URL dedup on fetch errors (Shipped)
+
+**Shipped (`plugin/chatbot/web_pages.py`):** `PagedVisitTool.forward` stores a URL in `PageStore` only after a non-empty, non-error text return, so failed fetches can be retried by later calls or sub-queries.
+
+### 5. Non-English research cache and embedding backfill
+
+**Shipped (`plugin/chatbot/web_research_cache.py`):** `lookup_research_cache` skips the legacy English bare key for non-English queries and keeps the English bare-then-prefixed order (`tests/chatbot/test_web_research_cache.py` and `docs/chat/search.md`). Deep lookup uses only `deep|{lang}|{words}`.
+
+**Shipped (`plugin/chatbot/web_research_cache.py`):** `resolve_research_locale` re-raises disposal via `is_disposal` while keeping the timeout and cancel fallbacks.
+
+**Shipped (`plugin/chatbot/web_research_cache.py`):** `store_research_cache_embeddings` checks that the parent `web_cache` row still exists before inserting embeddings.
+
+### 6. PPT-Master document binding and Stop (Shipped)
+
+**Shipped (`plugin/scripting/venv_worker.py`, `plugin/scripting/host_rpc.py`):** `execute_ppt_master_turn` passes the sidebar frame's document as the IPC `session_id`, and host tool RPC resolves it with `document_for_script_session` before falling back to `get_active_document` (`_script_target_doc`). A turn started on deck A still exports into A after the user switches windows.
+
+**Shipped (`plugin/ppt_master/venv/runner.py`, `plugin/scripting/host_rpc.py`, `plugin/scripting/venv_worker.py`):** Stop is checked before the venv turn (`plugin/chatbot/ppt_master.py` returns `user_stopped_payload(PPT_MASTER_STOPPED_MSG)`), inside the child loop (`run_turn` checks `_is_user_stopped(step.error)` and `_is_user_stopped(exc)` and returns the same `user_stopped_payload(PPT_MASTER_STOPPED_MSG)`), and on tool-frame dispatch (`handle_tool_call_frame` checks `is_cancelled(cancel)` and replies with `code="USER_STOPPED"`, with `cancel` passed from `_dispatch_worker_response`). This runtime remains outside the chat FSM.
+
+Librarian, brainstorming, and writing already stop: `SmolAgentExecutor` calls `interrupt()` and raises `USER_STOPPED` before the tool body.
+
+### 7. Impress agent-backend manual (Shipped)
+
+**Shipped (`plugin/chatbot/agent_manual.py`):** `_app` maps `"impress"` to `"draw"`, sharing the Draw topic tables (matching `get_core_directives_for_type` in `plugin/framework/prompts.py`). Sidebar `manual_read` on the main thread also folds Impress to `"draw"` via `doc_type_family_label`.
+
+## Settings and panel shell
+
+### 8. Settings open and endpoint presets (Shipped)
+
+**Shipped (`plugin/chatbot/dialog_views.py`):** `_populate_fields` fills the first model combo from LRU plus provider defaults instead of fetching synchronously on the UI thread.
+
+**Shipped (`plugin/chatbot/dialog_views.py`):** `itemStateChanged` snapshots `_debounce_gen` on the UI thread, applies a warm catalog when one exists, and otherwise calls `_start_bg_fetch`, which reads the Together TTS model id on the UI thread before the worker starts. `force_catalog_refresh()` (Test Connection) is the path that clears the catalog memo first.
+
+**Shipped (`plugin/chatbot/dialog_views.py`):** `_sync_api_key` guards against overwriting a newly typed key when the resolved URL has not changed or the field does not hold the previous URL's saved key.
+
+**Shipped (`plugin/chatbot/dialog_views.py`, `plugin/framework/client/model_fetcher.py`, `plugin/framework/client/provider_detection.py`):** `ENDPOINT_PRESETS` includes Hugging Face (`https://router.huggingface.co/v1`), `get_provider_from_endpoint` recognizes `router.huggingface.co`, and all four Settings starter buttons resolve their endpoint URLs from `ENDPOINT_PRESETS`.
+
+### 9. Vision OK closes after a failed save
+
+**Shipped (`plugin/chatbot/module_config_dialog.py`):** `_apply` logs `log.exception(...)`, shows `msgbox`, and returns early without calling `self.close()` when saving fails; `_tab_buttons_in_order`, `_wire_buttons`, `_populate_fields`, and `_extract_result` read controls with `get_optional` so a missing control name does not raise.
+
+**Shipped (`plugin/chatbot/eval_dashboard_ui.py`):** `EvalDialog.xdl` marks `endpoint` read-only, and `EvalDialog._closed` is set in `show()`'s `finally` and checked in `_paint`, `_show_summary`, and `_show_failure`.
+
+`input_box` skips `dispose()` when `execute()` is false, because dispose after Esc or the window close segfaults on some Linux builds (`docs/framework/uno-dialogs.md`). Settings `_cleanup` and the eval dialog always dispose. Same guard as `input_box` if Cancel or the title-bar close actually crashes. Do not change the message-box helpers from this.
+
+### 10. A failed panel create stays latched
+
+**Shipped (`plugin/chatbot/panel_factory.py`):** `getRealInterface` clears `self.toolpanel = None` before re-raising on a failed create, so the next `getRealInterface` retries instead of returning a half-built panel.
+
+**Shipped (`plugin/chatbot/panel_wiring.py`):** `_pin_button_width` measures `_(lab)` over the translated label lists rather than raw English strings.
+
+**Shipped (`plugin/chatbot/panel_factory.py`):** `image_model_selector` attaches `_SelectorFocusCommitListener` alongside the item listener so typed image model IDs are saved (while `_in_refresh_controls` guards against programmatic updates).
+
+**Shipped (`plugin/chatbot/dialogs.py`):** The dialog button listeners all subclass `BaseActionListener`, and `DismissDialogListener` is the shared one that calls `endDialog`.
+
+Still open: `run_dialog_with_listeners` and `msgbox_with_report` call `dispose()` after `execute()` with no `finally`. `msgbox` and `show_approval_dialog` already dispose in `finally`.
+
+## Transcript and history
+
+### 11. One bad history element drops the whole batch
+
+get_control_text_length returns `None` on exception or missing model (`plugin/chatbot/rich_text_control.py`). Unknown length skips the formatted copy and plain-appends once.
+
+`plain_append_messages` writes bold `You:` / `Assistant:` prefixes, theme-appropriate role colors, and blank-line gaps between turns.
+
+`build_message_html` is removed. `append_formatted_row` and `append_formatted_rows` use direct hidden-doc copy without clipboard transfer.
+
+`SlashPopupController._attach_item_listener` has been removed (**shipped**; the mouse listener is used instead because item listeners deadlock).
+
+### 12. JSON history can fork away from SQLite
+
+**Shipped (`plugin/chatbot/history_db.py`):** `get_chat_history` re-raises SQLite errors for an existing `writeragent_history.db` instead of switching it over to JSON; JSON is used only when no DB file exists.
+
+**Shipped (`plugin/chatbot/history_db.py`):** `JSONHistory._modify` re-raises `(OSError, TypeError)` instead of silently dropping writes.
+
+**Shipped (`plugin/chatbot/history_db.py`):** `_json_history_filename` sanitises session IDs before building JSON history filenames.
+
+Do not add a second store. Do not persist tool results from `history_db`. Tool-only assistant turns are skipped on purpose (`ChatSession.add_assistant_message`). Reloaded history is user and assistant text. Compaction is not the place to "fix" that.
+
+## Test hooks
+
+### 13. The debug harness can drive the wrong deck
+
+Shipped in `plugin/chatbot/sidebar_test_hooks.py`. Several live panels and no frame or `_live_panel_uid` match return `None` (a single live panel is still returned). `uno_same` is not called off the main thread. Adopt and read skip `_panel_teardown` and drop those listeners from the strong list. `clear_sidebar_chat` calls `clear_listener.on_action_performed` when that listener exists. `press_record` is the Record mouse press/release pair. `press_stop_rec` uses that pair, then the button action only when the label is Stop Rec.
+
+## Small collapses
+
+These remove a second copy of a fact. None of them need a new file.
+
+- **Shipped:** The librarian `ChatSession` reuses `greeting_for_sidebar_mode` (`plugin/chatbot/chat_sidebar_mode.py`, `plugin/chatbot/panel_factory.py`). `LIBRARIAN_HISTORY_SESSION_ID` is the single history id.
+- Settings, the Edit/Extend `input_box`, and the eval dashboard load through `load_writeragent_dialog` (`plugin/chatbot/dialog_views.py`, `plugin/chatbot/eval_dashboard_ui.py`), which takes `ctx`, tries `DialogProvider` then `DialogProvider2`, and translates (`translate_dialog`). A `None` dialog raises in Settings and `input_box`; the eval dashboard returns without `execute()`.
+- **Shipped (`scripts/manifest_registry.py`):** `generate_settings_dialog_tabs` imports `_build_inline_maps` from `plugin/chatbot/settings_tab_order.py`, so the generator and the runtime share one inline-target map.
+- **Shipped (`plugin/chatbot/settings_fields.py`):** `apply_field_specs_result` uses `spec.get("config_key") or key.replace("__", ".")`, matching `apply_settings_result`.
+- **Shipped (`plugin/chatbot/module_config_dialog.py`):** `_tab_buttons_in_order` walks `btn_tab_*` in control order and assigns Step `1..n` without a separate `_TAB_PAGE_MAP`.
+- **Shipped (`plugin/chatbot/web_research_cache.py`):** `resolve_research_stem_language` has been removed; callers use `resolve_research_locale`.
+- Deep Research rounds are controlled only by `chatbot.deep_research_max_rounds`; the old `depth` parameter and `chatbot.deep_research_depth` config key are removed.
+- **Shipped (`plugin/chatbot/web_research_chat.py`):** `approval_required` has been removed.
+- `_cache_key_inputs` (`plugin/chatbot/web_research.py`) now applies the fluff filter once: one ordered-unique list, with a sorted copy for the storage key. Storage keys are sorted and embedding text keeps order, on purpose (`docs/chat/search.md`).
+- **Shipped (`plugin/chatbot/dialogs.py`):** `get_optional` re-raises disposal via `is_disposal`, keeping `None` for missing controls.
+- **Shipped (`docs/chat/sidebar-implementation.md`):** Initial mode selection uses `librarian_default_mode` / `chatbot.librarian_invoked`, matching `plugin/chatbot/AGENTS.md`.
+- **Shipped (`plugin/chatbot/bug_report.py`):** `_issue_sections` separates the environment `header` (version, LibreOffice, OS, locale, Python, endpoint, chat model) from `rest`, and `_compose_issue_body` / `_fit_section` reserve `header` first (`keep_head=True`), put the exception tail in what remains (`keep_head=False`), and append `rest` when space permits, capped against `_MAX_URL_CHARS` (8000) on the encoded URL. The template has no API-key field.
+- Extend/Edit from the hamburger uses the sidebar frame (`get_document_from_frame`). The menubar still calls the handler with no frame, so it edits the focused document. Writer still uses `get_string_without_tracked_deletions`.
+- **Shipped (`plugin/chatbot/dialog_views.py`):** `_setup_module_tabs` was removed; callers call `setup_module_tabs` directly.
+- The eval dashboard translates when `load_writeragent_dialog` loads `EvalDialog`.
+
+### Slash popup
+
+`ENABLE_SLASH` is true in product builds. `QueryKeyListener` always calls `handle_key`; when the popup consumes Enter, Send does not run. These contracts are in the code so the overlay does not revive the headed bugs:
+
+- Frame and toolkit `XKeyHandler`s (`_make_slash_key_handler`) call `handle_key(..., from_overlay=False)` (nav only). The listbox listener (`_Keys.keyPressed`) calls `from_overlay=True`. `from_overlay=True` appends printable characters to Ask and returns true, so it must not be used on handlers that also see document keys.
+- Accept and Esc post `run_slash_command(cmd, host, …)` / `hide` with `main.post` (`_defer_to_next_turn`). The key or mouse callback returns before `hide()` disposes the toolkit window. There is no inline fallback: that would dispose on the listener stack. Ask textChanged (`on_query_text`) posts `hide` and `_show_matches` through the same helper. A `TimeoutError` from `main.post` is logged and does not run that work on the listener stack.
+- `_show_matches` calls `reposition()` once, before `setVisible`. It does not reposition after the overlay is mapped (`getPosSize` on Ask after the overlay exists deadlocks VCL — `plugin/chatbot/panel.py`). The host is a `floatingwindow` with WindowAttributes 0: a borderless VCL overlap window in the document frame, not a system window. A `"window"` + TOP host was a `WorkWindow`, which the toolkit gives a WM title bar on qt6/kf6. Create measures the dialog-to-frame offset once (`_overlay_offset`, accessible screen locations of the host at 0,0 and of Ask), and `reposition` adds it to the dialog-local rectangle. Height comes from the listbox `getMinimumSize(0, rows)`.
+- The toolkit `XKeyHandler` is added when the controller is created (flag on) and removed only by `dispose()` from panel `disposing`. The sidebar `FocusManager` is also an Application key listener and consumes Esc in panel content (focus jumps to the panel title). Listeners run in registration order, so ours must be registered at panel creation, before the deck connects the panel's key handler. Do not attach it per show or detach it in `hide()`.
+- The `[mock]` commands are not in `SLASH_COMMANDS`. Only `enable_mock_slash_commands()` from the debug-only sidebar test hooks registers them.
+- `/stop` runs `StopButtonListener` (speech, inline web approval, hands-free, `STOP_CLICKED`) and clears Ask (`slash_commands.py` `_run_stop`). `/help`, `/clear`, and mocks also clear Ask.
+- `QueryTextListener` still returns before `TEXT_UPDATED` for a slash draft. `hide()` dispatches `TEXT_UPDATED` from the live Ask text after the popup is closed, so Esc on a draft such as `/he` re-enables Send. Recreate passes `restore_send=False` so that dispatch does not run while the next overlay is about to map.
+
+## Leave alone
+
+Verified and not a fix:
+
+- Both `next_state` functions stay pure. Stop cannot emit a spawn (`stop_effects_exclude_spawns`, `stopped_effects_exclude_tool_spawns`). Side effects stay in the interpreters.
+- Stop uses `SendCancellation` created in `StartSendEffect`. `disposing` cancels that same scope and sets `_panel_teardown` so the `finally` does not write status, arm the mic, or clear `_send_cancellation`. MCP `mcp:request` / `mcp:result` unsubscribe from the services bus saved in `_subscriptions`. `grammar:status` stays on `get_event_bus()`. MCP result UI, Ask text changes, and audio auto-stop callbacks no-op once teardown has started or `ctx` is `None`. Approval chrome is restored from `_approval_ui_backup`.
+- Queue items are `StreamQueueKind`. LLM and async tools use `run_in_background(..., dedicated=True)`. The UI thread drains. Sync tools run on the drain on purpose. The sync `execute_fn` path checks `cancel.is_cancelled()`. A long sync tool still blocks Stop until it returns. That is the shape of sync work on the UI thread. Do not add a thread for it.
+- Chat send and a successful mutating tool refresh through `ChatSession.refresh_document_context`. This area does not import `get_document_context_for_chat` or call `uno.getComponentContext()`. The document comes from the frame.
+- Tool-loop history writes go through `persist_*_on_turn`. `compact_session` aborts if `session.messages` was replaced. `messages_for_llm` always runs `sanitize_tool_pairs`.
+- `SEND_CLICKED` while busy is ignored. `STOP_CLICKED` keeps `is_busy` until completion. Image and agent Stop are not overwritten to Ready when status is Error or Stopped.
+- The document comes only from the frame (`get_document_from_frame`). Create hops to the main thread before `get_extension_url`. XDL load uses `ContainerWindowProvider` plus the extension `base_url`. Deck close goes through the resize listener's `disposing` → `release_live_sidebar`, and `unregister_live_panel` will not drop a newer window that reused the uid.
+- `getHeightForWidth` sizes only the AWT window. `windowResized` relayouts and does not snap width back to the last deck hint. `_in_refresh_controls` covers model, image, mode, and voice listeners. Config subscribe is `weak=True`.
+- Settings OK skips a missing control instead of writing `""`. Placeholders are stripped before `text_model`, `image_model`, `audio.stt_model`, and `audio.tts_model` are stored. Speech voice is not written until OK. STT uses `set_control_enabled`, not `setVisible`. One `set_configs` batch, including the LRU lists for keys that changed (not a follow-up write per list). A sidebar model change writes `text_model` and `model_lru` in one `set_configs`. Unchanged values do not emit `config:changed`. Checkboxes go through `populate_settings_control` / `read_settings_control`. `config_dialog` modules (vision) are left out of the main field list.
+- Research stays plain text. `WEB_RESEARCH_PLAIN_TEXT_FORMAT` forbids HTML. Workers build `LlmClient` plus `WriterAgentSmolModel`. Deep vs shallow cache keys do not cross-match. Stop during planning, extraction, or synthesis returns `USER_STOPPED` and is not cached. `history_text` for sub-agents skips `system` and `tool`, so a stale `[DOCUMENT CONTENT]` row is not copied into research.
+- Compaction v1 keeps `messages[0]`, summarizes `messages[prev_kept:new_cut]` with `prev_kept >= 1`, strips a `[DOCUMENT CONTENT]` span from the summary slice only, snaps the cut onto a user or assistant message, and aborts if `session.messages` was replaced. `chat_compaction_enabled` is the only kill switch. Do not add an OpenClaw-style wrapper layer. The 200-character tool stub in the summary input is the written policy in `docs/chat/compaction-dev-plan.md`.
+- Librarian history stays on `LIBRARIAN_HISTORY_SESSION_ID`. Web research is `session_id + "_web"`. Do not gate `_do_send` on a missing `USER.md`. Default selection uses `chatbot.librarian_invoked`.
+- `memory_upsert` is tier `core`. Writes hold `_MEMORY_WRITE_LOCK`, use `mkstemp` plus `os.replace`, refuse invalid JSON and non-objects, and refuse a dotted key that would replace a string with `{}`. `MEMORY_GUIDANCE` stays in `plugin/framework/prompts.py`.
+- One guidance map. `MANUAL_SECTIONS` / `_TOPIC_SUMMARY` are the writer topics. Calc, draw, and generic share `_GENERIC_SECTIONS`. `GetGuidance` calls into `agent_manual.py`.
+- Brainstorming and writing already share `run_subagent_tool` and `run_smol_side_turn`. Sub-agent instruction order is owned by `get_sub_agent_instructions` (`sub_agent_tools.py`) and listed in `sidebar-implementation.md` § Writer sub-agent assembly order. A third copy of `collect_*_tools` would be the time to share one collector. Writing's missing `target` coerce is not reachable through `execute_safe`.
+- Audio does not start raw threads. The stdout monitor is `run_in_background(..., dedicated=True)`. WAV paths use `mkstemp`. `STOP_REC` is a no-op unless `is_recording` and emits one stop plus one send. The update check fetches only `raw.githubusercontent.com/KeithCu/writeragent/...` on a dedicated thread and refuses to notify when the identifier does not match.
+- With the slash flag off, Ask Enter still sends. Failed single-message rich copy rolls back the separator and cell-link spans. Copy walks the hidden Writer and does not paste the system clipboard into the open document. `external_editor.py` does not use `mktemp`. `EDITOR` / `VISUAL` are `shlex.split` and passed as an argv list.
+- Chat system rows are write-once on disk. `refresh_document_context` updates `messages[0]` in memory and does not write history. `history_db` has no update API. The on-disk system row stays the first snapshot until clear. That is not a compaction bug.
+- `_web_cache_get` uses one `created_at` for both LRU eviction and validity. A row that is hit again before `web_cache_validity_days` never expires. The touch is intentional. A second timestamp would be a cache-policy change.
+
+## Cross-slice notes
+
+These live outside `plugin/chatbot` and show up in the findings above.
+
+- `plugin/framework/async_stream.py` `_finish_on_stop` / `_apply_queued_display`: the stop tail is applied after Clear, and `TOOL_DONE` in that queue is dropped before `_handle_stream_stopped`.
+- `plugin/framework/client/llm_client.py` `request_with_tools`: stop still returns accumulated content. The chatbot worker ignores it. Partial `tool_calls` must not be executed.
+- `plugin/framework/errors.py`: `is_disposal` is the strict disposal predicate (`DocumentDisposedError` and `DisposedException` only). UI lifecycle uses `suppress_disposed` / `_looks_like_teardown` for broader bridge teardown.
+- `plugin/scripting/host_rpc.py` and `plugin/scripting/venv_worker.py`: PPT document binding and cancel. See item 6.
+- `plugin/chatbot/dialog_views.py` `sync_tts_ui`: passes the live dialog endpoint (`_dialog_endpoint_url`) into `plugin/audio/tts_voices.py` `resolve_voice_context`, so both Together and OpenRouter (`is_tts_openrouter`) voice rows use the live endpoint before OK.
+- `plugin/framework/config.py` `validate()` already runs `endpoint_from_selector_text`. Do not add a second normalizer in the settings dialog.
+
+## Open
+
+Both converted items are shipped: `image_model_selector` commits through `_SelectorFocusCommitListener` (`plugin/chatbot/panel_factory.py`), and `_pin_button_width` measures `_(lab)` (`plugin/chatbot/panel_wiring.py`). Unconverted findings above, such as the `dialogs.py` helpers in §10 that call `dispose()` after `execute()` without `finally`, are still open.

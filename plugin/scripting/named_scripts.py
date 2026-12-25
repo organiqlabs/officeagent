@@ -1,0 +1,460 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Named My Scripts / This Document libraries for venv code (``wa.scripts`` / ``wa.doc``).
+
+Library bodies are fetched over the existing ``tool_call`` pipe (not
+``python_run_script``). Defs are eval'd into a private namespace on the
+current ``SandboxExecutor`` so later calls do not re-fetch the source.
+Across runs the cache lives on that executor — document-keyed shared kernel
+when session mode is shared.
+``extract_library_source`` is the load-time contract for what a library may contain.
+"""
+
+from __future__ import annotations
+
+import ast
+import contextlib
+import hashlib
+import keyword
+import logging
+import re
+import sys
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
+
+from plugin.contrib.compiled_python_executor.policy import context_store
+from plugin.framework.constants import SCRIPT_ORIGIN_DOCUMENT, SCRIPT_ORIGIN_USER
+from plugin.scripting import host_tool_call, writeragent_namespace
+from plugin.scripting.host_tool_call import call_host_tool
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+
+    from plugin.contrib.compiled_python_executor.executor import SandboxExecutor
+
+log = logging.getLogger(__name__)
+
+_IDENT_NON_ALNUM = re.compile(r"[^0-9A-Za-z]+")
+
+# Current executor for this execute, held in a closure store so scripts cannot read or
+# replace it via contextvars. The timeout pool copies context, and self._executor is only
+# for a lookup outside an active execute.
+_current_executor: Callable[[], Any]
+_applied_executor: Callable[[Any], contextlib.AbstractContextManager[None]]
+_current_executor, _applied_executor = context_store("named_scripts_executor", None)
+
+GET_NAMED_PYTHON_SCRIPT = "get_named_python_script"
+LIST_NAMED_PYTHON_SCRIPTS = "list_named_python_scripts"
+
+
+def python_identifier_from_script_name(name: str) -> str:
+    """Turn a picker title into a Python identifier (tweak here, not call sites)."""
+    raw = name.strip()
+    ident = _IDENT_NON_ALNUM.sub("_", raw).strip("_")
+    if not ident:
+        ident = "_script"
+    if ident[0].isdigit():
+        ident = f"_{ident}"
+    if keyword.iskeyword(ident):
+        ident = f"{ident}_"
+    return ident
+
+
+def script_body_hash(code: str) -> str:
+    return hashlib.sha256(code.encode("utf-8")).hexdigest()
+
+
+# Bodies of these nodes do not run while the library statement is loading.
+_NESTED_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def _import_time_has(node: ast.AST, kinds: tuple[type[ast.AST], ...]) -> bool:
+    """True when *node* contains *kinds* outside nested function/class bodies and lambda bodies.
+
+    Lambda defaults run while the library loads and are scanned; lambda bodies stay deferred.
+    """
+    pending: list[ast.AST] = [node]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, ast.Lambda):
+            pending.extend(current.args.defaults)
+            pending.extend(d for d in current.args.kw_defaults if d is not None)
+            continue
+        if isinstance(current, _NESTED_SCOPES):
+            continue
+        if isinstance(current, kinds):
+            return True
+        pending.extend(ast.iter_child_nodes(current))
+    return False
+
+
+def _expr_has_load_time_effect(node: ast.AST) -> bool:
+    """True when *node* contains calls, awaits, or walrus expressions outside nested scopes."""
+    return _import_time_has(node, (ast.Call, ast.Await, ast.NamedExpr))
+
+
+def _is_name_only_target(node: ast.AST) -> bool:
+    if isinstance(node, ast.Name):
+        return True
+    if isinstance(node, (ast.Tuple, ast.List)):
+        if not node.elts:
+            return False
+        starred_count = sum(1 for elt in node.elts if isinstance(elt, ast.Starred))
+        if starred_count > 1:
+            return False
+        return all(_is_name_only_target(elt) for elt in node.elts)
+    if isinstance(node, ast.Starred):
+        return _is_name_only_target(node.value)
+    return False
+
+
+def _flag_line(lines: list[int], node: ast.AST | None, *, effect: bool = False) -> None:
+    if node is None:
+        return
+    if effect and not _expr_has_load_time_effect(node):
+        return
+    lines.append(getattr(node, "lineno", 0))
+
+
+def _raise_not_library(lines: list[int]) -> None:
+    lines_str = ", ".join(str(n) for n in sorted(set(lines)))
+    raise ValueError(f"Named script has statements that are not library definitions (lines {lines_str})")
+
+
+def _function_import_time_call_lines(node: ast.FunctionDef) -> list[int]:
+    """Decorators are always rejected; defaults and annotations are rejected when they have a load-time effect."""
+    lines: list[int] = []
+    for dec in node.decorator_list:
+        _flag_line(lines, dec)
+    for default in node.args.defaults:
+        _flag_line(lines, default, effect=True)
+    for kw_default in node.args.kw_defaults:
+        _flag_line(lines, kw_default, effect=True)
+    _flag_line(lines, node.returns, effect=True)
+    for arg in (
+        *node.args.posonlyargs,
+        *node.args.args,
+        *node.args.kwonlyargs,
+        node.args.vararg,
+        node.args.kwarg,
+    ):
+        if arg is not None:
+            _flag_line(lines, arg.annotation, effect=True)
+    return lines
+
+
+def _class_import_time_call_lines(node: ast.ClassDef) -> list[int]:
+    """Lines of a class statement that run, or are refused, while the library loads.
+
+    Allowed statements in class bodies are FunctionDef without decorators or load-time effects,
+    AnnAssign with Name/Attribute/Subscript target, Assign with Name/Attribute targets, Pass,
+    and a docstring as the first statement. Allowed attribute and subscript targets are scanned
+    with that same check, including an AnnAssign that has no value.
+    """
+    lines: list[int] = []
+    for dec in node.decorator_list:
+        _flag_line(lines, dec)
+    for base in node.bases:
+        _flag_line(lines, base, effect=True)
+    for kw in node.keywords:
+        _flag_line(lines, kw.value, effect=True)
+    for stmt in node.body:
+        if isinstance(stmt, ast.FunctionDef):
+            lines.extend(_function_import_time_call_lines(stmt))
+        elif isinstance(stmt, ast.AnnAssign):
+            if isinstance(stmt.target, (ast.Name, ast.Attribute, ast.Subscript)):
+                _flag_line(lines, stmt.value, effect=True)
+                _flag_line(lines, stmt.annotation, effect=True)
+                # Class-body assignment targets are scanned for load-time calls: they run while the library loads.
+                _flag_line(lines, stmt.target, effect=True)
+            else:
+                _flag_line(lines, stmt)
+        elif isinstance(stmt, ast.Assign):
+            if all(isinstance(t, (ast.Name, ast.Attribute)) for t in stmt.targets):
+                _flag_line(lines, stmt.value, effect=True)
+                for target in stmt.targets:
+                    _flag_line(lines, target, effect=True)
+            else:
+                _flag_line(lines, stmt)
+        elif isinstance(stmt, ast.Pass):
+            continue
+        elif (
+            isinstance(stmt, ast.Expr)
+            and stmt is node.body[0]
+            and isinstance(stmt.value, ast.Constant)
+            and isinstance(stmt.value.value, str)
+        ):
+            # A docstring.
+            continue
+        else:
+            _flag_line(lines, stmt)
+    return lines
+
+
+def extract_library_source(code: str) -> str:
+    """Keep module-level function defs, classes, imports, name assignments, and name-only unpacks.
+
+    Reject every decorator, every load-time async def, a nested class, a
+    class-body unpack or subscript assignment, a class-body string that is not
+    the first statement, and any call or := that runs while the library loads
+    (defaults, annotations, bases, class-body values, class-body assignment
+    targets). Calls and := inside def bodies and lambda bodies stay; lambda
+    defaults run while the library loads. Omit other module-level expressions
+    when a definition remains; raise when those expressions are the whole
+    library. pass and an empty body return an empty string.
+    """
+    try:
+        tree = ast.parse(code or "")
+    except (SyntaxError, ValueError) as exc:
+        raise ValueError(f"Named script is not valid Python: {exc}") from exc
+    except RecursionError as exc:
+        raise ValueError("Named script is too deeply nested to load as a library") from exc
+
+    keep: list[ast.stmt] = []
+    dropped: list[int] = []
+    omitted: list[int] = []
+
+    # The load-time rules of a library: name-only unpacks, no decorators/async at module
+    # scope, and load-time calls flagged in defaults and annotations.
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            call_lines = _class_import_time_call_lines(node)
+            dropped.extend(call_lines)
+            if not call_lines:
+                keep.append(node)
+        elif isinstance(node, ast.AsyncFunctionDef):
+            _flag_line(dropped, node)
+        elif isinstance(node, ast.FunctionDef):
+            call_lines = _function_import_time_call_lines(node)
+            dropped.extend(call_lines)
+            if not call_lines:
+                keep.append(node)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            keep.append(node)
+        elif isinstance(node, ast.Assign):
+            if all(_is_name_only_target(t) for t in node.targets):
+                if _expr_has_load_time_effect(node.value):
+                    _flag_line(dropped, node)
+                else:
+                    keep.append(node)
+            else:
+                _flag_line(dropped, node)
+        elif isinstance(node, ast.AnnAssign):
+            if isinstance(node.target, ast.Name) and node.value is not None:
+                if _expr_has_load_time_effect(node.value) or _expr_has_load_time_effect(node.annotation):
+                    _flag_line(dropped, node)
+                else:
+                    keep.append(node)
+            else:
+                _flag_line(dropped, node)
+        elif isinstance(node, ast.Expr):
+            if _import_time_has(node, (ast.NamedExpr,)):
+                _flag_line(dropped, node)
+            else:
+                _flag_line(omitted, node)
+        elif isinstance(node, ast.Pass):
+            continue
+        else:
+            _flag_line(dropped, node)
+
+    if dropped:
+        _raise_not_library(dropped)
+    if not keep:
+        if omitted:
+            _raise_not_library(omitted)
+        return ""
+    try:
+        return ast.unparse(ast.Module(body=keep, type_ignores=[]))
+    except RecursionError as exc:
+        raise ValueError("Named script is too deeply nested to load as a library") from exc
+
+
+# Caches stamped on the shared executor have two lifetimes:
+# _named_script_checked and _named_script_listing reset on every run in named_scripts_for;
+# _named_script_cache, _named_scripts_library and _named_doc_library persist across runs.
+# The libraries are bound to the alias modules only while a cell runs, and the executor keeps its
+# own library objects across runs.
+def _executor_slot(executor: Any, attr: str, factory: Callable[[], Any]) -> Any:
+    value = getattr(executor, attr, None)
+    if value is None:
+        value = factory()
+        setattr(executor, attr, value)
+    return value
+
+
+def _eval_library(executor: SandboxExecutor, source: str, ident: str, filename: str) -> SimpleNamespace:
+    extracted = extract_library_source(source)
+    state: dict[str, Any] = {"__name__": ident}
+    if extracted.strip():
+        executor.evaluate(extracted, state, filename)
+    ns = SimpleNamespace()
+    vars(ns).update({key: val for key, val in state.items() if isinstance(key, str) and key != "__name__"})
+    return ns
+
+
+def load_named_script(origin: str, name: str, executor: Any) -> Any:
+    """Return the library namespace for *name*, using *executor*'s cache.
+
+    The returned object is the cached namespace for *executor*, and an
+    attribute write on it is visible to later lookups of the same script until
+    the body hash changes. That is the shared kernel.
+    """
+    if not isinstance(name, str) or not name.strip():
+        raise AttributeError("Named script title must be a non-empty string")
+    name = name.strip()
+    cache = _executor_slot(executor, "_named_script_cache", dict)
+    checked = _executor_slot(executor, "_named_script_checked", set)
+    key = (origin, name)
+    # Once per execute (Isolated Run or Shared cell): hash-check. Same execute
+    # later (Helpers.add then Helpers.mul) stays local.
+    if key in cache and key in checked:
+        return cache[key][1]
+    known_hash = cache[key][0] if key in cache else None
+    payload = call_host_tool(
+        GET_NAMED_PYTHON_SCRIPT,
+        name=name,
+        origin=origin,
+        known_hash=known_hash,
+    )
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"Invalid named-script payload for {name!r}")
+    if payload.get("unchanged") and key in cache:
+        checked.add(key)
+        return cache[key][1]
+    code = payload.get("code")
+    if not isinstance(code, str):
+        raise AttributeError(f"No {origin} script named {name!r}")
+    # document_scripts.host_get_named_python_script rejects a body over the named-script size cap before it reaches the venv.
+    body_hash = payload["hash"]
+    ident = python_identifier_from_script_name(name)
+    # Traceback file name and module name, prefixed so a library titled e.g. "site" or "test" never matches GATED_ROOTS.
+    attr = "scripts" if origin == SCRIPT_ORIGIN_USER else "doc"
+    ns = _eval_library(executor, code, f"wa.{attr}.{ident}", f"<wa.{attr}.{ident}>")
+    cache[key] = (body_hash, ns)
+    checked.add(key)
+    return ns
+
+
+class ScriptLibrary:
+    """``wa.scripts`` (My Scripts) or ``wa.doc`` (This Document)."""
+
+    _origin: str
+    _executor: Any
+
+    def __init__(self, origin: str, executor: Any) -> None:
+        self._origin = origin
+        self._executor = executor
+
+    def _resolve_executor(self) -> Any:
+        """Executor for this lookup: the active execute's executor when bound, else this library's executor.
+
+        ``writeragent`` is one process-global module, so the library object cannot be the source of truth;
+        the timeout pool copies context, and ``self._executor`` covers a lookup outside an active execute.
+        """
+        return _current_executor() or self._executor
+
+    def _names(self) -> list[str]:
+        listing = _executor_slot(
+            self._resolve_executor(),
+            "_named_script_listing",
+            lambda: call_host_tool(LIST_NAMED_PYTHON_SCRIPTS),
+        )
+        return list(listing.get(self._origin) or [])
+
+    def _ident_map_now(self) -> dict[str, list[str]]:
+        mapping: dict[str, list[str]] = {}
+        for title in self._names():
+            ident = python_identifier_from_script_name(title)
+            mapping.setdefault(ident, []).append(title)
+        return mapping
+
+    def __getattr__(self, item: str) -> Any:
+        if item.startswith("_"):
+            raise AttributeError(item)
+        mapping = self._ident_map_now()
+        titles = mapping.get(item) or []
+        if not titles:
+            raise AttributeError(f"No {self._origin} script sanitizes to {item!r}")
+        if len(titles) > 1:
+            raise AttributeError(
+                f"Multiple {self._origin} scripts map to {item!r}: {titles!r}. "
+                "Use wa.scripts[title] / wa.doc[title] with the stored name."
+            )
+        return load_named_script(self._origin, titles[0], executor=self._resolve_executor())
+
+    def __getitem__(self, name: str) -> Any:
+        return load_named_script(self._origin, name, executor=self._resolve_executor())
+
+    def __dir__(self) -> list[str]:
+        mapping = self._ident_map_now()
+        titles = [t for row in mapping.values() for t in row]
+        return sorted(set(super().__dir__()) | set(mapping) | set(titles))
+
+    def __contains__(self, item: object) -> bool:
+        if not isinstance(item, str):
+            return False
+        mapping = self._ident_map_now()
+        return item in mapping or any(item in row for row in mapping.values())
+
+    def __repr__(self) -> str:
+        return f"ScriptLibrary(origin={self._origin!r})"
+
+
+def _library_for_executor(executor: Any, origin: str) -> ScriptLibrary:
+    """Library cached on *executor*."""
+    attr = "_named_scripts_library" if origin == SCRIPT_ORIGIN_USER else "_named_doc_library"
+    existing = getattr(executor, attr, None)
+    if existing is not None:
+        return existing
+    lib = ScriptLibrary(origin, executor)
+    setattr(executor, attr, lib)
+    return lib
+
+
+def _library_modules() -> list[Any]:
+    mods: list[Any] = [writeragent_namespace]
+    api = host_tool_call.writeragent_api_module()
+    if api is not None:
+        mods.append(api)
+    alias = sys.modules.get("writeragent")
+    if alias is not None and alias not in mods:
+        mods.append(alias)
+    return mods
+
+
+def attach_named_script_libraries(executor: Any) -> None:
+    """Bind ``writeragent.scripts`` / ``writeragent.doc`` on the alias modules while a cell runs.
+
+    LibrePy omits ``writeragent_api``; ``import writeragent`` is
+    ``writeragent_namespace``. Attach there first so Run Python Script still
+    sees ``wa.scripts`` / ``wa.doc``.
+    """
+    # Each executor owns its libraries; the alias module is pointed at them.
+    # A library another run still holds is never retargeted.
+    scripts = _library_for_executor(executor, SCRIPT_ORIGIN_USER)
+    doc = _library_for_executor(executor, SCRIPT_ORIGIN_DOCUMENT)
+    for mod in _library_modules():
+        mod.scripts = scripts
+        mod.doc = doc
+
+
+@contextlib.contextmanager
+def named_scripts_for(executor: Any) -> Generator[None]:
+    """Bind ``wa.scripts`` / ``wa.doc`` and the active executor for the duration of one execute.
+
+    Resets per-run hash-check and listing caches while keeping the module cache on *executor*.
+    Unbinds ``scripts`` / ``doc`` from the alias modules on exit so they raise the "only available"
+    error between runs and do not keep a finished executor alive through module attributes.
+    """
+    executor._named_script_checked = set()
+    executor._named_script_listing = None
+    attach_named_script_libraries(executor)
+    with _applied_executor(executor):
+        try:
+            yield
+        finally:
+            for mod in _library_modules():
+                vars(mod).pop("scripts", None)
+                vars(mod).pop("doc", None)

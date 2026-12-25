@@ -1,0 +1,109 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for plugin.embeddings.venv.embeddings_search_graph."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from plugin.embeddings.venv import embeddings_search_graph
+
+
+def test_mmr_reduces_redundant_candidates():
+    q = np.array([1.0, 0.0], dtype=np.float32)
+    emb_a = np.array([0.8, 0.6], dtype=np.float32)
+    emb_b = np.array([0.79, 0.61], dtype=np.float32)
+    emb_c = np.array([0.75, -0.66], dtype=np.float32)
+    candidates = [
+        {"chunk_id": "a", "score": 0.99, "embedding": emb_a},
+        {"chunk_id": "b", "score": 0.98, "embedding": emb_b},
+        {"chunk_id": "c", "score": 0.5, "embedding": emb_c},
+    ]
+    picked = embeddings_search_graph._max_marginal_relevance(q, [emb_a, emb_b, emb_c], candidates, 2)
+    assert [p["chunk_id"] for p in picked] == ["a", "c"]
+
+
+def test_hit_snippet_returns_full_chunk_within_limit():
+    from plugin.embeddings.embeddings_split import CHUNK_SIZE
+
+    text = "alpha " * 60
+    cleaned = " ".join(text.split())
+    snippet = embeddings_search_graph._hit_snippet(text)
+    assert snippet == cleaned
+    assert len(snippet) <= CHUNK_SIZE
+
+
+def test_hit_snippet_truncates_beyond_chunk_size():
+    from plugin.embeddings.embeddings_split import CHUNK_SIZE
+
+    text = "word " * 200
+    snippet = embeddings_search_graph._hit_snippet(text)
+    assert snippet.endswith("…")
+    assert len(snippet) == CHUNK_SIZE
+
+
+def test_hit_snippet_collapses_whitespace():
+    assert embeddings_search_graph._hit_snippet("  hello\n\nworld  ") == "hello world"
+
+
+def test_public_hit_omits_char_offsets():
+    hit = embeddings_search_graph.public_hit_from_candidate(
+        {
+            "chunk_id": "abc",
+            "doc_url": "file:///a.odt",
+            "para_index": 3,
+            "snippet": "preview text",
+            "score": 0.91,
+            "char_start": 10,
+            "char_end": 20,
+        }
+    )
+    assert hit == {
+        "chunk_id": "abc",
+        "doc_url": "file:///a.odt",
+        "para_index": 3,
+        "snippet": "preview text",
+        "score": 0.91,
+    }
+    assert "char_start" not in hit
+    assert "char_end" not in hit
+
+
+def test_rerank_returns_snippet_hits(tmp_path):
+    from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, ensure_schema
+
+    db_path = tmp_path / "corpus.db"
+    conn = connect_corpus_db(db_path)
+    try:
+        ensure_schema(conn)
+    finally:
+        conn.close()
+    state = {
+        "db_path": str(db_path),
+        "k": 2,
+        "query_vec": [1.0, 0.0],
+        "candidates": [
+            {
+                "chunk_id": "a",
+                "doc_url": "file:///a.odt",
+                "para_index": 1,
+                "snippet": "first hit",
+                "score": 0.9,
+                "embedding": None,
+            },
+            {
+                "chunk_id": "b",
+                "doc_url": "file:///b.odt",
+                "para_index": 0,
+                "snippet": "second hit",
+                "score": 0.8,
+                "embedding": None,
+            },
+        ],
+    }
+    out = embeddings_search_graph.rerank(state)
+    assert len(out["hits"]) == 2
+    assert out["hits"][0]["snippet"] == "first hit"
+    assert "char_start" not in out["hits"][0]

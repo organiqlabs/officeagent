@@ -1,0 +1,235 @@
+# WriterAgent - Prompt Optimization & Benchmark Eval Dashboard
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Eval Dashboard UI: dialog for running prompt optimization benchmark suites from LibreOffice."""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Any, Callable, cast
+
+from plugin.framework.config import get_config
+from plugin.framework.client.model_fetcher import get_text_model, memo_text_models_or_fetch
+from plugin.framework.errors import best_effort, suppress_disposed
+from plugin.framework.queue_executor import main
+from plugin.framework.uno_context import get_active_document
+from plugin.framework.vcl_pumping import process_events_to_idle
+from plugin.framework.uno_listeners import BaseActionListener
+from plugin.framework.worker_pool import run_in_background
+from plugin.chatbot.config_ui_helpers import populate_combobox_with_lru
+from plugin.chatbot.dialogs import load_writeragent_dialog, set_control_text
+
+log = logging.getLogger(__name__)
+
+
+class EvalDashboard:
+    """Evaluation dashboard dialog controller."""
+
+    _ctx: Any
+    _closed: bool
+
+    def __init__(self, ctx: Any) -> None:
+        self._ctx = ctx
+        self._dlg: Any = None
+        self._closed = False
+
+    def show(self) -> None:
+        # Translates at load. A missing dialog must not execute().
+        self._dlg = load_writeragent_dialog("EvalDialog", self._ctx)
+        self._closed = False
+
+        try:
+            if not self._dlg:
+                return
+            self._populate()
+            self._dlg.execute()
+        finally:
+            # The catalog worker can still post after execute() returns.
+            self._closed = True
+            if self._dlg:
+                self._dlg.dispose()
+                self._dlg = None
+
+    def _populate(self) -> None:
+        assert self._dlg is not None
+        endpoint_ctrl = self._dlg.getControl("endpoint")
+        set_control_text(endpoint_ctrl, get_config("endpoint"))
+
+        model_ctrl = self._dlg.getControl("models")
+        current_model = get_text_model()
+        current_endpoint = str(get_config("endpoint") or "").strip()
+        # Fill from the LRU; a catalog fetch before execute() would block the UI
+        # on a dead endpoint. The worker fills the list.
+        populate_combobox_with_lru(
+            model_ctrl, current_model, "model_lru", current_endpoint,
+        )
+        self._schedule_models_fetch(current_endpoint, current_model)
+
+        self._dlg.getControl("btn_run").addActionListener(EvalRunListener(self))
+        self._dlg.getControl("btn_close").addActionListener(SimpleCloseListener(self._dlg))
+
+    def _apply_model_list(self, endpoint: str, current_model: str, models: list[str]) -> None:
+        """Paint the model combo from a list already in hand. No catalog GET."""
+        if self._closed or self._dlg is None:
+            return
+        ctrl = best_effort(lambda: self._dlg.getControl("models"), "Eval dashboard model combo unavailable")
+        if ctrl is None:
+            return
+        populate_combobox_with_lru(
+            ctrl, current_model, "model_lru", endpoint,
+            remote_models=models,
+        )
+
+    def _schedule_models_fetch(self, endpoint: str, current_model: str) -> None:
+        cached = memo_text_models_or_fetch(
+            endpoint,
+            lambda ids: self._apply_model_list(endpoint, current_model, ids),
+            task_name="eval-models",
+        )
+        if cached is not None:
+            self._apply_model_list(endpoint, current_model, cached)
+
+
+
+class EvalRunListener(BaseActionListener):
+    """Listener to run benchmark suite in response to Run button."""
+
+    ctx: Any
+    dialog: Any
+    is_running: bool
+    _owner: EvalDashboard
+
+    def __init__(self, owner: EvalDashboard) -> None:
+        self.ctx = owner._ctx
+        self.dialog = owner._dlg
+        self._owner = owner
+        self.is_running = False
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        if self.is_running:
+            return
+        self.is_running = True
+        self.run_suite()
+
+    def run_suite(self) -> Any:
+        # TYPE_CHECKING is true for Pyright: do not follow tests.eval_runner → plugin.main.
+        # Runtime TYPE_CHECKING is false: import stays lazy until Run.
+        if TYPE_CHECKING:
+            def run_benchmark_suite(*args: Any, **kwargs: Any) -> dict[str, Any]: ...
+        else:
+            try:
+                # Lazy: optional dev-only test runner (stripped in release OXTs).
+                from tests.eval_runner import run_benchmark_suite
+            except ImportError:
+                # Release OXTs pass --no-tests, so tests/ is not on the extension
+                # path, and the Debug menu that opens this dialog is stripped.
+                # make build still ships tests/eval_runner.py. Without this catch
+                # the Run button raised ImportError inside the listener.
+                self.dialog.getControl("log_area").setText(
+                    "Evaluation benchmarks are not in this extension build.\n"
+                    "Run scripts/prompt_optimization/run_eval.py, or use a dev\n"
+                    "build (make build) that includes tests/eval_runner.py.\n"
+                )
+                self.dialog.getControl("status").setText("Unavailable")
+                self.is_running = False
+                return
+
+        try:
+            model_name = self.dialog.getControl("models").getText()
+            categories = []
+            for cat in ("writer", "calc", "draw", "multimodal"):
+                if self.dialog.getControl(f"cat_{cat}").getState():
+                    categories.append(cat.capitalize())
+
+            self.dialog.getControl("log_area").setText(f"Starting benchmark for {model_name}...\n")
+            self.dialog.getControl("status").setText("Running...")
+            # One paint before the suite, so "Running..." is visible when Run returns.
+            process_events_to_idle(self.ctx)
+            doc = get_active_document(self.ctx)
+        except Exception as exc:
+            self._show_failure(exc)
+            return
+
+        def _job() -> None:
+            # The suite runs here, off the dialog action thread, so the modal
+            # can paint. Each test posts its line back; document edits stay on
+            # the main thread inside the runner. An exception before the
+            # summary dict still has to leave "Running...".
+            try:
+                summary = run_benchmark_suite(self.ctx, doc, model_name, categories, on_test_finished=self._after_test)
+            except Exception as exc:
+                main.post(self._show_failure, exc)
+                return
+            main.post(self._show_summary, model_name, summary)
+
+        # dedicated: a full suite holds the worker for minutes and must not take a pool slot.
+        return run_in_background(_job, name="eval-benchmark", dedicated=True)
+
+    def _after_test(self, result: dict[str, Any]) -> None:
+        """Posted once per test so the dialog paints without waiting for the suite."""
+        def _paint() -> None:
+            # The suite worker outlives the dialog. Close returns from
+            # execute() and show() disposes it, so a late post must not
+            # call getControl. A closed window has nothing to paint.
+            if self._owner._closed:
+                return
+            with suppress_disposed("eval progress", logger=log):
+                area = self.dialog.getControl("log_area")
+                current = area.getText()
+                area.setText(current + f"[{result.get('status')}] {result.get('name')}\n")
+
+                process_events_to_idle(self.ctx)
+
+        main.post(_paint)
+
+    def _terminal_paint(self, paint_fn: Callable[[], None]) -> None:
+        try:
+            if self._owner._closed:
+                return
+            paint_fn()
+        finally:
+            self.is_running = False
+
+    def _show_summary(self, model_name: str, summary: dict[str, Any]) -> None:
+        def _paint() -> None:
+            with suppress_disposed("eval summary", logger=log, suppress_all=False):
+                log_text = f"Benchmarks Complete for {model_name}!\n"
+                log_text += f"Passed: {summary['passed']}, Failed: {summary['failed']}\n"
+                log_text += f"Total Est. Cost: ${summary['total_cost']:.4f}\n\n Details:\n"
+                for res in cast("list[dict[str, Any]]", summary["results"]):
+                    log_text += f"[{res['status']}] {res['name']} ({res.get('latency', 0):.1f}s)\n"
+                self.dialog.getControl("log_area").setText(log_text)
+                self.dialog.getControl("status").setText("Finished")
+
+        self._terminal_paint(_paint)
+
+    def _show_failure(self, exc: BaseException) -> None:
+        # A failure before the summary dict still sets the status line.
+        # The action listener only clears is_running, so skipping this leaves
+        # the dialog on "Running...". A close during the suite disposes the
+        # dialog before this post runs: skip the paint, still clear is_running.
+        def _paint() -> None:
+            with suppress_disposed("eval failure", logger=log):
+                self.dialog.getControl("log_area").setText(f"Benchmark failed:\n{exc}\n")
+                self.dialog.getControl("status").setText("Finished")
+
+        self._terminal_paint(_paint)
+
+
+class SimpleCloseListener(BaseActionListener):
+    """Closes dialog on button click."""
+
+    dialog: Any
+
+    def __init__(self, dialog: Any) -> None:
+        self.dialog = dialog
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        self.dialog.endDialog(0)
+
+
+def show_eval_dashboard(ctx: Any) -> None:
+    """Show the evaluation dashboard dialog."""
+    EvalDashboard(ctx).show()

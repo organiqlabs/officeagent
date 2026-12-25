@@ -1,0 +1,1774 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Read-then-write identity helper for Writer UNO tests.
+
+Two entry points:
+- ``assert_roundtrip(ctx, doc, op="full", ...)`` snapshots *doc*, runs the read-then-write cycle(s)
+  for *op* (``"full"``, ``"search"``, ``"edit3"``, ``"range"``, ``"plain"``, ``"paragraph"``,
+  ``"list"``, ``"span"``, ``"header"``, or ``"footer"``), and asserts the snapshot is unchanged
+  (or changed only in the edited paragraph's text for ``"edit3"`` and ``"plain"``). With
+  ``record=True``, enables ``RecordChanges`` and checks the text, paragraph style and list
+  label (``ListLabelString``) of body, header/footer, note and frame paragraphs, and comments, after
+  ``Accept All`` and ``Reject All`` on ODT-reloaded copies, after ``Reject All`` on the live
+  document after the ODT save, and, only when *fresh_copy* is passed (the ``record_*`` matrix),
+  after ``Reject All`` on a never-saved fresh copy. One leftover empty body paragraph per
+  write-back is allowed, directly after the written block in the Accept All baseline, on Accept
+  All for whole-paragraph ops (``full``, ``search``, ``edit3``, ``range``, ``paragraph``, ``list``).
+  Returns the number of write-backs run (0 when *op* does not apply or
+  hits a documented product guard that leaves the document intact).
+- ``@roundtrip`` decorates a ``@with_native_doc("writer")`` test to run ``assert_roundtrip`` on the
+  document's final state when ``WRITERAGENT_ROUNDTRIP_FULL=1``; otherwise the wrapped test still
+  runs and the extra pass is skipped.
+
+Normalisations (and nothing else):
+- ``ListId`` is mapped to its order-of-first-appearance ordinal because write-backs generate new ids.
+- Autostyle names (``P1``, ``T1``) are omitted, and automatic numbering style names not present in
+  the document's ``NumberingStyles`` family (other than ``"Outline"``) are normalised to ``"<auto>"``.
+- ``SoftPageBreak`` portions are skipped because they depend on layout.
+- ``uno.Enum`` and ``uno.Char`` values are compared by ``.value``; UNO structs are flattened to
+  tuples; ``NaN`` is normalised so equal ``NaN`` cell values compare equal.
+- Regenerated annotation ``Name``/``ParentName`` ids are omitted in favour of ``bool(ParentName)``.
+- Collection order of draw-page shapes, frames, graphics, embedded objects, comments and fields is
+  sorted so object recreation order does not cause spurious diffs.
+- Direct-vs-inherited property state is excluded by default so restatement does not fail the main
+  check; pass ``include_direct=True`` to record ``(value, is_direct)`` pairs for stateful paragraph
+  and character properties.
+- Recorded Accept All on a whole-paragraph op allows one leftover empty body paragraph per
+  write-back, directly after the written block in the Accept All baseline. ``plain``, ``span``,
+  ``header`` and ``footer`` allow none, and Reject All allows none.
+"""
+
+from __future__ import annotations
+
+import copy
+import functools
+import math
+import os
+import re
+import shutil
+import tempfile
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
+from pathlib import Path
+from typing import Any, Literal
+
+import uno
+from com.sun.star.beans import UnknownPropertyException
+from com.sun.star.lang import Locale
+from com.sun.star.style import LineSpacing, TabStop
+from com.sun.star.table import BorderLine, BorderLine2
+from com.sun.star.uno import RuntimeException
+
+from plugin.app import get_tools
+from plugin.doc.text_helpers import normalize_linebreaks, read_visible_body
+from plugin.framework.uno_context import enum_has_more
+from plugin.tests.testing_utils import TestingFactory, pinned_writer_tool_context
+from plugin.writer.page import REGION_PROPS, region_mirrors_shared
+from tests.writer.doc_builders import accept_all_changes, body_elements, body_paragraphs, reject_all_changes
+from tests.writer.html_blocks import block_span_for, replace_in_html_text
+
+RoundTripOp = Literal[
+    "full", "search", "edit3", "range", "plain", "paragraph", "list", "span", "header", "footer"
+]
+RecordOp = Literal[
+    "record_full",
+    "record_search",
+    "record_edit3",
+    "record_range",
+    "record_plain",
+    "record_paragraph",
+    "record_list",
+    "record_span",
+    "record_header",
+    "record_footer",
+]
+
+
+class RoundtripMismatchError(AssertionError):
+    """Raised when a read-then-write cycle changes the document snapshot or fails unexpectedly.
+
+    ``visible`` lists the changes a reader of the document would see (see :func:`visible`). It is
+    empty when only hidden properties changed, and None when the failure is not a comparison of
+    two wide snapshots without ``include_direct``.
+    """
+
+    def __init__(self, message: str, visible: list[str] | None = None) -> None:
+        super().__init__(message)
+        self.visible = visible
+
+
+class RecordedOutcomeError(RoundtripMismatchError):
+    """Accept All and/or Reject All differed; ``failed`` maps "accept", "reject" (ODT-reloaded), "session" (live Reject All after the ODT save) and "unsaved" (Reject All on a never-saved fresh copy) to each message."""
+
+    def __init__(self, failed: dict[str, str]) -> None:
+        super().__init__("\n".join(failed.values()))
+        self.failed = failed
+
+
+_CHAR = (
+    "CharStyleName",
+    "CharWeight",
+    "CharPosture",
+    "CharUnderline",
+    "CharUnderlineColor",
+    "CharUnderlineHasColor",
+    "CharWordMode",
+    "CharStrikeout",
+    "CharColor",
+    "CharBackColor",
+    "CharHighlight",
+    "CharFontName",
+    "CharHeight",
+    "CharFontNameAsian",
+    "CharHeightAsian",
+    "CharWeightAsian",
+    "CharPostureAsian",
+    "CharFontNameComplex",
+    "CharHeightComplex",
+    "CharWeightComplex",
+    "CharPostureComplex",
+    "CharLocale",
+    "CharLocaleAsian",
+    "CharLocaleComplex",
+    "HyperLinkURL",
+    "CharEscapement",
+    "CharEscapementHeight",
+    "CharCaseMap",
+    "CharKerning",
+    "CharHidden",
+    "CharEmphasis",
+)
+_PARA_PLAIN = (
+    "ParaStyleName",
+    "OutlineLevel",
+    "NumberingStyleName",
+    "NumberingLevel",
+    "ListLabelString",
+    "NumberingIsNumber",
+    "ParaIsNumberingRestart",
+    "NumberingStartValue",
+)
+_PARA_STATEFUL = (
+    "ParaAdjust",
+    "ParaLeftMargin",
+    "ParaRightMargin",
+    "ParaFirstLineIndent",
+    "ParaTopMargin",
+    "ParaBottomMargin",
+    "PageDescName",
+    "BreakType",
+    "PageNumberOffset",
+    "ParaTabStops",
+    "ParaLineSpacing",
+    "ParaKeepTogether",
+    "ParaSplit",
+    "ParaOrphans",
+    "ParaWidows",
+    "ParaBackColor",
+    "WritingMode",
+    "SnapToGrid",
+)
+_PARA_BATCH = _PARA_PLAIN + _PARA_STATEFUL + ("ListId",)
+# Keys projected by ``wide=False`` from the single wide snapshot (used by ``@roundtrip`` on existing
+# feature tests outside ``test_roundtrip_uno.py``).
+_BASIC_CHAR_IDX = tuple(
+    _CHAR.index(name)
+    for name in (
+        "CharWeight",
+        "CharPosture",
+        "CharUnderline",
+        "CharStrikeout",
+        "CharEscapement",
+        "CharHeight",
+        "CharFontName",
+        "CharColor",
+        "CharBackColor",
+        "CharStyleName",
+        "HyperLinkURL",
+    )
+)
+_BASIC_PARA_KEYS = (
+    "text",
+    "ParaStyleName",
+    "ParaAdjust",
+    "ParaLeftMargin",
+    "ParaRightMargin",
+    "ParaFirstLineIndent",
+    "ParaTopMargin",
+    "ParaBottomMargin",
+    "NumberingStyleName",
+    "NumberingLevel",
+    "ListLabelString",
+    "NumberingIsNumber",
+    "ParaIsNumberingRestart",
+    "list",
+    "anchored",
+)
+_TABLE_PROPS = (
+    "RepeatHeadline",
+    "HeaderRowCount",
+    "TableTemplateName",
+    "Width",
+    "HoriOrient",
+    "RelativeWidth",
+    "IsWidthRelative",
+    "BreakType",
+    "PageDescName",
+    "WritingMode",
+)
+_CELL_PROPS = ("BackColor", "VertOrient", "NumberFormat")
+_CELL_BORDERS = ("TopBorder", "BottomBorder", "LeftBorder", "RightBorder")
+_FIELD_KEY_PROPS = ("IsFixed", "IsDate", "SourceName", "ReferenceFieldPart", "NumberingType", "Offset", "Name")
+_PAGE_STYLE_PROPS = (
+    "Width",
+    "Height",
+    "IsLandscape",
+    "LeftMargin",
+    "RightMargin",
+    "TopMargin",
+    "BottomMargin",
+    "HeaderIsOn",
+    "FooterIsOn",
+)
+_RUBY_PROPS = ("RubyText", "RubyIsAbove", "RubyAdjust", "RubyCharStyleName", "RubyPosition")
+_REPLACE_GUARDS = frozenset({
+    "DOCUMENT_INDEX",
+    "HIDDEN_SECTION",
+    "LINKED_SECTION",
+    "OBJECT_IN_REPLACE_RANGE",
+    "PROTECTED_SECTION",
+    "SECTION_BOUNDARY",
+})
+# By-design refusals in plugin/writer/replace_refusals.py (unrecorded_replace_refusals, format_change_check)
+# that protect another author's pending tracked changes.
+_REDLINE_GUARDS = frozenset({
+    "MATCH_IN_PENDING_INSERTION",
+    "MATCH_CROSSES_DELETION",
+    "MATCH_CROSSES_FORMAT_CHANGE",
+})
+# Documented product guards that refuse an op and leave the document unchanged; a guarded op reports n/a.
+_GUARD_CODES: dict[RoundTripOp, frozenset[str]] = {
+    "full": _REPLACE_GUARDS,
+    "search": frozenset({"OBJECT_IN_REPLACE_RANGE"}),
+    "edit3": frozenset({"OBJECT_IN_ANCHOR_RANGE"}),
+    "range": frozenset({"OBJECT_IN_REPLACE_RANGE"}),
+    "paragraph": _REPLACE_GUARDS | _REDLINE_GUARDS,
+    "span": _REPLACE_GUARDS | _REDLINE_GUARDS,
+}
+_TABLE = "com.sun.star.text.TextTable"
+_WORD_RE = re.compile(r"[A-Za-z]{3,}")
+_ASCII_FOLD = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'", "\u2013": "-", "\u2014": "-", "\t": " "})
+
+
+def _border_line(line: BorderLine) -> tuple[Any, ...]:
+    if isinstance(line, BorderLine2):
+        return (line.Color, line.InnerLineWidth, line.OuterLineWidth, line.LineDistance, line.LineStyle, line.LineWidth)
+    return (line.Color, line.InnerLineWidth, line.OuterLineWidth, line.LineDistance, None, None)
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, (uno.Enum, uno.Char)):
+        return value.value
+    if isinstance(value, float) and math.isnan(value):
+        return "<nan>"
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, (tuple, list)):
+        return tuple(_plain(v) for v in value)
+    if isinstance(value, Locale):
+        return (value.Language, value.Country, value.Variant)
+    if isinstance(value, TabStop):
+        return (value.Position, _plain(value.Alignment), _plain(value.FillChar))
+    if isinstance(value, LineSpacing):
+        return (value.Mode, value.Height)
+    if isinstance(value, BorderLine):
+        return _border_line(value)
+    raise TypeError(f"Unsupported UNO value in snapshot: {type(value).__name__}: {value!r}")
+
+
+def _get(obj: Any, name: str) -> Any:
+    try:
+        return _plain(obj.getPropertyValue(name))
+    except UnknownPropertyException:
+        return None
+
+
+def _batch_tolerant(obj: Any, names: tuple[str, ...]) -> list[tuple[Any, bool]]:
+    """Fetch *names* in one tolerant UNO call, returning ``(plain_value, is_direct)`` pairs."""
+    results = obj.getPropertyValuesTolerant(names)
+    out: list[tuple[Any, bool]] = []
+    for res in results:
+        if res.Result == 0:
+            out.append((_plain(res.Value), res.State.value == "DIRECT_VALUE"))
+        else:
+            out.append((None, False))
+    return out
+
+
+def _table_border(table: Any) -> tuple[Any, ...] | None:
+    try:
+        tb = table.getPropertyValue("TableBorder2")
+    except UnknownPropertyException:
+        return None
+    if tb is None:
+        return None
+    sides = (
+        ("TopLine", _border_line(tb.TopLine)),
+        ("BottomLine", _border_line(tb.BottomLine)),
+        ("LeftLine", _border_line(tb.LeftLine)),
+        ("RightLine", _border_line(tb.RightLine)),
+        ("HorizontalLine", _border_line(tb.HorizontalLine)),
+        ("VerticalLine", _border_line(tb.VerticalLine)),
+        ("Distance", tb.Distance),
+    )
+    return sides
+
+
+def _frame_text(frame: Any) -> str:
+    """Text of *frame*; empty for one that holds only a table, as a Word table with text wrapping loads.
+
+    ``SwXTextFrame::createTextCursor`` (sw/source/core/unocore/unoframe.cxx) raises there, and with
+    it every text read. The paragraph enumeration works and gives the table.
+    """
+    first = next(iter(body_elements(frame.getText())), None)
+    if first is not None and first.supportsService(_TABLE):
+        return ""
+    return frame.getText().getString()
+
+
+def _object(obj: Any) -> tuple[Any, ...]:
+    if obj.supportsService("com.sun.star.text.TextFrame"):
+        kind, text = "frame", _frame_text(obj)
+    elif obj.supportsService("com.sun.star.text.TextGraphicObject"):
+        kind, text = "graphic", ""
+    elif obj.supportsService("com.sun.star.text.TextEmbeddedObject"):
+        kind, text = "ole", str(_get(obj, "CLSID") or "")
+    else:
+        return ("shape", obj.getName(), _get(obj, "AnchorType"))
+    size = obj.getSize()
+    return (kind, obj.getName(), _get(obj, "AnchorType"), size.Width, size.Height, text)
+
+
+def _contents(range_: Any) -> list[tuple[Any, ...]]:
+    found: list[tuple[Any, ...]] = []
+    contents = range_.createContentEnumeration("com.sun.star.text.TextContent")
+    while enum_has_more(contents):
+        found.append(_object(contents.nextElement()))
+    return found
+
+
+def _field_services(field: Any) -> tuple[str, ...]:
+    return tuple(
+        s.rsplit(".", 1)[-1]
+        for s in field.getSupportedServiceNames()
+        if "textfield" in s.lower() and not s.endswith(".TextField")
+    )
+
+
+def _field_key_props(field: Any) -> tuple[tuple[str, Any], ...]:
+    return tuple((p, v) for p in _FIELD_KEY_PROPS if (v := _get(field, p)) is not None)
+
+
+def _paragraph(
+    para: Any,
+    lists: dict[str, int],
+    named_lists: frozenset[str],
+    include_direct: bool,
+) -> dict[str, Any]:
+    runs: list[tuple[Any, ...]] = []
+    open_ruby: list[Any] | None = None
+    portions = para.createEnumeration()
+    while enum_has_more(portions):
+        portion = portions.nextElement()
+        kind = portion.getPropertyValue("TextPortionType")
+        if kind == "SoftPageBreak":
+            continue
+        if kind == "Ruby":
+            if open_ruby is None:
+                vals = [v for v, _d in _batch_tolerant(portion, _RUBY_PROPS)]
+                open_ruby = ["Ruby", *vals, ""]
+            else:
+                runs.append(tuple(open_ruby))
+                open_ruby = None
+        elif kind == "Frame":
+            runs.extend(("object", *obj) for obj in _contents(portion))
+        elif kind == "Footnote":
+            note = portion.getPropertyValue("Footnote")
+            runs.append(("Footnote", note.getAnchor().getString(), note.getText().getString()))
+        elif kind == "TextField":
+            field = portion.getPropertyValue("TextField")
+            runs.append(("TextField", _field_services(field), field.getPresentation(False), _field_key_props(field)))
+        elif kind == "Annotation":
+            field = portion.getPropertyValue("TextField")
+            runs.append(("Annotation", _get(field, "Author"), _get(field, "Content"), bool(_get(field, "ParentName"))))
+        elif kind != "Text":
+            runs.append((kind, portion.getString(), _get(portion, "IsStart"), _get(portion, "IsCollapsed")))
+        elif portion.getString():
+            text = portion.getString()
+            if open_ruby is not None:
+                open_ruby[-1] += text
+            look = tuple((v, d) if include_direct else v for v, d in _batch_tolerant(portion, _CHAR))
+            if runs and runs[-1][:2] == ("text", look):
+                runs[-1] = ("text", look, runs[-1][2] + text)
+            else:
+                runs.append(("text", look, text))
+
+    batch = _batch_tolerant(para, _PARA_BATCH)
+    plain_count = len(_PARA_PLAIN)
+    stateful_end = plain_count + len(_PARA_STATEFUL)
+
+    out: dict[str, Any] = {"text": para.getString()}
+    for name, (val, _direct) in zip(_PARA_PLAIN, batch[:plain_count]):
+        if name == "NumberingStyleName" and val and val != "Outline" and val not in named_lists:
+            val = "<auto>"
+        out[name] = val
+    for name, (val, is_direct) in zip(_PARA_STATEFUL, batch[plain_count:stateful_end]):
+        out[name] = (val, is_direct) if include_direct else val
+
+    list_id = batch[stateful_end][0]
+    sec_raw = para.getPropertyValue("TextSection")
+    out["section"] = sec_raw.getName() if sec_raw is not None else None
+    out["list"] = lists.setdefault(list_id, len(lists)) if list_id else None
+    out["runs"] = runs
+    out["anchored"] = _contents(para)
+    return out
+
+
+def _table(
+    table: Any,
+    lists: dict[str, int],
+    named_lists: frozenset[str],
+    include_direct: bool,
+) -> dict[str, Any]:
+    cell_names = tuple(table.getCellNames())
+    cells: list[tuple[str, str, dict[str, Any], list[dict[str, Any]]]] = []
+    for name in cell_names:
+        cell = table.getCellByName(name)
+        cprops: dict[str, Any] = {p: _get(cell, p) for p in _CELL_PROPS}
+        for bname in _CELL_BORDERS:
+            bval = cell.getPropertyValue(bname)
+            cprops[bname] = _border_line(bval) if bval is not None else None
+        cprops["formula"] = cell.getFormula()
+        cprops["value"] = _plain(cell.getValue())
+        cprops["ctype"] = cell.getType().value
+        cells.append((name, cell.getString(), cprops, _elements(cell, lists, named_lists, include_direct)))
+    seps_raw = table.getPropertyValue("TableColumnSeparators") or ()
+    return {
+        "table": table.getName(),
+        "rows": table.getRows().getCount(),
+        "cols": table.getColumns().getCount(),
+        "cell_names": cell_names,
+        **{p: _get(table, p) for p in _TABLE_PROPS},
+        "TableColumnSeparators": tuple((s.Position, s.IsVisible) for s in seps_raw),
+        "TableBorder2": _table_border(table),
+        "cells": cells,
+    }
+
+
+def _elements(
+    text: Any,
+    lists: dict[str, int],
+    named_lists: frozenset[str],
+    include_direct: bool,
+) -> list[dict[str, Any]]:
+    body: list[dict[str, Any]] = []
+    for item in body_elements(text):
+        if item.supportsService(_TABLE):
+            body.append(_table(item, lists, named_lists, include_direct))
+        else:
+            body.append(_paragraph(item, lists, named_lists, include_direct))
+    return body
+
+
+def is_range_anchor(anchor: Any) -> bool:
+    """True when *anchor* spans at least one character or non-collapsed range."""
+    if anchor.getString():
+        return True
+    return not anchor.getText().createTextCursorByRange(anchor).isCollapsed()
+
+
+def comment_tuple(field: Any) -> tuple[Any, Any, bool, str, bool]:
+    """Snapshot tuple ``(author, content, is_reply, marked_text, is_range)`` for an annotation field."""
+    anchor = field.getAnchor()
+    return (
+        _get(field, "Author"),
+        _get(field, "Content"),
+        bool(_get(field, "ParentName")),
+        anchor.getString(),
+        is_range_anchor(anchor),
+    )
+
+
+def _page_styles_and_regions(
+    doc: Any,
+    body: list[dict[str, Any]],
+    first_page_style: Any,
+    lists: dict[str, int],
+    named_lists: frozenset[str],
+    include_direct: bool,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    page_styles: dict[str, dict[str, Any]] = {}
+    regions: dict[str, Any] = {}
+    styles = doc.getStyleFamilies().getByName("PageStyles")
+    queue: list[str] = []
+    if isinstance(first_page_style, str) and first_page_style:
+        queue.append(first_page_style)
+    for item in body:
+        pdesc = item.get("PageDescName")
+        if isinstance(pdesc, tuple):
+            pdesc = pdesc[0]
+        if isinstance(pdesc, str) and pdesc:
+            queue.append(pdesc)
+    seen: set[str] = set()
+    while queue:
+        style_name = queue.pop(0)
+        if style_name in seen or not styles.hasByName(style_name):
+            continue
+        seen.add(style_name)
+        style = styles.getByName(style_name)
+        page_styles[style_name] = {prop: _get(style, prop) for prop in _PAGE_STYLE_PROPS}
+        follow = _get(style, "FollowStyle")
+        if isinstance(follow, str) and follow and follow not in seen:
+            queue.append(follow)
+        for on, props in (
+            ("HeaderIsOn", ("HeaderText", "HeaderTextFirst", "HeaderTextLeft")),
+            ("FooterIsOn", ("FooterText", "FooterTextFirst", "FooterTextLeft")),
+        ):
+            if _get(style, on) is not True:
+                continue
+            for prop in props:
+                try:
+                    region = style.getPropertyValue(prop)
+                except UnknownPropertyException:
+                    continue
+                if region is not None:
+                    regions[f"{style_name}/{prop}"] = _elements(region, lists, named_lists, include_direct)
+    return page_styles, regions
+
+
+def _project_basic_runs(runs: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    projected: list[tuple[Any, ...]] = []
+    for run in runs:
+        if run[0] == "text":
+            look = tuple(run[1][i] for i in _BASIC_CHAR_IDX)
+            if projected and projected[-1][:2] == ("text", look):
+                projected[-1] = ("text", look, projected[-1][2] + run[2])
+            else:
+                projected.append(("text", look, run[2]))
+        elif run[0] == "object":
+            projected.append(run)
+        else:
+            projected.append((run[0],))
+    return projected
+
+
+def _project_basic(snap: dict[str, Any]) -> dict[str, Any]:
+    """Project a wide snapshot down to the original body-only shape for ``wide=False``."""
+    body: list[dict[str, Any]] = []
+    for item in snap["body"]:
+        if "table" in item:
+            body.append({"table": [(name, text) for name, text, _cprops, _els in item["cells"]]})
+        else:
+            entry = {key: item[key] for key in _BASIC_PARA_KEYS}
+            entry["runs"] = _project_basic_runs(item["runs"])
+            body.append(entry)
+    return {"body": body, "redlines": snap["redlines"]}
+
+
+def snapshot(doc: Any, *, include_direct: bool = False, wide: bool = True) -> dict[str, Any]:
+    """Return a normalised structural snapshot of *doc*.
+
+    When *include_direct* is ``True``, stateful paragraph properties and character run properties
+    are recorded as ``(value, is_direct)`` pairs so restatement between style and direct formatting
+    is detected. Pass ``wide=False`` to project the snapshot down to the lightweight body-only
+    contract used by ``@roundtrip`` on existing feature tests outside the identity suite.
+    """
+    lists: dict[str, int] = {}
+    named_lists = frozenset(doc.getStyleFamilies().getByName("NumberingStyles").getElementNames())
+    body = _elements(doc.getText(), lists, named_lists, include_direct)
+    if not wide:
+        return _project_basic({"body": body, "redlines": doc.getRedlines().getCount()})
+
+    notes: list[tuple[str, str, list[dict[str, Any]]]] = []
+    for kind, coll in (("Footnotes", doc.getFootnotes()), ("Endnotes", doc.getEndnotes())):
+        for idx in range(coll.getCount()):
+            note = coll.getByIndex(idx)
+            notes.append((kind, note.getLabel(), _elements(note.getText(), lists, named_lists, include_direct)))
+
+    bookmarks: dict[str, tuple[bool, str]] = {}
+    bm_coll = doc.getBookmarks()
+    for name in bm_coll.getElementNames():
+        anchor = bm_coll.getByName(name).getAnchor()
+        bookmarks[name] = (is_range_anchor(anchor), anchor.getString())
+
+    sections: dict[str, tuple[Any, Any, int]] = {}
+    sec_coll = doc.getTextSections()
+    for name in sec_coll.getElementNames():
+        sec = sec_coll.getByName(name)
+        cols = sec.getPropertyValue("TextColumns")
+        col_count = cols.getColumnCount() if cols is not None else 0
+        sections[name] = (_get(sec, "IsVisible"), _get(sec, "IsProtected"), col_count)
+
+    frames: list[tuple[str, Any, list[dict[str, Any]]]] = []
+    frame_coll = doc.getTextFrames()
+    for name in sorted(frame_coll.getElementNames()):
+        frame = frame_coll.getByName(name)
+        frames.append((name, _get(frame, "AnchorType"), _elements(frame.getText(), lists, named_lists, include_direct)))
+
+    graphics: list[tuple[str, Any, int, int]] = []
+    gfx_coll = doc.getGraphicObjects()
+    for name in sorted(gfx_coll.getElementNames()):
+        g = gfx_coll.getByName(name)
+        size = g.getSize()
+        graphics.append((name, _get(g, "AnchorType"), size.Width, size.Height))
+
+    embedded: list[tuple[str, Any, Any]] = []
+    emb_coll = doc.getEmbeddedObjects()
+    for name in sorted(emb_coll.getElementNames()):
+        e = emb_coll.getByName(name)
+        embedded.append((name, _get(e, "AnchorType"), _get(e, "CLSID")))
+
+    page = doc.getDrawPage()
+    shapes_list: list[tuple[str, Any, str]] = []
+    frame_names: set[str] = set()
+    for idx in range(page.getCount()):
+        shp = page.getByIndex(idx)
+        # SvxDrawPage::getByIndex (svx/source/unodraw/unopage.cxx:322) returns getUnoShape(), which can be empty.
+        if shp is None:
+            continue
+        name = shp.getName()
+        # A picture in a header can be listed once per page.
+        if shp.getShapeType() == "FrameShape":
+            if name in frame_names:
+                continue
+            frame_names.add(name)
+        shp_type = shp.getShapeType()
+        shp_text = shp.getString() if shp.supportsService("com.sun.star.drawing.Text") else ""
+        shapes_list.append((shp_type, _get(shp, "AnchorType"), shp_text))
+    shapes = tuple(sorted(shapes_list, key=repr))
+
+    idx_coll = doc.getDocumentIndexes()
+    indexes = tuple((idx_coll.getByIndex(i).getName(), idx_coll.getByIndex(i).getServiceName()) for i in range(idx_coll.getCount()))
+
+    fields: list[tuple[tuple[str, ...], str, tuple[tuple[str, Any], ...]]] = []
+    comments: list[tuple[Any, Any, bool, str, bool]] = []
+    fenum = doc.getTextFields().createEnumeration()
+    while enum_has_more(fenum):
+        fld = fenum.nextElement()
+        services = _field_services(fld)
+        if "Annotation" in services:
+            comments.append(comment_tuple(fld))
+        else:
+            fields.append((services, fld.getPresentation(False), _field_key_props(fld)))
+
+    cur = doc.getText().createTextCursor()
+    first_page_style = _get(cur, "PageStyleName")
+    page_styles, page_regions = _page_styles_and_regions(
+        doc, body, first_page_style, lists, named_lists, include_direct
+    )
+
+    return {
+        "direct_pairs": include_direct,
+        "body": body,
+        "notes": notes,
+        "bookmarks": bookmarks,
+        "sections": sections,
+        "frames": frames,
+        "graphics": graphics,
+        "embedded": embedded,
+        "shapes": shapes,
+        "indexes": indexes,
+        "fields": sorted(fields, key=repr),
+        "comments": sorted(comments, key=repr),
+        "first_page_style": first_page_style,
+        "page_styles": page_styles,
+        "page_regions": page_regions,
+        "redlines": doc.getRedlines().getCount(),
+    }
+
+
+def _walk(a: Any, b: Any, path: str, out: list[str]) -> None:
+    if a == b:
+        return
+    if isinstance(a, dict) and isinstance(b, dict):
+        for key in list(a) + [k for k in b if k not in a]:
+            _walk(a.get(key, "<absent>"), b.get(key, "<absent>"), f"{path}.{key}" if path else str(key), out)
+        return
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)) and type(a) is type(b):
+        if len(a) != len(b):
+            brief_a = [e.get("text", e.get("table")) if isinstance(e, dict) else e for e in a]
+            brief_b = [e.get("text", e.get("table")) if isinstance(e, dict) else e for e in b]
+            out.append(f"{path}: length {len(a)} -> {len(b)} ({brief_a!r} -> {brief_b!r})")
+            return
+        for idx, (x, y) in enumerate(zip(a, b)):
+            _walk(x, y, f"{path}[{idx}]", out)
+        return
+    out.append(f"{path}: {a!r} -> {b!r}")
+
+
+def differences(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    diffs: list[str] = []
+    _walk(before, after, "", diffs)
+    return diffs
+
+
+# Scripts LibreOffice formats with the Asian and Complex copies of the character properties.
+_ASIAN_RE = re.compile("[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\uff00-\uffef\U00020000-\U0003ffff]")
+_COMPLEX_RE = re.compile("[\u0590-\u109f\u1780-\u18af\ufb1d-\ufdff\ufe70-\ufeff]")
+_BLANKS_RE = re.compile(r"(\s+)")
+_LATIN_LOOK = ("CharFontName", "CharHeight", "CharWeight", "CharPosture")
+_VISIBLE_PARA = (
+    "text",
+    "ListLabelString",
+    "ParaLineSpacing",
+    "ParaTopMargin",
+    "ParaBottomMargin",
+    "ParaBackColor",
+    "PageDescName",
+    "BreakType",
+    "PageNumberOffset",
+)
+# An empty paragraph shows none of these, unless it is a list item with a label.
+_VISIBLE_TEXT_PARA = ("ParaAdjust", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "WritingMode")
+_VISIBLE_TABLE = ("rows", "cols", "cell_names", "Width", "HoriOrient", "RepeatHeadline", "HeaderRowCount", "TableColumnSeparators", "BreakType", "PageDescName")
+# Character looks that show on a blank, such as the underlined tab of a signature line.
+_MARKS_BLANKS = {"CharUnderline", "CharStrikeout", "background"}
+# Portions that mark a place in the text without showing anything.
+_UNSEEN_PORTIONS = frozenset({"Bookmark", "ReferenceMark", "DocumentIndexMark", "InContentMetadata", "ContentControl", "Redline"})
+
+
+def _visible_look(look: tuple[Any, ...], text: str) -> tuple[tuple[str, Any], ...]:
+    """The character properties in *look* that change how *text* is drawn."""
+    prop = dict(zip(_CHAR, look))
+    seen: dict[str, Any] = {}
+    latin = _COMPLEX_RE.sub("", _ASIAN_RE.sub("", text))
+    for suffix, shown in (("", latin), ("Asian", _ASIAN_RE.search(text)), ("Complex", _COMPLEX_RE.search(text))):
+        if shown:
+            seen.update((name + suffix, prop[name + suffix]) for name in _LATIN_LOOK)
+            # A font name may list fallbacks after a semicolon; the first one draws the text.
+            seen["CharFontName" + suffix] = seen["CharFontName" + suffix].split(";")[0]
+    if not text.strip():
+        # A blank has a width and a height, but no strokes to draw bold, slanted or colored.
+        for name in ("CharWeight", "CharPosture"):
+            seen.pop(name, None)
+    elif prop["CharColor"] not in (-1, 0):
+        # Automatic color draws black on a light background, as color 0 does.
+        seen["CharColor"] = prop["CharColor"]
+    for name in ("CharUnderline", "CharStrikeout"):
+        if prop[name]:
+            seen[name] = prop[name]
+            seen["CharWordMode"] = prop["CharWordMode"]
+    if prop["CharUnderline"] and prop["CharUnderlineHasColor"]:
+        # An underline without a color of its own has the text's, and black text can be automatic.
+        if max(prop["CharUnderlineColor"], 0) != max(prop["CharColor"], 0):
+            seen["CharUnderlineColor"] = prop["CharUnderlineColor"]
+    background = prop["CharHighlight"] if prop["CharHighlight"] not in (None, -1) else prop["CharBackColor"]
+    if background != -1:
+        seen["background"] = background
+    if prop["CharEscapement"]:
+        # Word files have the automatic height, which looks the same as the fixed one <sup> gives.
+        seen["CharEscapement"] = (prop["CharEscapement"] > 0, prop["CharEscapementHeight"])
+    for name in ("CharCaseMap", "CharKerning", "CharHidden", "CharEmphasis"):
+        if prop[name]:
+            seen[name] = prop[name]
+    if prop["HyperLinkURL"]:
+        # A bare host opens the same page with or without its closing slash.
+        seen["HyperLinkURL"] = prop["HyperLinkURL"].rstrip("/")
+    return tuple(sorted(seen.items()))
+
+
+def visible_elements(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for item in elements:
+        if "table" in item:
+            table: dict[str, Any] = {name: item[name] for name in _VISIBLE_TABLE}
+            table["cells"] = [
+                (name, {p: cprops[p] for p in ("BackColor", "VertOrient", *_CELL_BORDERS)}, visible_elements(els))
+                for name, _text, cprops, els in item["cells"]
+            ]
+            out.append(table)
+            continue
+        names = _VISIBLE_PARA + (_VISIBLE_TEXT_PARA if item["text"].strip() or item["ListLabelString"] else ())
+        if "\t" in item["text"] or item["ListLabelString"]:
+            names += ("ParaTabStops",)
+        para = {name: item[name] for name in names}
+        # A no-break space looks like a space, and blanks at the end of a paragraph show nothing. A line
+        # break there shows an empty line.
+        para["text"] = item["text"].replace("\xa0", " ").rstrip(" \t")
+        runs: list[tuple[Any, ...]] = []
+        for run in item["runs"]:
+            if run[0] == "text":
+                # Blanks are judged on their own, so bold moving on or off the space between two words is not a change.
+                for part in _BLANKS_RE.split(run[2].replace("\xa0", " ")):
+                    if not part:
+                        continue
+                    look = _visible_look(run[1], part)
+                    if runs and runs[-1][:2] == ("text", look):
+                        runs[-1] = ("text", look, runs[-1][2] + part)
+                    else:
+                        runs.append(("text", look, part))
+            elif run[0] == "object":
+                runs.append((run[0], run[1], *run[3:]))
+            elif run[0] == "TextField":
+                # Keep only service names and shown text; hidden field properties stay in raw snapshot().
+                runs.append(run[:3])
+            elif run[0] not in _UNSEEN_PORTIONS:
+                runs.append(run)
+        while runs and runs[-1][0] == "text" and not runs[-1][2].strip(" \t") and not _MARKS_BLANKS & dict(runs[-1][1]).keys():
+            runs.pop()
+        para["runs"] = runs
+        para["anchored"] = [(obj[0], *obj[2:]) for obj in item["anchored"]]
+        out.append(para)
+    return out
+
+
+def visible(snap: dict[str, Any]) -> dict[str, Any]:
+    """Project a wide :func:`snapshot` down to what a reader of the document can see.
+
+    Left out: style names, outline levels, list ids and styles, proofing languages, bookmarks,
+    section names, object names, line-break rules (keep together, orphans and widows), and the
+    copies of a character property for scripts the text does not use. Link targets, comments,
+    notes and field results stay, because a reader meets them.
+    """
+    return {
+        "body": visible_elements(snap["body"]),
+        "notes": [(kind, label, visible_elements(els)) for kind, label, els in snap["notes"]],
+        "sections": sorted(((shown, cols) for shown, _locked, cols in snap["sections"].values()), key=repr),
+        "frames": sorted(((anchor, visible_elements(els)) for _name, anchor, els in snap["frames"]), key=repr),
+        "graphics": sorted((g[1:] for g in snap["graphics"]), key=repr),
+        "embedded": sorted((e[1:] for e in snap["embedded"]), key=repr),
+        "shapes": snap["shapes"],
+        "indexes": len(snap["indexes"]),
+        "fields": sorted((shown for _services, shown, _props in snap["fields"]), key=repr),
+        "comments": snap["comments"],
+        "page_styles": snap["page_styles"],
+        "page_regions": {name: visible_elements(els) for name, els in snap["page_regions"].items()},
+    }
+
+
+def content_str(content: Any) -> str:
+    return "\n".join(content) if isinstance(content, list) else str(content or "")
+
+
+def _balance_list_slice(raw_slice: str, first_block: str, last_block: str) -> str:
+    """Wrap unmatched leading/trailing ``<li>`` items in their list tag when a multi-block slice crosses a list."""
+    out = raw_slice
+    if out.lstrip().startswith("<li") and not out.lstrip().startswith(("<ol", "<ul")):
+        open_tag = first_block[: first_block.index(">") + 1]
+        out = open_tag + out
+    if out.rstrip().endswith("</li>"):
+        tag = "ul" if last_block.lstrip().startswith("<ul") else "ol"
+        out = f"{out}</{tag}>"
+    return out
+
+
+def _body_para_indices(before: dict[str, Any]) -> list[int]:
+    return [i for i, e in enumerate(before["body"]) if "table" not in e and e["text"]]
+
+
+def _pick_host_index(before: dict[str, Any], host: str | None) -> int | None:
+    paras = _body_para_indices(before)
+    if not paras:
+        return None
+    if host is not None:
+        for i in paras:
+            if host in before["body"][i]["text"]:
+                return i
+        return None
+    return paras[len(paras) // 2]
+
+
+def _pick_word(text: str, all_texts: list[str], edit_word: tuple[str, str] | None) -> tuple[str, str] | None:
+    if edit_word is not None:
+        return edit_word if edit_word[0] in text else None
+    for m in _WORD_RE.finditer(text):
+        word = m.group(0)
+        if sum(t.count(word) for t in all_texts) == 1:
+            # Change word length by +1 so character-step replace offset bugs before objects trigger.
+            return word, word + "x"
+    return None
+
+
+def _with_para_text_edit(snap: dict[str, Any], body_idx: int, old: str, new: str) -> dict[str, Any]:
+    """Return a copy of *snap* with *old* replaced by *new* only in body paragraph *body_idx*."""
+    expected = copy.deepcopy(snap)
+    para = expected["body"][body_idx]
+    para["text"] = para["text"].replace(old, new, 1)
+    replaced = False
+    new_runs: list[tuple[Any, ...]] = []
+    for run in para["runs"]:
+        if not replaced and run[0] == "text" and old in run[2]:
+            new_runs.append((run[0], run[1], run[2].replace(old, new, 1)))
+            replaced = True
+        else:
+            new_runs.append(run)
+    para["runs"] = new_runs
+    return expected
+
+
+def _search_write(ctx: Any, doc: Any, block: Any) -> dict[str, Any]:
+    """Write *block* (a get_content read) back over itself: it is both old_content and content."""
+    return TestingFactory.execute_tool(
+        doc, ctx, "apply_content", {"target": "search", "old_content": content_str(block), "content": block}, doc_type="writer"
+    )
+
+
+def _para_offsets(doc: Any, para: Any) -> tuple[int, int] | None:
+    """Return ``(start, end)`` of *para* in ``get_content``'s ``document_length`` space."""
+    _text, offsets, _struck = read_visible_body(doc, [para.getStart(), para.getEnd()])
+    start, end = offsets
+    if start is None or end is None:
+        return None
+    return start, end
+
+
+def _wholly_struck_body_indices(doc: Any, before: dict[str, Any]) -> set[int]:
+    """Body indices whose whole visible text is a pending deletion.
+
+    Accept All removes such a paragraph, or leaves it empty when its paragraph mark is not
+    deleted. ``read_visible_body`` reports those paragraphs' visible offsets. An empty set
+    means the live body and the Accept baseline share paragraph indices.
+    """
+    if before["redlines"] <= 0:
+        return set()
+    paras = _body_para_indices(before)
+    if not paras:
+        return set()
+    elements = body_elements(doc.getText())
+    _visible, starts, struck_offsets = read_visible_body(doc, [elements[i].getStart() for i in paras])
+    struck = set(struck_offsets)
+    return {idx for idx, off in zip(paras, starts) if off in struck}
+
+
+def _ranges(doc: Any, op: RoundTripOp, before: dict[str, Any]) -> list[tuple[int, int, int]]:
+    body = before["body"]
+    # Skip paragraphs whose entire text is a pending deletion; visible-text selection reads empty.
+    struck = _wholly_struck_body_indices(doc, before)
+    paras = [idx for idx in _body_para_indices(before) if idx not in struck]
+    if op == "paragraph":
+        return [(i, i, 0) for i in paras]
+    if op == "list":
+        groups: dict[int, list[int]] = {}
+        for i in paras:
+            # Skip chapter Outline numbering; it is controlled by heading levels rather than a list block.
+            if body[i]["list"] is not None and body[i]["NumberingStyleName"] != "Outline":
+                groups.setdefault(body[i]["list"], []).append(i)
+        return [(g[0], g[-1], 0) for g in groups.values()]
+    return [(paras[0], paras[-1], 1)] if len(paras) > 1 else []
+
+
+def _require_ok(op: RoundTripOp, stage: str, result: dict[str, Any]) -> None:
+    if result.get("status") != "ok":
+        raise RoundtripMismatchError(f"{op} {stage} failed: {result}")
+
+
+def _check_diff(op: RoundTripOp, label: str, expected: dict[str, Any], actual: dict[str, Any], html: str = "") -> None:
+    changed = differences(expected, actual)
+    if changed:
+        tail = f"\nread: {html[:600]}" if html else ""
+        # Recorded outcomes and ``wide=False`` snapshots lack the look of the text; ``include_direct`` ones pair it.
+        plain = expected.get("direct_pairs") is False
+        seen = differences(visible(expected), visible(actual)) if plain else None
+        raise RoundtripMismatchError(f"{op} write-back of {label} changed it:\n" + "\n".join(changed[:30]) + tail, seen)
+
+
+_OUTCOME_LABELS = {
+    "accept": "after Accept All",
+    "reject": "after Reject All",
+    "session": "after in-session Reject All following the ODT save",
+    "unsaved": "after Reject All on a never-saved fresh copy",
+}
+
+
+def _check_recorded_outcomes(
+    op: RoundTripOp,
+    outcomes: Sequence[tuple[str, dict[str, Any], dict[str, Any]]],
+    raised: dict[str, str] | None = None,
+) -> None:
+    failed: dict[str, str] = dict(raised) if raised else {}
+    for outcome, expected, actual in outcomes:
+        try:
+            _check_diff(op, _OUTCOME_LABELS[outcome], expected, actual)
+        except RoundtripMismatchError as exc:
+            failed[outcome] = str(exc)
+    if failed:
+        raise RecordedOutcomeError(failed)
+
+
+def _guard_refused(
+    op: RoundTripOp,
+    wrote: dict[str, Any],
+    before: dict[str, Any],
+    doc: Any,
+    include_direct: bool,
+    wide: bool,
+    record: bool,
+    guard_out: list[str] | None,
+    writes: int = 0,
+) -> bool:
+    """True when *wrote* is a documented guard refusal for *op*, after checking the refusal left the document unchanged."""
+    if wrote.get("status") == "ok":
+        return False
+    code = wrote.get("code")
+    if not isinstance(code, str) or code not in _GUARD_CODES.get(op, frozenset()):
+        return False
+    _check_guard_unchanged(op, code, before, doc, include_direct, wide, record, writes)
+    if guard_out is not None:
+        guard_out.append(code)
+    return True
+
+
+def _check_guard_unchanged(
+    op: RoundTripOp,
+    guard: str,
+    before: dict[str, Any],
+    doc: Any,
+    include_direct: bool,
+    wide: bool,
+    record: bool,
+    writes: int = 0,
+) -> None:
+    if record and writes > 0:
+        return
+    after = snapshot(doc, include_direct=include_direct, wide=wide)
+    if record:
+        _check_diff(
+            op,
+            f"guarded refusal ({guard})",
+            {k: v for k, v in before.items() if k != "redlines"},
+            {k: v for k, v in after.items() if k != "redlines"},
+        )
+    else:
+        _check_diff(op, f"guarded refusal ({guard})", before, after)
+
+
+_REGION_PROP_TO_NAME: dict[str, str] = {text_prop: name for name, (_on, text_prop) in REGION_PROPS.items()}
+
+
+def _elements_state(elements: list[dict[str, Any]]) -> list[Any]:
+    """Paragraph text, style and list label, with tables kept as named cell lists."""
+    out: list[Any] = []
+    for item in elements:
+        if "table" in item:
+            out.append(("table", [(name, _elements_state(els)) for name, _text, _cprops, els in item["cells"]]))
+        else:
+            out.append({
+                "text": item["text"],
+                "ParaStyleName": item["ParaStyleName"],
+                "ListLabelString": item["ListLabelString"],
+            })
+    return out
+
+
+def outcome_state(snap: dict[str, Any]) -> dict[str, Any]:
+    """Text, paragraph style and list label of body, header/footer, note and frame paragraphs, and each comment's author, text, reply flag and anchored text."""
+    return {
+        "body": _elements_state(snap["body"]),
+        "page_regions": {k: _elements_state(v) for k, v in snap["page_regions"].items()},
+        "notes": [(kind, label, _elements_state(els)) for kind, label, els in snap["notes"]],
+        "frames": [(name, _elements_state(els)) for name, _anchor, els in snap["frames"]],
+        "comments": snap["comments"],
+    }
+
+
+def _entry_text(item: Any) -> Any:
+    """Text of one outcome entry, ignoring paragraph style and list label.
+
+    A paragraph entry is a dict and a table entry is a ``("table", cells)`` tuple.
+    The type check separates those two shapes.
+    """
+    if isinstance(item, dict):
+        return item["text"]
+    return ("table", [(name, [_entry_text(entry) for entry in els]) for name, els in item[1]])
+
+
+def _apply_text_edits(
+    state: dict[str, Any],
+    edits: list[tuple[int, str, str, str]],
+) -> dict[str, Any]:
+    out = copy.deepcopy(state)
+    body = out["body"]
+    for idx, orig_para, old, new in edits:
+        if idx >= len(body) or body[idx]["text"] != orig_para:
+            found = body[idx]["text"] if idx < len(body) else None
+            raise RuntimeError(f"record baseline body[{idx}] is {found!r}, expected {orig_para!r}")
+        body[idx]["text"] = orig_para.replace(old, new, 1)
+    return out
+
+
+def _without_leftover_empty_paragraphs(
+    expected: list[Any], actual: list[Any], slots: Sequence[int | None]
+) -> list[Any]:
+    """Return *actual* minus one extra empty paragraph per slot, or *actual* when anything else differs.
+
+    Each slot is the index in *expected* just after a written block, or ``None`` for the end
+    of the body. The ``"text"`` deletion shape strikes only the old paragraph and opens the
+    import before it, so Accept All leaves that struck paragraph empty directly after the
+    imported blocks. ``SwHTMLParser::CallParser`` (``sw/source/filter/html/swhtml.cxx``)
+    splits the node at the insertion point and imports before it. A non-empty
+    ``full_document`` replace with no following paragraph break leaves it at the
+    end of the body (see ``docs/writer/reviewable-agent-edits.md``). Reject All passes no
+    slots. Exact entries are tried first, so a leftover never stands in for an empty
+    paragraph of another style or label. The text pass then lets kept entries carry their
+    own style and label into the later diff, and a slot that lands on a run of expected
+    empty paragraphs moves past that run, because inserting an empty paragraph anywhere in
+    the run yields the same text. A leftover is an entry whose text is empty. Any other
+    difference, including a leftover in the wrong place or a paragraph that moved, leaves
+    *actual* unchanged.
+    """
+
+    def _empty(item: Any) -> bool:
+        return _entry_text(item) == ""
+
+    def _aligned(exact: bool) -> list[Any] | None:
+        # None means this comparison cannot account for every expected entry.
+        free: list[int] = []
+        for slot in slots:
+            at = len(expected) if slot is None else slot
+            # Text matching treats empty paragraphs in a run as interchangeable.
+            if not exact:
+                while at < len(expected) and _empty(expected[at]):
+                    at += 1
+            free.append(at)
+        kept: list[Any] = []
+        pos = 0
+        for item in actual:
+            if pos < len(expected) and (
+                item == expected[pos] if exact else _entry_text(item) == _entry_text(expected[pos])
+            ):
+                kept.append(item)
+                pos += 1
+            elif _empty(item) and pos in free:
+                free.remove(pos)
+            else:
+                return None
+        return kept if pos == len(expected) else None
+
+    # Exact match, then text. Each pass spends its own copy of the slots.
+    for exact in (True, False):
+        kept = _aligned(exact)
+        if kept is not None:
+            return kept
+    return actual
+
+
+def _accept_paragraph_index(
+    expected: list[Any], live_texts: Sequence[str | None], live_index: int, struck: set[int]
+) -> int:
+    """Index of the written paragraph in the Accept All baseline.
+
+    The written paragraph is the rank-th non-struck live paragraph with its text, so it
+    is the rank-th match in the baseline. The subtraction is used when the paragraph's own
+    deleted words are gone from the baseline, and it assumes Accept All removed every
+    struck paragraph before it.
+    """
+    text = live_texts[live_index]
+    if text is not None:
+        matches = [i for i, item in enumerate(expected) if _entry_text(item) == text]
+        rank = sum(1 for i in range(live_index) if i not in struck and live_texts[i] == text)
+        if rank < len(matches):
+            return matches[rank]
+    return live_index - sum(1 for idx in struck if idx < live_index)
+
+
+def _slots_in_accept_baseline(
+    expected: list[Any],
+    live_texts: Sequence[str | None],
+    written: Sequence[int],
+    struck: set[int],
+) -> list[int | None]:
+    """One slot per write-back: the Accept-baseline index just after it, or None at the end of the body.
+
+    *written* holds the live index of the last body element of each write-back. The end of
+    the body (``last + 1 >= len(live_texts)``) is the only case that does not look the
+    paragraph up. A struck paragraph earlier in the live document would otherwise leave
+    every later slot one too high.
+    """
+    slots: list[int | None] = []
+    for last in written:
+        if last + 1 >= len(live_texts):
+            slots.append(None)
+            continue
+        slots.append(_accept_paragraph_index(expected, live_texts, last, struck) + 1)
+    return slots
+
+
+def _check_write(
+    op: RoundTripOp,
+    label: str,
+    expected: dict[str, Any],
+    doc: Any,
+    include_direct: bool,
+    wide: bool,
+    record: bool,
+    html: str = "",
+) -> None:
+    # Pending redlines keep struck text in the body, so the intermediate snapshot cannot match;
+    # record mode checks after Accept/Reject All.
+    if not record:
+        _check_diff(op, label, expected, snapshot(doc, include_direct=include_direct, wide=wide), html)
+
+
+def _run_full(
+    ctx: Any,
+    doc: Any,
+    before: dict[str, Any],
+    include_direct: bool,
+    wide: bool,
+    guard_out: list[str] | None,
+    record: bool,
+    written_out: list[int],
+) -> int:
+    read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")
+    _require_ok("full", "read", read)
+    wrote = TestingFactory.execute_tool(
+        doc, ctx, "apply_content", {"target": "full_document", "content": read["content"]}, doc_type="writer"
+    )
+    if _guard_refused("full", wrote, before, doc, include_direct, wide, record, guard_out):
+        return 0
+    _require_ok("full", "write", wrote)
+    _check_write("full", "the document", before, doc, include_direct, wide, record, content_str(read.get("content")))
+    written_out.append(len(before["body"]) - 1)
+    return 1
+
+
+def _run_search(
+    ctx: Any,
+    doc: Any,
+    before: dict[str, Any],
+    host: str | None,
+    include_direct: bool,
+    guard_out: list[str] | None,
+    record: bool,
+    written_out: list[int],
+) -> int:
+    idx = _pick_host_index(before, host)
+    if idx is None:
+        return 0
+    read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")
+    _require_ok("search", "read", read)
+    html = content_str(read.get("content"))
+    para = body_elements(doc.getText())[idx]
+    needle = host if host is not None else para.getString()
+    span = block_span_for(html, needle)
+    if span is None:
+        raise RoundtripMismatchError(f"search could not locate block for {needle!r} in read:\n{html[:600]}")
+    wrote = _search_write(ctx, doc, span[2])
+    if _guard_refused("search", wrote, before, doc, include_direct, True, record, guard_out):
+        return 0
+    _require_ok("search", "write", wrote)
+    _check_write("search", f"block[{idx}]", before, doc, include_direct, True, record, span[2])
+    written_out.append(idx)
+    return 1
+
+
+def _run_edit3(
+    ctx: Any,
+    doc: Any,
+    before: dict[str, Any],
+    host: str | None,
+    edit_word: tuple[str, str] | None,
+    include_direct: bool,
+    guard_out: list[str] | None,
+    record: bool,
+    edits_out: list[tuple[int, str, str, str]],
+    written_out: list[int],
+) -> int:
+    idx = _pick_host_index(before, host)
+    body = before["body"]
+    if idx is None or idx == 0 or idx + 1 >= len(body):
+        return 0
+    if any("table" in body[k] or not body[k]["text"] for k in (idx - 1, idx, idx + 1)):
+        return 0
+    all_texts = [e["text"] for e in body if "table" not in e]
+    pair = _pick_word(body[idx]["text"], all_texts, edit_word)
+    if pair is None:
+        return 0
+    old_word, new_word = pair
+
+    read = TestingFactory.execute_tool(doc, ctx, "get_content", {}, doc_type="writer")
+    _require_ok("edit3", "read", read)
+    html = content_str(read.get("content"))
+    elements = body_elements(doc.getText())
+    p_first, p_mid, p_last = elements[idx - 1], elements[idx], elements[idx + 1]
+    s_mid = block_span_for(html, host if host is not None else p_mid.getString())
+    if s_mid is None:
+        raise RoundtripMismatchError(f"edit3 could not locate middle block [{idx}] in read:\n{html[:600]}")
+    s_first = block_span_for(html, p_first.getString(), search_to=s_mid[0])
+    if s_first is None and p_first.getString() in html[s_mid[0]:s_mid[1]]:
+        # Unnumbered list continuation paragraphs share one <li> with the preceding item.
+        s_first = s_mid
+    s_last = block_span_for(html, p_last.getString(), search_from=s_mid[1])
+    if s_first is None or s_last is None or s_first[0] >= s_last[1]:
+        raise RoundtripMismatchError(f"edit3 could not locate 3 blocks around [{idx}] in read:\n{html[:600]}")
+
+    mid_orig = html[s_mid[0]:s_mid[1]]
+    mid_edited = replace_in_html_text(mid_orig, old_word, new_word)
+    if mid_edited is None:
+        raise RoundtripMismatchError(f"edit3 word {old_word!r} missing from middle block text:\n{mid_orig[:400]}")
+    raw_edited = html[s_first[0]:s_mid[0]] + mid_edited + html[s_mid[1]:s_last[1]]
+    edited_html = _balance_list_slice(raw_edited, s_first[2], s_last[2])
+
+    wrote = TestingFactory.execute_tool(
+        doc,
+        ctx,
+        "apply_content",
+        {
+            "target": "search",
+            "start_anchor": p_first.getString(),
+            "end_anchor": p_last.getString(),
+            "content": edited_html,
+        },
+        doc_type="writer",
+    )
+    if _guard_refused("edit3", wrote, before, doc, include_direct, True, record, guard_out):
+        return 0
+    _require_ok("edit3", "write", wrote)
+    edits_out.append((idx, body[idx]["text"], old_word, new_word))
+    written_out.append(idx + 1)
+    if not record:
+        # Page fields can report a stale getPresentation until layout runs. Header
+        # text is already current; refresh makes the field list agree with it.
+        _refresh_fields_and_layout(doc)
+        expected = _with_para_text_edit(before, idx, old_word, new_word)
+        _check_diff("edit3", f"blocks[{idx - 1}..{idx + 1}]", expected, snapshot(doc, include_direct=include_direct), edited_html)
+    return 1
+
+
+def _run_range(
+    ctx: Any,
+    doc: Any,
+    before: dict[str, Any],
+    host: str | None,
+    include_direct: bool,
+    guard_out: list[str] | None,
+    record: bool,
+    written_out: list[int],
+) -> int:
+    idx = _pick_host_index(before, host)
+    if idx is None:
+        return 0
+    para = body_elements(doc.getText())[idx]
+    span = _para_offsets(doc, para)
+    if span is None:
+        return 0
+    read = TestingFactory.execute_tool(
+        doc, ctx, "get_content", {"scope": "range", "start": span[0], "end": span[1]}, doc_type="writer"
+    )
+    _require_ok("range", "read", read)
+    wrote = _search_write(ctx, doc, read["content"])
+    if _guard_refused("range", wrote, before, doc, include_direct, True, record, guard_out):
+        return 0
+    _require_ok("range", "write", wrote)
+    _check_write("range", f"range[{span[0]}:{span[1]}]", before, doc, include_direct, True, record, content_str(read.get("content")))
+    written_out.append(idx)
+    return 1
+
+
+def _run_plain(
+    ctx: Any,
+    doc: Any,
+    before: dict[str, Any],
+    host: str | None,
+    edit_word: tuple[str, str] | None,
+    plain_paragraph: tuple[str, str, str, str] | None,
+    include_direct: bool,
+    record: bool,
+    edits_out: list[tuple[int, str, str, str]],
+) -> int:
+    """Plain-text edit of one word, plus an ASCII-folded whole-paragraph needle when applicable."""
+    idx = _pick_host_index(before, host)
+    if idx is None:
+        return 0
+    para_text = before["body"][idx]["text"]
+    all_texts = [p.getString() for p in body_paragraphs(doc.getText())]
+    pair = _pick_word(para_text, all_texts, edit_word)
+    if pair is None and plain_paragraph is None:
+        return 0
+    writes = 0
+    cur_snap = before
+    if pair is not None:
+        old_word, new_word = pair
+        wrote = TestingFactory.execute_tool(
+            doc, ctx, "apply_content", {"target": "search", "old_content": old_word, "content": new_word}, doc_type="writer"
+        )
+        _require_ok("plain", "word write", wrote)
+        edits_out.append((idx, cur_snap["body"][idx]["text"], old_word, new_word))
+        expected = _with_para_text_edit(cur_snap, idx, old_word, new_word)
+        if record:
+            cur_snap = expected
+        else:
+            cur_snap = snapshot(doc, include_direct=include_direct)
+            _check_diff("plain", f"word {old_word!r}->{new_word!r}", expected, cur_snap)
+        writes += 1
+
+    # Whole-paragraph ASCII-folded needle: explicit pair or auto-derived when paragraph holds smart quotes, dashes or tabs.
+    para_spec = plain_paragraph
+    if para_spec is None:
+        live_text = cur_snap["body"][idx]["text"]
+        folded = live_text.translate(_ASCII_FOLD)
+        if folded != live_text:
+            live_all = [e["text"] for e in cur_snap["body"] if "table" not in e]
+            spair = _pick_word(live_text, live_all, None)
+            if spair is not None and spair[0] in folded:
+                para_spec = (folded, folded.replace(spair[0], spair[1], 1), spair[0], spair[1])
+    if para_spec is not None:
+        ascii_old, ascii_new, doc_old, doc_new = para_spec
+        target_idx = next((i for i in _body_para_indices(cur_snap) if doc_old in cur_snap["body"][i]["text"]), idx)
+        wrote = TestingFactory.execute_tool(
+            doc, ctx, "apply_content", {"target": "search", "old_content": ascii_old, "content": ascii_new}, doc_type="writer"
+        )
+        _require_ok("plain", "paragraph write", wrote)
+        edits_out.append((target_idx, cur_snap["body"][target_idx]["text"], doc_old, doc_new))
+        if not record:
+            expected = _with_para_text_edit(cur_snap, target_idx, doc_old, doc_new)
+            _check_diff("plain", f"paragraph {ascii_old!r}", expected, snapshot(doc, include_direct=include_direct))
+        writes += 1
+    return writes
+
+
+def _range_anchors(doc: Any, targets: list[tuple[int, int, int]]) -> list[tuple[tuple[int, int, int], Any, Any]]:
+    """Anchor all selection targets as document-mark ``XTextRange``s before any recorded write shifts indices."""
+    text = doc.getText()
+    elements = body_elements(text)
+    out: list[tuple[tuple[int, int, int], Any, Any]] = []
+    for selected in targets:
+        first, last, inset = selected
+        start_cur = text.createTextCursorByRange(elements[first].getStart())
+        start_cur.goRight(inset, False)
+        end_cur = text.createTextCursorByRange(elements[last].getEnd())
+        end_cur.goLeft(inset, False)
+        out.append((selected, start_cur.getStart(), end_cur.getStart()))
+    return out
+
+
+def _select_range(doc: Any, start_range: Any, end_range: Any) -> None:
+    cursor = doc.getText().createTextCursorByRange(start_range)
+    cursor.gotoRange(end_range, True)
+    doc.getCurrentController().select(cursor)
+
+
+def _run_selection(
+    ctx: Any,
+    doc: Any,
+    op: RoundTripOp,
+    before: dict[str, Any],
+    include_direct: bool,
+    guard_out: list[str] | None,
+    record: bool,
+    written_out: list[int],
+) -> int:
+    anchored = _range_anchors(doc, _ranges(doc, op, before))
+    writes = 0
+    for selected, start_range, end_range in anchored:
+        _select_range(doc, start_range, end_range)
+        if op in ("paragraph", "list"):
+            first, last, _inset = selected
+            # View selection inside a hidden section reads empty, so skip the drift check.
+            hidden = any(
+                before["body"][i]["section"] is not None
+                and before["sections"].get(before["body"][i]["section"], (True,))[0] is False
+                for i in range(first, last + 1)
+                if "table" not in before["body"][i]
+            )
+            if not hidden:
+                expected_sel = "\n".join(
+                    before["body"][i]["text"] for i in range(first, last + 1) if "table" not in before["body"][i]
+                )
+                actual_sel = normalize_linebreaks(doc.getCurrentController().getSelection().getByIndex(0).getString())
+                if actual_sel != expected_sel:
+                    raise RuntimeError(
+                        f"{op} selection {selected} drifted from target text: expected {expected_sel!r}, got {actual_sel!r}"
+                    )
+        tool_ctx = pinned_writer_tool_context(doc, ctx)
+        read = get_tools().execute("get_content", tool_ctx, scope="selection")
+        _require_ok(op, "read", read)
+        wrote = get_tools().execute("apply_content", tool_ctx, target="selection", content=read["content"])
+        if _guard_refused(op, wrote, before, doc, include_direct, True, record, guard_out, writes):
+            continue
+        _require_ok(op, "write", wrote)
+        _check_write(op, str(selected), before, doc, include_direct, True, record, content_str(read.get("content")))
+        writes += 1
+        written_out.append(selected[1])
+    return writes
+
+
+def _run_page_region(
+    ctx: Any,
+    doc: Any,
+    op: RoundTripOp,
+    before: dict[str, Any],
+    include_direct: bool,
+    guard_out: list[str] | None,
+    record: bool,
+) -> int:
+    prefix = "Header" if op == "header" else "Footer"
+    styles = doc.getStyleFamilies().getByName("PageStyles")
+    writes = 0
+    for key in before["page_regions"]:
+        style_name, prop = key.split("/", 1)
+        if not prop.startswith(prefix):
+            continue
+        region = _REGION_PROP_TO_NAME[prop]
+        if region_mirrors_shared(styles.getByName(style_name), region):
+            continue
+        read = TestingFactory.execute_tool(
+            doc, ctx, "page_get_header_footer_text", {"style": style_name, "region": region}, doc_type="writer"
+        )
+        _require_ok(op, "read", read)
+        wrote = TestingFactory.execute_tool(
+            doc,
+            ctx,
+            "page_set_header_footer_text",
+            {"style": style_name, "region": region, "content": read["content"]},
+            doc_type="writer",
+        )
+        if _guard_refused(op, wrote, before, doc, include_direct, True, record, guard_out, writes):
+            continue
+        _require_ok(op, "write", wrote)
+        _check_write(op, f"{style_name}/{region}", before, doc, include_direct, True, record, content_str(read.get("content")))
+        writes += 1
+    return writes
+
+
+def _refresh_fields_and_layout(doc: Any) -> None:
+    """Flush Writer layout and text fields so page-number headers/footers reflect the post-Accept/Reject state."""
+    doc.getTextFields().refresh()
+    doc.reformat()
+
+
+def _reject_fresh_copy(
+    ctx: Any,
+    fresh_copy: Callable[[], AbstractContextManager[Any]],
+    write: Callable[[Any], int] | None,
+) -> tuple[int, dict[str, Any]]:
+    """Never stores the copy, so no redline Hide/Show from an ODT store runs before Reject All."""
+    with fresh_copy() as copy_doc:
+        copy_doc.setPropertyValue("RecordChanges", True)
+        writes = write(copy_doc) if write is not None else 0
+        reject_all_changes(copy_doc, ctx)
+        _refresh_fields_and_layout(copy_doc)
+        return writes, outcome_state(snapshot(copy_doc, include_direct=False, wide=True))
+
+
+def _verify_recorded_accept_reject(
+    ctx: Any,
+    doc: Any,
+    op: RoundTripOp,
+    pre_odt: Path,
+    before_redlines: int,
+    edits: list[tuple[int, str, str, str]],
+    folder: Path,
+    written: Sequence[int],
+    live_texts: Sequence[str | None],
+    struck: set[int],
+    fresh_copy: Callable[[], AbstractContextManager[Any]] | None,
+    copy_write: Callable[[Any], int] | None,
+    writes: int,
+) -> None:
+    post_odt = folder / "recorded.odt"
+    doc.storeToURL(uno.systemPathToFileUrl(str(post_odt)), ())
+
+    # Send the Accept and Reject baselines and the reloaded Accept and Reject sides through ODT so reload normalisations are symmetric.
+    with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(pre_odt)), reuse=False) as doc_base:
+        if before_redlines > 0:
+            accept_all_changes(doc_base, ctx)
+        _refresh_fields_and_layout(doc_base)
+        base = outcome_state(snapshot(doc_base, include_direct=False, wide=True))
+    expected_accept = _apply_text_edits(base, edits)
+
+    if before_redlines > 0:
+        # Copy to a separate path so Windows does not reopen pre_odt read-only if close_doc lingered.
+        pre_rej_odt = folder / "pre_reject.odt"
+        shutil.copyfile(pre_odt, pre_rej_odt)
+        with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(pre_rej_odt)), reuse=False) as doc_rej_base:
+            reject_all_changes(doc_rej_base, ctx)
+            _refresh_fields_and_layout(doc_rej_base)
+            expected_reject = outcome_state(snapshot(doc_rej_base, include_direct=False, wide=True))
+    else:
+        # No prior redlines: Accept and Reject baselines are the same reload.
+        expected_reject = base
+
+    with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(post_odt)), reuse=False) as doc_acc:
+        accept_all_changes(doc_acc, ctx)
+        _refresh_fields_and_layout(doc_acc)
+        after_accept = outcome_state(snapshot(doc_acc, include_direct=False, wide=True))
+        # One empty body paragraph per write-back, directly after the written block in the
+        # Accept baseline (or at the end of the body). Callers pass no marks for plain, span,
+        # header and footer. Regions, notes, frames and Reject All allow none.
+        slots = _slots_in_accept_baseline(expected_accept["body"], live_texts, written, struck)
+        after_accept["body"] = _without_leftover_empty_paragraphs(
+            expected_accept["body"], after_accept["body"], slots
+        )
+
+    post_rej_odt = folder / "recorded_reject.odt"
+    shutil.copyfile(post_odt, post_rej_odt)
+    with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(post_rej_odt)), reuse=False) as doc_rej:
+        reject_all_changes(doc_rej, ctx)
+        _refresh_fields_and_layout(doc_rej)
+        after_reject = outcome_state(snapshot(doc_rej, include_direct=False, wide=True))
+
+    # Reject All on the live document after the ODT store above. Kept after the store on purpose:
+    # the reloaded outcomes read `post_odt`. Undo after Reject All drops redlines, so one live
+    # document cannot give both that saved outcome and a never-saved one. The never-saved outcome
+    # uses two fresh copies: one with the write, and one control with no write, so neither side is
+    # ever stored. SwXMLWriter::Write_ ("hide redlines for export" / "restore redline mode") in
+    # sw/source/filter/xml/wrtxml.cxx hides and re-shows every redline on the live document via
+    # DocumentRedlineManager::SetRedlineFlags, so the session outcome measures Reject All after a save.
+    outcomes: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
+        ("accept", expected_accept, after_accept),
+        ("reject", expected_reject, after_reject),
+    ]
+    raised: dict[str, str] = {}
+    # LibreOffice can throw from Reject All itself (a C++ std::out_of_range reaches UNO as
+    # RuntimeException), so the outcome records it and a mark can name it.
+    try:
+        reject_all_changes(doc, ctx)
+    except RuntimeException as exc:
+        raised["session"] = f"{op} in-session Reject All following the ODT save raised: {exc.Message}"
+    else:
+        _refresh_fields_and_layout(doc)
+        after_session = outcome_state(snapshot(doc, include_direct=False, wide=True))
+        outcomes.append(("session", expected_reject, after_session))
+
+    if fresh_copy is not None and copy_write is not None:
+        try:
+            _, expected_unsaved = _reject_fresh_copy(ctx, fresh_copy, None)
+            copy_writes, after_unsaved = _reject_fresh_copy(ctx, fresh_copy, copy_write)
+        except RuntimeError as exc:
+            # TestingFactory.native_doc re-raises a PyUNO exception from its body as RuntimeError
+            # with the original in __cause__ (_exception_leaving_native_doc, tests/testing_utils.py).
+            if not isinstance(exc.__cause__, RuntimeException):
+                raise
+            raised["unsaved"] = f"{op} on a never-saved fresh copy raised: {exc.__cause__.Message}"
+        else:
+            if copy_writes != writes:
+                raised["unsaved"] = (
+                    f"{op} write-back on the never-saved fresh copy ran {copy_writes} write(s), not {writes}"
+                )
+            else:
+                outcomes.append(("unsaved", expected_unsaved, after_unsaved))
+
+    _check_recorded_outcomes(op, outcomes, raised=raised)
+
+
+# These whole-paragraph replace paths leave one leftover empty body paragraph per write-back,
+# directly after the written block in the Accept baseline. plain, span, header and footer pass no marks.
+_LEFTOVER_PARA_OPS = frozenset({"full", "search", "edit3", "range", "paragraph", "list"})
+
+
+def _write_back(
+    ctx: Any,
+    doc: Any,
+    op: RoundTripOp,
+    before: dict[str, Any],
+    host: str | None,
+    edit_word: tuple[str, str] | None,
+    plain_paragraph: tuple[str, str, str, str] | None,
+    include_direct: bool,
+    wide: bool,
+    guard_out: list[str] | None,
+    record: bool,
+    edits: list[tuple[int, str, str, str]],
+    written: list[int],
+) -> int:
+    """Run *op*'s read-then-write cycle on *doc* and return how many write-backs ran."""
+    if op == "full":
+        return _run_full(ctx, doc, before, include_direct, wide, guard_out, record, written)
+    if op == "search":
+        return _run_search(ctx, doc, before, host, include_direct, guard_out, record, written)
+    if op == "edit3":
+        return _run_edit3(ctx, doc, before, host, edit_word, include_direct, guard_out, record, edits, written)
+    if op == "range":
+        return _run_range(ctx, doc, before, host, include_direct, guard_out, record, written)
+    if op == "plain":
+        return _run_plain(ctx, doc, before, host, edit_word, plain_paragraph, include_direct, record, edits)
+    if op in ("header", "footer"):
+        return _run_page_region(ctx, doc, op, before, include_direct, guard_out, record)
+    return _run_selection(ctx, doc, op, before, include_direct, guard_out, record, written)
+
+
+def assert_roundtrip(
+    ctx: Any,
+    doc: Any,
+    op: RoundTripOp = "full",
+    *,
+    host: str | None = None,
+    edit_word: tuple[str, str] | None = None,
+    plain_paragraph: tuple[str, str, str, str] | None = None,
+    include_direct: bool = False,
+    wide: bool = True,
+    guard_out: list[str] | None = None,
+    record: bool = False,
+    fresh_copy: Callable[[], AbstractContextManager[Any]] | None = None,
+) -> int:
+    """Assert that read-then-write of *doc* under *op* preserves its structural snapshot.
+
+    When *record* is ``True``, enables ``RecordChanges`` before running *op* and, once at least
+    one write-back has run, verifies the resulting document's text, paragraph style and list
+    labels after ``Accept All`` and ``Reject All`` on ODT-reloaded copies and after ``Reject All``
+    on the live document after the ODT save. When *fresh_copy* is given, it also checks
+    ``Reject All`` on a never-saved fresh copy. The outcomes are reported together and *doc* is
+    left with every change rejected. A run with no write-back (an op with no target, or a
+    documented guard refusal) leaves ``RecordChanges`` on and keeps any existing redlines.
+    Accept All on a whole-paragraph op may include one leftover empty body paragraph per
+    write-back, directly after the written block in the Accept All baseline.
+    """
+    before = snapshot(doc, include_direct=include_direct, wide=wide)
+    edits: list[tuple[int, str, str, str]] = []
+    written: list[int] = []
+    # Captured before the write. Accept All of the pre-write document drops these paragraphs,
+    # so a live index after one of them is not an index in the Accept baseline.
+    struck: set[int] = set()
+    if record and op in _LEFTOVER_PARA_OPS:
+        struck = _wholly_struck_body_indices(doc, before)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder_str:
+        folder = Path(folder_str)
+        pre_odt = folder / "pre.odt"
+        if record:
+            doc.storeToURL(uno.systemPathToFileUrl(str(pre_odt)), ())
+            doc.setPropertyValue("RecordChanges", True)
+        writes = _write_back(
+            ctx, doc, op, before, host, edit_word, plain_paragraph,
+            include_direct, wide, guard_out, record, edits, written,
+        )
+
+        if record and writes > 0:
+            # plain, span, header and footer allow no leftover paragraph.
+            marks = written if op in _LEFTOVER_PARA_OPS else []
+            # The Accept baseline stores a table tuple, not paragraph text.
+            live_texts = [None if "table" in item else item["text"] for item in before["body"]]
+            if fresh_copy is not None:
+                def copy_write(copy_doc: Any) -> int:
+                    copy_before = snapshot(copy_doc, include_direct=include_direct, wide=wide)
+                    return _write_back(
+                        ctx, copy_doc, op, copy_before, host, edit_word, plain_paragraph,
+                        include_direct, wide, None, True, [], [],
+                    )
+            else:
+                copy_write = None
+            _verify_recorded_accept_reject(
+                ctx, doc, op, pre_odt, before["redlines"], edits, folder,
+                marks, live_texts, struck, fresh_copy, copy_write, writes,
+            )
+    return writes
+
+
+def roundtrip(test: Callable[..., None]) -> Callable[[Any, Any], None]:
+    """Decorator under ``@with_native_doc("writer")`` that asserts ``full`` round-trip after the test.
+
+    The extra pass runs only when ``WRITERAGENT_ROUNDTRIP_FULL=1`` (``make test-bot``,
+    ``make test-roundtrip``, or the PR CI ``roundtrip_full`` input). The wrapped test still runs.
+    Projects to ``wide=False`` so existing feature tests outside ``test_roundtrip_uno.py`` keep
+    their original body-level contract while full structural gaps remain tracked in ``XFAILS``.
+    """
+
+    @functools.wraps(test)
+    def wrapper(ctx: Any, doc: Any) -> None:
+        test(ctx=ctx, doc=doc)
+        if os.environ.get("WRITERAGENT_ROUNDTRIP_FULL") == "1":
+            assert_roundtrip(ctx, doc, wide=False)
+
+    return wrapper

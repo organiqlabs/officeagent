@@ -1,0 +1,150 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Host-side handlers for venv worker RPC (LLM + tool dispatch on main thread)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Callable
+
+from plugin.framework.errors import ToolExecutionError, format_error_payload, resolve_exception_message, user_stopped_payload
+from plugin.framework.ipc import DEFAULT_MAX_PAYLOAD_BYTES, IpcFrameError, pack_pickle_frame
+from plugin.framework.queue_executor import main
+from plugin.framework.send_cancellation import SendCancellation, is_cancelled
+
+log = logging.getLogger(__name__)
+
+
+def handle_llm_request(payload: dict[str, Any]) -> dict[str, Any]:
+    """Run LlmClient.request_with_tools for a venv ppt-master turn (keys stay on host)."""
+    from plugin.framework.client.llm_client import LlmClient
+    from plugin.framework.config import get_api_config, get_config
+    from plugin.framework.uno_context import get_ctx
+
+    messages = payload.get("messages")
+    if not isinstance(messages, list):
+        return format_error_payload(ToolExecutionError("llm_request requires messages list."))
+
+    tools = payload.get("tools")
+    model = payload.get("model")
+    max_tokens = payload.get("max_tokens")
+    cancel = payload.get("_cancel")
+
+    # Build the client on the send cancellation scope so sidebar Stop closes
+    # this call too. The scope registers the live client and must not be
+    # pickled to the child; dispatch attaches it on the way in.
+    try:
+        # get_ctx() is @main_thread_only, so a background worker marshals it
+        # with main.call. Keep that call inside the try: a raise
+        # must go back to the child as an RPC error, or the child waits until
+        # timeout with no reply.
+        ctx = main.call(get_ctx)
+        if max_tokens is None:
+            max_tokens = get_config("chat_max_tokens")
+
+        client = LlmClient(get_api_config(), ctx, cancel=cancel)
+        result = client.request_with_tools(
+            messages,
+            max_tokens=int(max_tokens),
+            tools=tools if tools else None,
+            model=model,
+            prepend_dev_build_system_prefix=False,
+            cancel=cancel,
+        )
+        if not isinstance(result, dict):
+            raise TypeError("LLM response is not a dictionary")
+
+        is_stopped = is_cancelled(cancel) or client.stopped() is True
+
+        if is_stopped:
+            return user_stopped_payload("Stopped by user.")
+
+        return {
+            "status": "ok",
+            "result": {
+                "role": result.get("role", "assistant"),
+                "content": result.get("content") or "",
+                "tool_calls": result.get("tool_calls"),
+                "finish_reason": result.get("finish_reason"),
+                "usage": result.get("usage"),
+            },
+        }
+
+    # resolve_exception_message, not str(exc): this runs on the pipe holder (see errors._exception_text).
+    except Exception as exc:
+        # Preserve USER_STOPPED. A generic error string lets the child keep
+        # the turn going after Stop.
+        if isinstance(exc, ToolExecutionError) and exc.code == "USER_STOPPED":
+            return format_error_payload(exc)
+        log.exception("ppt-master llm_request failed")
+        text = resolve_exception_message(exc)
+        return format_error_payload(ToolExecutionError(text))
+
+
+def dispatch_worker_response(
+    response: dict[str, Any],
+    *,
+    stdin_write: Callable[[bytes], None],
+    on_worker_event: Callable[[dict[str, Any]], None] | None = None,
+    cancel: SendCancellation | None = None,
+) -> bool:
+    """Handle intermediate worker frames. Returns True if caller should keep reading."""
+    frame_type = response.get("type")
+    if frame_type == "worker_event":
+        event = response.get("event")
+        if on_worker_event and isinstance(event, dict):
+            # A raising UI callback is logged and the read loop continues, same
+            # as the heartbeat callback, so the pipe stays aligned. Escaping
+            # the loop kills the worker after exec_started (_fail_no_replay)
+            # or leaves the child blocked on an unread request.
+            try:
+                on_worker_event(event)
+            except Exception:
+                log.exception("on_worker_event failed (ignoring)")
+        return True
+
+    # Note: tool_call is not handled here because it's already handled first
+    # by venv_worker._maybe_dispatch_intermediate_response.
+
+    if frame_type == "llm_request":
+        call_id = response.get("id")
+        payload = dict(response)
+        payload.pop("type", None)
+        payload.pop("id", None)
+        payload.pop("_cancel", None)
+        if cancel is not None:
+            payload["_cancel"] = cancel
+        llm_out = handle_llm_request(payload)
+        llm_response = {"status": llm_out.get("status", "error"), "id": call_id}
+        if llm_out.get("status") == "ok":
+            llm_response["result"] = llm_out.get("result")
+        else:
+            llm_response["message"] = llm_out.get("message", "LLM request failed")
+            # Copy the handler's code through. The child raises UserStopped
+            # only when code is USER_STOPPED; any other error is RuntimeError
+            # and run_turn keeps taking steps until max_tool_rounds.
+            if llm_out.get("code"):
+                llm_response["code"] = llm_out["code"]
+        try:
+            frame = pack_pickle_frame(llm_response, max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES)
+        except IpcFrameError as exc:
+            # Oversized LLM replies must pack under DEFAULT_MAX_PAYLOAD_BYTES or the next frame read is corrupt.
+            frame = pack_pickle_frame(
+                {"status": "error", "id": call_id, "message": str(exc), "error": str(exc)},
+                max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
+            )
+        except Exception as exc:
+            # Unpicklable LLM reply.
+            frame = pack_pickle_frame(
+                {"status": "error", "id": call_id, "message": f"Result not serializable: {exc}", "error": f"Result not serializable: {exc}"},
+                max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
+            )
+        try:
+            stdin_write(frame)
+        except (OSError, ValueError):
+            log.warning("venv llm_request reply failed (worker pipe closed)", exc_info=True)
+        return True
+
+    return False

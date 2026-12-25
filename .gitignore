@@ -1,0 +1,71 @@
+# Configuration files with secrets
+localwriter.json
+
+# Build artifacts
+build/
+bin/opengrep
+vendor/
+*.oxt
+*.pyc
+__pycache__/
+onlyofficeai*/
+plugin/lib/
+# System files
+.DS_Store
+*.swp
+*.swo
+*~
+*.mo
+
+.venv/
+
+# Log files
+writeragent_debug.log
+writeragent_history.db*
+writeragent_web_cache.db*
+soffice-debug.log
+Kyber_Complete_v24*/
+# IDE files
+.vscode/
+.idea/
+*.sublime-*
+
+# Temporary files
+*.tmp
+
+# Vendor or external components
+libre_calc_ai*/
+loshd*/
+libreoffice-mcp*/
+litellm*/
+langchain*/
+build*/
+vendor*/
+*.egg-info/
+writeragent.egg*/
+extension/META-INF/manifest.xml
+
+_manifest.py
+description.xml
+.coverage
+
+# FizzBee model-checker artifacts
+tests/mcp_server/fizzbee/out/
+tests/mcp_server/fizzbee/*.json
+
+# Accidentally added directories
+LibreAI/
+cursor-libreoffice/
+libreoffice-skill-repo/
+lightproof/
+python_libre_pythonista_ext/
+gpt-researcher/
+
+# Eval-1 per-task transcripts (run_eval / run_eval_multi always write these)
+scripts/prompt_optimization/transcripts/
+
+# CM6 bundle build inputs (scripts/build_cm6_bundle.sh)
+node_modules/
+
+# Spreadsheet copy of docs/OPEN.md, written by `make open-index` (only OPEN.md is tracked)
+docs/OPEN.csv

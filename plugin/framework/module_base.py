@@ -1,0 +1,198 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""Base class for all modules and manifest-driven module loading."""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+import logging
+import os
+from abc import ABC
+from typing import Any, ClassVar, cast
+
+from plugin.framework import module_graph
+from plugin.framework.constants import get_plugin_dir
+
+log = logging.getLogger("writeragent.module_base")
+
+
+class ModuleBase(ABC):
+    """Base class for all WriterAgent modules.
+
+    Modules declare their manifest in module.yaml (config, requires,
+    provides_services). This class handles the runtime behavior:
+    initialization, event wiring, and shutdown.
+
+    The ``name`` attribute is set automatically from _manifest.py at load
+    time — it does NOT need to be set in the subclass.
+    """
+
+    name: str | None = None
+
+    def initialize(self, services: Any) -> None:
+        """Phase 1: Called in dependency order during bootstrap.
+
+        Use this to register services, wire event subscriptions, and
+        create internal objects. All core services are available.
+
+        Args:
+            services: ServiceRegistry with attribute access to all
+                      registered services (services.document, services.events …).
+        """
+
+    def start_background(self, services: Any) -> None:
+        """Called from bootstrap on the main thread after every module's
+        initialize has returned, in manifest order.
+
+        Launch background tasks: HTTP servers, LLM connections, polling.
+
+        Args:
+            services: ServiceRegistry with attribute access to all
+                      registered services.
+        """
+
+    def shutdown(self) -> None:
+        """Release work this module registered, after initialize raised.
+
+        ModuleLoader.load_modules calls this on that module only, then omits
+        it. Desktop termination does not call it.
+        """
+
+    # ── Action dispatch ──────────────────────────────────────────────
+
+    def on_action(self, action: str) -> None:
+        """Handle an action dispatched from menu/shortcut. Override in subclass."""
+        log.warning("Unhandled action '%s' on module '%s'", action, self.name)
+
+    def get_menu_text(self, action: str) -> str | None:
+        """Return dynamic menu text for an action, or None for default.
+
+        Override in subclass to provide state-dependent menu labels.
+        Return None to keep the static title from module.yaml.
+        """
+        return None
+
+    def get_menu_icon(self, action: str) -> str | None:
+        """Return dynamic icon name prefix for an action, or None for default.
+
+        Override in subclass to provide state-dependent menu icons.
+        Return an icon prefix like "running", "stopped".
+        The framework loads the DPI-picked ``{prefix}_{16,24,32,40}.png`` via
+        ``load_menu_graphic`` (menubar ImageManager caps at 16 px).
+        Return None to keep the icon declared in module.yaml.
+        """
+        return None
+
+
+class ModuleLoader:
+    """
+    Handles discovery, topological sorting, and initialization of plugin modules.
+    """
+
+    failed_modules: ClassVar[list[tuple[str, Exception]]] = []
+
+    @staticmethod
+    def load_manifest() -> list[dict[str, Any]]:
+        """Loads the module manifest."""
+        try:
+            from plugin._manifest import MODULES
+
+            return cast("list[dict[str, Any]]", MODULES)
+        except ImportError as e:
+            raise RuntimeError("plugin._manifest is missing or invalid (gitignored; run `make manifest` or `python3 scripts/generate_manifest.py`).") from e
+
+    @classmethod
+    def load_modules(cls, services_registry: Any) -> list[ModuleBase]:
+        """
+        Discovers, imports, and initializes modules based on the manifest.
+        Returns a list of initialized module instances.
+
+        If ``initialize`` raises, ``shutdown`` runs first so services and
+        subscriptions that module already registered are released, then the
+        module is omitted. The initialize failure is still logged.
+        """
+        cls.failed_modules = []
+        initialized_modules: list[ModuleBase] = []
+        manifests = module_graph.topo_sort(cls.load_manifest())
+
+        for manifest in manifests:
+            name = manifest["name"]
+            # core (plugin/framework) is already loaded by bootstrap; main is the
+            # synthetic plugin.yaml manifest that has no package directory.
+            if name in ("core", "main"):
+                continue
+
+            package = manifest["package"]
+            rel_path = package.replace(".", os.sep)
+            module_dir = os.path.join(get_plugin_dir(), rel_path)
+            import_path = "plugin." + package
+            if not os.path.isdir(module_dir):
+                log.warning("Module %s directory %s not found; skipping", name, module_dir)
+                continue
+
+            # Dynamic ModuleBase initialization
+            try:
+                mod_pkg = importlib.import_module(import_path)
+                module_class = None
+
+                # Match ModuleBase by MRO ``__name__``, not type identity. LibreOffice
+                # can import this class twice via sys.path, so ``issubclass`` misses it.
+                candidates: list[Any] = []
+                for attr_name in dir(mod_pkg):
+                    attr = getattr(mod_pkg, attr_name)
+                    if any(attr is seen for seen in candidates):
+                        continue
+                    if inspect.isclass(attr) and attr.__name__ != "ModuleBase":
+                        if any(b.__name__ == "ModuleBase" for b in attr.__mro__):
+                            candidates.append(attr)
+                if candidates:
+                    module_class = candidates[0]
+                    if len(candidates) > 1:
+                        log.warning(
+                            "Module %s exposes %d ModuleBase subclasses (%s); using %s",
+                            name,
+                            len(candidates),
+                            ", ".join(c.__name__ for c in candidates),
+                            module_class.__name__,
+                        )
+
+                if module_class:
+                    mod = module_class()
+                    # MRO scan above only selects ModuleBase subclasses; cast is for the type checker
+                    # (dynamic import cannot prove subclass to static analysis).
+                    mod = cast("ModuleBase", mod)
+                    mod.name = name
+                    try:
+                        mod.initialize(services_registry)
+                    except Exception as exc:
+                        # initialize can register services or subscriptions and then
+                        # raise. Shut the module down (its hook releases that
+                        # work) before omitting it, or main never sees it.
+                        cls.failed_modules.append((name, exc))
+                        log.exception("Failed to load module %s", name)
+                        try:
+                            mod.shutdown()
+                        except Exception:
+                            log.exception("Module %s failed during shutdown after initialize failed", name)
+                        continue
+                    initialized_modules.append(mod)
+            except Exception as exc:
+                cls.failed_modules.append((name, exc))
+                log.exception("Failed to load module %s", name)
+
+        return initialized_modules

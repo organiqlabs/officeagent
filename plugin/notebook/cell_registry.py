@@ -1,0 +1,206 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+"""Document-persisted notebook cell registry for interactive Writer notebooks."""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from dataclasses import asdict, dataclass, field
+from typing import Any, Literal, Optional
+
+from plugin.doc.udprops import get_document_property, set_document_property
+from plugin.framework.errors import reraise_if_disposed
+from plugin.framework.json_utils import safe_json_loads
+
+log = logging.getLogger("writeragent.notebook")
+
+NOTEBOOK_REGISTRY_UDPROP = "WriterAgentNotebookJson"
+NOTEBOOK_SOURCE_PATH_UDPROP = "WriterAgentNotebookSourcePath"
+_REGISTRY_VERSION = 1
+
+# Module-level alias is evaluated at import. PEP 604 ``X | None`` needs 3.10+;
+# LibreOffice's embedded Python is often older. ``from __future__ import annotations``
+# does not postpone this assignment.
+LastRunStatus = Optional[Literal["ok", "error"]]
+
+
+# ---------------------------------------------------------------------------
+# Data Models
+# ---------------------------------------------------------------------------
+
+
+def _coerce_optional_int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+@dataclass
+class NotebookCodeCell:
+    """One imported code cell — stable ``cell_id`` survives renumbering in Phase 3."""
+
+    cell_id: str
+    index: int
+    code_field_name: str
+    execution_count: int | None = None
+    output_start_bookmark: str = ""
+    last_run_status: LastRunStatus = None
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> NotebookCodeCell:
+        return cls(
+            cell_id=str(data["cell_id"]),
+            index=int(data["index"]),
+            code_field_name=str(data["code_field_name"]),
+            execution_count=_coerce_optional_int(data.get("execution_count")),
+            output_start_bookmark=str(data.get("output_start_bookmark") or ""),
+            last_run_status=data.get("last_run_status"),
+        )
+
+
+@dataclass
+class NotebookDocState:
+    version: int = _REGISTRY_VERSION
+    source_path: str = ""
+    code_cells: list[NotebookCodeCell] = field(default_factory=list)
+    # Fresh import uses this default. Seeding from max(ipynb execution_count)
+    # would start the first live ▶ at a higher number instead of In [1]:.
+    next_execution_count: int = 1
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> NotebookDocState:
+        cells_raw = data.get("code_cells") or []
+        cells: list[NotebookCodeCell] = []
+        for c in cells_raw if isinstance(cells_raw, list) else []:
+            # Tip: skip one bad cell instead of dropping the whole notebook registry.
+            try:
+                cells.append(NotebookCodeCell.from_dict(c))
+            except (KeyError, TypeError, ValueError, AttributeError):
+                log.warning("notebook registry: skipped invalid cell %r", c)
+        next_ec = _coerce_optional_int(data.get("next_execution_count"))
+        if next_ec is None:
+            max_ec = max((c.execution_count for c in cells if c.execution_count is not None), default=0)
+            next_ec = max_ec + 1
+        return cls(
+            version=int(data.get("version") or _REGISTRY_VERSION),
+            source_path=str(data.get("source_path") or ""),
+            code_cells=cells,
+            next_execution_count=next_ec,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Cell Identity & Creation
+# ---------------------------------------------------------------------------
+
+
+def cell_id_to_hex(cell_id: str) -> str:
+    return cell_id.replace("-", "")
+
+
+def cell_id_from_hex(hex_id: str) -> str | None:
+    """Restore UUID from registry hex (32 chars) or return None if invalid."""
+    h = (hex_id or "").strip().lower()
+    if len(h) != 32 or any(c not in "0123456789abcdef" for c in h):
+        return None
+    return f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
+
+
+def find_cell_by_hex(state: NotebookDocState, hex_id: str) -> NotebookCodeCell | None:
+    uuid_form = cell_id_from_hex(hex_id)
+    if uuid_form is None:
+        return None
+    for cell in state.code_cells:
+        if cell.cell_id == uuid_form:
+            return cell
+    return None
+
+
+def new_code_cell_entry(index: int, execution_count: int | None, code_field_name: str) -> NotebookCodeCell:
+    """Create a registry entry with a new stable ``cell_id`` and output bookmark name."""
+    cell_id = str(uuid.uuid4())
+    return NotebookCodeCell(
+        cell_id=cell_id,
+        index=index,
+        code_field_name=code_field_name,
+        execution_count=_coerce_optional_int(execution_count),
+        output_start_bookmark=f"nb_out_{cell_id_to_hex(cell_id)}",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Document Persistence & Bookmarks
+# ---------------------------------------------------------------------------
+
+
+def state_from_json(raw: str) -> NotebookDocState | None:
+    """Parse registry JSON; return ``None`` on empty or corrupt payload."""
+    if not raw.strip():
+        return None
+    parsed = safe_json_loads(raw.strip(), strict=True)
+    if not isinstance(parsed, dict):
+        log.warning("notebook registry: expected object, got %s", type(parsed).__name__)
+        return None
+    version = parsed.get("version")
+    if type(version) is not int or version != _REGISTRY_VERSION:
+        log.warning("notebook registry: unsupported version %r", version)
+        return None
+    return NotebookDocState.from_dict(parsed)
+
+
+def load_registry(doc: Any) -> NotebookDocState | None:
+    raw = get_document_property(doc, NOTEBOOK_REGISTRY_UDPROP, default=None)
+    if raw is None:
+        return None
+    return state_from_json(str(raw))
+
+
+def save_registry(doc: Any, state: NotebookDocState) -> None:
+    """Persist registry; replaces any previous notebook metadata on the document."""
+    state.version = _REGISTRY_VERSION
+    set_document_property(doc, NOTEBOOK_REGISTRY_UDPROP, json.dumps(asdict(state), separators=(",", ":")))
+
+
+def has_notebook_registry(doc: Any) -> bool:
+    state = load_registry(doc)
+    return state is not None and len(state.code_cells) > 0
+
+
+def save_notebook_source_path(doc: Any, path: str) -> None:
+    if path:
+        set_document_property(doc, NOTEBOOK_SOURCE_PATH_UDPROP, path)
+
+
+def insert_output_start_bookmark(doc: Any, bookmark_name: str) -> bool:
+    """Insert a point bookmark at the document end (after the ▶+code field were appended).
+
+    Must run on the LO main thread. Returns False when insert fails; a disposed document raises DocumentDisposedError.
+    The bookmark is invisible (no ``Output`` heading) so a field mark cannot leak as ``/``.
+    """
+    if not bookmark_name:
+        return False
+    try:
+        bookmarks = doc.getBookmarks()
+        if bookmarks.hasByName(bookmark_name):
+            log.debug("notebook registry: bookmark %r already exists", bookmark_name)
+            return True
+        text = doc.getText()
+        cursor = text.createTextCursor()
+        cursor.gotoEnd(False)
+        bookmark = doc.createInstance("com.sun.star.text.Bookmark")
+        bookmark.Name = bookmark_name
+        text.insertTextContent(cursor, bookmark, False)
+        return True
+    except Exception as exc:
+        # Disposal must reach the importer's reraise_if_disposed: False means "no bookmark", not "document closed".
+        reraise_if_disposed(exc)
+        log.exception("notebook registry: failed to insert bookmark %r", bookmark_name)
+        return False

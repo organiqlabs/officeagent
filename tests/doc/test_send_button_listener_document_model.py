@@ -1,0 +1,66 @@
+"""Tests for SendButtonListener.get_document_model (frame-only; no Desktop fallback)."""
+
+from __future__ import annotations
+
+from unittest.mock import MagicMock
+
+from plugin.chatbot.panel import SendButtonListener
+
+
+def _writer_model() -> MagicMock:
+    m = MagicMock()
+    m.supportsService.side_effect = lambda svc: svc == "com.sun.star.text.TextDocument"
+    return m
+
+
+def _non_document_component() -> MagicMock:
+    m = MagicMock()
+    m.supportsService.return_value = False
+    return m
+
+
+class TestSendButtonListenerDocumentModel:
+    def setup_method(self) -> None:
+        self.ctx = MagicMock()
+        self.frame = MagicMock()
+        self.send_control = MagicMock()
+        self.stop_control = MagicMock()
+        self.query_control = MagicMock()
+        self.response_control = MagicMock()
+        self.image_model_selector = MagicMock()
+        self.model_selector = MagicMock()
+        self.status_control = MagicMock()
+        self.session = MagicMock()
+        self.session.messages = [{"role": "system", "content": "test"}]
+
+        self.listener = SendButtonListener(
+            self.ctx,
+            self.frame,
+            self.send_control,
+            self.stop_control,
+            self.query_control,
+            self.response_control,
+            self.image_model_selector,
+            self.model_selector,
+            self.status_control,
+            self.session,
+        )
+
+    def test_returns_compatible_document_from_frame(self) -> None:
+        writer = _writer_model()
+        self.listener.cached_doc_type = "writer"
+        self.frame.getController.return_value.getModel.return_value = writer
+        assert self.listener.get_document_model() is writer
+
+    def test_returns_none_when_frame_missing(self) -> None:
+        self.listener.frame = None
+        assert self.listener.get_document_model() is None
+
+    def test_returns_none_when_frame_get_model_raises(self) -> None:
+        self.frame.getController.return_value.getModel.side_effect = ValueError("simulated frame failure")
+        assert self.listener.get_document_model() is None
+
+    def test_returns_none_when_no_compatible_document(self) -> None:
+        bad = _non_document_component()
+        self.frame.getController.return_value.getModel.return_value = bad
+        assert self.listener.get_document_model() is None

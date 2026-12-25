@@ -1,0 +1,323 @@
+from unittest.mock import MagicMock
+
+import pytest
+
+from plugin.doc.document_helpers import UNKNOWN_DOC_KEY
+from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
+from plugin.tests.testing_utils import DisposedException, ElementStub, WriterDocStub
+from plugin.writer.tree import TreeService
+
+class TestTreeServiceSearch:
+    def setup_method(self):
+        # Setup a document with specific headings
+        self.elements = [
+            ElementStub("Introduction", outline_level=1), # para 0
+            ElementStub("Body Paragraph 1"),
+            ElementStub("Installation Guide", outline_level=1), # para 2
+            ElementStub("Getting Started", outline_level=2), # para 3
+            ElementStub("Advanced Usage", outline_level=2), # para 4
+            ElementStub("Conclusion", outline_level=1), # para 5
+        ]
+        self.doc = WriterDocStub(self.elements)
+
+        self.doc_svc = MagicMock()
+        self.doc_svc.doc_key.return_value = "test_doc"
+        from plugin.doc.paragraph_search import get_paragraph_ranges
+        self.doc_svc.get_paragraph_ranges.side_effect = get_paragraph_ranges
+
+        self.bm_svc = MagicMock()
+        self.bm_svc.get_mcp_bookmark_map.return_value = {
+            0: "bm_intro",
+            2: "bm_install",
+            3: "bm_getting",
+            4: "bm_advanced",
+            5: "bm_conclusion"
+        }
+
+        self.events = MagicMock()
+
+        # We need a mock services object
+        services = MagicMock()
+        services.document = self.doc_svc
+        services.writer_bookmarks = self.bm_svc
+        services.events = self.events
+
+        self.tree_svc = TreeService(services)
+
+    def test_heading_children_missing_bookmark_uses_resolver_error(self):
+        from plugin.doc import document_helpers
+
+        self.doc_svc.resolve_locator = document_helpers.resolve_locator
+        self.doc.getBookmarks = MagicMock()
+        self.doc.getBookmarks.return_value.hasByName.return_value = False
+        with pytest.raises(ToolExecutionError) as raised:
+            self.tree_svc.get_heading_children(self.doc, locator="bookmark:nope")
+        assert "Bookmark 'nope' not found" in str(raised.value)
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            pytest.param("introduction", id="test_exact_match_case_insensitive"),
+            pytest.param("  Introduction  ", id="test_exact_match_with_whitespace"),
+        ],
+    )
+    def test_exact_match_case_insensitive(self, value):
+        assert self.tree_svc._find_heading_by_text(self.doc, value) == 0
+
+
+    def test_prefix_match(self):
+        # "Install" should match "Installation Guide"
+        assert self.tree_svc._find_heading_by_text(self.doc, "Install") == 2
+
+    def test_substring_match(self):
+        # "Started" should match "Getting Started"
+        assert self.tree_svc._find_heading_by_text(self.doc, "Started") == 3
+
+    def test_priority_exact_over_prefix(self):
+        # If we had "Intro" and "Introduction", searching for "Intro" should match "Intro" exactly
+        self.elements.insert(0, ElementStub("Intro", outline_level=1))
+        # Now "Intro" is para 0, "Introduction" is para 1 (if we rebuild)
+        # Re-setup for this specific test
+        doc = WriterDocStub(self.elements)
+        self.bm_svc.get_mcp_bookmark_map.return_value[0] = "bm_intro_short"
+
+        assert self.tree_svc._find_heading_by_text(doc, "Intro") == 0
+
+    def test_priority_prefix_over_substring(self):
+        # Search "Advanced" in a doc with "Advanced Usage" and "Super Advanced"
+        elements = [
+            ElementStub("Super Advanced", outline_level=1), # substring match
+            ElementStub("Advanced Usage", outline_level=1), # prefix match
+        ]
+        doc = WriterDocStub(elements)
+        assert self.tree_svc._find_heading_by_text(doc, "Advanced") == 1
+
+    def test_no_match(self):
+        res = self.tree_svc._find_heading_by_text(self.doc, "NonExistent")
+        assert res is None
+
+    def test_empty_search(self):
+        res = self.tree_svc._find_heading_by_text(self.doc, "")
+        assert res is None
+        res = self.tree_svc._find_heading_by_text(self.doc, "   ")
+        assert res is None
+
+    def test_invalidate_by_key_does_not_call_doc_key(self):
+        self.tree_svc._tree_cache["uid:1"] = {"text": "stale"}
+        self.doc_svc.doc_key.side_effect = RuntimeError("must not touch the model")
+        self.tree_svc._on_cache_invalidated(key="uid:1")
+        assert "uid:1" not in self.tree_svc._tree_cache
+
+    def test_invalidate_doc_none_clears_all(self):
+        self.tree_svc._tree_cache["uid:1"] = {"text": "a"}
+        self.tree_svc._tree_cache["uid:2"] = {"text": "b"}
+        self.tree_svc._on_cache_invalidated(doc=None)
+        assert self.tree_svc._tree_cache == {}
+
+    def test_unknown_key_is_not_stored(self):
+        self.doc_svc.doc_key.return_value = UNKNOWN_DOC_KEY
+        root = self.tree_svc.build_heading_tree(self.doc)
+        assert root["children"][0]["text"] == "Introduction"
+        assert self.tree_svc._tree_cache == {}
+
+    def test_fingerprint_change_rebuilds_without_invalidate_event(self):
+        """GHA 35466498641: Windows modify listener can miss insertString."""
+        self.doc.CharacterCount = 10
+        first = self.tree_svc.build_heading_tree(self.doc)
+        cached = self.tree_svc.build_heading_tree(self.doc)
+        assert cached is first
+        self.doc.CharacterCount = 16
+        second = self.tree_svc.build_heading_tree(self.doc)
+        assert second is not first
+
+    def test_resolve_page_locator_unlocks_even_if_gotoRange_raises(self):
+        doc = MagicMock()
+        controller = MagicMock()
+        vc = MagicMock()
+
+        doc.getCurrentController.return_value = controller
+        controller.getViewCursor.return_value = vc
+
+        order = []
+        doc.lockControllers = MagicMock(side_effect=lambda: order.append("lock"))
+        doc.unlockControllers = MagicMock(side_effect=lambda: order.append("unlock"))
+
+        vc.jumpToPage = MagicMock(side_effect=lambda _p: order.append("jumpToPage"))
+        vc.getPage.return_value = 6
+        vc.jumpToStartOfPage = MagicMock()
+        vc.getStart = MagicMock()
+
+        # First gotoRange moves to body start (must succeed).
+        # Second gotoRange restores previous range (raises).
+        goto_count = 0
+        def _goto_range(target, _select):
+            nonlocal goto_count
+            goto_count += 1
+            if goto_count == 1:
+                return
+            order.append("restore")
+            raise RuntimeError("Cannot jump to nested range")
+
+        vc.gotoRange = MagicMock(side_effect=_goto_range)
+
+        # Make the paragraph search logic mock out successfully
+        # setup_method routes this to the real enumerator; a MagicMock doc would loop forever.
+        self.tree_svc._doc_svc.get_paragraph_ranges.side_effect = None
+        self.tree_svc._doc_svc.get_paragraph_ranges.return_value = []
+        self.tree_svc._doc_svc.find_paragraph_for_range.return_value = 1
+
+        result = self.tree_svc.resolve_writer_locator(doc, "page", "5")
+
+        # Verify result is valid
+        assert result["para_index"] == 1
+
+        # Verify jumpToPage was called
+        vc.jumpToPage.assert_called_once_with(6)
+
+        # Verify lock, jump, unlock, then restore order
+        doc.lockControllers.assert_called_once()
+        doc.unlockControllers.assert_called_once()
+        assert order == ["lock", "jumpToPage", "unlock", "restore"]
+
+    def test_resolve_page_locator_skips_lock_when_clone_fails(self):
+        doc = MagicMock()
+        controller = MagicMock()
+        vc = MagicMock()
+
+        doc.getCurrentController.return_value = controller
+        controller.getViewCursor.return_value = vc
+        vc.getPage.return_value = 6
+        vc.getText.side_effect = RuntimeError("cannot clone")
+
+        self.tree_svc._doc_svc.get_paragraph_ranges.return_value = []
+        self.tree_svc._doc_svc.find_paragraph_for_range.return_value = 1
+
+        result = self.tree_svc.resolve_writer_locator(doc, "page", "5")
+        assert result["para_index"] == 1
+        vc.jumpToPage.assert_called_once_with(6)
+        doc.lockControllers.assert_not_called()
+        doc.unlockControllers.assert_not_called()
+
+    def test_serialize_tree_node_children_count_and_body_paragraphs(self):
+        elements = [
+            ElementStub("Heading 1", outline_level=1),
+            ElementStub("Body paragraph 1"),
+            ElementStub("Body paragraph 2"),
+            ElementStub("Subheading", outline_level=2),
+        ]
+        doc = WriterDocStub(elements)
+        self.bm_svc.ensure_heading_bookmarks.return_value = {}
+        tree = self.tree_svc.get_document_tree(doc, content_strategy="none", depth=2)
+        h1_node = tree["children"][0]
+        assert h1_node["text"] == "Heading 1"
+        assert h1_node["children_count"] == 1
+        assert h1_node["body_paragraphs"] == 2
+
+
+def test_heading_tree_fingerprint():
+    services = MagicMock()
+    doc_svc = MagicMock()
+    doc_svc.doc_key.return_value = "doc_test"
+    services.document = doc_svc
+    services.writer_bookmarks = MagicMock()
+    services.events = MagicMock()
+    tree_svc = TreeService(services)
+
+    doc_with_count = WriterDocStub([])
+    doc_with_count.CharacterCount = 42
+    tree_svc.build_heading_tree(doc_with_count)
+    assert tree_svc._tree_cache["doc_test"][0] == 42
+
+    doc_default = WriterDocStub([])
+    tree_svc._tree_cache.clear()
+    first = tree_svc.build_heading_tree(doc_default)
+    assert tree_svc._tree_cache["doc_test"][0] == 0
+    second = tree_svc.build_heading_tree(doc_default)
+    assert second is first
+
+
+class _CountingEnumDoc(WriterDocStub):
+    def __init__(self, elements):
+        super().__init__(elements)
+        self.enum_calls = 0
+
+    def getText(self):
+        text = super().getText()
+        orig_create_enum = text.createEnumeration
+
+        def _counting_enum():
+            self.enum_calls += 1
+            return orig_create_enum()
+
+        text.createEnumeration = _counting_enum
+        return text
+
+
+def test_get_document_tree_single_enumeration_and_stats():
+    """get_document_tree enumerates once, calls get_page_count once, and skips second stats walk."""
+    from plugin.writer.outline import collect_document_stats
+
+    elements = [
+        ElementStub("Heading 1", outline_level=1),
+        ElementStub("Body paragraph 1"),
+        ElementStub("Heading 2", outline_level=1),
+        ElementStub("Body paragraph 2"),
+    ]
+    doc = _CountingEnumDoc(elements)
+
+    doc_svc = MagicMock()
+    doc_svc.doc_key.return_value = "doc_test"
+    from plugin.doc.paragraph_search import get_paragraph_ranges
+
+    doc_svc.get_paragraph_ranges.side_effect = get_paragraph_ranges
+    doc_svc.get_page_count.return_value = 1
+
+    bm_svc = MagicMock()
+    bm_svc.ensure_heading_bookmarks.return_value = {}
+
+    tree_svc = TreeService(services=MagicMock())
+    tree_svc._doc_svc = doc_svc
+    tree_svc._bm_svc = bm_svc
+
+    # 1. heading_only enumerates once
+    doc.enum_calls = 0
+    tree_svc.get_document_tree(doc, content_strategy="heading_only", depth=1)
+    assert doc.enum_calls == 1
+    doc_svc.get_page_count.assert_called_once()
+    doc_svc.get_page_count.reset_mock()
+
+    # 2. first_lines enumerates once
+    tree_svc._tree_cache.clear()
+    doc.enum_calls = 0
+    res_fl = tree_svc.get_document_tree(doc, content_strategy="first_lines", depth=1)
+    assert doc.enum_calls == 1
+    doc_svc.get_page_count.assert_called_once()
+
+    # 3. collect_document_stats given heading_tree, paragraph_count, and page_count does not enumerate
+    doc.enum_calls = 0
+    stats = collect_document_stats(
+        doc,
+        heading_tree=tree_svc.build_heading_tree(doc),
+        paragraph_count=res_fl["total_paragraphs"],
+        page_count=res_fl["page_count"],
+    )
+    assert doc.enum_calls == 0
+    assert stats["heading_count"] == 2
+    assert stats["paragraph_count"] == 4
+    assert stats["page_count"] == 1
+
+
+def test_confirm_anchor_placement_reraises_disposal():
+    tree_svc = TreeService(MagicMock())
+    obj = MagicMock()
+    obj.getAnchor.side_effect = DisposedException("gone")
+    with pytest.raises(DocumentDisposedError):
+        tree_svc._confirm_anchor_placement(MagicMock(), obj, ToolExecutionError("not placed"))
+
+
+def test_resolve_page_locator_reraises_disposal():
+    tree_svc = TreeService(MagicMock())
+    doc = MagicMock()
+    doc.getCurrentController.side_effect = DisposedException("gone")
+    with pytest.raises(DocumentDisposedError):
+        tree_svc.resolve_writer_locator(doc, "page", "1")

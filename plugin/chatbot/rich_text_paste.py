@@ -1,0 +1,1070 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""Hidden Writer HTML import and direct copy into the sidebar RichTextControl.
+
+``session.messages`` is the transcript. ``paint_message_items`` builds a fresh
+hidden Writer from that list and replaces the control with the paint. Clear,
+Stop, and a new chunk change the list, then the control is drawn again. The
+hidden doc is not spliced in place: copy and paste still read it, and a failed
+edit does not leave a partial copy.
+
+Pipeline: create_hidden_html_writer → render the message list → direct portion
+copy into the control, replacing what was there. A failed copy clears the
+control and writes the same list as plain text. There is no transferable,
+SystemClipboard, or Ctrl+V step.
+
+The direct-copy path walks Writer body enumeration (paragraphs and TextTables) and inserts
+via insertString on the form TextField model. RichTextControl is EditEngine — no table grid —
+so TextTables are flattened to tab-separated rows with ParaTabStops at the max
+column width; each subsequent paragraph resets tab stops and vertical padding so table-row
+layout does not leak into later rows. EditEngine paste does not preserve Writer
+NumberingRules, so list bullets and ordered numbers are reconstructed manually — see
+_list_prefix_for_paragraph.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import unicodedata
+import uno
+from html import unescape
+from typing import Any, Sequence, cast
+
+from plugin.chatbot.chat_session import ChatSession, session_history_items
+
+from plugin.chatbot.rich_text import (
+    CHAT_FONT_HEIGHT,
+    ChatTheme,
+    normalize_portion_font,
+    append_rich_text_with_span,
+    body_end_anchor,
+    role_prefix,
+    apply_chat_char_props,
+    apply_rich_control_para_margins,
+    render_calc_cell_refs,
+    span_after,
+    span_matches_message,
+    strip_legacy_ai_label,
+)
+from plugin.chatbot.rich_text_control import (
+    apply_rich_control_style_defaults,
+    force_rich_full_reformat,
+    insert_string_at_rich_cursor,
+    is_automatic_char_color,
+    rollback_rich_insert,
+    scroll_rich_to_tail,
+    clear_control,
+    get_control_text_length,
+    log_rich_scroll,
+)
+from plugin.calc.navigation import (
+    cell_link_registry,
+    mark_cell_link_range,
+    normalize_cell_address,
+)
+from plugin.framework.errors import best_effort, uno_read
+from plugin.framework.html_stripper import HTML_TAG_RE, strip_html_tags, text_has_real_html_tag
+from plugin.framework.i18n import _
+from plugin.framework.scratch_writer import close_scratch_document, new_blank_writer
+from plugin.framework.text_tokens import utf16_units
+from plugin.framework.uno_context import enum_has_more
+from plugin.framework.vcl_pumping import focus_preserved, process_events_to_idle
+
+log = logging.getLogger(__name__)
+
+_CELL_LINK_ANCHOR_RE = re.compile(
+    r"""<a\s+[^>]*href\s*=\s*(["'])(?:cell://|writeragent-cell://)([^"']+)\1[^>]*>(.*?)</a>""",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def extract_cell_links_from_html(html: str) -> list[tuple[str, str]]:
+    """Return ``(label, address)`` pairs from HTML ``cell://`` anchors in document order."""
+    if not html or "cell://" not in html.lower():
+        return []
+    links: list[tuple[str, str]] = []
+    for match in _CELL_LINK_ANCHOR_RE.finditer(html):
+        addr = normalize_cell_address(match.group(2))
+        label = HTML_TAG_RE.sub("", match.group(3))
+        label = unescape(label).strip()
+        if addr and label:
+            links.append((label, addr))
+    return links
+
+
+def cell_links_for_rows(rows: Sequence[tuple[str, str]]) -> list[tuple[str, str]]:
+    links: list[tuple[str, str]] = []
+    for _role, content in rows:
+        links.extend(extract_cell_links_from_html(render_calc_cell_refs(content)))
+    return links
+
+
+def portion_cell_href(portion: Any) -> str | None:
+    """Read a ``cell://`` or ``writeragent-cell://`` URL from a Writer text portion, if any."""
+    # A portion without the property raises AttributeError in PyUNO; that portion has no link.
+    url = getattr(portion, "HyperLinkURL", None)
+    if isinstance(url, str) and url and "cell://" in url.lower():
+        return url
+    return None
+
+
+def portion_looks_like_cell_link(portion: Any, text: str) -> bool:
+    """True when *text* is a cell address and the portion is underlined like a hyperlink."""
+    if not text or normalize_cell_address(text.strip()) is None:
+        return False
+    return int(getattr(portion, "CharUnderline", 0) or 0) != 0
+
+
+def create_hidden_html_writer(ctx: Any) -> Any | None:
+    """Load a hidden Writer document for HTML import + direct copy."""
+    try:
+        return new_blank_writer(ctx)
+    except Exception:
+        log.exception("create_hidden_html_writer failed")
+        return None
+
+
+def configure_hidden_writer_for_chat(doc: Any) -> None:
+    """Apply sidebar chat defaults on a hidden Writer doc (font, zero margins, no spellcheck)."""
+    style_families = doc.getStyleFamilies()
+    if style_families.hasByName("ParagraphStyles"):
+        para_styles = style_families.getByName("ParagraphStyles")
+        if para_styles.hasByName("Standard"):
+            std_para = para_styles.getByName("Standard")
+            std_para.ParaLeftMargin = 0
+            std_para.ParaRightMargin = 0
+            std_para.ParaFirstLineIndent = 0
+            std_para.ParaTopMargin = 0
+            std_para.ParaBottomMargin = 200
+            apply_chat_char_props(std_para)
+            no_lang = cast("Any", uno.createUnoStruct("com.sun.star.lang.Locale"))
+            no_lang.Language = "zxx"
+            no_lang.Country = ""
+            std_para.CharLocale = no_lang
+            std_para.CharLocaleAsian = no_lang
+            std_para.CharLocaleComplex = no_lang
+    text = doc.getText()
+    cursor = text.createTextCursor()
+    cursor.gotoStart(False)
+    cursor.gotoEnd(True)
+    cursor.CharHeight = CHAT_FONT_HEIGHT
+
+
+def _is_writer_text_table(element: Any) -> bool:
+    """True for a Writer XTextTable in body enumeration (not a paragraph)."""
+    return bool(element.supportsService("com.sun.star.text.TextTable"))
+
+
+_CELL_BREAK_RE = re.compile(r"[\t\r\n]+")
+
+
+def _text_table_cell_rows(table: Any) -> list[list[str]]:
+    """Cell strings for a Writer TextTable, row-major.
+
+    A multi-paragraph cell or a ``<br>`` reads back with line ends (CR LF on
+    Windows), and a tab or newline would shift a column or split the row in
+    the flattened table. Collapse them to a single space.
+    """
+    n_rows = int(table.getRows().getCount())
+    n_cols = int(table.getColumns().getCount())
+    rows: list[list[str]] = []
+    for row_idx in range(n_rows):
+        cells: list[str] = [
+            _CELL_BREAK_RE.sub(
+                " ",
+                uno_read(lambda: table.getCellByPosition(col_idx, row_idx).getString(), ""),
+            ).strip()
+            for col_idx in range(n_cols)
+        ]
+        rows.append(cells)
+    return rows
+
+
+# RichTextControl is EditEngine: ParaTabStops Position is twips (1/20 pt), not
+# Writer's 1/100 mm (include/editeng/unotext.hxx, SVX_UNOEDIT_PARA_PROPERTIES:
+# ParaTabStops has no CONVERT_TWIPS). Column width is the longest cell in Liberation Sans ems (ASCII advances from the Regular TTF)
+# plus a 0.3em gap — font-relative, so HiDPI and 96dpi match. Header row is
+# bold (~1.07x). Fallback 0.55em for non-ASCII.
+_TWIPS_PER_PT = 20
+_TAB_GAP_EM = 0.30
+_BOLD_EM = 1.07
+_FALLBACK_EM = 0.55
+# ASCII 32-126, advance / em (Liberation Sans Regular, UPM 2048).
+_LIBERATION_SANS_EM = (
+    0.2778, 0.2778, 0.3550, 0.5562, 0.5562, 0.8892, 0.6670, 0.1909, 0.3330, 0.3330,
+    0.3892, 0.5840, 0.2778, 0.3330, 0.2778, 0.2778, 0.5562, 0.5562, 0.5562, 0.5562,
+    0.5562, 0.5562, 0.5562, 0.5562, 0.5562, 0.5562, 0.2778, 0.2778, 0.5840, 0.5840,
+    0.5840, 0.5562, 1.0151, 0.6670, 0.6670, 0.7222, 0.7222, 0.6670, 0.6108, 0.7778,
+    0.7222, 0.2778, 0.5000, 0.6670, 0.5562, 0.8330, 0.7222, 0.7778, 0.6670, 0.7778,
+    0.7222, 0.6670, 0.6108, 0.7222, 0.6670, 0.9438, 0.6670, 0.6670, 0.6108, 0.2778,
+    0.2778, 0.2778, 0.4692, 0.5562, 0.3330, 0.5562, 0.5562, 0.5000, 0.5562, 0.5562,
+    0.2778, 0.5562, 0.5562, 0.2222, 0.2222, 0.5000, 0.2222, 0.8330, 0.5562, 0.5562,
+    0.5562, 0.5562, 0.3330, 0.5000, 0.2778, 0.5562, 0.5000, 0.7222, 0.5000, 0.5000,
+    0.5000, 0.3340, 0.2598, 0.3340, 0.5840,
+)
+
+
+def _cell_width_em(text: str, *, bold: bool = False) -> float:
+    adv = 0.0
+    for ch in text:
+        o = ord(ch)
+        if 32 <= o <= 126:
+            adv += _LIBERATION_SANS_EM[o - 32]
+        else:
+            cat = unicodedata.category(ch)
+            if cat in ("Mn", "Cf"):
+                continue
+            eaw = unicodedata.east_asian_width(ch)
+            if eaw in ("W", "F"):
+                adv += 1.0
+            else:
+                adv += _FALLBACK_EM
+    if bold:
+        adv *= _BOLD_EM
+    return adv
+
+
+def _max_column_ems(rows: list[list[str]]) -> list[float]:
+    n_cols = max((len(row) for row in rows), default=0)
+    widths = [0.0] * n_cols
+    for r_i, row in enumerate(rows):
+        bold = r_i == 0
+        for i, cell in enumerate(row):
+            widths[i] = max(widths[i], _cell_width_em(cell, bold=bold))
+    return widths
+
+
+def _column_width_twips(width_em: float) -> int:
+    return max(1, int(round((width_em + _TAB_GAP_EM) * CHAT_FONT_HEIGHT * _TWIPS_PER_PT)))
+
+
+def _tab_stop_positions_twips(rows: list[list[str]]) -> tuple[int, ...]:
+    """Stop after each column except the last, in twips (EditEngine ParaTabStops)."""
+    max_ems = _max_column_ems(rows)
+    if len(max_ems) < 2:
+        return ()
+    acc = 0
+    stops: list[int] = []
+    for width_em in max_ems[:-1]:
+        acc += _column_width_twips(width_em)
+        stops.append(acc)
+    return tuple(stops)
+
+
+# Above the first table row and below the last. Same 1/100 mm unit as
+# CHAT_PARA_SIDE_MARGIN (EditEngine para margins are METRIC_ITEM, not pixels).
+# 0.85em of the 10pt chat font ≈ 3mm — a breath, not 1.5mm of hairline.
+_TABLE_V_PAD_EM = 0.85
+_MM100_PER_PT = 35.28
+_TABLE_V_PAD_MM100 = int(round(_TABLE_V_PAD_EM * CHAT_FONT_HEIGHT * _MM100_PER_PT))
+
+
+def _apply_table_row_vpad(cursor: Any, *, top: int = 0, bottom: int = 0) -> None:
+    def _apply() -> None:
+        cursor.ParaTopMargin = top
+        cursor.ParaBottomMargin = bottom
+
+    best_effort(_apply, "_apply_table_row_vpad")
+
+
+def _apply_table_tab_stops(cursor: Any, positions_twips: tuple[int, ...]) -> None:
+    if not positions_twips:
+        return
+
+    def _apply() -> None:
+        stops = []
+        for pos in positions_twips:
+            ts = cast("Any", uno.createUnoStruct("com.sun.star.style.TabStop"))
+            ts.Position = pos
+            ts.Alignment = 0  # com.sun.star.style.TabAlign.LEFT
+            ts.DecimalChar = "."
+            ts.FillChar = " "
+            stops.append(ts)
+        cursor.ParaTabStops = tuple(stops)
+
+    best_effort(_apply, "_apply_table_tab_stops")
+
+
+def _role_from_portion_text(text: str) -> str | None:
+    stripped = text.strip()
+    if stripped == "You:":
+        return "user"
+    # Written prefix is _("Assistant:"); also accept the English msgid so a
+    # portion copied before translation still picks the assistant color.
+    if stripped in ("Assistant:", _("Assistant:")):
+        return "assistant"
+    return None
+
+
+def _resolve_portion_char_color(src_portion: Any, txt: str, theme: ChatTheme, default_role: str = "assistant") -> int:
+    raw = getattr(src_portion, "CharColor", None)
+    if isinstance(raw, int) and not is_automatic_char_color(raw):
+        return raw
+    role = _role_from_portion_text(txt) or default_role
+    return theme.role_color(role)
+
+
+def _list_prefix_for_paragraph(para: Any, order_counters: dict[Any, int]) -> str:
+    """Bullet or number prefix for a Writer list paragraph.
+
+    RichTextControl's EditEngine does not preserve Writer NumberingRules on insertString
+    paste/copy, so ordered lists and bullets would disappear without manual prefix text.
+    We read NumberingRules from the hidden Writer doc and emit literal prefix strings
+    (e.g. ``• `` or ``1. ``) before each list paragraph's portions.
+    """
+    is_number = bool(para.getPropertyValue("NumberingIsNumber"))
+    if not is_number:
+        return ""
+
+    level = int(para.getPropertyValue("NumberingLevel") or 0)
+    list_id = para.getPropertyValue("ListId")
+    key = (list_id, level)
+    indent = "  " * max(0, level)
+
+    # Writer's own label honors <ol start="11"> and letter/roman types.
+    try:
+        label = para.getPropertyValue("ListLabelString")
+    except Exception:
+        label = None
+    if isinstance(label, str) and label.strip():
+        return "%s%s " % (indent, label.strip())
+
+    bullet_char = None
+    num_type = None
+    rules = para.getPropertyValue("NumberingRules")
+    if rules is not None:
+        props = list(rules.getByIndex(level))
+        for p in props:
+            if p.Name == "BulletChar" and p.Value:
+                bullet_char = str(p.Value)
+            if p.Name == "NumberingType":
+                num_type = p.Value
+
+    try:
+        n_type = int(num_type) if num_type is not None else None
+    except (TypeError, ValueError):
+        n_type = None
+
+    # com.sun.star.style.NumberingType: BULLET=6, BITMAP=8.
+    if n_type in (6, 8) or (n_type is None and bullet_char):
+        ch = (bullet_char or "\u2022").strip()
+        if ch:
+            ch = ch + " "
+        return indent + ch
+
+    order_counters[key] = order_counters.get(key, 0) + 1
+    return "%s%d. " % (indent, order_counters[key])
+
+
+def _rich_control_bg_color(model: Any, fallback_color: int) -> int:
+    """Theme fill color for the control (matches sidebar dialog chrome)."""
+    bg = getattr(model, "BackgroundColor", None)
+    if isinstance(bg, int):
+        return bg
+    return fallback_color
+
+
+def _apply_cursor_char_props(dest_cursor: Any, src_portion: Any, char_color: int, bg_color: int | None = None) -> None:
+    """Copy character formatting from a Writer text portion onto a RichText cursor."""
+    for prop in (
+        "CharWeight",
+        "CharPosture",
+        "CharUnderline",
+        "CharHeight",
+        "CharFontName",
+        "CharUnderlineColor",
+    ):
+
+        def _copy(p: str = prop) -> None:
+            setattr(dest_cursor, p, getattr(src_portion, p))
+
+        best_effort(_copy, f"copy {prop}")
+    dest_cursor.CharColor = char_color
+    if bg_color is not None:
+        dest_cursor.CharBackColor = bg_color
+
+
+def plain_transcript_text(session: ChatSession, greeting: str = "") -> str:
+    """Plain sidebar text for ``session.messages``. The control is this string."""
+    # The plain box is a text field. Panel wiring paints history before the
+    # rich control is ready, and writing stored HTML answers verbatim shows
+    # "Assistant <p>done</p>" after File > Reload until the rich control
+    # takes over. Give it the same stripped text the stream stripper shows.
+    text = (plain_fallback_text(greeting) + "\n") if greeting else ""
+    for role, content in session_history_items(session):
+        text += "\n%s%s\n" % (role_prefix(role), plain_fallback_text(content))
+    return text
+
+
+def _clear_and_retheme(control: Any, style_window: Any) -> None:
+    """Wipe the control, then re-resolve the theme and reapply creation-time defaults.
+
+    EditEngine drops the chat font and CharBackColor when the control is emptied,
+    and ``model.BackgroundColor`` or theme colors can be stale after a system theme
+    change since creation.
+    """
+    clear_control(control)
+    apply_rich_control_style_defaults(control, style_window=style_window)
+
+
+def _replace_control_with_plain(
+    control: Any,
+    items: Sequence[tuple[str, str]],
+    ctx: Any,
+    style_window: Any,
+    *,
+    restore_focus: Any = None,
+) -> None:
+    """Wipe the control, re-theme it, and write every row. The text is the message list."""
+    _clear_and_retheme(control, style_window)
+    plain_append_messages(
+        control,
+        items,
+        ctx,
+        style_window,
+        auto_scroll=True,
+        restore_focus=restore_focus,
+    )
+
+
+def rows_need_hidden_writer(rows: Sequence[tuple[str, str]]) -> bool:
+    """True when any message content has real HTML tags needing hidden Writer import."""
+    return any(text_has_real_html_tag(content) for _role, content in rows)
+
+
+def append_plain_transcript_row(doc: Any, text: str, role: str = "assistant") -> None:
+    """Write one stripped row. No HTML filter, so a tag cannot land in the doc."""
+    text_obj = doc.getText()
+    cursor = text_obj.createTextCursor()
+    cursor.gotoEnd(False)
+    if text_obj.getString():
+        text_obj.insertString(cursor, "\n\n", False)
+    body = plain_fallback_text(text)
+    text_obj.insertString(cursor, role_prefix(role) + body, False)
+
+
+def render_messages_to_hidden_doc(doc: Any, items: Sequence[tuple[str, str]], style_window: Any = None) -> None:
+    """Fill *doc* from *items*. Each message is one edit against the previous body.
+
+    Park an anchor at the end of the body before appending; if the new span is not
+    that message, delete only the span this message added and write the stripped
+    message, so earlier messages keep their formatting, lists, and tables. A failed
+    edit otherwise leaves partial tags that are not in the message list.
+    """
+    text_obj = doc.getText()
+    for role, content in items:
+        if role == "assistant":
+            content = strip_legacy_ai_label(content)
+        anchor = body_end_anchor(text_obj)
+        ok, added = append_rich_text_with_span(doc, content, role=role, style_window=style_window)
+        if ok and span_matches_message(added, role, content):
+            continue
+        span_after(text_obj, anchor).setString("")
+        append_plain_transcript_row(doc, content, role=role)
+        if not span_matches_message(span_after(text_obj, anchor).getString(), role, content):
+            # The plain row is the message text. If it still does not match,
+            # drop the span rather than keep text the list does not have.
+            span_after(text_obj, anchor).setString("")
+
+
+def _tag_cell_link(model: Any, link_start: Any, dest_cursor: Any, addr: str) -> None:
+    """Tag the link text just inserted before *dest_cursor* for click navigation."""
+    sel = model.createTextCursor()
+    sel.gotoRange(link_start, False)
+    sel.gotoRange(dest_cursor.getStart(), True)
+    mark_cell_link_range(sel, addr)
+
+
+def paint_message_items(
+    ctx: Any,
+    control: Any,
+    items: Sequence[tuple[str, str]],
+    style_window: Any = None,
+    *,
+    restore: Any = None,
+    restore_focus: Any = None,
+) -> bool:
+    """Replace the control with a paint of *items*.
+
+    The hidden Writer is created empty and filled from the list. It is copied
+    only after every message has been rendered. A bad element does not leave
+    tags. A copy that fails halfway is wiped, and the control is written again
+    from the same list as plain text, so the partial copy does not remain.
+    """
+    if control is None:
+        return False
+    rows = list(items)
+
+    def _finish_paint() -> bool:
+        if rows[-1][0] == "user":
+            with focus_preserved(ctx, restore, restore_focus=restore_focus):
+                ensure_blank_line_after_tail(control)
+        force_rich_full_reformat(control)
+        scroll_rich_to_tail(control, restore_focus=restore_focus)
+        return True
+
+    doc = None
+    # Plain and empty paths sit inside the try so they share the fallback and the one theme log in finally.
+    try:
+        if not rows:
+            _clear_and_retheme(control, style_window)
+            return True
+        if not rows_need_hidden_writer(rows):
+            _clear_and_retheme(control, style_window)
+            plain_append_messages(control, rows, ctx, style_window, auto_scroll=False, restore_focus=restore_focus)
+            return _finish_paint()
+        doc = create_hidden_html_writer(ctx)
+        if doc is None:
+            log.warning("paint_message_items: hidden Writer unavailable")
+            _replace_control_with_plain(control, rows, ctx, style_window, restore_focus=restore_focus)
+            return True
+        configure_hidden_writer_for_chat(doc)
+        render_messages_to_hidden_doc(doc, rows, style_window=style_window)
+        if text_has_real_html_tag(doc.getText().getString()):
+            # render_messages_to_hidden_doc already reverts a bad element.
+            # If a tag is still in the body, do not copy that document.
+            log.warning("paint_message_items: hidden doc still has tags; plain paint")
+            _replace_control_with_plain(control, rows, ctx, style_window, restore_focus=restore_focus)
+            return True
+        links = cell_links_for_rows(rows)
+        # Replace, do not append. A previous splice is not part of this paint.
+        _clear_and_retheme(control, style_window)
+        copy_reason = _copy_formatted_from_hidden_doc_to_control(
+            doc,
+            control,
+            ctx,
+            role="assistant",
+            style_window=style_window,
+            cell_link_targets=links,
+            restore=restore,
+            restore_focus=restore_focus,
+        )
+        if copy_reason is None:
+            return _finish_paint()
+        log.warning("paint_message_items: formatted copy failed reason=%s; plain paint", copy_reason)
+        _replace_control_with_plain(control, rows, ctx, style_window, restore_focus=restore_focus)
+        return True
+    except Exception:
+        log.exception("paint_message_items failed")
+        _replace_control_with_plain(control, rows, ctx, style_window, restore_focus=restore_focus)
+        return True
+    finally:
+        _close_hidden_doc(doc, "paint_message_items")
+
+
+def _close_hidden_doc(doc: Any, context: str) -> None:
+    if doc is not None:
+        try:
+            close_scratch_document(doc)
+        except Exception:
+            log.debug("%s: hidden writer close failed", context, exc_info=True)
+
+
+def _copy_formatted_from_hidden_doc_to_control(
+    src_doc: Any,
+    control: Any,
+    ctx: Any,
+    role: str = "assistant",
+    style_window: Any = None,
+    cell_link_targets: list[tuple[str, str]] | None = None,
+    *,
+    restore: Any = None,
+    restore_focus: Any = None,
+) -> str | None:
+    """Copy formatted Writer body text into the sidebar RichText control (safe — no clipboard/frame paste).
+
+    Returns None on success, or a short failure reason tag.
+    """
+    model = control.getModel()
+    if model is None:
+        return "model_none"
+
+    def _do_copy() -> str | None:
+        try:
+            inserted = False
+            theme = ChatTheme.resolve(style_window=style_window)
+            current_role = role
+            default_color = theme.role_color(current_role)
+
+            dest_cursor = model.createTextCursor()
+            dest_cursor.gotoEnd(False)
+            apply_rich_control_para_margins(dest_cursor)
+            fill_color = _rich_control_bg_color(model, theme.bg_color)
+
+            # Read the control length once and track offsets locally in _put;
+            # re-reading per portion walks the full control text.
+            control_len = get_control_text_length(control)
+
+            def _put(
+                text: str,
+                color: Any = None,
+                *,
+                bold: bool | None = None,
+                underline: bool | None = None,
+            ) -> None:
+                nonlocal control_len
+                insert_string_at_rich_cursor(model, dest_cursor, text, color, bold=bold, underline=underline)
+                if control_len is not None:
+                    control_len += utf16_units(text)
+
+            src_text = src_doc.getText()
+            para_enum = src_text.createEnumeration()
+            first_para = True
+            order_counters: dict[Any, int] = {}
+            pending_links = list(cell_link_targets or [])
+            pending_link_idx = 0
+
+            while enum_has_more(para_enum):
+                para = para_enum.nextElement()
+                element_inserted = False
+                try:
+                    if not first_para:
+                        _put("\n")
+                        dest_cursor.gotoEnd(False)
+                        apply_rich_control_para_margins(dest_cursor)
+                    first_para = False
+
+                    if _is_writer_text_table(para):
+                        # HTML import creates a real TextTable; portion enum throws and aborts
+                        # the whole copy (truncate-then-fail blanks the stream tail).
+                        cell_rows = _text_table_cell_rows(para)
+                        tab_stops = _tab_stop_positions_twips(cell_rows)
+                        for i, cells in enumerate(cell_rows):
+                            if i:
+                                _put("\n", bold=False, underline=False)
+                                dest_cursor.gotoEnd(False)
+                                apply_rich_control_para_margins(dest_cursor)
+                            _apply_table_tab_stops(dest_cursor, tab_stops)
+                            last = i == len(cell_rows) - 1
+                            _apply_table_row_vpad(
+                                dest_cursor,
+                                top=_TABLE_V_PAD_MM100 if i == 0 else 0,
+                                bottom=_TABLE_V_PAD_MM100 if last else 0,
+                            )
+                            # First row stands in for <th>: no grid, so bold+underline.
+                            # Body rows pass False so the inserted range is forced normal
+                            # (EditEngine otherwise keeps the header run's attributes).
+                            is_header = i == 0
+                            table_text = "\t".join(cells)
+                            _put(
+                                table_text,
+                                default_color,
+                                bold=is_header,
+                                underline=is_header,
+                            )
+                            dest_cursor.gotoEnd(False)
+                            inserted = True
+                            element_inserted = True
+                        continue
+
+                    line_prefix = _list_prefix_for_paragraph(para, order_counters)
+                    prefix_inserted = not line_prefix
+                    portion_enum = para.createEnumeration()
+                    while enum_has_more(portion_enum):
+                        portion = portion_enum.nextElement()
+                        txt = portion.getString()
+                        if not txt:
+                            continue
+                        detected = _role_from_portion_text(txt)
+                        if detected is not None:
+                            current_role = detected
+                            default_color = theme.role_color(current_role)
+                        if line_prefix and not prefix_inserted:
+                            # Force normal: right after "Assistant: " the number
+                            # otherwise takes the label's bold (EditEngine sticky attrs).
+                            _put(line_prefix, default_color, bold=False, underline=False)
+                            dest_cursor.gotoEnd(False)
+                            prefix_inserted = True
+                            element_inserted = True
+                        portion_color = _resolve_portion_char_color(
+                            portion, txt, theme, current_role
+                        )
+                        normalize_portion_font(portion)
+                        _apply_cursor_char_props(dest_cursor, portion, char_color=portion_color, bg_color=fill_color)
+                        href = portion_cell_href(portion)
+                        is_pending = pending_link_idx < len(pending_links) and pending_links[pending_link_idx][0] == txt
+                        looks_like_cell_link = portion_looks_like_cell_link(portion, txt)
+                        maybe_link = bool(href or is_pending or looks_like_cell_link)
+                        before_len = control_len
+                        txt_units = utf16_units(txt)
+                        link_start = dest_cursor.getStart() if maybe_link else None
+                        _put(txt, portion_color)
+                        element_inserted = True
+                        if maybe_link:
+                            addr = normalize_cell_address(href) if href else None
+                            if is_pending:
+                                # Pop the matched queue head even when href supplied the address.
+                                pending_addr = pending_links[pending_link_idx][1]
+                                pending_link_idx += 1
+                                if not addr:
+                                    addr = pending_addr
+                            elif not addr and looks_like_cell_link:
+                                addr = normalize_cell_address(txt.strip())
+                            if addr and before_len is not None:
+                                cell_link_registry.add(control, before_len, before_len + txt_units, addr)
+                            # Tag only text drawn as a link: the pending queue matches by
+                            # label, so a code sample with the same text can pop an entry.
+                            if addr and link_start is not None and (href or looks_like_cell_link):
+                                _tag_cell_link(model, link_start, dest_cursor, addr)
+                        dest_cursor.gotoEnd(False)
+                        inserted = True
+                    if line_prefix and not prefix_inserted:
+                        _put(line_prefix, default_color, bold=False, underline=False)
+                        inserted = True
+                        element_inserted = True
+                except Exception as exc:
+                    # Resync length on error: failed insert or post-formatting may have written text.
+                    control_len = get_control_text_length(control)
+                    if element_inserted:
+                        # A partly copied element means the formatted copy is not
+                        # complete; reporting success would make rerender drop the plain tail.
+                        log.exception(
+                            "_copy_formatted_from_hidden_doc_to_control: skip element role=%s",
+                            role,
+                        )
+                        return "element_skipped"
+                    else:
+                        log.warning(
+                            "_copy_formatted_from_hidden_doc_to_control: element failed before insert, trying visible text role=%s: %s",
+                            role,
+                            exc,
+                        )
+                        try:
+                            if _is_writer_text_table(para):
+                                fallback_text = "\n".join("\t".join(r) for r in _text_table_cell_rows(para))
+                            else:
+                                fallback_text = para.getString()
+                            if fallback_text:
+                                _put(fallback_text, default_color)
+                                dest_cursor.gotoEnd(False)
+                                inserted = True
+                        except Exception:
+                            control_len = get_control_text_length(control)
+                            log.exception(
+                                "_copy_formatted_from_hidden_doc_to_control: fallback element string failed role=%s",
+                                role,
+                            )
+                            return "element_skipped"
+
+            if not inserted:
+                return "no_content_inserted"
+            log_rich_scroll("copy_done", role=role)
+            return None
+        except Exception:
+            log.exception("_copy_formatted_from_hidden_doc_to_control failed role=%s", role)
+            return "exception"
+
+    if ctx is not None:
+        with focus_preserved(ctx, restore, restore_focus=restore_focus):
+            return _do_copy()
+    return _do_copy()
+
+
+def plain_fallback_text(text: str) -> str:
+    """Visible text when the hidden Writer that formats HTML is missing.
+
+    A missing Writer must still insert the message, or the sidebar skips
+    it. A later regex leaves ``<script>`` / ``<style>`` bodies and disagrees
+    with the chat stream stripper. Use that stripper (it also unescapes
+    entities).
+    """
+    return strip_html_tags(text)
+
+
+def _row_separator_suffix(text: str) -> str:
+    """Return the newline suffix needed to leave one blank line after *text*."""
+    # One blank line between rows: a single trailing newline needs only one more \\n.
+    if not text.strip():
+        return ""
+    if text.endswith("\n\n"):
+        return ""
+    if text.endswith("\n"):
+        return "\n"
+    return "\n\n"
+
+
+def plain_append_messages(control: Any, batch: Sequence[tuple[str, str]], ctx: Any, style_window: Any, auto_scroll: bool = False, *, restore_focus: Any = None) -> bool:
+    """Plain transcript rows with the formatted path's role label, color, and gap."""
+    model = control.getModel() if control else None
+    if model is None:
+        return False
+
+    wrote = False
+    theme = ChatTheme.resolve(style_window=style_window)
+    fill_color = _rich_control_bg_color(model, theme.bg_color)
+    last_text = model.Text or ""
+
+    cursor = model.createTextCursor()
+    cursor.gotoEnd(False)
+
+    for role, content in batch:
+        plain = plain_fallback_text(content)
+        if not plain.strip():
+            continue
+        sep = _row_separator_suffix(last_text)
+        if sep:
+            cursor.CharBackColor = fill_color
+            insert_string_at_rich_cursor(model, cursor, sep)
+            cursor.gotoEnd(False)
+        apply_rich_control_para_margins(cursor)
+
+        color = theme.role_color(role)
+        prefix = role_prefix(role)
+        cursor.CharBackColor = fill_color
+        insert_string_at_rich_cursor(model, cursor, prefix, char_color=color, bold=True)
+        cursor.gotoEnd(False)
+        apply_rich_control_para_margins(cursor)
+
+        cursor.CharBackColor = fill_color
+        insert_string_at_rich_cursor(model, cursor, plain, char_color=color, bold=False)
+        cursor.gotoEnd(False)
+        apply_rich_control_para_margins(cursor)
+
+        wrote = True
+        last_text = plain
+
+    if wrote and auto_scroll:
+        scroll_rich_to_tail(control, restore_focus=restore_focus)
+        process_events_to_idle(ctx)
+    return wrote
+
+
+def _finish_append_rows(control: Any, rows: Sequence[tuple[str, str]], restore_focus: Any = None) -> None:
+    if rows[-1][0] == "user":
+        ensure_blank_line_after_tail(control)
+    scroll_rich_to_tail(control, restore_focus=restore_focus)
+
+
+def _rollback_then_plain(
+    control: Any,
+    rows: list[tuple[str, str]],
+    before: int,
+    ctx: Any,
+    style_window: Any,
+    restore_focus: Any,
+) -> None:
+    rollback_rich_insert(control, before)
+    if plain_append_messages(control, rows, ctx, style_window, restore_focus=restore_focus):
+        _finish_append_rows(control, rows, restore_focus=restore_focus)
+
+
+def append_formatted_rows(
+    ctx: Any,
+    control: Any,
+    items: Sequence[tuple[str, str]],
+    style_window: Any = None,
+    *,
+    restore: Any = None,
+    restore_focus: Any = None,
+) -> None:
+    """Render many chat messages with minimal UI updates (hidden Writer + direct copy)."""
+    if not control or not items:
+        return
+    rows = list(items)
+    before = get_control_text_length(control)
+    if before is None:
+        log.warning("append_formatted_rows: control length unavailable; plain append")
+        plain_append_messages(control, rows, ctx, style_window, auto_scroll=False, restore_focus=restore_focus)
+        _finish_append_rows(control, rows, restore_focus=restore_focus)
+        return
+
+    ensure_blank_line_after_tail(control)
+    if not rows_need_hidden_writer(rows):
+        if plain_append_messages(control, rows, ctx, style_window, auto_scroll=False, restore_focus=restore_focus):
+            _finish_append_rows(control, rows, restore_focus=restore_focus)
+        return
+
+    doc = None
+    inserted = False
+    try:
+        doc = create_hidden_html_writer(ctx)
+        if doc is None:
+            # Tip: write this batch as plain text; dropping it would lose that history.
+            log.warning("append_formatted_rows: hidden Writer unavailable")
+            _rollback_then_plain(control, rows, before, ctx, style_window, restore_focus)
+            return
+        configure_hidden_writer_for_chat(doc)
+        batch_links = cell_links_for_rows(rows)
+
+        render_messages_to_hidden_doc(doc, rows, style_window=style_window)
+        log.debug(
+            "append_formatted_rows: hidden doc ready messages=%d total_chars=%d",
+            len(rows),
+            sum(len(c) for _unused, c in rows),
+        )
+        doc_text = doc.getText().getString()
+        if text_has_real_html_tag(doc_text):
+            log.warning("append_formatted_rows: hidden doc still has tags; plain append")
+            _rollback_then_plain(control, rows, before, ctx, style_window, restore_focus)
+            return
+
+        copy_reason = _copy_formatted_from_hidden_doc_to_control(
+            doc,
+            control,
+            ctx,
+            role="assistant",
+            style_window=style_window,
+            cell_link_targets=batch_links,
+            restore=restore,
+            restore_focus=restore_focus,
+        )
+        if copy_reason is None:
+            inserted = True
+            _finish_append_rows(control, rows, restore_focus=restore_focus)
+        else:
+            # Tip: history has no second copy, so the rollback must not lose the rows.
+            log.warning(
+                "append_formatted_rows: insert into control failed messages=%d reason=%s",
+                len(rows),
+                copy_reason,
+            )
+            _rollback_then_plain(control, rows, before, ctx, style_window, restore_focus)
+    except Exception:
+        log.exception("append_formatted_rows failed")
+        if not inserted:
+            _rollback_then_plain(control, rows, before, ctx, style_window, restore_focus)
+    finally:
+        _close_hidden_doc(doc, "append_formatted_rows")
+
+
+def ensure_blank_line_after_tail(control: Any) -> None:
+    """Leave a blank line after the last row so the next row starts a new paragraph.
+
+    Formatted copy from Writer often has no trailing ``\\n``; a single ``\\n`` only
+    moves to the next line. The suffix is inserted at the end without assigning
+    ``model.Text``, which would drop the rich formatting.
+    """
+
+    def _do_append() -> None:
+        model = control.getModel() if control else None
+        if model is None:
+            return
+        text = model.Text or ""
+        suffix = _row_separator_suffix(text)
+        if not suffix:
+            return
+        cursor = model.createTextCursor()
+        cursor.gotoEnd(False)
+        insert_string_at_rich_cursor(model, cursor, suffix)
+        log_rich_scroll("separator", suffix_len=len(suffix))
+
+    best_effort(_do_append, "ensure_blank_line_after_tail")
+
+
+def append_formatted_row(
+    ctx: Any,
+    control: Any,
+    text: str,
+    role: str = "assistant",
+    style_window: Any = None,
+    auto_scroll: bool = True,
+    *,
+    restore: Any = None,
+    restore_focus: Any = None,
+) -> bool:
+    """Import HTML in a hidden Writer doc and copy formatted content directly into the RichText control.
+
+    Returns True for a full formatted insert, or for the plain-text fallback
+    when the hidden Writer is missing or content is plain text. False when a later
+    body element was skipped, so a caller that already cut plain text can put it back.
+    """
+    if not control or not text.strip():
+        return False
+    if role == "assistant":
+        text = strip_legacy_ai_label(text)
+    cell_link_targets = extract_cell_links_from_html(text)
+
+    def _finish_append_row() -> None:
+        if role == "user":
+            with focus_preserved(ctx, restore, restore_focus=restore_focus):
+                ensure_blank_line_after_tail(control)
+            if auto_scroll:
+                scroll_rich_to_tail(control, restore_focus=restore_focus)
+            log_rich_scroll("user_append_done", role=role)
+        elif auto_scroll:
+            scroll_rich_to_tail(control, restore_focus=restore_focus)
+
+    if not rows_need_hidden_writer([(role, text)]):
+        ensure_blank_line_after_tail(control)
+        plain_append_messages(
+            control, [(role, text)], ctx, style_window, auto_scroll=False, restore_focus=restore_focus,
+        )
+        _finish_append_row()
+        return True
+
+    # Roll back separator on failed formatted copy; plain-append when Writer is unavailable.
+    before = get_control_text_length(control)
+    if before is None:
+        log.warning("append_formatted_row: control length unavailable")
+        plain_append_messages(
+            control, [(role, text)], ctx, style_window, auto_scroll=auto_scroll, restore_focus=restore_focus,
+        )
+        return True
+    ensure_blank_line_after_tail(control)
+
+    def _rollback_and_plain() -> None:
+        rollback_rich_insert(control, before)
+        plain_append_messages(
+            control, [(role, text)], ctx, style_window, auto_scroll=auto_scroll, restore_focus=restore_focus,
+        )
+
+    doc = None
+    inserted = False
+    try:
+        doc = create_hidden_html_writer(ctx)
+        if doc is None:
+            log.warning("append_formatted_row: hidden Writer unavailable")
+            _rollback_and_plain()
+            return True
+        configure_hidden_writer_for_chat(doc)
+        ok, added = append_rich_text_with_span(doc, text, role=role, style_window=style_window)
+        if not ok or not span_matches_message(added, role, text):
+            # Filter failed or imported span does not match message. Roll back
+            # and write the stripped message.
+            log.warning("append_formatted_row: HTML import failed role=%s", role)
+            _rollback_and_plain()
+            return True
+        log.debug("append_formatted_row: hidden doc ready len=%d role=%s", len(text), role)
+        direct_reason = _copy_formatted_from_hidden_doc_to_control(
+            doc,
+            control,
+            ctx,
+            role=role,
+            style_window=style_window,
+            cell_link_targets=cell_link_targets,
+            restore=restore,
+            restore_focus=restore_focus,
+        )
+        if direct_reason is None:
+            inserted = True
+        else:
+            log.warning(
+                "append_formatted_row: formatted copy failed direct_copy_reason=%s role=%s",
+                direct_reason,
+                role,
+            )
+            rollback_rich_insert(control, before)
+        if inserted:
+            _finish_append_row()
+        return inserted
+    except Exception:
+        log.exception("append_formatted_row failed")
+        if not inserted:
+            rollback_rich_insert(control, before)
+    finally:
+        _close_hidden_doc(doc, "append_formatted_row")
+    return False

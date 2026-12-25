@@ -1,0 +1,714 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""BookmarkService and tools for Writer documents."""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from typing import TYPE_CHECKING, Any, ClassVar
+
+if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
+from plugin.doc.compound_undo import UndoLock
+from plugin.doc.document_helpers import is_cacheable_doc_key
+from plugin.doc.paragraph_search import get_paragraph_ranges, paragraph_entries, paragraph_index_for_anchor
+from plugin.doc.text_helpers import TrackedDeletions
+from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
+from plugin.framework.errors import best_effort, make_tool_error, name_miss_details, reraise_if_disposed
+from plugin.framework.service import ServiceBase
+from plugin.framework.uno_context import uno_same
+from plugin.framework.uno_listeners import BaseDocumentEventListener
+from ..specialized_base import ToolWriterBookmarkBase
+from ..target_resolver import require_selection_range
+from ..edit_locks import MCP_BOOKMARK_PREFIX, is_mcp_bookmark_name
+from ..tree import mcp_bookmark_miss_hint
+
+log = logging.getLogger("writeragent.writer.nav.bookmarks")
+
+
+# In-flight strip records keyed by DocumentService.doc_key (uid: survives Save As).
+_PENDING_STRIPS: dict[str, _PendingStrip] = {}
+_SAVE_LISTENERS: dict[str, _BookmarkSaveListener] = {}
+# Doc keys with a save-hook strip/restore running, so ensure does not restore mid-write.
+_ACTIVE_SAVE_HOOK_KEYS: set[str] = set()
+
+
+def _read_was_modified(doc: Any) -> bool | None:
+    try:
+        return bool(doc.isModified())
+    except Exception:
+        return None
+
+
+class _PendingStrip:
+    names: dict[int, str]
+    was_modified: bool | None
+    doc: Any
+    __slots__: ClassVar[tuple[str, ...]] = ("names", "was_modified", "doc")
+
+    def __init__(self, names: dict[int, str], was_modified: bool | None, doc: Any) -> None:
+        self.names = dict(names)
+        self.was_modified = was_modified
+        self.doc = doc
+
+
+class _in_save_hook:  # Named like a function: callers write ``with _in_save_hook(doc_key):``.
+    """Mark *doc_key* as running a save-hook strip or restore.
+
+    Implemented as a class rather than ``@contextmanager`` so a UNO exception
+    from the block reaches the caller unchanged (see
+    ``plugin.doc.compound_undo.UndoStepOrRollback``).
+    """
+
+    _doc_key: str
+
+    def __init__(self, doc_key: str) -> None:
+        self._doc_key = doc_key
+
+    def __enter__(self) -> None:
+        _ACTIVE_SAVE_HOOK_KEYS.add(self._doc_key)
+
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
+        _ACTIVE_SAVE_HOOK_KEYS.discard(self._doc_key)
+
+
+class _Untracked:
+    """Lock undo, ignore cache invalidation, and restore isModified on exit.
+
+    Implemented as a class rather than ``@contextmanager`` so a UNO exception
+    from the block reaches the caller unchanged (see
+    ``plugin.doc.compound_undo.UndoStepOrRollback``).
+    """
+
+    _doc: Any
+    _ignore_cache: AbstractContextManager[None]
+    _undo_lock: UndoLock
+    _was_modified: bool | None
+
+    def __init__(self, doc: Any, ignore_cache: AbstractContextManager[None]) -> None:
+        self._doc = doc
+        self._ignore_cache = ignore_cache
+        self._undo_lock = UndoLock(doc)
+        self._was_modified = None
+
+    def __enter__(self) -> None:
+        self._was_modified = _read_was_modified(self._doc)
+        self._undo_lock.__enter__()
+        self._ignore_cache.__enter__()
+
+    def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: Any) -> None:
+        try:
+            try:
+                self._ignore_cache.__exit__(exc_type, exc, tb)
+            finally:
+                self._undo_lock.__exit__(exc_type, exc, tb)
+        finally:
+            if self._was_modified is not None:
+                try:
+                    self._doc.setModified(self._was_modified)
+                except Exception:
+                    log.debug("BookmarkService: setModified(%s) failed", self._was_modified, exc_info=True)
+
+
+class _BookmarkSaveListener(BaseDocumentEventListener):
+    """Strip ``_mcp_`` heading bookmarks just before the file is written.
+
+    OnSave* strips ``_mcp_`` heading locators before write so they are not
+    persisted in ``.odt``/``.docx`` or left on the undo stack; the same names
+    are restored after ``*Done``.
+    """
+
+    _svc: BookmarkService
+    _doc_key: str
+
+    def __init__(self, svc: BookmarkService, doc_key: str) -> None:
+        super().__init__()
+        self._svc = svc
+        self._doc_key = doc_key
+
+    def on_document_event(self, Event: Any) -> None:
+        name = Event.EventName
+        # storeToURL ("Save a Copy") is OnCopyTo / OnCopyToDone, not OnSaveTo.
+        # UI Save a Copy may still emit OnSaveTo; handle both.
+        if name in ("OnPrepareSave", "OnSave", "OnSaveAs", "OnSaveTo", "OnCopyTo"):
+            with _in_save_hook(self._doc_key):
+                self._svc.strip_for_save(Event.Source)
+        elif name in ("OnSaveDone", "OnSaveAsDone"):
+            with _in_save_hook(self._doc_key):
+                self._svc.restore_after_save(Event.Source, saved=True)
+        elif name in ("OnSaveToDone", "OnCopyToDone"):
+            with _in_save_hook(self._doc_key):
+                self._svc.restore_after_save(Event.Source, saved=False)
+        elif name == "OnUnload":
+            self._svc._teardown_save_listener(self._doc_key, Event.Source)
+
+    def on_disposing(self, Source: Any) -> None:
+        self._svc._teardown_save_listener(self._doc_key, Source)
+
+
+class BookmarkService(ServiceBase):
+    """Manage _mcp_ bookmarks on headings for stable addressing."""
+
+    name: str | None = "writer_bookmarks"
+
+    _doc_svc: Any
+
+    def __init__(self, services: Any) -> None:
+        # ServiceRegistry passes the registry; its document service supplies
+        # doc_key() and ignore_cache_invalidation().
+        self._doc_svc = services.document
+
+    def _doc_key(self, doc: Any) -> str:
+        return self._doc_svc.doc_key(doc)
+
+    def _ignore_cache(self) -> Any:
+        return self._doc_svc.ignore_cache_invalidation()
+
+    def _untracked(self, doc: Any) -> _Untracked:
+        """Lock undo, ignore cache invalidation, restore isModified.
+
+        insertTextContent / removeTextContent mark the document modified and
+        push undo steps. Outline reads must not do either: a user who only
+        asked for the heading tree would see "Save changes?" and Ctrl+Z
+        would undo a bookmark instead of their last edit.
+        """
+        return _Untracked(doc, self._ignore_cache())
+
+    def _read_mcp_bookmark_map_and_names(
+        self, doc: Any, para_ranges: list[Any] | None = None
+    ) -> tuple[dict[int, str], list[str]]:
+        """Return ({para_index: bookmark_name}, mcp_bookmark_names)."""
+        result: dict[int, str] = {}
+        try:
+            bookmarks = doc.getBookmarks()
+            names = bookmarks.getElementNames()
+            mcp_names = [n for n in names if is_mcp_bookmark_name(n)] if names else []
+            if not mcp_names:
+                return result, []
+            if para_ranges is None:
+                para_ranges = get_paragraph_ranges(doc)
+            entries = paragraph_entries(para_ranges)
+            text_obj = doc.getText()
+            for name in mcp_names:
+                bm = bookmarks.getByName(name)
+                anchor = bm.getAnchor()
+                placed = paragraph_index_for_anchor(anchor, para_ranges, text_obj, entries=entries)
+                if placed is not None:
+                    result[placed] = name
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("Failed to get MCP bookmark map")
+            raise
+
+        return result, mcp_names
+
+    def get_mcp_bookmark_map(
+        self, doc: Any, para_ranges: list[Any] | None = None
+    ) -> dict[int, str]:
+        """Return {para_index: bookmark_name} for all _mcp_ bookmarks.
+
+        A failed read returns {}.
+        """
+        try:
+            bm_map, _unused = self._read_mcp_bookmark_map_and_names(doc, para_ranges=para_ranges)
+            return bm_map
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return {}
+
+    def ensure_heading_bookmarks(
+        self,
+        doc: Any,
+        heading_para_indices: list[int],
+        para_ranges: list[Any] | None = None,
+    ) -> dict[int, str]:
+        """Ensure every heading has an _mcp_ bookmark. Returns map.
+
+        Also removes ``_mcp_`` bookmarks that are no longer on a heading.
+        Demoted headings drop orphan ``_mcp_`` marks so locators do not linger on body text.
+        """
+        key = self._doc_key(doc)
+        in_hook = key in _ACTIVE_SAVE_HOOK_KEYS
+        if not in_hook:
+            # LibreOffice has no OnSaveFailed; Done never firing leaves locators missing.
+            self.restore_after_save(doc, saved=False)
+        try:
+            if para_ranges is None:
+                para_ranges = get_paragraph_ranges(doc)
+            existing_map, mcp_names = self._read_mcp_bookmark_map_and_names(
+                doc, para_ranges=para_ranges
+            )
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            # Leave locators unchanged rather than inserting or pruning _mcp_ marks
+            # when the bookmark map cannot be read reliably.
+            log.warning("heading bookmark map unreadable; leaving locators unchanged")
+            return {}
+
+        text = doc.getText()
+        bookmark_map = {}
+        needs_bookmark = []
+
+        for i in heading_para_indices:
+            if i in existing_map:
+                bookmark_map[i] = existing_map[i]
+            elif 0 <= i < len(para_ranges):
+                needs_bookmark.append((i, para_ranges[i].getStart()))
+
+        # Names already on a current heading. New inserts are not in the
+        # document yet, so they cannot appear in this stale list.
+        kept = set(bookmark_map.values())
+        stale = [] if in_hook else [n for n in mcp_names if n not in kept]
+
+        if needs_bookmark or stale:
+            with self._untracked(doc):
+                for para_idx, start_range in needs_bookmark:
+                    bm_name = f"{MCP_BOOKMARK_PREFIX}{uuid.uuid4().hex[:8]}"
+                    if self._insert_named_bookmark(doc, text, bm_name, start_range):
+                        bookmark_map[para_idx] = bm_name
+
+                # Adding marks without removing them leaves a demoted heading's
+                # _mcp_ bookmark in place, so later navigation still treats that
+                # paragraph as the section. Delete _mcp_ names that are not on a
+                # heading now. Skipped during the save hook, which strips and
+                # restores the whole set itself. User bookmarks are not _mcp_.
+                if stale:
+                    self._remove_named_bookmarks(doc, stale)
+
+        # No doc.store(): this runs inside READ tools. Locators stay in
+        # memory and are stripped from the next user Save.
+        self._ensure_save_listener(doc)
+        return bookmark_map
+
+    def _unlink_bookmarks(
+        self, bookmarks: Any, text: Any, names: list[str], log_fmt: str
+    ) -> int:
+        failed = 0
+        for name in names:
+            try:
+                bm = bookmarks.getByName(name)
+                text.removeTextContent(bm)
+            except Exception as exc:
+                reraise_if_disposed(exc)
+                failed += 1
+                log.exception(log_fmt, name)
+        return failed
+
+    def _remove_named_bookmarks(self, doc: Any, names: list[str]) -> int:
+        """Remove these bookmarks. Caller holds ``_untracked``. Returns failure count."""
+        if not names:
+            return 0
+        try:
+            bookmarks = doc.getBookmarks()
+            text = doc.getText()
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("Failed to access bookmarks for removal")
+            return len(names)
+        return self._unlink_bookmarks(
+            bookmarks, text, names, "Failed to remove demoted heading bookmark %s"
+        )
+
+    def find_nearest_heading_bookmark(self, para_index: int, bookmark_map: Any) -> dict[str, Any] | None:
+        """Find nearest heading bookmark at or before para_index."""
+        best = max((i for i in bookmark_map if i <= para_index), default=None)
+        if best is not None:
+            return {"bookmark": bookmark_map[best], "heading_para_index": best}
+        return None
+
+    def _remove_mcp_bookmarks(self, doc: Any) -> int:
+        """Remove all ``_mcp_*`` bookmarks. Returns removed count."""
+        try:
+            bookmarks = doc.getBookmarks()
+            names = bookmarks.getElementNames()
+            text = doc.getText()
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("Failed to get bookmarks for removal")
+            raise
+        mcp_names = [n for n in names if is_mcp_bookmark_name(n)]
+        failed = self._unlink_bookmarks(
+            bookmarks, text, mcp_names, "Failed to remove _mcp_ bookmark %s"
+        )
+        return len(mcp_names) - failed
+
+    def cleanup_mcp_bookmarks(self, doc: Any) -> int:
+        """Remove all _mcp_* bookmarks from the document."""
+        with self._untracked(doc):
+            return self._remove_mcp_bookmarks(doc)
+
+    def _insert_named_bookmark(self, doc: Any, text: Any, name: str, start_range: Any) -> bool:
+        """Insert a point bookmark. Skip and log on name collision."""
+        try:
+            if doc.getBookmarks().hasByName(name):
+                log.info("Heading bookmark %s already exists; skip insert", name)
+                return False
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("Failed checking bookmark existence for %s", name)
+            return False
+        try:
+            bookmark = doc.createInstance("com.sun.star.text.Bookmark")
+            bookmark.Name = name
+            cursor = text.createTextCursorByRange(start_range)
+            text.insertTextContent(cursor, bookmark, False)
+            return True
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("Failed to insert heading bookmark %s", name)
+            return False
+
+    def _pending_key(self, doc: Any) -> str | None:
+        key = self._doc_key(doc)
+        if key in _PENDING_STRIPS:
+            return key
+
+        for stored_key, rec in _PENDING_STRIPS.items():
+            if uno_same(doc, rec.doc):
+                return stored_key
+        return None
+
+    def strip_for_save(self, doc: Any) -> None:
+        """Remove ``_mcp_`` bookmarks just before the file is written."""
+        key = self._pending_key(doc)
+        if key is None:
+            key = self._doc_key(doc)
+            if not is_cacheable_doc_key(key):
+                return
+            was = _read_was_modified(doc)
+            bm_map = self.get_mcp_bookmark_map(doc)
+            rec = _PENDING_STRIPS[key] = _PendingStrip(bm_map, was, doc)
+        else:
+            rec = _PENDING_STRIPS[key]
+        if not rec.names:
+            return
+        with self._untracked(doc):
+            self._remove_mcp_bookmarks(doc)
+
+    def restore_after_save(self, doc: Any, saved: bool) -> None:
+        """Re-insert remembered names. ``saved=True`` keeps a successful Save clean."""
+        key = self._pending_key(doc)
+        if key is None:
+            return
+        rec = _PENDING_STRIPS[key]
+        leftovers: dict[int, str] = {}
+        try:
+            with self._untracked(doc):
+                leftovers = self._reinsert_named(doc, rec.names)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("Failed during bookmark restore; leaving pending record")
+            return
+
+        if leftovers:
+            rec.names = leftovers
+        else:
+            _PENDING_STRIPS.pop(key, None)
+
+        try:
+            if saved:
+                doc.setModified(False)
+            elif rec.was_modified is not None:
+                doc.setModified(rec.was_modified)
+        except Exception:
+            log.debug("BookmarkService: post-restore setModified failed", exc_info=True)
+
+    def _reinsert_named(self, doc: Any, names: dict[int, str]) -> dict[int, str]:
+        """Re-insert bookmarks. Returns leftover uninserted names."""
+        if not names:
+            return {}
+        try:
+            text = doc.getText()
+            paras = get_paragraph_ranges(doc)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("Failed getting text or paragraph ranges for restore")
+            return dict(names)
+        leftovers: dict[int, str] = {}
+        for para_idx, name in names.items():
+            if para_idx < 0 or para_idx >= len(paras):
+                continue
+            element = paras[para_idx]
+            try:
+                if not element.supportsService("com.sun.star.text.Paragraph"):
+                    continue
+                start_range = element.getStart()
+            except Exception as exc:
+                reraise_if_disposed(exc)
+                continue
+            if not self._insert_named_bookmark(doc, text, name, start_range):
+                leftovers[para_idx] = name
+        return leftovers
+
+    def _ensure_save_listener(self, doc: Any) -> None:
+        key = self._doc_key(doc)
+        if not is_cacheable_doc_key(key) or key in _SAVE_LISTENERS:
+            return
+        listener = _BookmarkSaveListener(self, key)
+        try:
+            doc.addDocumentEventListener(listener)
+        except Exception:
+            log.exception("Failed to attach heading-bookmark save listener")
+            return
+        _SAVE_LISTENERS[key] = listener
+
+    def _teardown_save_listener(self, key: str, source: Any = None) -> None:
+        _PENDING_STRIPS.pop(key, None)
+        listener = _SAVE_LISTENERS.pop(key, None)
+        if listener is None or source is None:
+            return
+        best_effort(
+            lambda: source.removeDocumentEventListener(listener),
+            "heading bookmarks: removeDocumentEventListener failed",
+        )
+
+
+class BookmarkList(ToolWriterBookmarkBase):
+    name: str | None = "bookmark_list"
+    description: str = "List all bookmarks in the document with their anchor text preview. Includes both user bookmarks and _mcp_ heading bookmarks."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        doc = ctx.doc
+        bookmarks = doc.getBookmarks()
+        names = bookmarks.getElementNames()
+        deletions = TrackedDeletions(doc)
+        result = []
+        for name in names:
+            try:
+                bm = bookmarks.getByName(name)
+                anchor = bm.getAnchor()
+                anchor_text = deletions.text_of(anchor) if anchor is not None else ""
+                result.append({"name": name, "text": anchor_text[:100]})
+            except Exception as exc:
+                reraise_if_disposed(exc)
+                log.warning("BookmarkList: failed to read bookmark %r: %s", name, exc)
+                result.append({"name": name, "error": str(exc), "stale": True})
+        return {"status": "ok", "bookmarks": result, "count": len(result)}
+
+
+class BookmarkCleanup(ToolWriterBookmarkBase):
+    name: str | None = "bookmark_cleanup"
+    description: str = "Remove all _mcp_* bookmarks from the document. Use when bookmarks become stale after major edits."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        bm_svc = ctx.services.writer_bookmarks
+        try:
+            removed = bm_svc.cleanup_mcp_bookmarks(ctx.doc)
+            return {"status": "ok", "removed": removed}
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error(str(exc))
+
+
+_RESERVED_MCP_NAME_ERROR = "Bookmark names starting with '_mcp_' are reserved for internal heading locators. Use bookmark_cleanup to manage them."
+
+
+def _bookmark_target(
+    doc: Any,
+    name: str,
+    *,
+    must_exist: bool,
+    reserved_ok: bool = False,
+    mcp_miss_hint: bool = False,
+) -> Any:
+    """Check one bookmark name and return the document's bookmark collection, or a tool error dict.
+
+    must_exist=True: the name must be present; a miss carries details.hint / details.similar
+    (name_miss_details with bookmark_list). must_exist=False: the name must be free.
+    Names starting with _mcp_ are internal heading locators and are refused unless reserved_ok
+    (bookmark_get and bookmark_resolve read them). An empty name is "Bookmark name is required.".
+    """
+    if not name:
+        return make_tool_error("Bookmark name is required.")
+    if is_mcp_bookmark_name(name) and not reserved_ok:
+        return make_tool_error(_RESERVED_MCP_NAME_ERROR)
+    bookmarks = doc.getBookmarks()
+    has_bm = bookmarks.hasByName(name)
+    if must_exist and not has_bm:
+        names = list(bookmarks.getElementNames())
+        hint = (
+            mcp_bookmark_miss_hint(name, names)
+            if mcp_miss_hint and is_mcp_bookmark_name(name)
+            else f"Bookmark '{name}' not found."
+        )
+        return make_tool_error(
+            hint,
+            **name_miss_details(name, names, "bookmark_list"),
+        )
+    if not must_exist and has_bm:
+        return make_tool_error(f"A bookmark named '{name}' already exists.")
+    return bookmarks
+
+
+class BookmarkCreate(ToolWriterBookmarkBase):
+    name: str | None = "bookmark_create"
+    description: str = "Create a new bookmark at the current cursor or selection in Writer. If text is selected, the bookmark will span the selection."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "The unique name for the new bookmark."}}, "required": ["name"]}
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        name = kwargs["name"]
+        err = _bookmark_target(ctx.doc, name, must_exist=False)
+        if isinstance(err, dict):
+            return err
+
+        doc = ctx.doc
+        rng = require_selection_range(ctx)
+
+        bookmark = doc.createInstance("com.sun.star.text.Bookmark")
+        bookmark.Name = name
+
+        # insertTextContent signature: (XTextRange xRange, XTextContent xContent, boolean bAbsorb)
+        # If bAbsorb is True, the text content replaces or spans the current selection.
+        # If False, it's inserted as a point. We'll use True so if there's a selection, it's spanned.
+        rng.getText().insertTextContent(rng, bookmark, True)
+
+        return {"status": "ok", "message": f"Bookmark '{name}' created."}
+
+
+class BookmarkDelete(ToolWriterBookmarkBase):
+    name: str | None = "bookmark_delete"
+    description: str = "Delete an existing bookmark by its name."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "The name of the bookmark to delete."}}, "required": ["name"]}
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        name = kwargs["name"]
+        bookmarks = _bookmark_target(ctx.doc, name, must_exist=True)
+        if isinstance(bookmarks, dict):
+            return bookmarks
+
+        doc = ctx.doc
+
+        # doc.getText() removes bookmarks anchored in the body, headers, tables and frames
+        # alike, and needs no working anchor (checked live on LO 25.2).
+        try:
+            doc.getText().removeTextContent(bookmarks.getByName(name))
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            if bookmarks.hasByName(name):
+                raise
+            return {"status": "ok", "message": f"Bookmark '{name}' was already removed."}
+
+        return {"status": "ok", "message": f"Bookmark '{name}' deleted."}
+
+
+class BookmarkRename(ToolWriterBookmarkBase):
+    name: str | None = "bookmark_rename"
+    description: str = "Rename an existing bookmark."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"old_name": {"type": "string", "description": "The current name of the bookmark."}, "new_name": {"type": "string", "description": "The new name for the bookmark."}}, "required": ["old_name", "new_name"]}
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        doc = ctx.doc
+        old_name = kwargs["old_name"]
+        new_name = kwargs["new_name"]
+
+        if not old_name or not new_name:
+            return self._tool_error("Both old_name and new_name are required.")
+
+        bookmarks = _bookmark_target(doc, old_name, must_exist=True)
+        if isinstance(bookmarks, dict):
+            return bookmarks
+
+        taken = _bookmark_target(doc, new_name, must_exist=False)
+        if isinstance(taken, dict):
+            return taken
+
+        bm = bookmarks.getByName(old_name)
+        bm.setName(new_name)
+
+        return {"status": "ok", "message": f"Bookmark renamed from '{old_name}' to '{new_name}'."}
+
+
+class BookmarkGet(ToolWriterBookmarkBase):
+    name: str | None = "bookmark_get"
+    description: str = "Get details about a specific bookmark, including the text it spans."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "The name of the bookmark."}}, "required": ["name"]}
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        doc = ctx.doc
+        name = kwargs["name"]
+        bookmarks = _bookmark_target(doc, name, must_exist=True, reserved_ok=True)
+        if isinstance(bookmarks, dict):
+            return bookmarks
+
+        bm = bookmarks.getByName(name)
+        try:
+            anchor = bm.getAnchor()
+            text_content = TrackedDeletions(doc).text_of(anchor)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error(f"Bookmark '{name}' anchor is not in the document.", stale=True)
+
+        return {"status": "ok", "bookmark": {"name": name, "text": text_content}}
+
+
+class BookmarkResolve(ToolWriterBookmarkBase):
+    """Resolve a bookmark to its paragraph index and heading text."""
+
+    name: str | None = "bookmark_resolve"
+    is_mutation: bool | None = False
+    description: str = "Resolve a bookmark to its current paragraph index and text. Most tools accept 'bookmark:NAME' as locator directly -- use bookmark_resolve only when you need the raw paragraph index."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Bookmark name (e.g. _mcp_a1b2c3d4)."}}, "required": ["name"]}
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        bookmark_name = kwargs["name"]
+        if not bookmark_name:
+            return self._tool_error("name is required.")
+
+        doc = ctx.doc
+        bookmarks = _bookmark_target(
+            doc, bookmark_name, must_exist=True, reserved_ok=True, mcp_miss_hint=True
+        )
+        if isinstance(bookmarks, dict):
+            return bookmarks
+
+        bm = bookmarks.getByName(bookmark_name)
+        try:
+            anchor = bm.getAnchor()
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Bookmark '%s' anchor is not in the document." % bookmark_name)
+
+        # Find paragraph index. A failed placement returns None.
+        para_ranges = get_paragraph_ranges(doc)
+        text_obj = doc.getText()
+        para_idx = paragraph_index_for_anchor(anchor, para_ranges, text_obj)
+        if para_idx is None:
+            return self._tool_error(
+                "Bookmark '%s' anchor is not in the document. It may be stale after an edit, save, or bookmark_cleanup."
+                % bookmark_name
+            )
+
+        result = {"status": "ok", "bookmark": bookmark_name, "paragraph_index": para_idx}
+
+        element = para_ranges[para_idx]
+        if element.supportsService("com.sun.star.text.Paragraph"):
+            try:
+                result["text"] = TrackedDeletions(doc).text_of(element)
+                result["outline_level"] = element.getPropertyValue("OutlineLevel")
+            except Exception:
+                log.debug("bookmark locate: heading text or outline level unreadable", exc_info=True)
+
+        return result

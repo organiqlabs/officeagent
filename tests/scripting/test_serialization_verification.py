@@ -1,0 +1,126 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+
+"""Verification and contract tests for payload_codec split_grid serialization.
+
+Excluded from default ``make test`` (CrossHair can take minutes). Run: ``make slowtests``
+(contracts + CrossHair here; extensive A/B Hypothesis in ``test_serialization_ab.py``).
+"""
+
+from __future__ import annotations
+
+
+import deal
+import pytest
+
+from tests.harness.crosshair import assert_crosshair_clean
+
+pytestmark = pytest.mark.slow
+
+from hypothesis import given, strategies as st
+
+from plugin.scripting.payload_codec import (
+    BINARY_MIN_CELLS,
+    _flatten_grid_to_components,
+    child_unpack_split_grid,
+    host_pack_data,
+    host_pack_split_grid,
+    host_unpack_data,
+    host_unpack_split_grid,
+    should_use_binary_envelope,
+)
+from tests.scripting.serialization_ab_support import flatten_semantic_cells
+
+CROSSHAIR_MODULE = "plugin/scripting/payload_codec.py"
+
+
+@given(
+    st.lists(
+        st.one_of(
+            st.none(),
+            st.booleans(),
+            st.integers(min_value=-1000, max_value=1000),
+            st.floats(min_value=-1000.0, max_value=1000.0, allow_nan=False),
+            st.text(max_size=20),
+        ),
+        min_size=0,
+        max_size=30,
+    )
+)
+def test_hypothesis_split_grid_roundtrip_invariant(grid: list) -> None:
+    """Hypothesis property test proving host_unpack(host_pack(grid)) preserves flatten_semantic_cells."""
+    envelope = host_pack_split_grid(grid)
+    assert isinstance(envelope, dict)
+    reconstructed = host_unpack_split_grid(envelope)
+    assert flatten_semantic_cells(reconstructed) == flatten_semantic_cells(grid)
+
+
+def test_child_unpack_split_grid_1d_rejects_short_buffer() -> None:
+    """1D child unpack must reject a buffer shorter than the declared shape.
+
+    Host unpack already raises. The 1D child path used to skip reshape and
+    return an ndarray of the buffer's own length.
+    """
+    pytest.importorskip("numpy")
+    import numpy as np
+
+    raw = np.array([1.0, 2.0], dtype=np.float64).tobytes()
+    # deal.pre requires a split_grid envelope. Copy a real pack and only
+    # change shape and buffer so the short 1D buffer reaches the unpack body.
+    envelope = host_pack_split_grid([1.0, 2.0, 3.0, 4.0])
+    envelope["shape"] = [4]
+    envelope["buffer"] = raw
+    with pytest.raises(ValueError, match="needs 4"):
+        child_unpack_split_grid(envelope)
+
+
+def test_jagged_grid_raises_value_error() -> None:
+    """Jagged 2D grids must raise ValueError via @deal.raises on _flatten_grid_to_components."""
+    jagged = [[1.0, 2.0], [3.0]]
+    with pytest.raises(ValueError, match="Uneven row lengths"):
+        _flatten_grid_to_components(jagged)
+
+
+def test_should_use_binary_envelope_force_contracts() -> None:
+    """force=always/never overrides cell threshold (deal.ensure); cover-style empty shape.
+
+    Empty tuple must stay False under force=auto (len, not bool(shape) avoids
+    SymbolicBool TypeError). (0,) is a non-empty shape.
+    """
+    assert should_use_binary_envelope((), force="always") is True
+    assert should_use_binary_envelope((BINARY_MIN_CELLS,), force="never") is False
+    assert should_use_binary_envelope((), min_cells=0, force="auto") is False
+    assert should_use_binary_envelope((0,), min_cells=0, force="auto") is True
+
+
+def test_host_pack_data_force_min_cells_preconditions() -> None:
+    """Pack entrypoints share should_use_binary_envelope force/min_cells pre so CrossHair cannot invent bad kwargs."""
+    from tests.harness.strip_bundle import deal_pre_present
+
+    if not deal_pre_present(host_pack_data):
+        pytest.skip("@deal.pre stripped in release bundle; body does not re-check force/min_cells")
+    with pytest.raises(deal.PreContractError):
+        host_pack_data([[1.0]], min_cells=-1)
+    with pytest.raises(deal.PreContractError):
+        host_pack_data([[1.0]], force="")
+
+
+def test_host_unpack_data_plain_dict_recurses() -> None:
+    """Plain dicts recurse; dict subclasses are left as-is (avoids CrossHair AttrDict __ch_pytype__)."""
+    assert host_unpack_data({"a": 1, "b": [2, 3]}) == {"a": 1, "b": [2, 3]}
+
+    class MappingLike(dict):
+        pass
+
+    nested = MappingLike(x=1)
+    assert host_unpack_data(nested) is nested
+
+
+def test_crosshair_verification_if_available() -> None:
+    """Run CrossHair concolic verification if the tool is installed in the environment."""
+    assert_crosshair_clean(CROSSHAIR_MODULE, timeout=3600)

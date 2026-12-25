@@ -1,0 +1,618 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""LibrePy Python sidebar controller: status, cell list, diagnostics, action buttons."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+import logging
+from typing import Any, Callable
+
+from plugin.calc.navigation import navigate_to_cell
+from plugin.calc.python.cell_discovery import PythonCellInfo, list_python_cells_in_doc
+from plugin.calc.python.diagnostics import (
+    DiagnosticEntry,
+    DiagnosticFilter,
+    diagnostics_detail_text,
+    diagnostics_workbook_key,
+    get_diagnostics_store,
+)
+from plugin.chatbot.dialogs import get_optional as get_optional_control, set_control_text, set_control_visible, translate_dialog
+from plugin.framework.config import configured_venv_path
+from plugin.framework.i18n import _
+from plugin.framework.main_shared import get_action_handler
+from plugin.framework.queue_executor import main
+from plugin.framework.thread_guard import guard_uno
+from plugin.framework.uno_listeners import BaseActionListener, BaseActivationEventListener, BaseItemListener, BaseWindowListener
+from plugin.framework.doc_type import is_calc
+from plugin.scripting.sandbox import resolve_venv_python
+from plugin.librepy.sidebar_menus import HEADER_BUTTON_IDS, invoke_action_handler, wire_sidebar_header_buttons
+from plugin.scripting.session_manager import python_session_mode
+
+log = logging.getLogger(__name__)
+
+# Filter labels translate lazily in _filter_choices(); gettext must not run at import.
+_FILTER_MSGIDS: tuple[tuple[str, DiagnosticFilter], ...] = (("All", "all"), ("Errors", "errors"), ("Output", "output"))
+
+
+def _filter_choices() -> tuple[tuple[str, DiagnosticFilter], ...]:
+    return tuple((_(msgid), filt) for msgid, filt in _FILTER_MSGIDS)
+
+
+_LEFT_MARGIN = 4
+_CONTROL_GAP = 4
+# PythonSidebarDialog.xdl: window 376, last button bottom 354.
+_BOTTOM_MARGIN = 20
+_RIGHT_MARGIN = 12
+_MIN_FLEX_HEIGHT = 16
+_FLEX_CONTROLS = ("status", "cells_list", "diag_list", "diag_detail")
+# Calc =PY() browser; hidden in Writer so the header + venv status remain.
+_CALC_ONLY_IDS = (
+    "btn_edit_cell", "btn_run_script", "cells_label", "cells_list",
+    "filter_label", "filter_combo", "diag_label", "diag_list",
+    "diag_detail", "btn_edit_init",
+)
+_CONTROL_IDS = (
+    *HEADER_BUTTON_IDS, "status_label", "status", "btn_refresh",
+    *_CALC_ONLY_IDS, "btn_reset", "btn_settings",
+)
+
+
+def compute_python_sidebar_layout(width: int, height: int, snapshot: dict[str, tuple[int, int, int, int]]) -> dict[str, tuple[int, int, int, int]]:
+    """Distribute height among flex fields and stretch/tile controls across the width."""
+    if width <= 0 or height <= 0 or not snapshot:
+        return {}
+    flex_names = [name for name in _FLEX_CONTROLS if name in snapshot]
+    if not flex_names:
+        return {}
+
+    content_bottom = max(rect[1] + rect[3] for rect in snapshot.values())
+    flex_sum = sum(snapshot[name][3] for name in flex_names)
+    leftover = height - _BOTTOM_MARGIN - (content_bottom - flex_sum)
+    # Flex heights scale to the leftover deck budget so short panels do not overflow the bottom margin.
+    budget = max(0, leftover)
+    new_heights: dict[str, int]
+    if flex_sum <= 0:
+        new_heights = {name: max(_MIN_FLEX_HEIGHT, snapshot[name][3]) for name in flex_names}
+    else:
+        new_heights = {}
+        remaining = budget
+        last = len(flex_names) - 1
+        for i, name in enumerate(flex_names):
+            share = remaining if i == last else budget * snapshot[name][3] // flex_sum
+            remaining -= share
+            new_heights[name] = max(_MIN_FLEX_HEIGHT, share)
+
+    excess = sum(new_heights.values()) - budget
+    for floor in (_MIN_FLEX_HEIGHT, 0):
+        if excess <= 0:
+            break
+        for name in reversed(flex_names):
+            room = new_heights[name] - floor
+            if room <= 0:
+                continue
+            reduce_by = min(excess, room)
+            new_heights[name] -= reduce_by
+            excess -= reduce_by
+            if excess <= 0:
+                break
+
+    left_margin = _LEFT_MARGIN
+    content_right = max(20, width - _RIGHT_MARGIN)
+    content_width = max(20, content_right - left_margin)
+    gap = _CONTROL_GAP
+
+    # 3-button row width
+    bw3 = max(10, (content_width - 2 * gap) // 3)
+    # 2-button row width
+    bw2 = max(10, (content_width - gap) // 2)
+    # Filter label width
+    filter_label_w = min(40, max(10, content_width // 4))
+
+    run_x = left_margin + 2 * (bw3 + gap)
+    filter_x = left_margin + filter_label_w + gap
+    reset_x = left_margin + bw2 + gap
+    placed: dict[str, tuple[int, int]] = {
+        "btn_refresh": (left_margin, bw3),
+        "btn_edit_cell": (left_margin + bw3 + gap, bw3),
+        "btn_run_script": (run_x, max(10, content_right - run_x)),
+        "btn_edit_init": (left_margin, bw2),
+        "filter_label": (left_margin, filter_label_w),
+        "filter_combo": (filter_x, max(10, content_right - filter_x)),
+        "btn_reset": (left_margin, content_width) if "btn_edit_init" not in snapshot else (reset_x, max(10, content_right - reset_x)),
+    }
+
+    layouts: dict[str, tuple[int, int, int, int]] = {}
+    for name, (origin_x, oy, origin_w, oh) in snapshot.items():
+        shift = 0
+        for fname in flex_names:
+            if snapshot[fname][1] < oy:
+                shift += new_heights[fname] - snapshot[fname][3]
+
+        if name in placed:
+            nx, nw = placed[name]
+        elif name in HEADER_BUTTON_IDS:
+            nx, nw = origin_x, origin_w
+        else:
+            nx, nw = left_margin, content_width
+
+        if nx >= content_right:
+            nx = max(0, content_right - 10)
+            nw = 10
+        elif nx + nw > content_right:
+            nw = max(10, content_right - nx)
+
+        layouts[name] = (nx, oy + shift, nw, new_heights.get(name, oh))
+    return layouts
+
+
+def _invoke_cleared(callback: Any, message: str) -> None:
+    if not callable(callback):
+        return
+    try:
+        callback()
+    except Exception:
+        log.exception(message)
+
+
+class _PanelResizeListener(BaseWindowListener):
+    """Repositions Python sidebar controls when the panel root is resized."""
+
+    def __init__(self, controls: dict[str, Any], on_dispose: Any = None) -> None:
+        self._c: dict[str, Any] = controls
+        self._on_dispose: Any = on_dispose
+        self._snapshot: dict[str, tuple[int, int, int, int]] | None = None
+        self._in_relayout: bool = False
+
+    def on_disposing(self, Source: Any) -> None:  # noqa: N803 -- UNO signature
+        # LibreOffice queries XComponent for dispose. This element is
+        # XUIElement only, so PythonPanelElement.disposing never runs and
+        # deck close would leak the controller's listeners. VCL does call
+        # this window listener when the root window goes; clean up from here.
+        # Do not removeWindowListener; this listener is already disposing
+        # (same as the chat panel listener).
+        callback = self._on_dispose
+        self._on_dispose = None
+        _invoke_cleared(callback, "python sidebar window dispose callback failed")
+
+    def relayout_now(self, win: Any) -> None:
+        if not win or self._in_relayout:
+            return
+        try:
+            self._in_relayout = True
+            r = win.getPosSize()
+            w, h = int(r.Width), int(r.Height)
+            if w <= 0 or h <= 0:
+                return
+            if self._snapshot is None:
+                self._capture_snapshot()
+            snapshot = self._snapshot
+            if not snapshot:
+                log.warning("python sidebar relayout_now: no snapshot, skip")
+                return
+            layouts = compute_python_sidebar_layout(w, h, snapshot)
+            for name, (nx, ny, nw, nh) in layouts.items():
+                ctrl = self._c[name]
+                cur = ctrl.getPosSize()
+                if cur.X != nx or cur.Y != ny or cur.Width != nw or cur.Height != nh:
+                    ctrl.setPosSize(nx, ny, nw, nh, 15)
+        except Exception:
+            log.exception("python sidebar relayout_now failed")
+        finally:
+            self._in_relayout = False
+
+    def on_window_resized(self, rEvent: Any) -> None:
+        self.relayout_now(rEvent.Source)
+
+    def _capture_snapshot(self) -> None:
+        snapshot: dict[str, tuple[int, int, int, int]] = {}
+        for name, ctrl in self._c.items():
+            if not ctrl:
+                continue
+            cr = ctrl.getPosSize()
+            snapshot[name] = (int(cr.X), int(cr.Y), int(cr.Width), int(cr.Height))
+        if not any(name in snapshot for name in _FLEX_CONTROLS):
+            return
+        self._snapshot = snapshot
+
+
+class _Activation(BaseActivationEventListener):
+    """Sheet-activation listener that calls handler() whenever the active sheet changes."""
+
+    def __init__(self, handler: Any) -> None:
+        self._handler: Any = handler
+
+    def on_active_spreadsheet_changed(self, aEvent: object) -> None:
+        self._handler()
+
+
+def format_runtime_status() -> str:
+    """Compact status text: session mode + venv path resolution (no package probe)."""
+    mode = python_session_mode()
+    mode_label = _("Shared kernel") if mode == "shared" else _("Isolated")
+    venv = configured_venv_path()
+    if not venv:
+        return _("{mode}\nVenv: (LibreOffice embedded Python)").format(mode=mode_label)
+    exe = resolve_venv_python(venv)
+    if exe:
+        return _("{mode}\nVenv: {path}").format(mode=mode_label, path=venv)
+    return _("{mode}\nVenv: missing python at {path}").format(mode=mode_label, path=venv)
+
+
+def _populate_listbox(control: Any, lines: list[str]) -> None:
+    if control is None:
+        return
+    control.getModel().StringItemList = tuple(lines)
+
+
+def _selected_index(control: Any) -> int:
+    if control is None:
+        return -1
+    return int(control.getSelectedItemPos())
+
+
+def _filter_from_combo(control: Any) -> DiagnosticFilter:
+    if control is None:
+        return "all"
+    text = control.getText().strip()
+    for label, filt in _filter_choices():
+        if text == label:
+            return filt
+    return "all"
+
+
+def _code_key(code: str | None) -> str:
+    return (code or "")[:240]
+
+
+class PythonSidebarController:
+    """Wires XDL controls for the LibrePy Python sidebar panel."""
+
+    def __init__(self, ctx: Any, root_window: Any, frame: Any = None, on_torn_down: Any = None) -> None:
+        self.ctx: Any = ctx
+        self.root: Any = root_window
+        self.frame: Any = frame
+        self._on_torn_down: Any = on_torn_down
+        self._calc_panel: bool = self._calc_document() is not None
+        self._cells: list[PythonCellInfo] = []
+        self._diags: list[DiagnosticEntry] = []
+        self._store: Any = get_diagnostics_store()
+        self._on_diag: Any = lambda entry=None: self._schedule_refresh(entry, full=False)
+        self._disposed: bool = False
+        self._refresh_pending: bool = False
+        self._pending_full: bool = False
+        self._suppress_diag_nav: bool = False
+        self._controls: dict[str, Any] = {}
+        self._last_cell_lines: list[str] | None = None
+        self._last_diag_detail_text: str | None = None
+        self.resize_listener: _PanelResizeListener | None = None
+        self._activation_listener: _Activation | None = None
+
+        translate_dialog(root_window)
+        if not self._calc_panel:
+            self._hide_calc_only_controls()
+        self._wire()
+        self._attach_resize_listener()
+        if self._calc_panel:
+            self._activation_listener = _Activation(lambda: self._schedule_refresh(full=True))
+            self._with_frame_controller(
+                lambda c: c.addActivationEventListener(self._activation_listener),
+                "sidebar activation listener add failed",
+            )
+        # Initial refresh failures log but do not abort __init__ or leak activation listeners.
+        try:
+            self.refresh()
+        except Exception:
+            log.exception("python sidebar initial refresh failed")
+        if self._calc_panel:
+            self._store.add_listener(self._on_diag)
+
+    def disposing(self, *, from_window: bool = False) -> None:
+        if self._disposed:
+            return
+        self._disposed = True
+        # Deck close never calls PythonPanelElement.disposing: the element is
+        # XUIElement, not XComponent, so the sidebar dispose query fails.
+        # The root window listener's on_dispose calls this method (an explicit
+        # element.disposing still does too). Drop the window listener while
+        # the root is still held, then the diagnostics and Calc activation
+        # listeners; otherwise they run against a dead frame. Clear on_dispose
+        # first so the window hook cannot re-enter.
+        rl = self.resize_listener
+        if rl is not None:
+            self.resize_listener = None
+            rl._on_dispose = None
+            if not from_window and self.root is not None:
+                self.root.removeWindowListener(rl)
+        try:
+            self._store.remove_listener(self._on_diag)
+        except Exception:
+            log.debug("sidebar diagnostics listener remove failed", exc_info=True)
+        activation = self._activation_listener
+        self._activation_listener = None
+        if activation is not None:
+            self._with_frame_controller(
+                lambda c: c.removeActivationEventListener(activation),
+                "sidebar activation listener remove failed",
+            )
+        self._controls.clear()
+        on_torn_down = self._on_torn_down
+        self._on_torn_down = None
+        _invoke_cleared(on_torn_down, "python sidebar on_torn_down callback failed")
+
+    def _with_frame_controller(self, fn: Callable[[Any], Any], message: str) -> None:
+        if self.frame is None:
+            return
+        try:
+            controller = self.frame.getController()
+            if controller is not None:
+                fn(controller)
+        except Exception:
+            log.debug(message, exc_info=True)
+
+    def _ctrl(self, name: str) -> Any:
+        if name not in self._controls:
+            self._controls[name] = get_optional_control(self.root, name)
+        return self._controls[name]
+
+    def _attach_resize_listener(self) -> None:
+        """Snapshot XDL geometry and stretch content fields when the deck height changes."""
+        try:
+            ids = _CONTROL_IDS if self._calc_panel else tuple(cid for cid in _CONTROL_IDS if cid not in _CALC_ONLY_IDS)
+            controls = {cid: self._ctrl(cid) for cid in ids}
+            listener = _PanelResizeListener(controls, on_dispose=lambda: self.disposing(from_window=True))
+            if self.root is not None:
+                self.root.addWindowListener(listener)
+            self.resize_listener = listener
+            listener.relayout_now(self.root)
+        except Exception:
+            log.debug("sidebar resize listener attach failed", exc_info=True)
+
+    def _wire(self) -> None:
+        if self._calc_panel:
+            filter_combo = self._ctrl("filter_combo")
+            if filter_combo is not None:
+                model = filter_combo.getModel()
+                choices = _filter_choices()
+                model.StringItemList = tuple(label for label, _filt in choices)
+                filter_combo.setText(choices[0][0])
+                filter_combo.addItemListener(_Item(self._on_filter_changed))
+            for cid, handler in (("cells_list", self._on_cell_selected), ("diag_list", self._on_diag_selected)):
+                ctrl = self._ctrl(cid)
+                if ctrl is not None:
+                    ctrl.addItemListener(_Item(handler))
+        bindings: list[tuple[str, Any]] = [("btn_reset", self._on_reset), ("btn_settings", self._on_settings)]
+        if self._calc_panel:
+            bindings[0:0] = [("btn_refresh", self.refresh), ("btn_edit_cell", self._on_edit_cell), ("btn_run_script", self._on_run_script), ("btn_edit_init", self._on_edit_init)]
+        for cid, handler in bindings:
+            ctrl = self._ctrl(cid)
+            if ctrl is None:
+                continue
+            ctrl.addActionListener(_Action(handler))
+        try:
+            header = {cid: self._ctrl(cid) for cid in HEADER_BUTTON_IDS}
+            wire_sidebar_header_buttons(self.ctx, self.frame, header, calc_doc=self._calc_panel)
+        except Exception:
+            log.debug("wire header toolbar failed", exc_info=True)
+
+    def _schedule_refresh(self, entry: DiagnosticEntry | None = None, *, full: bool = False) -> None:
+        # Coalesce diagnostic refreshes onto the main thread; synchronous =PY() recalc must not full-scan inline.
+        # Off-main the key is "unknown", so the foreign-key early return is skipped and the main-thread refresh filters instead.
+        if self._disposed:
+            return
+        if entry is not None and entry.workbook_key:
+            active_key = diagnostics_workbook_key(self._calc_document())
+            if active_key != "unknown" and entry.workbook_key != active_key:
+                return
+        if full:
+            self._pending_full = True
+        if self._refresh_pending:
+            return
+        self._refresh_pending = True
+        main.post(self._run_scheduled_refresh)
+
+    def _run_scheduled_refresh(self) -> None:
+        self._refresh_pending = False
+        if self._disposed:
+            return
+        is_full = self._pending_full
+        self._pending_full = False
+        try:
+            if is_full:
+                self.refresh()
+            else:
+                self._refresh_diagnostics()
+        except Exception:
+            log.exception("python sidebar scheduled refresh failed")
+
+    # Calc model comes only from this sidebar frame's controller; no desktop active-document fallback.
+    def _calc_document(self) -> Any | None:
+        """Return the Calc model for this sidebar frame, or None for Writer frames and failed resolves."""
+        frame = self.frame
+        if frame is None:
+            return None
+        try:
+            controller = frame.getController()
+            if controller is None:
+                return None
+            model = controller.getModel()
+            if model is None:
+                return None
+            guarded = guard_uno(model)
+            return guarded if is_calc(guarded) else None
+        except Exception:
+            log.debug("LibrePy sidebar: frame document resolve failed", exc_info=True)
+            return None
+
+    def _hide_calc_only_controls(self) -> None:
+        for cid in _CALC_ONLY_IDS:
+            set_control_visible(self._ctrl(cid), False)
+
+    def _refresh_diagnostics(self, doc: Any = None) -> None:
+        if doc is None:
+            doc = self._calc_document()
+            if doc is None:
+                return
+        diag_ctrl = self._ctrl("diag_list")
+        prev_idx = _selected_index(diag_ctrl)
+        prev_entry = self._diags[prev_idx] if 0 <= prev_idx < len(self._diags) else None
+
+        key = diagnostics_workbook_key(doc)
+        filt = _filter_from_combo(self._ctrl("filter_combo"))
+        self._diags = self._store.list_entries(key, filt=filt)
+
+        # Attach addresses from cell list when codes match.
+        by_sheet: dict[tuple[str, str], list[str]] = {}
+        by_code: dict[str, list[str]] = {}
+        for cell in self._cells:
+            prefix = _code_key(cell.code)
+            if prefix:
+                by_code.setdefault(prefix, []).append(cell.address)
+                if cell.sheet:
+                    by_sheet.setdefault((cell.sheet, prefix), []).append(cell.address)
+        enriched: list[DiagnosticEntry] = []
+        for entry in self._diags:
+            chosen = entry.address
+            prefix = _code_key(entry.code)
+            if not chosen and prefix:
+                sheet_hits = by_sheet.get((entry.sheet, prefix), []) if entry.sheet else []
+                hits = sheet_hits if len(sheet_hits) == 1 else by_code.get(prefix, [])
+                if len(hits) == 1:
+                    chosen = hits[0]
+            enriched.append(replace(entry, address=chosen) if chosen and chosen != entry.address else entry)
+        self._diags = enriched
+
+        diag_lines = [e.summary_line() for e in self._diags]
+        if not diag_lines:
+            diag_lines = [_("(no diagnostics yet)")]
+        _populate_listbox(diag_ctrl, diag_lines)
+
+        if self._diags:
+            target_idx = 0
+            if prev_entry is not None:
+                prev_key = (prev_entry.timestamp, prev_entry.code, prev_entry.address, prev_entry.status, prev_entry.message)
+                target_idx = next((i for i, entry in enumerate(self._diags) if (entry.timestamp, entry.code, entry.address, entry.status, entry.message) == prev_key), 0)
+            selected_entry = self._diags[target_idx]
+            self._set_diag_detail(diagnostics_detail_text(selected_entry))
+            self._suppress_diag_nav = True
+            try:
+                if diag_ctrl is not None:
+                    diag_ctrl.selectItemPos(target_idx, True)
+            finally:
+                self._suppress_diag_nav = False
+        else:
+            self._set_diag_detail("")
+
+    def _set_diag_detail(self, text: str) -> None:
+        if self._last_diag_detail_text != text:
+            self._last_diag_detail_text = text
+            set_control_text(self._ctrl("diag_detail"), text)
+
+    def _on_filter_changed(self, _event: Any = None) -> None:
+        if self._disposed:
+            return
+        self._refresh_diagnostics()
+
+    def refresh(self) -> None:
+        if self._disposed:
+            return
+        doc = self._calc_document()
+        set_control_text(self._ctrl("status"), format_runtime_status())
+        if doc is None:
+            return
+
+        cells_ctrl = self._ctrl("cells_list")
+        selected_address = None
+        if cells_ctrl is not None:
+            idx = _selected_index(cells_ctrl)
+            if 0 <= idx < len(self._cells):
+                selected_address = self._cells[idx].address
+
+        self._cells = list_python_cells_in_doc(doc)
+        cell_lines = [c.address for c in self._cells]
+        if not cell_lines:
+            cell_lines = [_("(no =PY() cells on active sheet)")]
+
+        if self._last_cell_lines != cell_lines:
+            self._last_cell_lines = cell_lines
+            _populate_listbox(cells_ctrl, cell_lines)
+
+        if selected_address and cells_ctrl is not None and selected_address in cell_lines:
+            cells_ctrl.selectItemPos(cell_lines.index(selected_address), True)
+
+        self._refresh_diagnostics(doc)
+
+    def _on_cell_selected(self, _event: Any = None) -> None:
+        idx = _selected_index(self._ctrl("cells_list"))
+        if idx < 0 or idx >= len(self._cells):
+            return
+        cell = self._cells[idx]
+        doc = self._calc_document()
+        if doc is None:
+            return
+        navigate_to_cell(doc, cell.address)
+        cell_key = _code_key(cell.code)
+        shown = next((entry for entry in self._diags if _code_key(entry.code) == cell_key and (entry.address == cell.address or (entry.sheet and entry.sheet == cell.sheet))), None)
+        if shown is None:
+            shown = self._store.latest_for_code(diagnostics_workbook_key(doc), cell.code)
+        if shown is not None:
+            self._set_diag_detail(diagnostics_detail_text(shown))
+
+    def _on_diag_selected(self, _event: Any = None) -> None:
+        if self._suppress_diag_nav:
+            return
+        idx = _selected_index(self._ctrl("diag_list"))
+        if idx < 0 or idx >= len(self._diags):
+            return
+        entry = self._diags[idx]
+        self._set_diag_detail(diagnostics_detail_text(entry))
+        if not entry.address:
+            return
+        doc = self._calc_document()
+        if doc is not None:
+            navigate_to_cell(doc, entry.address)
+
+    def _run_action(self, command: str) -> None:
+        handler = get_action_handler(command)
+        if handler is None:
+            log.info("No handler registered for %s", command)
+            return
+        invoke_action_handler(handler, frame=self.frame, command=command)
+
+    def _on_edit_cell(self) -> None:
+        # Prefer selecting the highlighted cell first.
+        self._on_cell_selected()
+        self._run_action("scripting.edit_python_cell")
+
+    def _on_run_script(self) -> None:
+        self._run_action("scripting.run_python_dialog")
+
+    def _on_edit_init(self) -> None:
+        from plugin.calc.python.init_script_editor import open_init_script_editor
+
+        open_init_script_editor(self.ctx)
+
+    def _on_reset(self) -> None:
+        self._run_action("scripting.reset_python_session")
+        self.refresh()
+
+    def _on_settings(self) -> None:
+        self._run_action("main.settings")
+
+
+class _Action(BaseActionListener):
+    def __init__(self, callback: Any) -> None:
+        self._callback: Any = callback
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        self._callback()
+
+
+class _Item(BaseItemListener):
+    def __init__(self, callback: Any) -> None:
+        self._callback: Any = callback
+
+    def on_item_state_changed(self, rEvent: Any) -> None:
+        self._callback(rEvent)

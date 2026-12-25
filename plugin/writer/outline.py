@@ -1,0 +1,100 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""Writer outline / heading navigation tools.
+
+For a simple document outline (headings hierarchy only), use get_tree
+with strategy=\"heading_only\". heading:1.2 is the sibling-ordinal
+path (1st H1 → 2nd child), not Writer's chapter label. When Tools → Chapter
+Numbering is on, heading nodes include chapter_number and
+locator=\"chapter_number:3.1\" matches that paint label.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
+from plugin.framework.tool import ToolBase
+from plugin.writer.specialized_base import enum_param
+
+if TYPE_CHECKING:
+    from plugin.framework.tool import ToolContext
+
+from plugin.doc.text_helpers import iter_heading_nodes, visible_range_text
+
+
+class GetDocumentTree(ToolBase):
+    """Document heading tree with bookmarks, optional content, and document statistics."""
+
+    name: str | None = "get_tree"
+    tier: str = "core"
+    description: str = (
+        "Get the document heading tree with bookmarks and content previews, plus document statistics. "
+        "The stats object includes character_count, word_count, paragraph_count, page_count, and heading_count. "
+        'Use strategy="heading_only" for a simple outline (headings hierarchy). '
+        "Creates session-only _mcp_ bookmarks on headings for stable addressing "
+        "(omitted from saved files). "
+        "When Tools → Chapter Numbering is on, each heading includes chapter_number "
+        "(the paint label, e.g. '3.1'); the key is omitted when numbering is off. "
+        "Use that field — never invent numbers from outline depth, sibling order, "
+        "or literal titles like 'DOCUMENT 7'. heading:1.2 is a sibling-ordinal path, "
+        "not the chapter label. "
+        "depth=0 for unlimited, depth=1 for top-level only."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"strategy": enum_param(["heading_only", "first_lines", "full"], "Content to include with headings", default="first_lines"), "depth": {"type": "integer", "default": 1, "description": "Max tree depth (0=unlimited)"}},
+        "required": [],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        tree_svc = ctx.services.writer_tree
+        result = tree_svc.get_document_tree(ctx.doc, content_strategy=kwargs["strategy"], depth=kwargs["depth"])
+        heading_tree = tree_svc.build_heading_tree(ctx.doc)
+        stats = collect_document_stats(
+            ctx.doc,
+            heading_tree=heading_tree,
+            paragraph_count=result.get("total_paragraphs"),
+            page_count=result.get("page_count"),
+        )
+        return {**result, "stats": stats}
+
+
+def collect_document_stats(
+    doc: Any,
+    *,
+    heading_tree: Any,
+    paragraph_count: int,
+    page_count: int,
+) -> dict[str, Any]:
+    """Character/word/paragraph/page/heading counts for a Writer document."""
+    text_obj = doc.getText()
+    cursor = text_obj.createTextCursor()
+    cursor.gotoStart(False)
+    cursor.gotoEnd(True)
+    full_text = visible_range_text(doc, cursor)
+
+    heading_count = sum(1 for _unused in iter_heading_nodes(heading_tree))
+
+    return {
+        "character_count": len(full_text),
+        "word_count": len(full_text.split()),
+        "paragraph_count": paragraph_count,
+        "page_count": page_count,
+        "heading_count": heading_count,
+    }

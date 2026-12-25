@@ -1,0 +1,356 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+"""Two-level python specialized agent: outer venv loop, inner domain-tool agent.
+
+Mirrors document research (``research_delegate_read`` → ``run_inner_read_agent``).
+The outer python agent (``domain="python"``) does venv / symbolic work itself and
+does not receive specialized domain tools except ``image_insert`` (pulled in via
+``required_core_tools`` so the plot recipe in ``plugin/scripting/import_policy.py``
+can be followed). When it needs other specialized domains it calls
+``python_delegate_domains`` with ``domains`` + ``task``.
+
+The inner agent gets ``python_run_script`` with ``python_tool_domain`` set
+to those domains plus ``core``, so one script can loop ``writeragent_api``
+(``wa.shape.upsert``, ``wa.document.list_open``, and the rest of the
+catalog). The inner instructions include that catalog (full proxy docstrings
+and Args). Every delegated domain passes all its registered ``ToolBase`` tools
+(for ``shapes``, that includes ``shape_upsert_many``). ``workflow_finished`` is always included.
+
+The gateway parameter ``python_tool_domain`` stays commented out. This module
+sets the host-only allowlist on the inner ``ToolContext``, not on the outer
+gateway.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, ClassVar
+
+from plugin.chatbot.smol_agent import InnerCallRecorder, run_inner_tool_agent
+from plugin.doc.document_research import filter_document_research_discovery_tools
+from plugin.doc.peer_message import filter_peer_tools_for_specialized
+from plugin.doc.specialized_catalog import (
+    FINISH_TOOL_NAME,
+    InnerToolCall,
+    catalog_entries_from_base,
+    loop_hint,
+    normalize_inner_result,
+)
+from plugin.doc.specialized_shapes_context import format_shapes_canvas_context
+from plugin.framework.doc_type import agent_label
+from plugin.framework.errors import make_tool_error, user_stopped_payload
+from plugin.framework.prompts import DELEGATE_ANCHOR_RULE, sub_agent_review_rules
+from plugin.framework.queue_executor import main
+from plugin.framework.send_cancellation import SendCancelled, is_cancelled
+from plugin.framework.tool import ToolBase, ToolContext
+from plugin.scripting.host_rpc import (
+    format_script_api_catalog,
+    inner_script_tool_domain,
+)
+
+log = logging.getLogger(__name__)
+
+DELEGATE_TOOL_DOMAINS = "python_delegate_domains"
+_PYTHON_DOMAIN = "python"
+_VENV_SCRIPT_TOOL = "python_run_script"
+_DOMAINS_ERROR = "domains must be a non-empty list of specialized domain names."
+_DOMAIN_STOPPED_MSG = "Domain tool agent stopped by user."
+
+
+def allowed_specialized_domains(agent_label: str, uno_ctx: Any = None, *, caller: str = "") -> frozenset[str]:
+    """Specialized domains this app's python agent may hand to an inner agent.
+
+    ``python`` is omitted: the outer agent already has that toolset, and nesting
+    it would expose ``python_delegate_domains`` again.
+    """
+    catalog = catalog_entries_from_base(agent_label=agent_label, ctx=uno_ctx, for_mcp=caller == "mcp")
+    return frozenset(entry["domain"] for entry in catalog if entry["domain"] != _PYTHON_DOMAIN)
+
+
+def normalize_domain_list(raw: Any) -> tuple[list[str] | None, str | None]:
+    """Return ``(names, None)`` or ``(None, error)``."""
+    if not isinstance(raw, (list, tuple)):
+        return None, _DOMAINS_ERROR
+    names: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, str) or not item.strip():
+            return None, "domains must be a list of non-empty domain name strings."
+        name = item.strip()
+        if name not in seen:
+            seen.add(name)
+            names.append(name)
+    if not names:
+        return None, "domains must contain at least one specialized domain name."
+    return names, None
+
+
+def validate_requested_domains(names: list[str], agent_label: str, uno_ctx: Any = None, *, caller: str = "") -> tuple[str | None, str | None]:
+    """Return ``(message, code)`` when *names* are not valid for *agent_label*."""
+    allowed = allowed_specialized_domains(agent_label, uno_ctx, caller=caller)
+    rejected_python = [name for name in names if name == _PYTHON_DOMAIN]
+    unknown = [name for name in names if name not in allowed and name != _PYTHON_DOMAIN]
+    known = ", ".join(sorted(allowed))
+    if unknown:
+        extra = ""
+        if rejected_python:
+            extra = " The python domain cannot be nested (this agent already has venv and symbolic tools)."
+        return (
+            f"Unknown specialized domain(s) for {agent_label}: {', '.join(unknown)}.{extra} Known domains: {known}.",
+            "UNKNOWN_SPECIALIZED_DOMAIN",
+        )
+    if rejected_python:
+        return (
+            "Cannot nest the python domain. This agent already has venv, symbolic math, and python helpers. "
+            "Pass other specialized domains in domains (for example shapes, footnotes, tables, sheets).",
+            "PYTHON_DOMAIN_NOT_NESTED",
+        )
+    return None, None
+
+
+def _filter_document_research_tools(tools: list[ToolBase], parent_ctx: ToolContext) -> list[ToolBase]:
+    """Same discovery/peer filters as the document_research specialized loop."""
+    filtered = filter_document_research_discovery_tools(tools)
+    return filter_peer_tools_for_specialized(filtered, parent_ctx.ctx, parent_ctx.doc)
+
+
+def gather_domain_tools(parent_ctx: ToolContext, domains: list[str]) -> list[ToolBase]:
+    """Union of registered tools for *domains*, plus venv script and finish.
+
+    Fetched on the main thread. ``python_delegate_domains`` is dropped so the inner
+    agent cannot start another outer→inner hop. ``python_run_script`` is
+    ``specialized_cross_cutting`` on the python domain, so a shapes/footnotes
+    lookup does not return it; it is fetched by name.
+    """
+    registry = parent_ctx.services.get("tools")
+
+    def _fetch() -> list[ToolBase]:
+        body: list[ToolBase] = []
+        venv: list[ToolBase] = []
+        finish: list[ToolBase] = []
+        seen: set[str] = set()
+        for domain in domains:
+            found = registry.get_tools(
+                doc=parent_ctx.doc,
+                doc_type=parent_ctx.doc_type,
+                active_domain=domain,
+                exclude_tiers=(),
+                ctx=parent_ctx.ctx,
+                uno_services_supported=parent_ctx.uno_services_supported,
+            )
+            if domain == "document_research":
+                try:
+                    found = _filter_document_research_tools(list(found), parent_ctx)
+                except Exception:
+                    log.exception("document_research filter failed for domain tool agent")
+            added = False
+            for tool in found:
+                name = tool.name or ""
+                if not name or name in seen or name == DELEGATE_TOOL_DOMAINS:
+                    continue
+                seen.add(name)
+                if name == FINISH_TOOL_NAME:
+                    finish.append(tool)
+                else:
+                    body.append(tool)
+                    added = True
+            if not added:
+                log.warning("Domain tool agent: no tools for domain %s", domain)
+        # Not returned by a non-python domain lookup. The inner script is how
+        # bulk shape placement reaches writeragent_api.
+        missing = [name for name in (_VENV_SCRIPT_TOOL, FINISH_TOOL_NAME) if name not in seen]
+        if missing:
+            for tool in registry.get_tools(names=frozenset(missing), exclude_tiers=(), filter_doc_type=False):
+                if tool.name == _VENV_SCRIPT_TOOL:
+                    venv.append(tool)
+                elif tool.name == FINISH_TOOL_NAME:
+                    finish.append(tool)
+        return body + venv + finish
+
+    return main.run(_fetch)
+
+
+def _inner_context(parent_ctx: ToolContext, domains: list[str]) -> ToolContext:
+    """Same document and callbacks as the outer python agent.
+
+    ``python_tool_domain`` is the delegated names plus ``core`` (comma-separated).
+    ``RunVenvPythonScript`` forwards it to the worker so script RPC is allowlisted
+    to those ``writeragent_api`` domains (``shapes`` → ``shape``) and
+    ``DOMAIN_TOOLS['core']``. ``python_run_script`` stays off that set.
+
+    ``active_domain`` stays ``None`` and ``read_only_target`` stays ``False`` so
+    the inner loop does not inherit the outer python domain or a read-only parent.
+    """
+    return parent_ctx.derive(
+        active_domain=None,
+        read_only_target=False,
+        python_tool_domain=inner_script_tool_domain(domains),
+    )
+
+
+def _domain_loop_hints(parent_ctx: ToolContext, domains: list[str], agent_label: str) -> str:
+    """Small suffixes the single-domain specialized loop adds, when those domains are requested.
+
+    Shapes canvas is a UNO read, so it is fetched on the main thread. Footnotes
+    and charts lines come from loop_hint, the same sentences the gateway adds.
+    """
+    parts: list[str] = []
+    for domain in domains:
+        hint = loop_hint(domain, agent_label)
+        if hint:
+            parts.append(" " + hint)
+    if "shapes" in domains:
+        def _get_canvas() -> str:
+            return format_shapes_canvas_context(parent_ctx.doc)
+
+        canvas = main.run(_get_canvas)
+        if canvas:
+            parts.append(canvas if canvas.startswith(" ") else " " + canvas)
+    return "".join(parts)
+
+
+def run_inner_domain_tool_agent(parent_ctx: ToolContext, domains: list[str], task: str) -> dict[str, Any]:
+    """Run a focused smol agent with the union of *domains*' production tools."""
+    label = agent_label(parent_ctx.doc_type, parent_ctx.uno_services_supported)
+    ordered = gather_domain_tools(parent_ctx, domains)
+    domain_tools = [tool for tool in ordered if tool.name != FINISH_TOOL_NAME]
+    if not domain_tools:
+        return make_tool_error(
+            f"No specialized tools found for domains: {', '.join(domains)}.",
+            code="NO_DOMAIN_TOOLS",
+        )
+
+    inner_ctx = _inner_context(parent_ctx, domains)
+    inner_calls: list[InnerToolCall] = []
+    # inputs_style="specialized" keeps enum / items / descriptions, same as other
+    # specialized loops — not the slim librarian input shape.
+    smol_tools = [InnerCallRecorder(tool, inner_ctx, inner_calls) for tool in ordered]
+    domain_list = ", ".join(domains)
+    hints = _domain_loop_hints(parent_ctx, domains, label)
+    # The catalog (below) is what every delegated domain may call from python_run_script.
+    script_hint = ""
+    if "shapes" in domains:
+        script_hint = (
+            " For create/draw/diagram/composite tasks (including when the task says to write a"
+            " script that uses shapes) you MUST write one python_run_script with a Python"
+            " for-loop that calls wa.shape.upsert(...) before finishing — actually place shapes"
+            " on the page. Do not invent JSON geometry,"
+            " return a pasteable script/macro listing, or finish with prose alone. Size the layout"
+            " against the canvas page size given below; a full-page composite spans most of the"
+            " page width. shape_get_summary can verify."
+        )
+    instructions = (
+        f"You are an inner {label} agent with tools for these specialized domains: {domain_list}. "
+        "Use those tools to accomplish the task. Do not invent tools outside this list."
+        f"{script_hint}"
+        f" {DELEGATE_ANCHOR_RULE}"
+        " Call workflow_finished with a compact summary when done."
+        f"{hints}"
+        f"{sub_agent_review_rules(label, domains)}"
+    )
+    # Full Args from writeragent_api, not a summary. Sandbox blocks reflection.
+    catalog = format_script_api_catalog(domains)
+    if catalog:
+        instructions = f"{instructions}\n\n{catalog}"
+    # Not the outer ``*:python`` block: that few-shot calls python_delegate_domains,
+    # which this inner list does not include. Shapes uses the venv for-loop block.
+    if "shapes" in domains:
+        examples_key = "domain_tools:shapes"
+    else:
+        examples_key = f"domain_tools:{parent_ctx.doc_type or label.lower()}"
+
+    def tool_call_handler(step: Any) -> None:
+        cb = parent_ctx.append_thinking_callback
+        if cb:
+            cb(f"Domain tool: {step.name}\n")
+        sc = parent_ctx.status_callback
+        if sc:
+            sc(f"Domain tool: {step.name}...")
+
+    final_ans = run_inner_tool_agent(
+        inner_ctx,
+        smol_tools,
+        instructions=instructions,
+        examples_key=examples_key,
+        final_answer_tool_name=FINISH_TOOL_NAME,
+        task=task,
+        stop_message=_DOMAIN_STOPPED_MSG,
+        error_prefix="Domain tool agent failed",
+        tool_call_handler=tool_call_handler,
+    )
+    return normalize_inner_result(final_ans, domains, inner_calls)
+
+
+class DelegateToolDomains(ToolBase):
+    """Outer python-domain tool: spin an inner agent for one or more specialized domains."""
+
+    name: str | None = DELEGATE_TOOL_DOMAINS
+    description: str = (
+        "Run an inner agent for one or more specialized domains "
+        "(shapes, footnotes, tables, sheets, and the other domains for this document). "
+        "ALWAYS call this for create/draw/diagram/composite/layout tasks that need shapes "
+        "(or other listed domains), including when the task says 'write a script' or "
+        "'using the shapes domain tools' — never invent JSON geometry, coordinate lists, "
+        "ASCII art, or a pasteable Python/macro listing as a substitute for drawing on the page. "
+        "For draw tasks the inner agent MUST use one python_run_script with a Python "
+        "for-loop over the allowed domain APIs (import writeragent as wa, for example "
+        "wa.shape.upsert); finishing without that script is wrong when the user asked to "
+        "create or draw. Do venv scripts, symbolic math, and python helpers yourself when "
+        "the task does not need those domain tools. Do not pass python in domains — this "
+        "agent already has that toolset. Pass domains (list of domain names) and task "
+        "(what the inner agent should accomplish, including that bulk shapes go through the"
+        " script loop at page scale: a full-page layout is about 10000–20000 wide in 1/100 mm, not ~1900)."
+    )
+    tier: str = "specialized"
+    specialized_domain: ClassVar[str | None] = _PYTHON_DOMAIN
+    specialized_cross_cutting: ClassVar[bool] = True
+    is_mutation: bool | None = True
+    long_running: bool = True
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "domains": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"type": "string"},
+                "description": (
+                    "Specialized domain names to inject (at least one). "
+                    "Examples: shapes, footnotes, tables, sheets, ranges. Not python."
+                ),
+            },
+            "task": {
+                "type": "string",
+                "description": "What the inner agent should accomplish with those domain tools.",
+            },
+        },
+        "required": ["domains", "task"],
+    }
+
+    def is_async(self) -> bool:
+        return True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        names, names_err = normalize_domain_list(kwargs.get("domains"))
+        if names_err or not names:
+            return self._tool_error(names_err or _DOMAINS_ERROR, code="DOMAINS_REQUIRED")
+        task = kwargs.get("task", "").strip()
+        if not task:
+            return self._tool_error("task is required.", code="TASK_REQUIRED")
+
+        label = agent_label(ctx.doc_type, ctx.uno_services_supported)
+        message, code = validate_requested_domains(names, label, ctx.ctx, caller=ctx.caller)
+        if message:
+            return self._tool_error(message, code=code or "UNKNOWN_SPECIALIZED_DOMAIN")
+
+        if is_cancelled(ctx.send_cancellation):
+            return user_stopped_payload(_DOMAIN_STOPPED_MSG)
+
+        try:
+            return run_inner_domain_tool_agent(ctx, names, task)
+        except SendCancelled:
+            return user_stopped_payload(_DOMAIN_STOPPED_MSG)

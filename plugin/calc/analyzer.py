@@ -1,0 +1,240 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+# Copyright (c) 2026 LibreCalc AI Assistant (Calc integration features, originally MIT)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""Sheet analyzer — summarizes the structure of Calc sheets."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import logging
+from typing import Any, Sequence
+
+from plugin.framework.constants import CHAT_DOCUMENT_CONTEXT_MAX_CHARS, truncate_chat_context
+from plugin.framework.errors import (
+    UnoObjectError,
+    reraise_if_disposed,
+    uno_read,
+)
+from plugin.framework.thread_guard import main_thread_only
+from plugin.calc.address_utils import MAX_COL, MAX_ROW, format_range, format_range_address, index_to_column
+from plugin.calc.bridge import (
+    CalcBridge,
+    filter_agent_sheet_names,
+    is_agent_visible_sheet,
+    used_range_address,
+)
+from plugin.calc.inspector import CellInspector
+
+log = logging.getLogger(__name__)
+
+_MAX_CONTEXT_HEADERS = 100
+
+
+def _format_columns(headers: Sequence[str | None]) -> str:
+    """Format non-blank headers, capping at _MAX_CONTEXT_HEADERS."""
+    non_blank = [h for h in headers if h is not None]
+    if len(non_blank) > _MAX_CONTEXT_HEADERS:
+        remaining = len(non_blank) - _MAX_CONTEXT_HEADERS
+        return f"{', '.join(non_blank[:_MAX_CONTEXT_HEADERS])} (+{remaining} more columns)"
+    return ", ".join(non_blank)
+
+
+def _header_text(val: Any) -> str | None:
+    """Normalize a header value from getDataArray."""
+    if val is None or val == "":
+        return None
+    if isinstance(val, float) and abs(val) < 1e15 and val.is_integer():
+        return str(int(val))
+    return str(val)
+
+
+@dataclass(frozen=True)
+class _VisibleSheet:
+    names: list[str]
+    summary: dict[str, Any] | None
+    active_is_visible: bool
+    bridge: CalcBridge
+    active_name: str
+
+
+def _resolve_visible_sheet(model: Any) -> _VisibleSheet:
+    bridge = CalcBridge(model)
+    names = filter_agent_sheet_names(model.getSheets().getElementNames())
+    active_name = bridge.get_active_sheet().getName()
+    if is_agent_visible_sheet(active_name):
+        target = active_name
+        active_is_visible = True
+    elif names:
+        target = names[0]
+        active_is_visible = False
+    else:
+        target = None
+        active_is_visible = False
+
+    summary = (
+        SheetAnalyzer(bridge).get_sheet_summary(sheet_name=target, include_extras=False)
+        if target is not None
+        else None
+    )
+    return _VisibleSheet(names, summary, active_is_visible, bridge, active_name)
+
+
+
+class SheetAnalyzer:
+    """Analyses the structure and data of a worksheet."""
+
+    bridge: CalcBridge
+
+    def __init__(self, bridge: CalcBridge) -> None:
+        self.bridge = bridge
+
+    def get_sheet_summary(self, sheet_name: str | None = None, include_extras: bool = True) -> dict[str, Any]:
+        """Return a general summary of the active or specified sheet.
+
+        Args:
+            sheet_name: Optional name of the sheet to analyse.
+            include_extras: Whether to query optional metrics (charts, annotations,
+                merges, shapes). False for chat context.
+
+        Returns:
+            dict with keys: sheet_name, used_range, row_count, col_count,
+            first_empty_col, first_empty_row, headers, columns, and optionally
+            chart_count, charts, annotation_count, has_merges, shape_count.
+        """
+        sheet = self.bridge.sheet_or_active(sheet_name)
+
+        range_addr = used_range_address(sheet)
+        start_col = range_addr.StartColumn
+        start_row = range_addr.StartRow
+        end_col = range_addr.EndColumn
+        end_row = range_addr.EndRow
+
+        row_count = end_row - start_row + 1
+        col_count = end_col - start_col + 1
+
+        used_range = format_range(start_col, start_row, end_col, end_row)
+
+        header_range = sheet.getCellRangeByPosition(start_col, start_row, end_col, start_row)
+        header_data = header_range.getDataArray()
+
+        first_empty_col: str | None = index_to_column(end_col + 1) if end_col < MAX_COL else None
+        first_empty_row: int | None = end_row + 2 if end_row < MAX_ROW else None
+        # An empty sheet's used area collapses to the cursor cell A1, so without
+        # this check the summary would point past an empty A1.
+        if row_count == col_count == 1 and not header_range.getCellByPosition(0, 0).getFormula():
+            first_empty_col, first_empty_row = "A", 1
+
+        headers: list[str | None] = []
+        columns: list[dict[str, str | None]] = []
+        for offset, val in enumerate(header_data[0] if header_data else ()):
+            if val is not None and not isinstance(val, str):
+                # getDataArray gives raw serials; getString is the displayed text (e.g. dates).
+                val = header_range.getCellByPosition(offset, 0).getString()
+            header = _header_text(val)
+            headers.append(header)
+            columns.append({"col": index_to_column(start_col + offset), "header": header})
+
+        result: dict[str, Any] = {
+            "sheet_name": sheet.getName(),
+            "used_range": used_range,
+            "row_count": row_count,
+            "col_count": col_count,
+            "first_empty_col": first_empty_col,
+            "first_empty_row": first_empty_row,
+            "headers": headers,
+            "columns": columns,
+        }
+
+        if include_extras:
+            charts = uno_read(sheet.getCharts, None)
+            result["chart_count"] = 0 if charts is None else uno_read(charts.getCount, 0)
+            names = () if charts is None else uno_read(charts.getElementNames, ())
+            result["charts"] = list(names)
+            result["annotation_count"] = uno_read(lambda: sheet.getAnnotations().getCount(), 0)
+            result["has_merges"] = uno_read(lambda: sheet.getPropertyValue("HasMergedCells"), None)
+            result["shape_count"] = uno_read(lambda: sheet.DrawPage.getCount(), 0)
+
+        return result
+
+
+def _internal_tab_header(active_name: str, sheet_name: str) -> str:
+    return (
+        f"Active Tab: {active_name} (internal; not summarized)\n"
+        f"Inspected Sheet: {sheet_name}\n"
+        f'Pass sheet="{sheet_name}" to sheet and range tools to read or write it.\n'
+    )
+
+
+@main_thread_only
+def get_calc_context_for_chat(
+    model: Any,
+    max_context: int = CHAT_DOCUMENT_CONTEXT_MAX_CHARS,
+    ctx: Any = None,
+) -> str:
+    """Get context summary for a Calc spreadsheet.
+
+    ctx is required and unused.
+    """
+    if ctx is None:
+        raise ValueError("ctx is required for get_calc_context_for_chat")
+    try:
+        if model is None:
+            raise UnoObjectError("Document Model is null", code="UNO_NULL_OBJECT")
+        vs = _resolve_visible_sheet(model)
+
+        ctx_str = f"Spreadsheet Document: {model.getURL() or 'Untitled'}\n"
+        ctx_str += f"Sheets: {vs.names}\n"
+
+        summary = vs.summary
+        if summary is None:
+            return truncate_chat_context(ctx_str + "No user-visible sheets.\n", max_context)
+
+        if vs.active_is_visible:
+            ctx_str += f"Active Sheet: {summary['sheet_name']}\n"
+        else:
+            ctx_str += _internal_tab_header(vs.active_name, summary["sheet_name"])
+        ctx_str += f"Used Range: {summary['used_range']} ({summary['row_count']} rows x {summary['col_count']} columns)\n"
+        ctx_str += f"Columns: {_format_columns(summary['headers'])}\n"
+
+        if vs.active_is_visible:
+            try:
+                controller = model.getCurrentController()
+                selection = controller.getSelection() if controller is not None else None
+                if selection and hasattr(selection, "getRangeAddress"):
+                    addr = selection.getRangeAddress()
+                    sel_range = format_range_address(addr)
+                    ctx_str += f"Current Selection: {sel_range}\n"
+
+                    # Check for selected values if small
+                    if (addr.EndRow - addr.StartRow + 1) * (addr.EndColumn - addr.StartColumn + 1) < 100:
+                        inspector = CellInspector(vs.bridge)
+                        # LLM-facing context: enrich dates the same way read_range does.
+                        cells = inspector.read_range(sel_range, include_format_info=True)
+                        ctx_str += "Selection Content (CSV-like):\n"
+                        for row in cells:
+                            ctx_str += ", ".join([str(c["value"]) if c["value"] is not None else "" for c in row]) + "\n"
+            except Exception as exc:
+                reraise_if_disposed(exc, "Calc document disposed during selection read", object_type="calc")
+                log.debug("Failed to read Calc selection context: %s", exc)
+        else:
+            ctx_str += "Selection omitted: the selection belongs to the internal active tab, not the inspected sheet.\n"
+
+        return truncate_chat_context(ctx_str, max_context)
+    except Exception as exc:
+        reraise_if_disposed(exc, "Calc document disposed", object_type="calc")
+        log.exception("get_calc_context_for_chat error: %s", exc)
+        return "[Unable to read Calc spreadsheet context. The document may be locked or initializing.]"

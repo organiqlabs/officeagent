@@ -1,0 +1,335 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Misaki G2P for local Kokoro voices that are not English.
+
+kokoro-onnx phonemizes with espeak-ng unless ``create(..., is_phonemes=True)``.
+That is the wrong frontend for Kokoro v1.0:
+
+- Japanese: espeak-ng has no kanji lexicon. ``espeak-ng -v ja -x "非常に強力"``
+  prints the English words "chinese letter", which is what a ``jf_*`` voice
+  then speaks.
+- French, Spanish, Italian, Hindi, and Brazilian Portuguese: Kokoro was
+  trained on ``misaki.espeak.EspeakG2P``, which remaps espeak phones into
+  Kokoro's alphabet (``misaki/espeak.py`` ``EspeakG2P.e2m``). kokoro-onnx's
+  tokenizer does not, so ``ff_siwis`` and ``ef_dora`` sound wrong.
+- Chinese: Kokoro-82M uses Misaki's legacy ``ZHG2P()`` (``version=None``).
+  ``version="1.1"`` belongs to the separate v1.1-zh model, which we do not
+  download.
+
+English (``en-us`` / ``en-gb``) stays on kokoro-onnx's espeak tokenizer.
+``examples/english.py`` uses ``misaki[en]``, but that extra installs torch
+and would change English audio that already ships.
+
+Patterns: hexgrad/kokoro ``pipeline.py`` ``KPipeline.__init__`` and
+kokoro-onnx ``examples/{japanese,french,spanish,chinese}.py``.
+Synthesis runs in the venv via ``kokoro_worker.py`` (warm stdio loop, or
+``--once``). This module still does not import misaki or kokoro-onnx
+(LibreOffice's Python must not gain those deps).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from importlib import import_module
+import logging
+import shutil
+import subprocess
+import threading
+from typing import TYPE_CHECKING, Any, Callable
+
+from plugin.audio.tts_status import notify_tts_status
+from plugin.framework.i18n import _
+from plugin.framework.send_cancellation import is_cancelled
+
+if TYPE_CHECKING:
+    from plugin.framework.send_cancellation import SendCancellation
+
+log = logging.getLogger(__name__)
+
+KOKORO_PIP_INSTALL = "uv pip install kokoro-onnx soundfile 'misaki[ja,zh]' phonemizer-fork espeakng-loader"
+TTS_INSTALL_CMD = "uv pip install kokoro-onnx soundfile piper-tts 'misaki[ja,zh]' phonemizer-fork espeakng-loader"
+
+_PROBE_TIMEOUT_SEC = 90.0
+_PIP_TIMEOUT_SEC = 300.0
+_UNIDIC_TIMEOUT_SEC = 300.0
+
+G2P_FAILED_MARK = "Misaki G2P failed"
+
+
+def g2p_fallback_warning(lang: str, exc: BaseException | None = None) -> str:
+    fallback = "Kokoro fell back to espeak-ng for %s; non-English text may be misread" % lang
+    if exc is None:
+        return fallback
+    return f"{G2P_FAILED_MARK} for {lang}: {exc} {fallback}"
+
+
+@dataclass(frozen=True)
+class MisakiLangSpec:
+    module: str
+    attr: str
+    packages: tuple[str, ...] = ("misaki", "phonemizer-fork", "espeakng-loader")
+    probe_text: str = "ok"
+    # Empty means call the class with no args (JAG2P / ZHG2P). EspeakG2P gets language=.
+    language: str = ""
+    needs_unidic: bool = False
+
+
+_ESPEAK_LANGS = ("es", "fr-fr", "it", "hi", "pt-br")
+
+_LANG_SPECS: dict[str, MisakiLangSpec] = {
+    "ja": MisakiLangSpec(
+        module="misaki.ja",
+        attr="JAG2P",
+        packages=("misaki[ja]",),
+        probe_text="\u3042",
+        needs_unidic=True,
+    ),
+    "zh": MisakiLangSpec(
+        module="misaki.zh",
+        attr="ZHG2P",
+        packages=("misaki[zh]",),
+        probe_text="\u4f60",
+    ),
+    **{
+        lang: MisakiLangSpec(
+            module="misaki.espeak",
+            attr="EspeakG2P",
+            language=lang,
+        )
+        for lang in _ESPEAK_LANGS
+    },
+}
+
+_g2p_cache: dict[str, Any] = {}
+
+
+def _get_misaki_g2p(lang: str) -> Any:
+    # JAG2P() reloads fugashi and the unidic dictionary, and EspeakG2P rebuilds
+    # the espeak map; the warm worker exists so later sentences skip that.
+    # The stdio loop is single-threaded, so the dict needs no lock.
+    inst = _g2p_cache.get(lang)
+    if inst is not None:
+        return inst
+    spec = _LANG_SPECS[lang]
+    cls = getattr(import_module(spec.module), spec.attr)
+    inst = cls(language=spec.language) if spec.language else cls()
+    _g2p_cache[lang] = inst
+    return inst
+
+
+_probe_ok_keys: set[tuple[str, str]] = set()
+_seen_unknown_prefixes: set[str] = set()
+_probe_ok_lock = threading.Lock()
+
+
+def clear_kokoro_misaki_probe_cache() -> None:
+    with _probe_ok_lock:
+        _probe_ok_keys.clear()
+        _seen_unknown_prefixes.clear()
+
+
+# Single source of truth for Kokoro voice prefixes and their G2P language codes
+KOKORO_VOICE_PREFIX_TO_LANG: dict[str, str] = {
+    "a": "en-us",
+    "b": "en-gb",
+    "e": "es",
+    "f": "fr-fr",
+    "h": "hi",
+    "i": "it",
+    "j": "ja",
+    "p": "pt-br",
+    "z": "zh",
+}
+
+
+def _kokoro_lang_for_voice(voice: str) -> str:
+    """Determine the Kokoro phonemizer language code from voice prefix."""
+    prefix = (voice or "").lower().strip()[:1]
+    lang = KOKORO_VOICE_PREFIX_TO_LANG.get(prefix)
+    if lang is None and prefix:
+        with _probe_ok_lock:
+            if prefix not in _seen_unknown_prefixes:
+                _seen_unknown_prefixes.add(prefix)
+                log.warning("Kokoro voice %r has no G2P prefix; using en-us", voice)
+    return lang or "en-us"
+
+
+def _text_is_latin_script(text: str) -> bool:
+    """True when all alphabetic characters fall in basic Latin through Latin Extended-B."""
+    return all(ord(char) < 0x0250 or not char.isalpha() for char in text)
+
+
+def kokoro_g2p_lang(text: str, voice: str = "") -> str:
+    """Phonemizer code for one Kokoro utterance. The voice id is not changed."""
+    target = _kokoro_lang_for_voice(voice)
+    if target in ("ja", "zh", "hi") and _text_is_latin_script(text):
+        return "en-us"
+    return target
+
+
+def kokoro_lang_uses_misaki(lang: str) -> bool:
+    """True when this Kokoro lang code must be phonemized with Misaki."""
+    return lang in _LANG_SPECS
+
+
+def misaki_frontend(text: str, lang: str) -> tuple[str, str]:
+    """Return ``(phonemes, warning)``. Empty phonemes means espeak-ng.
+
+    The warning strings are what both the warm worker and ``--once`` put in the
+    ``warning`` field. English returns ``("", "")`` and does not import misaki.
+    """
+    if not kokoro_lang_uses_misaki(lang):
+        return "", ""
+    try:
+        phonemes, _tokens = _get_misaki_g2p(lang)(text)
+        if not isinstance(phonemes, str):
+            phonemes = ""
+    except Exception as exc:
+        return "", g2p_fallback_warning(lang, exc)
+    if phonemes.strip():
+        return phonemes, ""
+    return "", g2p_fallback_warning(lang)
+
+
+def kokoro_misaki_install_hint(lang: str) -> str:
+    """Human install line for one language, e.g. ``uv pip install 'misaki[ja]'``."""
+    spec = _LANG_SPECS.get(lang)
+    if spec is None:
+        return KOKORO_PIP_INSTALL
+    quoted = " ".join(f"'{p}'" if "[" in p else p for p in spec.packages)
+    return "uv pip install " + quoted
+
+
+def kokoro_misaki_probe_code(lang: str) -> str:
+    """Venv snippet that constructs and runs the G2P. Empty for English.
+
+    Constructing ``JAG2P`` is not enough: the ``unidic`` pip package does not
+    ship the dictionary, and ``ZHG2P()`` does not import jieba until called.
+    A one-character call fails when the extra is only half-installed.
+    """
+    spec = _LANG_SPECS.get(lang)
+    if spec is None:
+        return ""
+    kwargs_str = f"language={spec.language!r}" if spec.language else ""
+    return (
+        f"from {spec.module} import {spec.attr}\n"
+        f"phonemes, _tokens = {spec.attr}({kwargs_str})({spec.probe_text!r})\n"
+        "raise SystemExit(0 if isinstance(phonemes, str) and phonemes.strip() else 1)\n"
+    )
+
+
+RunCmd = Callable[[list[str], float], subprocess.CompletedProcess[str] | None]
+
+
+def _run_checked(
+    cmd: list[str],
+    timeout: float,
+    *,
+    what: str,
+    level: int,
+    run_cmd: RunCmd,
+) -> bool:
+    completed = run_cmd(cmd, timeout)
+    if completed is None or completed.returncode != 0:
+        detail = "" if completed is None else (completed.stderr or completed.stdout or "").strip()
+        # INFO (the probe) logs only when the child wrote something.
+        # WARNING (install, unidic) logs even when the output is empty.
+        if detail or level >= logging.WARNING:
+            log.log(level, "%s: %s", what, detail[-2000:])
+        return False
+    return True
+
+
+def _venv_probe_ok(
+    py_exe: str,
+    lang: str,
+    run_cmd: RunCmd,
+) -> bool:
+    return _run_checked(
+        [py_exe, "-c", kokoro_misaki_probe_code(lang)],
+        _PROBE_TIMEOUT_SEC,
+        what=f"Kokoro phonemizer probe ({lang}) failed",
+        level=logging.INFO,
+        run_cmd=run_cmd,
+    )
+
+
+def _pip_install(
+    py_exe: str,
+    packages: tuple[str, ...],
+    run_cmd: RunCmd,
+) -> bool:
+    uv = shutil.which("uv")
+    if uv:
+        cmd = [uv, "pip", "install", "--python", py_exe, *packages]
+    else:
+        cmd = [py_exe, "-m", "pip", "install", *packages]
+    log.info("Installing Kokoro phonemizer: %s", " ".join(cmd))
+    return _run_checked(
+        cmd,
+        _PIP_TIMEOUT_SEC,
+        what="Kokoro phonemizer install failed",
+        level=logging.WARNING,
+        run_cmd=run_cmd,
+    )
+
+
+def ensure_kokoro_misaki(
+    py_exe: str,
+    lang: str,
+    on_status: Callable[[str], None] | None = None,
+    cancel: SendCancellation | None = None,
+    *,
+    run_cmd: RunCmd,
+) -> bool | None:
+    """Install the Misaki extra for ``lang`` when the venv cannot import it.
+
+    Returns True when the G2P probe passes (including English, which needs
+    nothing). Returns False when install failed; the caller still speaks and
+    the venv script falls back to espeak-ng. Returns None when speech was
+    cancelled so the caller does not start synthesis.
+    """
+    if is_cancelled(cancel):
+        return None
+    with _probe_ok_lock:
+        if (py_exe, lang) in _probe_ok_keys:
+            return True
+    spec = _LANG_SPECS.get(lang)
+    if spec is None:
+        return True
+
+    ok = _venv_probe_ok(py_exe, lang, run_cmd=run_cmd)
+    if not ok:
+        if is_cancelled(cancel):
+            return None
+        notify_tts_status(_("Installing Kokoro phonemizer…"), on_status, progress=True)
+        if _pip_install(py_exe, spec.packages, run_cmd=run_cmd):
+            if is_cancelled(cancel):
+                return None
+            ok = _venv_probe_ok(py_exe, lang, run_cmd=run_cmd)
+            if not ok and spec.needs_unidic:
+                # fugashi's default dictionary is not in the wheel. Without this download,
+                # JAG2P() raises and Japanese falls back to espeak ("chinese letter").
+                notify_tts_status(_("Downloading Japanese phonemizer dictionary…"), on_status, progress=True)
+                ok = _run_checked(
+                    [py_exe, "-m", "unidic", "download"],
+                    _UNIDIC_TIMEOUT_SEC,
+                    what="Japanese phonemizer dictionary download failed",
+                    level=logging.WARNING,
+                    run_cmd=run_cmd,
+                ) and _venv_probe_ok(py_exe, lang, run_cmd=run_cmd)
+    if ok:
+        with _probe_ok_lock:
+            _probe_ok_keys.add((py_exe, lang))
+        return True
+    if is_cancelled(cancel):
+        return None
+    notify_tts_status(
+        _("Couldn't install the Kokoro phonemizer; this language may be misread. Install with: {0}").format(
+            kokoro_misaki_install_hint(lang)
+        ),
+        on_status,
+    )
+    return False

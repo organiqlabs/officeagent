@@ -1,0 +1,115 @@
+# WriterAgent - tests for Deep Research sidebar session
+
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+from plugin.chatbot.deep_research_session import (
+    compose_deep_research_mode_instructions,
+    DeepResearchSessionTool,
+    DeepResearchWebTool,
+)
+from plugin.chatbot.sub_agent_tools import (
+    collect_sub_agent_tools,
+    get_sub_agent_instructions,
+)
+from plugin.framework.tool import ToolBase, ToolContext, ToolRegistry
+
+
+def test_deep_research_instructions_include_apply_document_content_when_writer_tools():
+    tool_names = ["deep_research_search_web", "apply_content", "reply_to_user"]
+    mode = compose_deep_research_mode_instructions(tool_names)
+    text = get_sub_agent_instructions(mode, tool_names=tool_names)
+    assert "apply_content" in text
+    assert "deep_research_search_web" in text
+
+
+def test_deep_research_calc_instructions_omit_apply_document_content():
+    tool_names = ["deep_research_search_web", "reply_to_user", "get_content"]
+    mode = compose_deep_research_mode_instructions(tool_names)
+    text = get_sub_agent_instructions(mode, tool_names=tool_names)
+    assert "apply_content" not in text
+
+
+class _GetDocumentContentStub(ToolBase):
+    name = "get_content"
+    description = "stub"
+    tier = "core"
+    parameters = {"type": "object", "properties": {}, "required": []}
+
+    def execute(self, ctx, **kwargs):
+        return {"status": "ok", "content": ""}
+
+
+def test_collect_deep_research_tools_calc_omits_apply_document_content():
+    class _ApplyStub(ToolBase):
+        name = "apply_content"
+        description = "stub"
+        tier = "core"
+        uno_services = ["com.sun.star.text.TextDocument"]
+        parameters = {"type": "object", "properties": {}, "required": []}
+
+        def execute(self, ctx, **kwargs):
+            return {"status": "ok"}
+
+    registry = ToolRegistry(services={})
+    registry.register(DeepResearchWebTool())
+    registry.register(_ApplyStub())
+
+    ctx = ToolContext(
+        doc=MagicMock(),
+        ctx=MagicMock(),
+        doc_type="calc",
+        services={"tools": registry},
+    )
+    names = {t.name for t in collect_sub_agent_tools(ctx, "deep_research", include_document_research=False)}
+    assert "deep_research_search_web" in names
+    assert "apply_content" not in names
+
+
+def test_collect_deep_research_tools_includes_apply_on_writer(apply_document_content_stub):
+    registry = ToolRegistry(services={})
+    registry.register(DeepResearchWebTool())
+    registry.register(apply_document_content_stub)
+    registry.register(_GetDocumentContentStub())
+
+    ctx = ToolContext(
+        doc=MagicMock(),
+        ctx=MagicMock(),
+        doc_type="writer",
+        services={"tools": registry},
+    )
+    names = {t.name for t in collect_sub_agent_tools(ctx, "deep_research", include_document_research=False)}
+    assert "deep_research_search_web" in names
+    assert "apply_content" in names
+    assert "get_content" in names
+
+
+@patch("plugin.chatbot.smol_agent.build_toolcalling_agent")
+@patch("plugin.chatbot.smol_examples.get_examples_block", return_value="")
+@patch("plugin.chatbot.deep_research_session.get_sub_agent_instructions", return_value="instr")
+def test_deep_research_session_tool_returns_ok(mock_instr, mock_examples, mock_build, apply_document_content_stub):
+    from plugin.contrib.smolagents.memory import FinalAnswerStep
+
+    agent = MagicMock()
+    agent.run.return_value = [FinalAnswerStep(output="<p>Research added to document.</p>")]
+    mock_build.return_value = agent
+
+    registry = ToolRegistry(services={})
+    registry.register(DeepResearchWebTool())
+    registry.register(apply_document_content_stub)
+
+    ctx = ToolContext(
+        doc=MagicMock(),
+        ctx=MagicMock(),
+        doc_type="writer",
+        services={"tools": registry},
+    )
+    tool = DeepResearchSessionTool()
+    result = tool.execute(ctx, query="Research topic")
+    assert result["status"] == "ok"
+    assert "document" in result["result"]
+    tools = mock_build.call_args.args[1]
+    assert all(tool_adapter.name != "reply_to_user" for tool_adapter in tools)
+    assert mock_build.call_args.kwargs["final_answer_tool_name"] == "reply_to_user"
+    assert mock_build.call_args.kwargs["examples_block"] == ""

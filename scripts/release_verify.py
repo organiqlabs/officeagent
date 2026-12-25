@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+# WriterAgent — verify release bundle in a clean temporary tree
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Verify release bundle in a clean temporary tree.
+
+Builds a stripped extension bundle in a temporary directory, registers it into
+a scratch HOME profile, compiles bytecode with compileall, and runs both unit
+and UNO tests against the stripped tree before release packaging.
+"""
+
+from __future__ import annotations
+
+import argparse
+import compileall
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from scripts import lo_kill, lo_paths, lo_profile  # noqa: E402
+
+IGNORED_TESTS = (
+    "tests/scripts",
+    "tests/compute_service",
+    "tests/librepy/test_main_core.py",
+    "tests/scripts/test_merge_module_yaml_into_pot.py",
+    "tests/framework/test_logging.py",
+    "tests/writer/locale/test_grammar_linguistic_xcu.py",
+    "tests/scripting/test_generate_tool_proxies.py",
+    "tests/framework/test_thread_guard.py",
+    "tests/framework/test_thread_affinity.py",
+    "tests/doc/test_specialized_delegation_threading.py",
+    "tests/writer/locale/test_grammar_obs.py",
+    "tests/writer/locale/test_libreharper_oxt.py",
+    "tests/chatbot/test_sidebar_test_hooks.py",
+)
+
+# The stripped tree has no debug logs.
+DESELECTED_TESTS = (
+    "tests/framework/client/test_llm_client.py::test_stream_debug_log_redacts_split_tool_call_arguments",
+)
+
+
+def _make_uno_env(
+    lo_python: str,
+    base_dir: Path,
+    home: Path | None = None,
+    profile: Path | None = None,
+) -> dict[str, str]:
+    # Same env as make test-uno (venv vars dropped, macOS UNO vars added), plus the tree to test.
+    env = lo_paths.build_child_env(lo_python)
+    lo_pythonpath = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = f"{base_dir}{os.pathsep}{lo_pythonpath}" if lo_pythonpath else str(base_dir)
+    if home is not None:
+        env["HOME"] = str(home)
+        env["XDG_CONFIG_HOME"] = str(home / ".config")
+        if sys.platform == "win32":
+            # Tip: Windows ignores HOME. testing_runner finds the user profile under
+            # %APPDATA%\LibreOffice\4, so point APPDATA at the scratch home too.
+            # Leave USERPROFILE alone: soffice and its Python inherit this env.
+            env["APPDATA"] = str(home)
+    env["WRITERAGENT_PROJECT_ROOT"] = str(PROJECT_ROOT)
+    if profile is not None and sys.platform == "win32":
+        # Tip: the runner loads extension types (XPythonFunction) from this profile, and
+        # Windows ignores %APPDATA% here. An unknown type in a reply kills the URP bridge.
+        env["UserInstallation"] = profile.as_uri()
+    return env
+
+
+def _add_windows_office_logs(env: dict[str, str], seed_dir: Path) -> Path | None:
+    """On Windows, send soffice's PyUNO log to files we can print.
+
+    Tip: soffice.exe has no usable stderr on Windows, so a Python addin that
+    kills the office leaves nothing in the job log without these.
+    """
+    if sys.platform != "win32":
+        return None
+    diag_dir = seed_dir / "diag"
+    diag_dir.mkdir(parents=True, exist_ok=True)
+    # SAL_LOG is compiled out of release LibreOffice; PyUNO's log is not.
+    # PYUNO_LOGTARGET must be a file URL; pyuno appends ".<pid>".
+    env["PYUNO_LOGLEVEL"] = "CALL"
+    env["PYUNO_LOGTARGET"] = (diag_dir / "pyuno").as_uri()
+    return diag_dir
+
+
+def _print_office_logs(diag_dir: Path, max_lines: int = 60) -> None:
+    for path in sorted(diag_dir.iterdir()):
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        print("=== %s (last %d of %d lines) ===" % (path.name, min(max_lines, len(lines)), len(lines)))
+        for line in lines[-max_lines:]:
+            print(line)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Verify release bundle in a clean temporary tree.")
+    parser.add_argument(
+        "--lo-python",
+        default=os.environ.get("LO_PYTHON", ""),
+        help="Path to LibreOffice python",
+    )
+    args = parser.parse_args(argv)
+
+    lo_python = args.lo_python.strip()
+    if lo_paths.check_lo_python(["--python", lo_python]) != 0:
+        return 1
+
+    # Tip: keep Windows paths short. The OXT carries tests/ paths over 100 chars, and
+    # unopkg fails ("Error while adding") once the unpacked path passes MAX_PATH (260).
+    root = Path(tempfile.mkdtemp(prefix="wa-" if sys.platform == "win32" else "writeragent-release-"))
+    seed_dir = Path(str(root) + ".seed")
+    home = seed_dir / ("h" if sys.platform == "win32" else "home")
+    seed_dir.mkdir(parents=True, exist_ok=True)
+    home.mkdir(parents=True, exist_ok=True)
+
+    if sys.platform == "darwin":
+        profile = home / "Library" / "Application Support" / "LibreOffice" / "4"
+    elif sys.platform == "win32":
+        profile = home / "LibreOffice" / "4"
+    else:
+        profile = home / ".config" / "libreoffice" / "4"
+
+    try:
+        build_script = str(PROJECT_ROOT / "scripts" / "build_oxt.py")
+        oxt_path = seed_dir / "WriterAgent.oxt"
+
+        proc = subprocess.run(
+            [sys.executable, build_script, "--strip", "--bundle-dir", str(root), "--skip-zip"],
+            check=False,
+        )
+        if proc.returncode != 0:
+            return proc.returncode
+
+        proc = subprocess.run(
+            [sys.executable, build_script, "--repack", "--bundle-dir", str(root), "--output", str(oxt_path)],
+            check=False,
+        )
+        if proc.returncode != 0:
+            return proc.returncode
+
+        try:
+            lo_profile.seed(oxt_path, profile)
+        except (RuntimeError, ValueError) as exc:
+            sys.stderr.write(f"error: {exc}\n")
+            return 1
+
+        ok_plugin = compileall.compile_dir(str(root / "plugin"), quiet=1, workers=0)
+        ok_tests = compileall.compile_dir(str(root / "tests"), quiet=1, workers=0)
+        if not (ok_plugin and ok_tests):
+            sys.stderr.write("error: compileall failed on stripped bundle\n")
+            return 1
+
+        shutil.copy2(PROJECT_ROOT / "pyproject.toml", root / "pyproject.toml")
+
+        pytest_cmd = [sys.executable, "-m", "pytest"]
+        if sys.platform == "win32":
+            # pyproject sets timeout_method=signal; Windows has no SIGALRM.
+            pytest_cmd.append("--timeout-method=thread")
+        for ignore in IGNORED_TESTS:
+            pytest_cmd.append(f"--ignore={ignore}")
+        for node in DESELECTED_TESTS:
+            pytest_cmd.append(f"--deselect={node}")
+        pytest_cmd.append("tests")
+
+        pytest_env = os.environ.copy()
+        pytest_env["PYTHONPATH"] = str(root)
+        # Point harness scripts at the real checkout (compute_service, etc.);
+        # the stripped tree only has plugin/ + tests/.
+        pytest_env["WRITERAGENT_PROJECT_ROOT"] = str(PROJECT_ROOT)
+        proc = subprocess.run(pytest_cmd, cwd=str(root), env=pytest_env, check=False)
+        if proc.returncode != 0:
+            return proc.returncode
+
+        # The UNO runner imports scripts.lo_paths when it starts soffice. The file
+        # is staged outside the bundle tree, because a scripts/ directory in the
+        # tree makes plugin/testing_runner.py run_all_tests discover tests/scripts
+        # UNO suites whose scripts.* dependencies the bundle omits. The module is
+        # stdlib-only, so one file is enough.
+        helper_root = seed_dir / "pyhelpers"
+        (helper_root / "scripts").mkdir(parents=True)
+        shutil.copy2(PROJECT_ROOT / "scripts" / "lo_paths.py", helper_root / "scripts" / "lo_paths.py")
+
+        uno_cmd = [lo_python, "-u", "-m", "plugin.testing_runner"]
+        uno_env = _make_uno_env(lo_python, root, home=home, profile=profile)
+        uno_env["PYTHONPATH"] = uno_env["PYTHONPATH"] + os.pathsep + str(helper_root)
+        diag_dir = _add_windows_office_logs(uno_env, seed_dir)
+        proc = subprocess.run(uno_cmd, cwd=str(root), env=uno_env, check=False)
+        if proc.returncode != 0:
+            if diag_dir is not None:
+                # Before the finally kill: is soffice still up after the bridge died?
+                print("office pids after UNO failure: %s" % (lo_kill.office_pids(None),))
+                _print_office_logs(diag_dir)
+            return proc.returncode
+
+        return 0
+    finally:
+        lo_kill.kill(lo_kill.office_pids(None))
+        shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(seed_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

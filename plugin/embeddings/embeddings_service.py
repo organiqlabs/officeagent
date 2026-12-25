@@ -1,0 +1,131 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Host-side embeddings index RPC — sqlite-vec + LangGraph in the venv worker."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Callable
+
+from plugin.embeddings.config import (
+    configured_folder_search_mode,
+    folder_rerank_enabled,
+    resolve_folder_rerank_model,
+)
+from plugin.embeddings.embedding_client import embedding_session_id
+from plugin.embeddings.embeddings_cache import parse_search_mode
+from plugin.framework.constants import WORKER_POOL_EMBEDDINGS
+from plugin.framework.errors import ToolExecutionError
+from plugin.scripting.config_limits import embeddings_worker_timeout_sec
+from plugin.scripting.trusted_rpc import run_trusted_worker_action
+
+if TYPE_CHECKING:
+    from plugin.framework.send_cancellation import SendCancellation
+
+
+def _folder_search_rerank_options(search_mode: str) -> dict[str, Any]:
+    """Build use_mmr / rerank_model for search RPC from Settings and backend mode."""
+    if search_mode in ("hybrid", "llama_index", "zvec", "lancedb"):
+        if folder_rerank_enabled():
+            return {"use_mmr": True, "rerank_model": resolve_folder_rerank_model()}
+        return {"use_mmr": False}
+    return {"use_mmr": True}
+
+
+def _model_or_raise(model: str) -> str:
+    model_name = model.strip()
+    if not model_name:
+        raise ToolExecutionError("No embedding model configured.", code="EMBEDDING_MODEL_MISSING")
+    return model_name
+
+
+def _run_embeddings_action(
+    ctx: Any,
+    helper: str,
+    params: dict[str, Any],
+    *,
+    model: str,
+    allow_heartbeat: bool = False,
+    heartbeat_fn: Callable[[dict[str, Any]], None] | None = None,
+    cancel: SendCancellation | None = None,
+) -> dict[str, Any]:
+    timeout_sec = embeddings_worker_timeout_sec()
+    res = run_trusted_worker_action(
+        ctx,
+        domain="embeddings_index",
+        helper=helper,
+        params=params,
+        session_id=embedding_session_id(model),
+        timeout_sec=timeout_sec,
+        worker_pool=WORKER_POOL_EMBEDDINGS,
+        allow_heartbeat=allow_heartbeat,
+        heartbeat_fn=heartbeat_fn,
+        error_code="EMBEDDING_INDEX_ERROR",
+        error_label="Embeddings",
+        cancel=cancel,
+    )
+    if isinstance(res, dict) and res.get("error"):
+        raise ToolExecutionError(str(res["error"]), code="EMBEDDING_INDEX_ERROR")
+    return res
+
+
+def maintain_folder_index(
+    ctx: Any,
+    listing_root: str,
+    *,
+    model: str,
+    mode: str = "auto",
+    search_mode: str | None = None,
+    heartbeat_fn: Callable[[dict[str, Any]], None] | None = None,
+    cancel: SendCancellation | None = None,
+) -> dict[str, Any]:
+    """Run full folder corpus maintenance in the embeddings venv.
+    Optional heartbeat_fn will receive per‑file progress dicts.
+    """
+    model_name = _model_or_raise(model)
+    resolved_mode = parse_search_mode(search_mode or configured_folder_search_mode())
+    return _run_embeddings_action(
+        ctx,
+        "maintain_folder_index",
+        {"listing_root": str(listing_root), "model": model_name, "mode": mode, "search_mode": resolved_mode},
+        model=model_name,
+        allow_heartbeat=True,
+        heartbeat_fn=heartbeat_fn,
+        cancel=cancel,
+    )
+
+
+def hybrid_search(
+    ctx: Any,
+    db_path: str,
+    query: str,
+    k: int,
+    *,
+    model: str,
+    near_slop: int = 10,
+    doc_url_filter: str | None = None,
+    cancel: SendCancellation | None = None,
+) -> dict[str, Any]:
+    """Hybrid FTS + semantic search over corpus.db via the warm venv worker."""
+    search_mode = configured_folder_search_mode()
+    model_name = _model_or_raise(model)
+    return _run_embeddings_action(
+        ctx,
+        "hybrid_search",
+        {
+            "db_path": str(db_path),
+            "query": query,
+            "k": k,
+            "model": model_name,
+            "near_slop": int(near_slop),
+            "doc_url_filter": doc_url_filter,
+            "search_mode": search_mode,
+            **_folder_search_rerank_options(search_mode),
+        },
+        model=model_name,
+        cancel=cancel,
+    )
+
+
+__all__ = ["hybrid_search", "maintain_folder_index"]

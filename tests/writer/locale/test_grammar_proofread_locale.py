@@ -1,0 +1,212 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Unit tests for AI grammar locale-aware policy (BCP-47 registry, UNO bridging, terminators, parsing)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from plugin.framework.grammar_rule_ids import (
+    bcp47_to_uno_lang_country,
+    grammar_bcp47_tags_match,
+    normalize_detected_bcp47,
+    normalize_uno_locale_to_bcp47,
+)
+from plugin.writer.locale import grammar_proofread_locale as gl
+
+def _uno_locale(lang: str, country: str) -> Any:
+    return SimpleNamespace(Language=lang, Country=country, Variant="")
+
+@pytest.mark.parametrize(
+    "value, value_2, expected, value_3, value_4, expected_2",
+    [
+        pytest.param("de", "AT", "de-DE", "de", "DE", "de-DE", id="test_normalize_german_regional"),
+        pytest.param("zh", "CN", "zh-CN", "zh", "TW", "zh-TW", id="test_normalize_chinese"),
+        pytest.param("pt", "BR", "pt-BR", "pt", "PT", "pt-BR", id="test_normalize_pt_any_region_to_brazil"),
+    ],
+)
+def test_normalize_german_regional(value, value_2, expected, value_3, value_4, expected_2) -> None:
+    assert normalize_uno_locale_to_bcp47(_uno_locale(value, value_2)) == expected
+    assert normalize_uno_locale_to_bcp47(_uno_locale(value_3, value_4)) == expected_2
+
+def test_normalize_english_choices() -> None:
+    assert normalize_uno_locale_to_bcp47(_uno_locale("en", "US")) == "en-US"
+    assert normalize_uno_locale_to_bcp47(_uno_locale("en", "GB")) == "en-GB"
+    assert normalize_uno_locale_to_bcp47(_uno_locale("en", "AU")) == "en-AU"
+    assert normalize_uno_locale_to_bcp47(_uno_locale("en", "CA")) == "en-CA"
+    assert normalize_uno_locale_to_bcp47(_uno_locale("en", "IN")) == "en-IN"
+
+
+def test_bcp47_to_uno_lang_country_keeps_empty_language_and_second_subtag() -> None:
+    assert bcp47_to_uno_lang_country("en") == ("en", "")
+    assert bcp47_to_uno_lang_country("en-US") == ("en", "US")
+    assert bcp47_to_uno_lang_country("zh-Hans-CN") == ("zh", "Hans")
+    assert bcp47_to_uno_lang_country("") == ("", "")
+    assert bcp47_to_uno_lang_country("-US") == ("", "")
+
+
+def test_looks_complete_sentence_matches_proofreader_gating() -> None:
+    """Includes STerm chars beyond ASCII."""
+    assert gl.looks_complete_sentence("Hello world.") is True
+    assert gl.looks_complete_sentence("incomplete clause") is False
+    assert gl.looks_complete_sentence("Բարև։") is True
+    assert gl.looks_complete_sentence('She said "hello."') is True
+    assert gl.looks_complete_sentence("He said hello.\u232a") is True
+
+
+def test_trailing_closers_cover_unicode_pe_pf() -> None:
+    """A Unicode Pe/Pf that is skipped by last_meaningful_char must be in the table."""
+    import sys
+    import unicodedata
+
+    missing = sorted(
+        ch for ch in map(chr, range(sys.maxunicode + 1))
+        if unicodedata.category(ch) in ("Pe", "Pf") and ch not in gl.GRAMMAR_TRAILING_CLOSERS
+    )
+    assert missing == []
+
+
+def test_fingerprint_for_text() -> None:
+    text1 = "This is a sentence."
+    text2 = "This is another sentence."
+    fp1 = gl.fingerprint_for_text(text1)
+    fp2 = gl.fingerprint_for_text(text2)
+    assert fp1 != fp2
+    assert fp1 == gl.fingerprint_for_text(text1)
+
+
+@pytest.mark.parametrize("provider", ("harper", "languagetool", "vale"))
+def test_grammar_max_in_flight_local_providers_always_one(provider: str) -> None:
+    with (
+        patch("plugin.framework.config.get_config", return_value=4),
+        patch("plugin.writer.locale.grammar_settings.provider", return_value=provider),
+    ):
+        assert gl.grammar_max_in_flight() == 1
+
+
+def test_grammar_max_in_flight_llm_uses_config() -> None:
+    with (
+        patch("plugin.framework.config.get_config", return_value=4),
+        patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
+    ):
+        assert gl.grammar_max_in_flight() == 4
+
+
+def test_grammar_max_in_flight_llm_clamps_to_hard_cap() -> None:
+    with (
+        patch("plugin.framework.config.get_config", return_value=99),
+        patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
+    ):
+        assert gl.grammar_max_in_flight() == gl.GRAMMAR_MAX_IN_FLIGHT
+
+
+def test_grammar_batch_sentences_defaults_and_clamping() -> None:
+    with patch("plugin.framework.config.get_config", return_value=0):
+        assert gl.grammar_batch_sentences() == 1
+
+    with patch("plugin.framework.config.get_config", return_value=4):
+        assert gl.grammar_batch_sentences() == 4
+
+    with patch("plugin.framework.config.get_config", return_value=99):
+        assert gl.grammar_batch_sentences() == gl.GRAMMAR_BATCH_MAX_SENTENCES
+
+    with patch("plugin.framework.config.get_config", return_value=-5):
+        assert gl.grammar_batch_sentences() == 1
+
+
+def test_clamped_int_config_keys_exist_in_doc_module_yaml() -> None:
+    """Every key read by _clamped_int_config must be a real doc-module config key.
+
+    _clamped_int_config swallows unknown-key errors, so a key drift silently means 1.
+    """
+    import yaml
+    from pathlib import Path
+
+    doc_yaml = Path(__file__).resolve().parents[3] / "plugin" / "doc" / "module.yaml"
+    config = yaml.safe_load(doc_yaml.read_text(encoding="utf-8"))["config"]
+    for key in ("doc.grammar_proofreader_max_in_flight", "doc.grammar_proofreader_batch_sentences"):
+        assert key.split(".", 1)[1] in config, key
+
+
+def test_normalize_detected_bcp47_registry_and_shorthand() -> None:
+    assert normalize_detected_bcp47("ja-JP") == "ja-JP"
+    assert normalize_detected_bcp47("ja") == "ja-JP"
+    assert normalize_detected_bcp47("en") == "en-US"
+
+
+def test_grammar_bcp47_tags_match() -> None:
+    assert grammar_bcp47_tags_match("ja", "ja-JP")
+    assert grammar_bcp47_tags_match("ja-JP", "ja-JP")
+    assert not grammar_bcp47_tags_match("ja-JP", "zh-CN")
+
+
+def test_checked_grammar_text() -> None:
+    assert gl.checked_grammar_text("short text", 20) == "short text"
+    assert gl.checked_grammar_text("exact length", 12) == "exact length"
+    assert gl.checked_grammar_text("word1 word2 word3 word4", 20) == "word1 word2 word3"
+    text_early_space = "word1 " + "a" * 25
+    assert gl.checked_grammar_text(text_early_space, 20) == text_early_space[:20]
+    assert gl.checked_grammar_text("a" * 30, 20) == "a" * 20
+
+
+def test_filter_sentence_spans_for_thresholds() -> None:
+    spans = [
+        (0, 5, "Hi."),  # Complete + Short -> Kept
+        (5, 30, "This is a much longer sentence."),  # Complete + Long -> Kept
+        (30, 40, "The quick"),  # Incomplete + Short -> Dropped
+        (40, 70, "This is an incomplete but very long fragment"),  # Incomplete + Long -> Kept
+    ]
+
+    filtered = gl.filter_sentence_spans_for_thresholds(spans)
+    assert len(filtered) == 3
+    assert filtered[0][2] == "Hi."
+    assert filtered[1][2] == "This is a much longer sentence."
+    assert filtered[2][2] == "This is an incomplete but very long fragment"
+    assert gl.filter_sentence_spans_for_thresholds([(0, 1, "."), (1, 4, "   ")]) == [(0, 1, ".")]
+
+    inc_14 = "x" * 14 + " " * 20
+    inc_15 = "x" * 15 + " " * 20
+    assert gl.filter_sentence_spans_for_thresholds([(0, len(inc_14), inc_14)]) == []
+    assert gl.filter_sentence_spans_for_thresholds([(0, len(inc_15), inc_15)]) == [(0, len(inc_15), inc_15)]
+
+
+def test_split_sentence_chunks_by_separator_regex_whitespace() -> None:
+    assert gl.split_sentence_chunks_by_separator_regex("", gl.GRAMMAR_WHITESPACE_RUN_RE) == []
+    assert gl.split_sentence_chunks_by_separator_regex("   ", gl.GRAMMAR_WHITESPACE_RUN_RE) == []
+    assert gl.split_sentence_chunks_by_separator_regex("ab  cd", gl.GRAMMAR_WHITESPACE_RUN_RE) == [(0, "ab  "), (4, "cd")]
+
+
+@pytest.mark.parametrize(
+    "locale_key, expected",
+    [
+        ("th-TH", True),
+        ("lo-LA", True),
+        ("km-KH", True),
+        ("en-US", False),
+        ("loz-ZM", False),
+        ("kmr-TR", False),
+        ("thai", False),
+        ("", False),
+    ],
+)
+def test_is_whitespace_sentence_locale(locale_key: str, expected: bool) -> None:
+    assert gl.is_whitespace_sentence_locale(locale_key) is expected
+
+
+def test_uno_locales_for_tags() -> None:
+    mock_uno = MagicMock()
+    mock_uno.createUnoStruct.side_effect = lambda t, **kwargs: (t, kwargs)
+    with patch.dict("sys.modules", {"uno": mock_uno}):
+        locales = gl.uno_locales_for_tags(["en-US", "de-DE"])
+        assert len(locales) == 2
+        assert locales[0] == ("com.sun.star.lang.Locale", {"Language": "en", "Country": "US", "Variant": ""})
+        assert locales[1] == ("com.sun.star.lang.Locale", {"Language": "de", "Country": "DE", "Variant": ""})
+
+    with patch.dict("sys.modules", {"uno": None}):
+        assert gl.uno_locales_for_tags(["en-US"]) == ()

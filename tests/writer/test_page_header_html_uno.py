@@ -1,0 +1,2662 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Live UNO: page_get / page_set header-footer HTML roundtrip.
+
+Logos, fields, and tables set without force; get still lists scan extras.
+"""
+
+from __future__ import annotations
+
+import base64
+import os
+import tempfile
+
+import uno
+
+from plugin.doc.compound_undo import undo_titles
+from plugin.doc.text_helpers import iter_elements
+from plugin.framework import i18n
+from plugin.framework.uno_context import enum_has_more, supports_service
+from plugin.testing_runner import native_test
+from plugin.tests.testing_utils import (
+    TestingFactory,
+    fill_five_paragraphs,
+    logo_32_path,
+    strike_middle_three_paragraphs,
+    with_native_doc,
+    writer_services_tool_context,
+)
+from plugin.writer.page import (
+    PAGE_STYLE_UNDO_CLEARED_WARNING,
+    PageGetHeaderFooterText,
+    PageSetHeaderFooterText,
+    PageSetStyleProperties,
+    _scan_region_content,
+)
+from tests.writer.doc_builders import accept_all_changes, body_shape, body_texts, list_redline_types, reject_all_changes
+from com.sun.star.awt.FontSlant import ITALIC, NONE as SLANT_NONE
+from com.sun.star.beans import PropertyValue
+from com.sun.star.style.BreakType import PAGE_BEFORE
+from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
+from com.sun.star.text.PageNumberType import CURRENT
+from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_CHARACTER, AT_PARAGRAPH
+from com.sun.star.util import DateTime as UnoDateTime
+
+# Known-good 1x1 PNG (not the truncated IDAT that libpng rejects).
+_PNG_BYTES = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+
+def _style_name(doc):
+    styles = doc.getStyleFamilies().getByName("PageStyles")
+    if styles.hasByName("Standard"):
+        return "Standard"
+    return styles.getElementNames()[0]
+
+
+def _style(doc):
+    name = _style_name(doc)
+    return doc.getStyleFamilies().getByName("PageStyles").getByName(name), name
+
+
+def _get(doc, ctx, region, **kwargs):
+    return PageGetHeaderFooterText().execute(
+        writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, **{"include_images": True, **kwargs},
+    )
+
+
+def _set(doc, ctx, region, content, **kwargs):
+    return PageSetHeaderFooterText().execute(
+        writer_services_tool_context(doc, ctx), style=_style_name(doc), region=region, content=content, **kwargs,
+    )
+
+
+def _region_text(doc, region):
+    from plugin.writer.page import REGION_PROPS
+
+    style, _name = _style(doc)
+    _is_on, text_prop = REGION_PROPS[region]
+    return style.getPropertyValue(text_prop)
+
+
+def _field_contents(doc, region):
+
+    scan = _scan_region_content(doc, _region_text(doc, region))
+    return [f.get("content", "") for f in scan.get("fields", [])]
+
+
+@native_test
+@with_native_doc("writer")
+def test_plain_header_footer_html_roundtrip(ctx, doc):
+    set_h = _set(doc, ctx, "header", "<p>Plain header line</p>", auto_height=True)
+    set_f = _set(doc, ctx, "footer", "<p>Plain footer line</p>")
+    assert set_h["status"] == "ok" and set_h.get("format") == "html"
+    assert set_f["status"] == "ok"
+
+    got_h = _get(doc, ctx, "header")
+    got_f = _get(doc, ctx, "footer")
+    assert got_h["status"] == "ok" and got_h.get("format") == "html"
+    assert "Plain header line" in got_h["content"]
+    assert "Plain footer line" in got_f["content"]
+
+    again = _set(doc, ctx, "header", got_h["content"])
+    assert again["status"] == "ok"
+    got2 = _get(doc, ctx, "header")
+    assert "Plain header line" in got2["content"]
+
+
+@native_test
+@with_native_doc("writer")
+def test_page_number_field_survives_html_roundtrip(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("FooterIsOn", True)
+    footer = style.getPropertyValue("FooterText")
+    footer.setString("Confidential | ")
+    cur = footer.createTextCursor()
+    cur.gotoEnd(False)
+    field = doc.createInstance("com.sun.star.text.textfield.PageNumber")
+    try:
+
+        field.setPropertyValue("PageNumberType", CURRENT)
+        field.setPropertyValue("NumberingType", 4)
+    except Exception:
+        pass
+    footer.insertTextContent(cur, field, False)
+
+    got = _get(doc, ctx, "footer")
+    assert got["status"] == "ok"
+    assert "Confidential" in got["content"]
+    assert 'title="page-number"' in got["content"] or "WA-FIELD:page-number" in got["content"]
+    assert got.get("fields"), "get must list the live field, not only HTML: %r" % got
+
+    applied = _set(doc, ctx, "footer", got["content"])
+    assert applied["status"] == "ok"
+    got2 = _get(doc, ctx, "footer")
+    assert "Confidential" in got2["content"]
+    contents = _field_contents(doc, "footer")
+    assert contents, "page-number field must survive apply of the exported HTML: %r / %r" % (
+        contents, got2,
+    )
+    assert any("page" in c.lower() for c in contents), contents
+
+
+@native_test
+@with_native_doc("writer")
+def test_apply_field_html_creates_live_field(ctx, doc):
+    """apply→get: HTML that represents a field (body export shape) becomes a UNO field."""
+    html = '<p>Page <span title="page-number"/> of report</p>'
+    applied = _set(doc, ctx, "header", html)
+    assert applied["status"] == "ok"
+    got = _get(doc, ctx, "header")
+    assert "Page" in got["content"]
+    assert got.get("fields") or 'title="page-number"' in got["content"]
+    contents = _field_contents(doc, "header")
+    assert contents, "import of <span title=\"page-number\"/> must restore a field: %r" % got
+
+
+@native_test
+@with_native_doc("writer")
+def test_apply_letterhead_field_html_creates_live_fields(ctx, doc):
+    """apply→get: letterhead XHTML titles restore as live UNO fields."""
+    html = (
+        '<p><span title="chapter"/> | <span title="author-name"/> | '
+        '<span title="file-name"/> | <span title="title"/> | '
+        '<span title="subject"/></p>'
+    )
+    applied = _set(doc, ctx, "header", html)
+    assert applied["status"] == "ok"
+    contents = _field_contents(doc, "header")
+    assert len(contents) >= 5, (
+        "chapter/author-name/file-name/title/subject must restore: %r" % contents
+    )
+
+
+@native_test
+@with_native_doc("writer")
+def test_table_letterhead_html_roundtrip(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 2)
+    header.insertTextContent(header.createTextCursor(), tbl, False)
+    tbl.getCellByName("A1").setString("Logo cell")
+    tbl.getCellByName("B1").setString("Address cell")
+
+    got = _get(doc, ctx, "header")
+    assert got["status"] == "ok"
+    assert "<table" in got["content"].lower()
+    assert "Logo cell" in got["content"]
+    assert "Address cell" in got["content"]
+
+    applied = _set(doc, ctx, "header", got["content"])
+    assert applied["status"] == "ok"
+    got2 = _get(doc, ctx, "header")
+    assert "<table" in got2["content"].lower()
+    assert "Logo cell" in got2["content"]
+    assert "Address cell" in got2["content"]
+
+
+@native_test
+@with_native_doc("writer")
+def test_apply_table_html_then_get(ctx, doc):
+    html = "<table><tr><td>Left head</td><td>Right head</td></tr></table>"
+    applied = _set(doc, ctx, "footer", html)
+    assert applied["status"] == "ok"
+    got = _get(doc, ctx, "footer")
+    assert "Left head" in got["content"]
+    assert "Right head" in got["content"]
+
+
+@native_test
+@with_native_doc("writer")
+def test_as_character_logo_html_roundtrip(ctx, doc):
+    from plugin.writer.images.image_tools import insert_image_into_header_footer
+
+    fd, path = tempfile.mkstemp(suffix=".png")
+    try:
+        os.write(fd, _PNG_BYTES)
+        os.close(fd)
+        style, _name = _style(doc)
+        style.setPropertyValue("HeaderIsOn", True)
+        insert_image_into_header_footer(
+            doc, path, "header", width_mm=12, height_mm=12, style_name=_style_name(doc), ctx=ctx,
+        )
+        got = _get(doc, ctx, "header", include_images=True)
+        assert got["status"] == "ok"
+        assert "<img" in got["content"].lower(), "logo must be in the HTML, not dropped: %r" % got["content"][:400]
+        assert got.get("images"), "scan must still list the logo: %r" % got
+
+        applied = _set(doc, ctx, "header", got["content"], auto_height=True)
+        assert applied["status"] == "ok"
+        got2 = _get(doc, ctx, "header", include_images=True)
+        assert "<img" in got2["content"].lower(), "logo must survive apply of its HTML: %r" % got2["content"][:400]
+    finally:
+        try:
+            os.unlink(path)
+        except Exception:
+            pass
+
+
+@native_test
+@with_native_doc("writer")
+def test_first_page_header_is_its_own_html(ctx, doc):
+    style, _name = _style(doc)
+    # FirstIsShared is ignored while the header is off (property reads None).
+    style.setPropertyValue("HeaderIsOn", True)
+    style.setPropertyValue("FirstIsShared", False)
+    set_shared = _set(doc, ctx, "header", "<p>Shared header copy</p>")
+    set_first = _set(doc, ctx, "header_first", "<p>First-page letterhead</p>")
+    assert set_shared["status"] == "ok"
+    assert set_first["status"] == "ok"
+
+    got_shared = _get(doc, ctx, "header")
+    got_first = _get(doc, ctx, "header_first")
+    assert "Shared header copy" in got_shared["content"]
+    assert "First-page letterhead" in got_first["content"]
+    assert "First-page letterhead" not in got_shared["content"]
+    assert "Shared header copy" not in got_first["content"]
+
+    applied = _set(doc, ctx, "header_first", got_first["content"])
+    assert applied["status"] == "ok"
+    got_first2 = _get(doc, ctx, "header_first")
+    assert "First-page letterhead" in got_first2["content"]
+    assert "Shared header copy" in _get(doc, ctx, "header")["content"]
+
+
+@native_test
+@with_native_doc("writer")
+def test_first_page_footer_analogue(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("FooterIsOn", True)
+    style.setPropertyValue("FirstIsShared", False)
+    _set(doc, ctx, "footer", "<p>Shared footer copy</p>")
+    _set(doc, ctx, "footer_first", "<p>First-page footer</p>")
+    got_shared = _get(doc, ctx, "footer")
+    got_first = _get(doc, ctx, "footer_first")
+    assert "Shared footer copy" in got_shared["content"]
+    assert "First-page footer" in got_first["content"]
+
+
+@native_test
+@with_native_doc("writer")
+def test_search_still_reaches_header_after_html_set(ctx, doc):
+    """findFirst still reaches header text after an HTML header write."""
+    # findFirst only searches headers of in-use page styles. Windows pool
+    # reuse can leave PageDescName='First Page' while we write Standard.
+    # Pin the body to Standard before the set.
+    try:
+        body = doc.getText().createTextCursor()
+        body.gotoStart(False)
+        body.gotoEnd(True)
+        body.setPropertyValue("PageDescName", "Standard")
+    except Exception:
+        pass
+    token = "UniqueHeaderTokenXYZ4229"
+    applied = _set(doc, ctx, "header", "<p>%s</p>" % token)
+    assert applied["status"] == "ok"
+    # Windows findFirst can miss a just-written header until idle
+    # (GHA 35466498641). Test-only — not in page_set_header_footer_text.
+    from plugin.framework.vcl_pumping import process_events_to_idle
+
+    process_events_to_idle(ctx, force=True)
+    sd = doc.createSearchDescriptor()
+    sd.SearchString = token
+    found = doc.findFirst(sd)
+    assert found is not None, "findFirst must still see header text"
+    header = _region_text(doc, "header")
+    from plugin.framework.uno_context import uno_same
+
+    assert uno_same(found.getText(), header) or token in header.getString()
+
+
+@native_test
+@with_native_doc("writer")
+def test_apply_document_content_search_reaches_header_uno(ctx, doc):
+    """Verify ApplyDocumentContent search reaches and updates header text in place while leaving body text untouched."""
+    # findFirst only searches headers of in-use page styles. Pin the body to
+    # Standard so the header style matches the active page style.
+    try:
+        body = doc.getText().createTextCursor()
+        body.gotoStart(False)
+        body.gotoEnd(True)
+        body.setPropertyValue("PageDescName", "Standard")
+    except Exception:
+        pass
+    token = "UniqueHeaderTokenXYZ4230"
+    applied = _set(doc, ctx, "header", "<p>%s</p>" % token)
+    assert applied["status"] == "ok"
+
+    from plugin.framework.vcl_pumping import process_events_to_idle
+
+    process_events_to_idle(ctx, force=True)
+
+    initial_body = doc.getText().getString()
+
+    from plugin.writer.apply_document_content import ApplyDocumentContent
+
+    res = ApplyDocumentContent().execute(
+        writer_services_tool_context(doc, ctx),
+        target="search",
+        old_content=token,
+        content="<p>New</p>",
+    )
+    assert res.get("status") == "ok", res
+    assert "New" in _region_text(doc, "header").getString()
+    assert token not in _region_text(doc, "header").getString()
+    assert doc.getText().getString() == initial_body
+
+
+@native_test
+@with_native_doc("writer")
+def test_set_header_first_does_not_write_shared_header_uno(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    style.setPropertyValue("FirstIsShared", True)
+    _set(doc, ctx, "header", "<p>Original shared header text</p>")
+
+    res = _set(doc, ctx, "header_first", "<p>Different first page text</p>")
+    assert res["status"] == "skipped"
+    assert res.get("mirrored") is True
+
+    got = _get(doc, ctx, "header")
+    assert "Original shared header text" in got["content"]
+    assert "Different first page text" not in got["content"]
+
+
+@native_test
+@with_native_doc("writer")
+def test_set_header_first_while_header_off_skips_without_enabling_uno(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", False)
+    style.setPropertyValue("FooterIsOn", False)
+    style.setPropertyValue("FirstIsShared", False)
+
+    res = _set(doc, ctx, "header_first", "<p>Different first page text</p>")
+    assert res["status"] == "skipped"
+    assert res.get("mirrored") is True
+    assert style.getPropertyValue("HeaderIsOn") is False
+
+
+@native_test
+@with_native_doc("writer")
+def test_replace_emoji_in_header_uno(ctx, doc):
+    from plugin.writer.page import PageReplaceHeaderFooterText
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header_text = style.getPropertyValue("HeaderText")
+    header_text.setString("A😀B")
+
+    tool = PageReplaceHeaderFooterText()
+    res = tool.execute(
+        writer_services_tool_context(doc, ctx), style=_style_name(doc), region="header",
+        old_content="😀", content="X", all_matches=False,
+    )
+    assert res["status"] == "ok", res
+    assert header_text.getString() == "AXB"
+
+
+def _setup_header_with_field_and_logo(doc, ctx):
+    from plugin.writer.images.image_tools import insert_image_into_header_footer
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("Page ")
+
+    cur = header.createTextCursor()
+    cur.gotoEnd(False)
+    field = doc.createInstance("com.sun.star.text.textfield.PageNumber")
+    try:
+        field.setPropertyValue("PageNumberType", CURRENT)
+        field.setPropertyValue("NumberingType", 4)
+    except Exception:
+        pass
+    header.insertTextContent(cur, field, False)
+
+    fd, path = tempfile.mkstemp(suffix=".png")
+    try:
+        os.write(fd, _PNG_BYTES)
+        os.close(fd)
+        insert_image_into_header_footer(
+            doc, path, "header", width_mm=10, height_mm=10, style_name=_style_name(doc), ctx=ctx,
+        )
+    finally:
+        try:
+            os.unlink(path)
+        except Exception:
+            pass
+    return header
+
+
+@native_test
+@with_native_doc("writer")
+def test_undo_rollback_restores_header_fields_and_logo(ctx, doc):
+    from plugin.writer.html_import import insert_html_fragment_at_cursor
+
+    header = _setup_header_with_field_and_logo(doc, ctx)
+    scan_before = _scan_region_content(doc, header)
+    assert scan_before["fields"] and scan_before["images"]
+
+    mgr = doc.getUndoManager()
+    title = "test_undo_probe"
+    mgr.enterUndoContext(title)
+    cur = header.createTextCursor()
+    cur.gotoStart(False)
+    cur.gotoEnd(True)
+    cur.setString("")
+    insert_html_fragment_at_cursor(cur, "<p>replaced</p>", wrap=False)
+    mgr.leaveUndoContext()
+
+    titles = mgr.getAllUndoActionTitles()
+    assert titles and titles[0] == title
+    mgr.undo()
+
+    scan_after = _scan_region_content(doc, header)
+    assert len(scan_after["fields"]) == len(scan_before["fields"])
+    assert len(scan_after["images"]) == len(scan_before["images"])
+
+
+@native_test
+@with_native_doc("writer")
+def test_page_set_header_undo_rollback_on_import_failure(ctx, doc):
+    from unittest.mock import patch
+
+    header = _setup_header_with_field_and_logo(doc, ctx)
+    scan_before = _scan_region_content(doc, header)
+    assert scan_before["fields"] and scan_before["images"]
+
+    with patch(
+        "plugin.writer.html_import.insert_html_fragment_at_cursor",
+        side_effect=RuntimeError("injected import failure"),
+    ):
+        res = _set(doc, ctx, "header", "<p>failed import</p>")
+
+    assert res["status"] == "error"
+    scan_after = _scan_region_content(doc, header)
+    assert len(scan_after["fields"]) == len(scan_before["fields"])
+    assert len(scan_after["images"]) == len(scan_before["images"])
+
+
+@native_test
+@with_native_doc("writer")
+def test_page_set_header_undo_rollback_on_field_restore_failure(ctx, doc):
+    from unittest.mock import patch
+
+    header = _setup_header_with_field_and_logo(doc, ctx)
+    scan_before = _scan_region_content(doc, header)
+    assert scan_before["fields"] and scan_before["images"]
+
+    with patch(
+        "plugin.writer.field_restore.restore_field_placeholders",
+        side_effect=RuntimeError("injected field restore failure"),
+    ):
+        res = _set(doc, ctx, "header", '<p>Page <span title="page-number"/></p>')
+
+    assert res["status"] == "error"
+    scan_after = _scan_region_content(doc, header)
+    assert len(scan_after["fields"]) == len(scan_before["fields"])
+    assert len(scan_after["images"]) == len(scan_before["images"])
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_trailing_paragraph_cleanup_single_undo_step_uno(ctx, doc):
+    """Trailing empty paragraph cleanup is inside the undo context so one undo restores OLD."""
+    from plugin.writer.html_replace import replace_xtext_with_html
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("OLD")
+
+    replace_xtext_with_html(header, "<p>New header</p><p></p>", model=doc)
+    assert header.getString().strip() == "New header"
+
+    doc.getUndoManager().undo()
+    assert header.getString().strip() == "OLD"
+
+
+def _first_paragraph(text_obj):
+    return text_obj.createEnumeration().nextElement()
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_data_lo_style_and_para_round_trip_uno(ctx, doc):
+    """data-lo-style / data-lo-para apply on a header write and come back from the read.
+
+    Writer stores lengths in twips, so 1cm (1000 in 1/100 mm) can read back as 999 or 1001.
+    """
+    html = '<p data-lo-style="Header" data-lo-para="margin-left:1cm; text-align:center">Letterhead</p>'
+    res = _set(doc, ctx, "header", html)
+    assert res["status"] == "ok", res
+    assert "warnings" not in res, res
+
+    para = _first_paragraph(_region_text(doc, "header"))
+    assert para.getPropertyValue("ParaStyleName") == "Header"
+    assert abs(para.getPropertyValue("ParaLeftMargin") - 1000) <= 1
+    assert para.getPropertyValue("ParaAdjust") == 3  # CENTER
+
+    read = _get(doc, ctx, "header")["content"]
+    assert 'data-lo-style="Header"' in read, read
+    assert "text-align:center" in read and "margin-left:" in read, read
+    # Values the paragraph inherits from its style are not reported as overrides.
+    assert "margin-right" not in read and "margin-top" not in read, read
+
+    res2 = _set(doc, ctx, "header", read)
+    assert res2["status"] == "ok", res2
+    assert "warnings" not in res2, (res2, read)
+    para = _first_paragraph(_region_text(doc, "header"))
+    assert para.getString() == "Letterhead"
+    assert para.getPropertyValue("ParaStyleName") == "Header"
+    assert abs(para.getPropertyValue("ParaLeftMargin") - 1000) <= 1
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_unapplied_data_lo_para_is_reported_uno(ctx, doc):
+    """A property with no paragraph counterpart warns, and the weight beside it is applied."""
+    res = _set(doc, ctx, "footer", '<p data-lo-para="font-weight:bold; letter-spacing:1pt">Footer</p>')
+    assert res["status"] == "ok", res
+    assert res.get("warnings") == [
+        {"code": "PARA_PROPERTY_UNSUPPORTED", "message": "data-lo-para property 'letter-spacing' was not applied"}
+    ], res
+    footer = _region_text(doc, "footer")
+    assert footer.getString().strip() == "Footer"
+    run = next(iter_elements(_first_paragraph(footer).createEnumeration()))
+    assert run.getPropertyValue("CharWeight") == 150.0
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_custom_style_read_reports_margin_uno(ctx, doc):
+    """A custom paragraph style copied into the scratch doc keeps its name and inherited margin."""
+    para_styles = doc.getStyleFamilies().getByName("ParagraphStyles")
+    custom = doc.createInstance("com.sun.star.style.ParagraphStyle")
+    para_styles.insertByName("CustomLetterhead", custom)
+    custom.setPropertyValue("ParaLeftMargin", 2000)
+    custom.setPropertyValue("ParaAdjust", 3)
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("Letterhead Header")
+    para = _first_paragraph(header)
+    para.setPropertyValue("ParaStyleName", "CustomLetterhead")
+
+    read = _get(doc, ctx, "header")["content"]
+    assert 'data-lo-style="CustomLetterhead"' in read, read
+    assert "Letterhead Header" in read, read
+    assert "margin-left" not in read, read
+    assert "text-align" not in read, read
+
+    res = _set(doc, ctx, "header", read)
+    assert res.get("status") == "ok", res
+    warnings = res.get("warnings") or []
+    assert not any("CustomLetterhead" in (w.get("message", "") if isinstance(w, dict) else str(w)) for w in warnings)
+
+    para_after = _first_paragraph(_region_text(doc, "header"))
+    assert para_after.getPropertyValue("ParaStyleName") == "CustomLetterhead"
+    assert para_after.getPropertyState("ParaLeftMargin").value == "DEFAULT_VALUE"
+    assert abs(para_after.getPropertyValue("ParaLeftMargin") - 2000) <= 1
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_read_does_not_repeat_run_formatting_uno(ctx, doc):
+    """Header reads paint runs after plain insertion so formatting never leaks across runs."""
+    from plugin.writer.html_export import xtext_to_content
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("")
+    cur = header.createTextCursor()
+
+    # Paragraph 1: italic middle run
+    header.insertString(cur, "Beta has ", False)
+    cur.setPropertyValue("CharPosture", ITALIC)
+    header.insertString(cur, "italic", False)
+    cur.setPropertyValue("CharPosture", 0)
+    header.insertString(cur, " run", False)
+
+    # Paragraph 2: bold first run + plain second run (applied as a run, not paragraph-wide)
+    header.insertControlCharacter(cur, 0, False)
+    p2_start = cur.getStart()
+    header.insertString(cur, "Bold plain", False)
+    p2_bold = header.createTextCursorByRange(p2_start)
+    p2_bold.goRight(4, True)
+    p2_bold.setPropertyValue("CharWeight", 150.0)
+
+    # Paragraph 3: hyperlink followed by plain text
+    header.insertControlCharacter(cur, 0, False)
+    p3_start = cur.getStart()
+    header.insertString(cur, "Link after", False)
+    p3_link = header.createTextCursorByRange(p3_start)
+    p3_link.goRight(4, True)
+    p3_link.setPropertyValue("HyperLinkURL", "https://example.com/")
+
+    # Paragraph 4: bold page-number field
+    header.insertControlCharacter(cur, 0, False)
+    p4_start = cur.getStart()
+    field = doc.createInstance("com.sun.star.text.textfield.PageNumber")
+    header.insertTextContent(cur, field, False)
+    p4_bold = header.createTextCursorByRange(p4_start)
+    p4_bold.gotoEndOfParagraph(True)
+    p4_bold.setPropertyValue("CharWeight", 150.0)
+
+    # Paragraph 5: plain paragraph after a bold-ended paragraph
+    header.insertControlCharacter(cur, 0, False)
+    cur.setPropertyValue("CharWeight", 150.0)
+    header.insertString(cur, "Ends bold", False)
+    header.insertControlCharacter(cur, 0, False)
+    cur.setPropertyValue("CharWeight", 100.0)
+    header.insertString(cur, "Next plain", False)
+
+    import re
+
+    html = xtext_to_content(header, doc, ctx)
+    lines = re.findall(r"<p\b.*?</p>", html, re.DOTALL)
+    assert len(lines) == 6, html
+
+    p1 = lines[0]
+    p1_rest, n = re.subn(
+        r'<(?:em|i)\b[^>]*>italic</(?:em|i)>|<span\b[^>]*font-style\s*:\s*italic[^>]*>italic</span>',
+        "",
+        p1,
+        count=1,
+    )
+    assert n == 1, p1
+    assert "<em" not in p1_rest and "<i" not in p1_rest and "font-style" not in p1_rest, p1
+
+    p2 = lines[1]
+    assert "data-lo-para" not in p2, p2
+    assert "font-weight:bold" in p2 or "<strong>Bold</strong>" in p2 or "<b>Bold</b>" in p2, p2
+    assert "plain" in p2 and "font-weight:bold" not in p2.split("Bold", 1)[1], p2
+
+    p3 = lines[2]
+    assert 'href="https://example.com/"' in p3 and "</a> after" in p3, p3
+
+    p4 = lines[3]
+    assert 'title="page-number"' in p4 and ("<strong>" in p4 or "<b>" in p4 or "font-weight:bold" in p4), p4
+
+    p6 = lines[5]
+    assert "<strong>" not in p6 and "<b>" not in p6 and "font-weight:bold" not in p6, p6
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_read_skips_tracked_deletions_uno(ctx, doc):
+    from plugin.writer.html_export import xtext_to_content
+    from plugin.writer.record_changes import record_changes
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    cur = header.createTextCursor()
+    header.insertString(cur, "Keep GONE tail", False)
+    cur.gotoStart(False)
+    cur.goRight(len("Keep "), False)
+    cur.goRight(len("GONE "), True)
+    with record_changes(doc, True):
+        cur.setString("")
+    cur.gotoEnd(False)
+    header.insertControlCharacter(cur, 0, False)
+    title_field = doc.createInstance("com.sun.star.text.textfield.docinfo.Title")
+    header.insertTextContent(cur, title_field, False)
+
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getEnd(), tbl, False)
+    cell = tbl.getCellByName("A1")
+    c_cur = cell.createTextCursor()
+    cell.insertString(c_cur, "CellKeep CELLGONE end", False)
+    c_cur.gotoStart(False)
+    c_cur.goRight(len("CellKeep "), False)
+    c_cur.goRight(len("CELLGONE "), True)
+    with record_changes(doc, True):
+        c_cur.setString("")
+
+    assert "Delete" in list_redline_types(doc)
+
+    html = xtext_to_content(header, doc, ctx)
+    assert "Keep tail" in html, html
+    assert "GONE" not in html, html
+    assert 'title="title"' in html, html
+    assert "CellKeep end" in html, html
+    assert "CELLGONE" not in html, html
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_read_graphic_position_uno(ctx, doc):
+    from plugin.writer.html_export import xtext_to_content
+    from plugin.writer.record_changes import record_changes
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    cur = header.createTextCursor()
+    header.insertString(cur, "DEL ", False)
+    cur.gotoStart(False)
+    cur.goRight(len("DEL "), True)
+    with record_changes(doc, True):
+        cur.setString("")
+    assert "Delete" in list_redline_types(doc)
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getEnd(), tbl, False)
+    tbl.getCellByName("A1").setString("Cell")
+
+    cur.gotoEnd(False)
+    date_field = doc.createInstance("com.sun.star.text.textfield.DateTime")
+    date_field.setPropertyValue("IsDate", True)
+    header.insertTextContent(cur, date_field, False)
+    header.insertString(cur, " before ", False)
+
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+        f.write(_PNG_BYTES)
+        img_path = f.name
+    try:
+        import uno
+
+        def _make_graphic(anchor_type, title):
+            g = doc.createInstance("com.sun.star.text.TextGraphicObject")
+            g.setPropertyValue("GraphicURL", uno.systemPathToFileUrl(img_path))
+            g.setPropertyValue("AnchorType", anchor_type)
+            g.setPropertyValue("Width", 500)
+            g.setPropertyValue("Height", 500)
+            g.setPropertyValue("Title", title)
+            return g
+
+        header.insertTextContent(cur, _make_graphic(AS_CHARACTER, "inline_logo"), False)
+        header.insertString(cur, " after", False)
+        header.insertTextContent(cur, _make_graphic(AT_CHARACTER, "at_char_logo"), False)
+        header.insertTextContent(cur, _make_graphic(AT_PARAGRAPH, "at_para_logo"), False)
+    finally:
+        os.unlink(img_path)
+
+    html = xtext_to_content(header, doc, ctx)
+    assert "DEL" not in html
+    assert html.count("<img") == 3, html
+    before_idx = html.index("before")
+    after_idx = html.index("after")
+    img_idx = html.index("<img", before_idx)
+    assert before_idx < img_idx < after_idx, html
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_round_trip_adds_no_paragraph_uno(ctx, doc):
+    import re
+    from plugin.writer.html_export import xtext_to_content
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    cur = header.createTextCursor()
+    header.insertString(cur, "before", False)
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getEnd(), tbl, False)
+    tbl.getCellByName("A1").setString("cell")
+    cur.gotoEnd(False)
+    header.insertString(cur, "after", False)
+
+    html = xtext_to_content(header, doc, ctx)
+    paras = re.findall(r"<p\b[^>]*>(.*?)</p>", html, re.DOTALL)
+    texts = [re.sub(r"<[^>]+>", "", p).strip() for p in paras]
+    assert "" not in texts, (texts, html)
+
+
+def _header_structure(header):
+    """``"T"`` per table and ``"P:<text>"`` per paragraph of *header*."""
+    return ["T" if style == "TABLE" else "P:" + text for style, text in body_shape(header)]
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_shapes_cleared_and_trailing_para_style_uno(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+
+    # [T, b]
+    header.setString("")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getStart(), tbl, False)
+    tbl.getCellByName("A1").setString("c")
+    cur = header.createTextCursor()
+    cur.gotoEnd(False)
+    header.insertString(cur, "b", False)
+    res = _set(doc, ctx, "header", "<p>z</p>")
+    assert res.get("status") == "ok", res
+    assert _header_structure(header) == ["P:z"]
+
+    # [a, T] without tail paragraph
+    header.setString("a")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getEnd(), tbl, False)
+    tbl.getCellByName("A1").setString("c")
+    elems = list(iter_elements(header.createEnumeration()))
+    elems[-1].dispose()
+    assert _header_structure(header) == ["P:a", "T"]
+    res = _set(doc, ctx, "header", "<p>z</p>")
+    assert res.get("status") == "ok", res
+    assert _header_structure(header) == ["P:z"]
+
+    # [T] only
+    header.setString("")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getStart(), tbl, False)
+    tbl.getCellByName("A1").setString("c")
+    elems = list(iter_elements(header.createEnumeration()))
+    elems[-1].dispose()
+    assert _header_structure(header) == ["T"]
+    res = _set(doc, ctx, "header", "<p>z</p>")
+    assert res.get("status") == "ok", res
+    assert _header_structure(header) == ["P:z"]
+
+    # Writing a table keeps a trailing paragraph of style Header, and round-trips cleanly.
+    header.createTextCursor().setPropertyValue("ParaStyleName", "Header")
+    res = _set(doc, ctx, "header", "<table><tr><td>h</td></tr></table>")
+    assert res.get("status") == "ok", res
+    assert _header_structure(header) == ["T", "P:"]
+    elems = list(iter_elements(header.createEnumeration()))
+    assert elems[-1].getPropertyValue("ParaStyleName") == "Header", elems[-1].getPropertyValue("ParaStyleName")
+
+    for _ in range(2):
+        got = _get(doc, ctx, "header")
+        assert got.get("status") == "ok", got
+        res = _set(doc, ctx, "header", got["content"])
+        assert res.get("status") == "ok", res
+        assert _header_structure(header) == ["T", "P:"]
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_recorded_accept_uno(ctx, doc):
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getStart(), tbl, False)
+    tbl.getCellByName("A1").setString("c")
+    cur = header.createTextCursor()
+    cur.gotoEnd(False)
+    header.insertString(cur, "b", False)
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        res = _set(doc, ctx, "header", "<p>z</p>")
+        assert res.get("status") == "ok", res
+        accept_all_changes(doc, ctx)
+        assert _header_structure(header) == ["P:z", "P:"]
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_cell_as_character_logo_round_trip_uno(ctx, doc):
+    import uno
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getStart(), tbl, False)
+    cell = tbl.getCellByName("A1")
+
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+        f.write(_PNG_BYTES)
+        img_path = f.name
+    try:
+        g = doc.createInstance("com.sun.star.text.TextGraphicObject")
+        g.setPropertyValue("GraphicURL", uno.systemPathToFileUrl(img_path))
+        g.setPropertyValue("AnchorType", AS_CHARACTER)
+        g.setPropertyValue("Width", 500)
+        g.setPropertyValue("Height", 500)
+        cell.insertTextContent(cell.getStart(), g, False)
+    finally:
+        os.unlink(img_path)
+
+    for _ in range(2):
+        got = _get(doc, ctx, "header")
+        assert got.get("status") == "ok", got
+        assert "<img" in got["content"], got
+        res = _set(doc, ctx, "header", got["content"])
+        assert res.get("status") == "ok", res
+
+    graphics = doc.getGraphicObjects()
+    assert graphics.getCount() == 1
+    anchor_text = graphics.getByIndex(0).getAnchor().getText()
+    assert anchor_text.supportsService("com.sun.star.text.CellProperties")
+
+
+def _write_temp_png_file():
+    fd, img_path = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    with open(img_path, "wb") as f:
+        f.write(_PNG_BYTES)
+    return img_path
+
+
+def _insert_header_logo(doc, target_text, img_path, anchor_type, *, name="LogoPic", title="ti", desc="de", offset=0, link_url=""):
+    import uno
+
+    g = doc.createInstance("com.sun.star.text.TextGraphicObject")
+    g.setPropertyValue("GraphicURL", uno.systemPathToFileUrl(img_path))
+    g.setPropertyValue("AnchorType", anchor_type)
+    g.setPropertyValue("Width", 500)
+    g.setPropertyValue("Height", 500)
+    if offset or anchor_type.value != "AS_CHARACTER":
+        g.setPropertyValue("HoriOrient", 0)
+        g.setPropertyValue("HoriOrientPosition", 500)
+        g.setPropertyValue("VertOrient", 0)
+        g.setPropertyValue("VertOrientPosition", offset)
+    cur = target_text.createTextCursor()
+    cur.gotoEnd(False)
+    target_text.insertTextContent(cur, g, False)
+    g.setName(name)
+    g.setPropertyValue("Title", title)
+    g.setPropertyValue("Description", desc)
+    if link_url:
+        g.setPropertyValue("HyperLinkURL", link_url)
+    return g
+
+
+# Twelve documents x two header get/set round trips, each opening a hidden scratch Writer
+# for the XHTML export; ~8 s on Linux CI, 15-33 s on Windows runners.
+@native_test(timeout=90)
+def test_header_logo_roundtrip_matrix_uno(ctx):
+    img_path = _write_temp_png_file()
+    try:
+        for in_cell in (False, True):
+            for anchor_type in (AS_CHARACTER, AT_CHARACTER, AT_PARAGRAPH):
+                for include_images in (True, False):
+                    doc = TestingFactory.create_native_doc(ctx, "writer")
+                    try:
+                        style, _ = _style(doc)
+                        style.setPropertyValue("HeaderIsOn", True)
+                        header = style.getPropertyValue("HeaderText")
+                        if in_cell:
+                            tbl = doc.createInstance("com.sun.star.text.TextTable")
+                            tbl.initialize(1, 1)
+                            header.insertTextContent(header.getStart(), tbl, False)
+                            target = tbl.getCellByName("A1")
+                        else:
+                            target = header
+                        target.setString("abc")
+                        orig = _insert_header_logo(
+                            doc,
+                            target,
+                            img_path,
+                            anchor_type,
+                            name="BrandLogo",
+                            title="ti",
+                            desc="de",
+                            offset=300 if anchor_type == AT_PARAGRAPH else 0,
+                        )
+                        orig_pos = (orig.getPropertyValue("HoriOrientPosition"), orig.getPropertyValue("VertOrientPosition"))
+
+                        for _ in range(2):
+                            got = _get(doc, ctx, "header", include_images=include_images)
+                            assert got.get("status") == "ok", got
+                            res = _set(doc, ctx, "header", got["content"])
+                            assert res.get("status") == "ok", res
+
+                        assert doc.getTextFrames().getCount() == 0
+                        graphics = doc.getGraphicObjects()
+                        assert graphics.getCount() == 1
+                        pic = graphics.getByIndex(0)
+                        assert pic.getName() == "BrandLogo"
+                        assert pic.getPropertyValue("AnchorType") == anchor_type
+                        if anchor_type in (AT_PARAGRAPH, AT_CHARACTER):
+                            assert (pic.getPropertyValue("HoriOrientPosition"), pic.getPropertyValue("VertOrientPosition")) == orig_pos
+                        assert pic.getPropertyValue("Title") == "ti"
+                        assert pic.getPropertyValue("Description") == "de"
+                        if in_cell:
+                            assert pic.getAnchor().getText().supportsService("com.sun.star.text.CellProperties")
+                            assert doc.getTextTables().getByIndex(0).getCellByName("A1").getString().strip() == "abc"
+                        else:
+                            assert header.getString().strip() == "abc"
+
+                        doc.getUndoManager().undo()
+                        assert doc.getGraphicObjects().getCount() == 1
+                    finally:
+                        TestingFactory.close_doc(doc)
+    finally:
+        os.unlink(img_path)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_logo_recording_hyperlink_refusals_and_nested_scan_uno(ctx, doc):
+    from unittest.mock import patch
+    from plugin.writer import html_import
+
+    img_path = _write_temp_png_file()
+    try:
+        style, _ = _style(doc)
+        style.setPropertyValue("HeaderIsOn", True)
+        header = style.getPropertyValue("HeaderText")
+        header.setString("abc")
+        orig = _insert_header_logo(
+            doc, header, img_path, AT_PARAGRAPH, name="LinkLogo", link_url="https://example.com/logo"
+        )
+        orig_size = orig.getSize()
+
+        # Hyperlink and size survive round-trip.
+        got = _get(doc, ctx, "header", include_images=True)
+        assert _set(doc, ctx, "header", got["content"]).get("status") == "ok"
+        pic = doc.getGraphicObjects().getByIndex(0)
+        assert pic.getPropertyValue("HyperLinkURL") == "https://example.com/logo"
+        assert (pic.getSize().Width, pic.getSize().Height) == (orig_size.Width, orig_size.Height)
+
+        # Unknown src="" wrapper is refused and leaves header unchanged.
+        err_img = _set(doc, ctx, "header", '<p>changed</p><div id="NoSuchPic"><img src=""/></div>')
+        assert err_img.get("status") == "error"
+        assert header.getString().strip() == "abc"
+
+        # Failed table import inside header rolls back and leaves header unchanged.
+        with patch.object(html_import, "insert_html_fragment_at_cursor"):
+            err_tbl = _set(doc, ctx, "header", "<p>x</p><table><tr><td>c</td></tr></table>")
+        assert err_tbl.get("status") == "error"
+        assert err_tbl.get("code") == "TABLE_INSERT_FAILED", err_tbl
+        assert "Table insert produced no table in document." in err_tbl.get("message", ""), err_tbl
+        assert header.getString().strip() == "abc"
+
+        # Recording: Accept and Reject each leave one logo for AT_PARAGRAPH, AS_CHARACTER,
+        # AT_CHARACTER, and a cell original (fresh doc per case).
+
+        for rec_in_cell, rec_anchor in (
+            (False, AT_PARAGRAPH),
+            (False, AS_CHARACTER),
+            (False, AT_CHARACTER),
+            (True, AT_PARAGRAPH),
+        ):
+            rdoc = TestingFactory.create_native_doc(ctx, "writer")
+            try:
+                rstyle, _ = _style(rdoc)
+                rstyle.setPropertyValue("HeaderIsOn", True)
+                rheader = rstyle.getPropertyValue("HeaderText")
+                if rec_in_cell:
+                    tbl = rdoc.createInstance("com.sun.star.text.TextTable")
+                    tbl.initialize(1, 1)
+                    rheader.insertTextContent(rheader.getStart(), tbl, False)
+                    rec_target = tbl.getCellByName("A1")
+                else:
+                    rec_target = rheader
+                if rec_anchor == AT_CHARACTER:
+                    # Anchor mid-paragraph so Accept deletes it and _insert_copy runs.
+                    rec_target.setString("a")
+                    _insert_header_logo(
+                        rdoc, rec_target, img_path, rec_anchor, name=f"Rec_{rec_in_cell}_{rec_anchor.value}"
+                    )
+                    rcur = rec_target.createTextCursor()
+                    rcur.gotoEnd(False)
+                    rec_target.insertString(rcur, "bc", False)
+                else:
+                    rec_target.setString("abc")
+                    _insert_header_logo(
+                        rdoc, rec_target, img_path, rec_anchor, name=f"Rec_{rec_in_cell}_{rec_anchor.value}"
+                    )
+                rdoc.setPropertyValue("RecordChanges", True)
+                got_rec = _get(rdoc, ctx, "header", include_images=True)
+                assert _set(rdoc, ctx, "header", got_rec["content"].replace("abc", "def")).get("status") == "ok"
+                accept_all_changes(rdoc, ctx)
+                assert rdoc.getGraphicObjects().getCount() == 1, (
+                    rec_in_cell,
+                    rec_anchor,
+                    rdoc.getGraphicObjects().getCount(),
+                )
+
+                got_rej = _get(rdoc, ctx, "header", include_images=True)
+                assert _set(rdoc, ctx, "header", got_rej["content"].replace("def", "ghi")).get("status") == "ok"
+                reject_all_changes(rdoc, ctx)
+                assert rdoc.getGraphicObjects().getCount() == 1, (
+                    rec_in_cell,
+                    rec_anchor,
+                    rdoc.getGraphicObjects().getCount(),
+                )
+            finally:
+                TestingFactory.close_doc(rdoc)
+
+        # Recorded AT_CHARACTER at the end of the last paragraph: 1-para header keeps the
+        # surviving original; 2-para header deletes it on Accept and keeps the restored copy.
+        for two_paras in (False, True):
+            rdoc = TestingFactory.create_native_doc(ctx, "writer")
+            try:
+                rstyle, _ = _style(rdoc)
+                rstyle.setPropertyValue("HeaderIsOn", True)
+                rheader = rstyle.getPropertyValue("HeaderText")
+                rcur = rheader.createTextCursor()
+                rcur.gotoStart(False)
+                rheader.insertString(rcur, "first", False)
+                if two_paras:
+                    rcur.gotoEnd(False)
+                    rheader.insertControlCharacter(rcur, 0, False)
+                    rcur.gotoEnd(False)
+                    rheader.insertString(rcur, "second", False)
+                _insert_header_logo(
+                    rdoc, rheader, img_path, AT_CHARACTER, name=f"EndChar_{two_paras}"
+                )
+                rdoc.setPropertyValue("RecordChanges", True)
+                got = _get(rdoc, ctx, "header", include_images=True)
+                assert _set(rdoc, ctx, "header", got["content"].replace("first", "FIRST")).get("status") == "ok"
+                accept_all_changes(rdoc, ctx)
+                assert rdoc.getGraphicObjects().getCount() == 1, two_paras
+            finally:
+                TestingFactory.close_doc(rdoc)
+
+        # Edge: wrapper copied from another region (body) creates a new logo in header and leaves body untouched.
+        header.setString("")
+        body = doc.getText()
+        body.setString("body")
+        _insert_header_logo(doc, body, img_path, AT_PARAGRAPH, name="BodyLogo")
+        from plugin.writer.html_export import document_to_content
+
+        body_html = document_to_content(doc, ctx, scope="full", include_images=False)
+        assert _set(doc, ctx, "header", body_html).get("status") == "ok"
+        assert doc.getGraphicObjects().getCount() == 2
+
+        # Edge: unknown wrapper id WITH data imports inline and takes that name.
+        import base64
+
+        b64 = base64.b64encode(_PNG_BYTES).decode("ascii")
+        assert _set(doc, ctx, "header", f'<p><span id="FreshLogo"><img src="data:image/png;base64,{b64}"/></span></p>').get("status") == "ok"
+        assert doc.getGraphicObjects().hasByName("FreshLogo")
+
+        # Nested-cell logo appears in _scan_region_content / images list.
+        header.setString("")
+        outer = doc.createInstance("com.sun.star.text.TextTable")
+        outer.initialize(1, 1)
+        header.insertTextContent(header.getStart(), outer, False)
+        outer_cell = outer.getCellByName("A1")
+        _insert_header_logo(doc, outer_cell, img_path, AT_PARAGRAPH, name="OuterCellLogo")
+        inner = doc.createInstance("com.sun.star.text.TextTable")
+        inner.initialize(1, 1)
+        outer_cell.insertTextContent(outer_cell.getStart(), inner, False)
+        _insert_header_logo(doc, inner.getCellByName("A1"), img_path, AT_PARAGRAPH, name="InnerCellLogo")
+        scan = _scan_region_content(doc, header)
+        assert {"OuterCellLogo", "InnerCellLogo"}.issubset(scan["images"]), scan["images"]
+    finally:
+        os.unlink(img_path)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_html_hides_multi_para_deletion_and_keeps_live_page_number_attrs_uno(ctx, doc):
+    from plugin.writer.html_export import xtext_to_content
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    paras = fill_five_paragraphs(header)
+
+    # Insert both fields with RecordChanges off before striking so the middle field stays tracked-deleted.
+    struck_field = doc.createInstance("com.sun.star.text.TextField.PageNumber")
+    struck_field.setPropertyValue("NumberingType", 4)  # ARABIC (offapi/com/sun/star/style/NumberingType.idl)
+    live_field = doc.createInstance("com.sun.star.text.TextField.PageNumber")
+    live_field.setPropertyValue("NumberingType", 2)  # ROMAN_UPPER
+
+    mid_cur = header.createTextCursorByRange(paras[2].getStart())
+    header.insertTextContent(mid_cur, struck_field, False)
+    end_cur = header.createTextCursorByRange(paras[4].getEnd())
+    header.insertTextContent(end_cur, live_field, False)
+
+    strike_middle_three_paragraphs(doc, header, paras)
+
+    field_enum = doc.getTextFields().createEnumeration()
+    page_fields = []
+    while enum_has_more(field_enum):
+        f = field_enum.nextElement()
+        if f.supportsService("com.sun.star.text.textfield.PageNumber"):
+            page_fields.append(f)
+    assert len(page_fields) == 2, page_fields
+
+    html = xtext_to_content(header, doc, ctx)
+    assert "gone" not in html, html
+    assert html.count('data-numbering-type="ROMAN_UPPER"') == 1, html
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_delete_recorded_round_trip_stays_deleted_uno(ctx, doc):
+    from plugin.writer.specialized.tables import TableDelete
+
+    style, style_name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    cur = header.createTextCursor()
+    header.insertString(cur, "top", False)
+    header.insertControlCharacter(cur, 0, False)
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(2, 2)
+    header.insertTextContent(cur, tbl, False)
+    for cell_name in ("A1", "B1", "A2", "B2"):
+        tbl.getCellByName(cell_name).setString(cell_name)
+    a1 = tbl.getCellByName("A1")
+    a1_cur = a1.createTextCursor()
+    a1_cur.gotoEnd(False)
+    a1.insertTextContent(a1_cur, doc.createInstance("com.sun.star.text.textfield.PageNumber"), False)
+    cur.gotoEnd(False)
+    header.insertString(cur, "tail", False)
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        del_res = TableDelete().execute(writer_services_tool_context(doc, ctx), name=tbl.getName())
+        assert del_res["status"] == "ok", del_res
+        assert del_res.get("pending_review") is True, del_res
+        assert "T" in _header_structure(header), _header_structure(header)
+
+        got = _get(doc, ctx, "header")
+        assert got["status"] == "ok"
+        assert "<table" not in got["content"], got["content"]
+        assert got.get("fields", []) == [], got
+        assert got["paragraph_count"] == 2, got
+        assert _scan_region_content(doc, header)["has_struck"] is True
+        off_res = PageSetStyleProperties().execute(
+            writer_services_tool_context(doc, ctx), style=style_name, header_is_on=False,
+        )
+        assert off_res["status"] == "error"
+
+        assert _set(doc, ctx, "header", got["content"]).get("status") == "ok"
+        accept_all_changes(doc, ctx)
+        assert "T" not in _header_structure(header), _header_structure(header)
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_cell_text_struck_keeps_table_uno(ctx, doc):
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    cur = header.createTextCursor()
+    header.insertString(cur, "top", False)
+    header.insertControlCharacter(cur, 0, False)
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(cur, tbl, False)
+    a1 = tbl.getCellByName("A1")
+    a1.setString("cell text")
+    cur.gotoEnd(False)
+    header.insertString(cur, "tail A", False)
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        c = a1.createTextCursor()
+        c.gotoStart(False)
+        c.gotoEnd(True)
+        c.setString("")
+        got = _get(doc, ctx, "header")
+        assert got["status"] == "ok"
+        assert "<table" in got["content"], got["content"]
+        accept_all_changes(doc, ctx)
+        assert "T" in _header_structure(header), _header_structure(header)
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_cell_deleted_break_stays_deleted_uno(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getStart(), tbl, False)
+    a1 = tbl.getCellByName("A1")
+    cur = a1.createTextCursor()
+    a1.insertString(cur, "First", False)
+    a1.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
+    a1.insertString(cur, "Second", False)
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        del_cur = a1.createTextCursor()
+        del_cur.gotoStart(False)
+        del_cur.gotoEndOfParagraph(False)
+        del_cur.gotoNextParagraph(True)
+        del_cur.setString("")
+
+        got = _get(doc, ctx, "header")
+        assert got["status"] == "ok", got
+        assert "FirstSecond" in got["content"], got["content"]
+
+        res = _set(doc, ctx, "header", got["content"])
+        assert res["status"] == "ok", res
+        accept_all_changes(doc, ctx)
+        live_tbl = next(el for el in iter_elements(header.createEnumeration()) if supports_service(el, "com.sun.star.text.TextTable"))
+        paras = [el.getString() for el in iter_elements(live_tbl.getCellByName("A1").createEnumeration())]
+        assert paras == ["FirstSecond"], paras
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_second_recorded_write_not_duplicated_uno(ctx, doc):
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    cur = header.createTextCursor()
+    header.insertString(cur, "top ", False)
+    cur.gotoEnd(False)
+    header.insertTextContent(cur, doc.createInstance("com.sun.star.text.textfield.PageNumber"), False)
+    header.insertControlCharacter(cur, 0, False)
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 2)
+    header.insertTextContent(cur, tbl, False)
+    a1 = tbl.getCellByName("A1")
+    a1.insertTextContent(a1.createTextCursor(), doc.createInstance("com.sun.star.text.textfield.PageCount"), False)
+    cur.gotoEnd(False)
+    header.insertString(cur, "tail", False)
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        for _idx in range(2):
+            got = _get(doc, ctx, "header")
+            assert got["status"] == "ok"
+            assert got["content"].count("<table") == 1, got["content"]
+            assert len(got.get("fields", [])) == 2, got
+            assert _set(doc, ctx, "header", got["content"]).get("status") == "ok"
+        got_before_accept = _get(doc, ctx, "header")
+        accept_all_changes(doc, ctx)
+        structure = _header_structure(header)
+        assert structure.count("T") == 1, structure
+        assert got_before_accept["paragraph_count"] == len(structure), (got_before_accept, structure)
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_header_scan_lists_body_cell_and_nested_cell_fields_in_order_uno(ctx, doc):
+    """Fields in a header paragraph, a table cell and a nested table cell are listed in reading order."""
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("")
+    cur = header.createTextCursor()
+    title = doc.createInstance("com.sun.star.text.textfield.docinfo.Title")
+    header.insertTextContent(cur, title, False)
+    header.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
+    subject = doc.createInstance("com.sun.star.text.textfield.docinfo.Subject")
+    header.insertTextContent(cur, subject, False)
+
+    outer = doc.createInstance("com.sun.star.text.TextTable")
+    outer.initialize(1, 2)
+    second_para = header.createTextCursor()
+    second_para.gotoStart(False)
+    second_para.gotoNextParagraph(False)
+    header.insertTextContent(second_para, outer, False)
+    a1 = outer.getCellByName("A1")
+    page_number = doc.createInstance("com.sun.star.text.textfield.PageNumber")
+    page_number.setPropertyValue("SubType", CURRENT)
+    a1.insertTextContent(a1.createTextCursor(), page_number, False)
+    b1 = outer.getCellByName("B1")
+    inner = doc.createInstance("com.sun.star.text.TextTable")
+    inner.initialize(1, 1)
+    b1.insertTextContent(b1.createTextCursor(), inner, False)
+    inner_a1 = inner.getCellByName("A1")
+    word_count = doc.createInstance("com.sun.star.text.textfield.WordCount")
+    inner_a1.insertTextContent(inner_a1.createTextCursor(), word_count, False)
+
+    structure = ["T" if el.supportsService("com.sun.star.text.TextTable") else "P" for el in iter_elements(header.createEnumeration())]
+    assert structure == ["P", "T", "P"], structure
+    got = _get(doc, ctx, "header")
+    assert got["status"] == "ok", got
+    # content is getPresentation(True), the field's own name in the UI language, so the expected
+    # order is built from the inserted fields themselves.
+    expected = [f.getPresentation(True) for f in (title, page_number, word_count, subject)]
+    assert len(set(expected)) == 4, expected
+    assert [f["content"] for f in got.get("fields", [])] == expected, got
+    assert got["paragraph_count"] == 3, got
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_set_header_with_logo_imports_html_and_keeps_undo_uno(ctx, doc):
+    """A header that already holds a logo takes new HTML without a page-style write."""
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("Frame")
+    _insert_at_para_logo(ctx, doc, header, at_end=False, name="HeldLogo")
+    body = doc.getText()
+    body.insertString(body.getEnd(), "body edit", False)
+    before = undo_titles(doc)
+    assert before
+
+    b64 = base64.b64encode(_PNG_BYTES).decode("ascii")
+    res = _set(doc, ctx, "header", f'<p>ESCRITORIO ZOLET <img src="data:image/png;base64,{b64}" alt="TIMBRE"/></p>')
+    assert res["status"] == "ok", res
+    # The header was already on, so no page-style write ran: no undo warning, and the earlier
+    # edits are still on the undo stack under the header rewrite.
+    assert "warning" not in res, res
+    assert style.getPropertyValue("HeaderIsOn") is True
+    after = undo_titles(doc)
+    assert len(after) > len(before) and after[-len(before):] == before, (before, after)
+    assert "ESCRITORIO ZOLET" in header.getString()
+    assert "Frame" not in header.getString()
+    assert _scan_region_content(doc, header)["images"], "the imported image is not in the header"
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_set_footer_turns_on_a_region_that_is_off_uno(ctx, doc):
+    """A plain-text write to a footer that is off turns the footer on and puts the text in it."""
+    style, _name = _style(doc)
+    style.setPropertyValue("FooterIsOn", False)
+
+    res = _set(doc, ctx, "footer", "Rua Exemplo, 123")
+    assert res["status"] == "ok", res
+    assert style.getPropertyValue("FooterIsOn") is True
+    assert style.getPropertyValue("FooterText").getString() == "Rua Exemplo, 123"
+    # Turning the footer on is a page-style write, which empties the undo stack, so the agent is told.
+    assert res.get("warning") == i18n._(PAGE_STYLE_UNDO_CLEARED_WARNING), res
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_html_decodes_html5_entities_uno(ctx, doc):
+    res = _set(doc, ctx, "header", "<p>&check; &lt;b&gt;</p>")
+    assert res.get("status") == "ok", res
+    assert _region_text(doc, "header").getString() == "✓ <b>"
+
+
+def _insert_at_para_logo(ctx, doc, header, at_end: bool, name: str = "LogoPic") -> None:
+    fd, img_path = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    with open(img_path, "wb") as f:
+        f.write(_PNG_BYTES)
+    try:
+        provider = ctx.getServiceManager().createInstanceWithContext("com.sun.star.graphic.GraphicProvider", ctx)
+        pv = PropertyValue()
+        pv.Name = "URL"
+        pv.Value = uno.systemPathToFileUrl(img_path)
+        gfx = doc.createInstance("com.sun.star.text.TextGraphicObject")
+        gfx.setPropertyValue("Graphic", provider.queryGraphic((pv,)))
+        gfx.setPropertyValue("AnchorType", AT_PARAGRAPH)
+        gfx.setPropertyValue("Width", 300)
+        gfx.setPropertyValue("Height", 300)
+        header.insertTextContent(header.getEnd() if at_end else header.getStart(), gfx, False)
+        gfx.setName(name)
+    finally:
+        if os.path.exists(img_path):
+            os.unlink(img_path)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_recorded_round_trips_keep_one_logo_uno(ctx, doc):
+
+    for case_idx, (lines, at_end) in enumerate([(["one", "two"], False), (["one", "two"], True), (["one"], False)]):
+        style, _name = _style(doc)
+        style.setPropertyValue("HeaderIsOn", True)
+        header = style.getPropertyValue("HeaderText")
+        doc.setPropertyValue("RecordChanges", False)
+        header.setString("")
+        cur = header.createTextCursor()
+        for l_idx, line in enumerate(lines):
+            if l_idx:
+                header.insertControlCharacter(cur, 0, False)
+            header.insertString(cur, line, False)
+        _insert_at_para_logo(ctx, doc, header, at_end=at_end, name=f"Logo_{case_idx}")
+
+        doc.setPropertyValue("RecordChanges", True)
+        try:
+            counts = []
+            for _round in range(3):
+                got = _get(doc, ctx, "header")
+                assert got["status"] == "ok", got
+                assert got["content"].count("<img") == 1, (case_idx, got["content"])
+                assert len(got.get("images", [])) == 1, (case_idx, got)
+                assert _set(doc, ctx, "header", got["content"]).get("status") == "ok"
+                counts.append(len(_header_structure(header)))
+            assert counts[1] == counts[0] and counts[2] == counts[0], (case_idx, counts)
+            accept_all_changes(doc, ctx)
+            assert doc.getGraphicObjects().getCount() == 1, (case_idx, doc.getGraphicObjects().getElementNames())
+            struct = _header_structure(header)
+            assert struct == [f"P:{line}" for line in lines] + ["P:"], (case_idx, struct)
+        finally:
+            doc.setPropertyValue("RecordChanges", False)
+            accept_all_changes(doc, ctx)
+            header.setString("")
+            for gname in list(doc.getGraphicObjects().getElementNames()):
+                doc.getGraphicObjects().getByName(gname).dispose()
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_recorded_table_rewrites_do_not_grow_uno(ctx, doc):
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("a\nb")
+    cur = header.createTextCursor()
+    cur.gotoStart(False)
+    cur.goRight(1, False)
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(cur, tbl, False)
+    orig_structure = _header_structure(header)
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        counts = []
+        for _round in range(3):
+            res = _set(doc, ctx, "header", "<p>n</p><table><tr><td>c</td></tr></table><p>z</p>")
+            assert res["status"] == "ok", res
+            counts.append(len(_header_structure(header)))
+        assert len(set(counts)) == 1, counts
+        reject_all_changes(doc, ctx)
+        assert _header_structure(header) == orig_structure
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_struck_logo_blocks_disable_uno(ctx, doc):
+
+    style, s_name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    # A space, not a letter: getString() still returns struck text, so only the struck logo
+    # can make the region count as holding content.
+    header.setString(" ")
+    _insert_at_para_logo(ctx, doc, header, at_end=False, name="StruckOnlyLogo")
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        cur = header.createTextCursor()
+        cur.gotoStart(False)
+        cur.gotoEnd(True)
+        cur.setString("")
+        got = _get(doc, ctx, "header")
+        assert got["status"] == "ok", got
+        assert not got.get("images"), got
+        # The scan leaves the struck logo out of images, yet the struck logo still keeps the header on.
+        assert _scan_region_content(doc, header)["images"] == []
+        res = PageSetStyleProperties().execute(writer_services_tool_context(doc, ctx), style=s_name, header_is_on=False)
+        assert res["status"] == "error", res
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_recorded_trailing_table_without_tail_clears_uno(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("a")
+    tbl = doc.createInstance("com.sun.star.text.TextTable")
+    tbl.initialize(1, 1)
+    header.insertTextContent(header.getEnd(), tbl, False)
+    tbl.getCellByName("A1").setString("c")
+    elems = list(iter_elements(header.createEnumeration()))
+    elems[-1].dispose()
+    assert _header_structure(header) == ["P:a", "T"]
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        res = _set(doc, ctx, "header", "<p>z</p>")
+        assert res["status"] == "ok", res
+        accept_all_changes(doc, ctx)
+        struct = _header_structure(header)
+        assert struct == ["P:z", "P:"], struct
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_table_omits_nested_struck_table_uno(ctx, doc):
+    from plugin.writer.specialized.tables import TableDelete
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    outer = doc.createInstance("com.sun.star.text.TextTable")
+    outer.initialize(1, 1)
+    header.insertTextContent(header.getEnd(), outer, False)
+    outer.setName("HdrOuter")
+    host_cell = outer.getCellByName("A1")
+    host_cur = host_cell.createTextCursor()
+    host_cell.insertString(host_cur, "HdrHost", False)
+    host_cell.insertControlCharacter(host_cur, 0, False)
+    inner = doc.createInstance("com.sun.star.text.TextTable")
+    inner.initialize(1, 1)
+    host_cell.insertTextContent(host_cur, inner, False)
+    inner.setName("HdrInner")
+    inner.getCellByName("A1").setString("HdrInnerGone")
+
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        res = TableDelete().execute(writer_services_tool_context(doc, ctx), name="HdrInner")
+        assert res["status"] == "ok", res
+        got = _get(doc, ctx, "header")
+        assert got["status"] == "ok", got
+        html = got["content"]
+        assert "HdrHost" in html, html
+        assert "HdrInnerGone" not in html, html
+        assert html.count("<table") == 1, html
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+
+
+@native_test
+def test_header_recorded_leading_table_rewrites_do_not_grow_uno(ctx):
+
+    def _seed(rdoc, case):
+        style, _ = _style(rdoc)
+        style.setPropertyValue("HeaderIsOn", True)
+        header = style.getPropertyValue("HeaderText")
+        if case in ("tb", "t_empty"):
+            tbl = rdoc.createInstance("com.sun.star.text.TextTable")
+            tbl.initialize(1, 1)
+            header.insertTextContent(header.getStart(), tbl, False)
+            if case == "tb":
+                cur = header.createTextCursor()
+                cur.gotoEnd(False)
+                header.insertString(cur, "b", False)
+        elif case == "one_two":
+            cur = header.createTextCursor()
+            header.insertString(cur, "one", False)
+            header.insertControlCharacter(cur, 0, False)
+            header.insertString(cur, "two", False)
+        return header
+
+    table_p = "<table><tr><td><p>x</p></td></tr></table><p>z</p>"
+    table_only = "<table><tr><td><p>x</p></td></tr></table>"
+
+    for case in ("tb", "t_empty", "one_two", "empty"):
+        for html in (table_p, table_only):
+            rdoc = TestingFactory.create_native_doc(ctx, "writer")
+            try:
+                header = _seed(rdoc, case)
+                orig = _header_structure(header)
+                rdoc.setPropertyValue("RecordChanges", True)
+                lengths = []
+                for _i in range(3):
+                    res = _set(rdoc, ctx, "header", html)
+                    assert res["status"] == "ok", res
+                    lengths.append(len(_header_structure(header)))
+                assert len(set(lengths)) == 1, (case, html, lengths)
+
+                # Reject All: [one, two] exact; original leading table has one leading blank; empty checks constant length only.
+                reject_all_changes(rdoc, ctx)
+                rejected = _header_structure(header)
+                if case == "one_two":
+                    assert rejected == ["P:one", "P:two"], (case, html, rejected)
+                elif case in ("tb", "t_empty"):
+                    assert rejected == ["P:", *orig], (case, html, rejected)
+            finally:
+                TestingFactory.close_doc(rdoc)
+
+        # Accept All & Undo/Redo stability on one recorded write.
+        rdoc = TestingFactory.create_native_doc(ctx, "writer")
+        try:
+            header = _seed(rdoc, case)
+            orig = _header_structure(header)
+            rdoc.setPropertyValue("RecordChanges", True)
+            res = _set(rdoc, ctx, "header", table_p)
+            assert res["status"] == "ok", res
+            undo_mgr = rdoc.getUndoManager()
+            undo_mgr.undo()
+            assert _header_structure(header) == orig, case
+            undo_mgr.redo()
+            undo_mgr.undo()
+            assert _header_structure(header) == orig, case
+            undo_mgr.redo()
+            accept_all_changes(rdoc, ctx)
+            accepted = _header_structure(header)
+            assert accepted == ["T", "P:z", "P:"], (case, accepted)
+        finally:
+            TestingFactory.close_doc(rdoc)
+
+
+@native_test
+def test_header_recorded_heading_does_not_leak_uno(ctx):
+    for recording in (True, False):
+        rdoc = TestingFactory.create_native_doc(ctx, "writer")
+        try:
+            style, _ = _style(rdoc)
+            style.setPropertyValue("HeaderIsOn", True)
+            header = style.getPropertyValue("HeaderText")
+            cur = header.createTextCursor()
+            cur.setPropertyValue("ParaStyleName", "Heading 1")
+            header.insertString(cur, "Title", False)
+            header.insertControlCharacter(cur, 0, False)
+            cur.setPropertyValue("ParaStyleName", "Header")
+            header.insertString(cur, "Body", False)
+
+            hdr_style = rdoc.getStyleFamilies().getByName("ParagraphStyles").getByName("Header")
+            h1_style = rdoc.getStyleFamilies().getByName("ParagraphStyles").getByName("Heading 1")
+            if recording:
+                rdoc.setPropertyValue("RecordChanges", True)
+
+            got1 = _get(rdoc, ctx, "header")
+            assert got1["status"] == "ok", got1
+            res = _set(rdoc, ctx, "header", got1["content"])
+            assert res["status"] == "ok", res
+
+            got2 = _get(rdoc, ctx, "header")
+            assert got2["status"] == "ok", got2
+            assert "data-lo-para" not in got2["content"], (recording, got2["content"])
+
+            paras = []
+            enum = header.createEnumeration()
+            while enum_has_more(enum):
+                el = enum.nextElement()
+                if el.getString():
+                    paras.append(el)
+            # Imported Heading 1 and Header paragraphs come first (ahead of any old struck paragraphs).
+            h1_para, body_para = paras[0], paras[1]
+            assert h1_para.getString() == "Title" and body_para.getString() == "Body", (
+                recording,
+                h1_para.getString(),
+                body_para.getString(),
+            )
+            assert body_para.getPropertyValue("CharHeight") == hdr_style.getPropertyValue("CharHeight"), recording
+            assert body_para.getPropertyValue("CharFontName") == hdr_style.getPropertyValue("CharFontName"), recording
+            assert h1_para.getPropertyValue("ParaTopMargin") == h1_style.getPropertyValue("ParaTopMargin"), recording
+            assert h1_para.getPropertyValue("ParaBottomMargin") == h1_style.getPropertyValue("ParaBottomMargin"), recording
+        finally:
+            TestingFactory.close_doc(rdoc)
+
+
+@native_test
+def test_header_field_round_trip_keeps_spacing_uno(ctx):
+    for html, expected, field_count in (
+        ('<p>Page <span title="page-number"/> of ten</p>', "Page 1 of ten", 1),
+        ('<p><span title="page-number"/>/<span title="page-number"/></p>', "1/1", 2),
+        ('<p><span title="page-number"/><span title="page-number"/></p>', "11", 2),
+    ):
+        rdoc = TestingFactory.create_native_doc(ctx, "writer")
+        try:
+            style, _ = _style(rdoc)
+            style.setPropertyValue("HeaderIsOn", True)
+            header = style.getPropertyValue("HeaderText")
+            res = _set(rdoc, ctx, "header", html)
+            assert res["status"] == "ok", res
+            assert header.getString() == expected, (html, header.getString(), expected)
+            for round_idx in range(3):
+                got = _get(rdoc, ctx, "header")
+                assert got["status"] == "ok", got
+                if round_idx == 0:
+                    assert len(got["fields"]) == field_count, (html, got["fields"])
+                res = _set(rdoc, ctx, "header", got["content"])
+                assert res["status"] == "ok", res
+            assert header.getString() == expected, (html, header.getString(), expected)
+        finally:
+            TestingFactory.close_doc(rdoc)
+
+
+@native_test
+def test_header_read_joins_paragraphs_like_accept_uno(ctx):
+    import re
+    import uno
+
+    def _block_tags_and_texts(html):
+        return [
+            (tag.lower(), re.sub(r"<[^>]+>", "", inner).replace("\xa0", "").replace("&nbsp;", ""))
+            for tag, inner in re.findall(r"<(p|h[1-6])\b[^>]*>(.*?)</\1>", html, re.S)
+        ]
+
+    def _accept_tags_and_texts(rdoc, header):
+        accept_all_changes(rdoc, ctx)
+        items = []
+        enum = header.createEnumeration()
+        while enum_has_more(enum):
+            el = enum.nextElement()
+            style_name = el.getPropertyValue("ParaStyleName")
+            tag = f"h{style_name.split()[-1]}" if style_name.startswith("Heading ") else "p"
+            items.append((tag, el.getString()))
+        return items
+
+    # 1. Partly struck join + text-only middle strike.
+    rdoc = TestingFactory.create_native_doc(ctx, "writer")
+    try:
+        style, _ = _style(rdoc)
+        style.setPropertyValue("HeaderIsOn", True)
+        header = style.getPropertyValue("HeaderText")
+        cur = header.createTextCursor()
+        header.insertString(cur, "keep one", False)
+        header.insertControlCharacter(cur, 0, False)
+        header.insertString(cur, "two", False)
+        header.insertControlCharacter(cur, 0, False)
+        header.insertString(cur, "three tail", False)
+        header.insertControlCharacter(cur, 0, False)
+        header.insertString(cur, "gone", False)
+        header.insertControlCharacter(cur, 0, False)
+        header.insertString(cur, "after", False)
+
+        rdoc.setPropertyValue("RecordChanges", True)
+        # Strike " one\ntwo\nthree " across 3 paragraphs.
+        del_cur = header.createTextCursor()
+        del_cur.gotoStart(False)
+        del_cur.goRight(4, False)
+        del_cur.gotoNextParagraph(True)
+        del_cur.gotoNextParagraph(True)
+        del_cur.goRight(6, True)
+        del_cur.setString("")
+        # Strike "gone" text only on its paragraph.
+        gone_para = [p for p in iter_elements(header.createEnumeration()) if p.getString() == "gone"][0]
+        mid_cur = header.createTextCursorByRange(gone_para)
+        mid_cur.gotoStartOfParagraph(False)
+        mid_cur.gotoEndOfParagraph(True)
+        mid_cur.setString("")
+
+        got = _get(rdoc, ctx, "header")
+        assert got["status"] == "ok", got
+        read_items = _block_tags_and_texts(got["content"])
+        expected = _accept_tags_and_texts(rdoc, header)
+        assert expected == [("p", "keeptail"), ("p", ""), ("p", "after")], expected
+        assert read_items == expected, (read_items, expected)
+    finally:
+        TestingFactory.close_doc(rdoc)
+
+    # 2. Wholly struck Heading 1 lead joined to live Header paragraph takes Header style.
+    rdoc = TestingFactory.create_native_doc(ctx, "writer")
+    try:
+        style, _ = _style(rdoc)
+        style.setPropertyValue("HeaderIsOn", True)
+        header = style.getPropertyValue("HeaderText")
+        cur = header.createTextCursor()
+        cur.setPropertyValue("ParaStyleName", "Heading 1")
+        header.insertString(cur, "StruckH1", False)
+        header.insertControlCharacter(cur, 0, False)
+        cur.setPropertyValue("ParaStyleName", "Header")
+        header.insertString(cur, "Body", False)
+
+        rdoc.setPropertyValue("RecordChanges", True)
+        del_cur = header.createTextCursor()
+        del_cur.gotoStart(False)
+        del_cur.gotoNextParagraph(True)
+        del_cur.setString("")
+
+        got = _get(rdoc, ctx, "header")
+        assert got["status"] == "ok", got
+        read_items = _block_tags_and_texts(got["content"])
+        expected = _accept_tags_and_texts(rdoc, header)
+        assert expected == [("p", "Body")], expected
+        assert read_items == expected, (read_items, expected)
+    finally:
+        TestingFactory.close_doc(rdoc)
+
+    # 3. Dropped struck last paragraph hands its surviving logo to the paragraph before it.
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+        f.write(_PNG_BYTES)
+        img_path = f.name
+    try:
+        rdoc = TestingFactory.create_native_doc(ctx, "writer")
+        try:
+            style, _ = _style(rdoc)
+            style.setPropertyValue("HeaderIsOn", True)
+            header = style.getPropertyValue("HeaderText")
+            cur = header.createTextCursor()
+            header.insertString(cur, "Live", False)
+            header.insertControlCharacter(cur, 0, False)
+            header.insertString(cur, "LastGone", False)
+            g = rdoc.createInstance("com.sun.star.text.TextGraphicObject")
+            g.setPropertyValue("AnchorType", AT_PARAGRAPH)
+            g.setPropertyValue("GraphicURL", uno.systemPathToFileUrl(img_path))
+            header.insertTextContent(cur, g, False)
+
+            rdoc.setPropertyValue("RecordChanges", True)
+            del_cur = header.createTextCursor()
+            del_cur.gotoStart(False)
+            del_cur.gotoNextParagraph(False)
+            del_cur.gotoEndOfParagraph(True)
+            del_cur.setString("")
+
+            got = _get(rdoc, ctx, "header")
+            assert got["status"] == "ok", got
+            assert got["content"].count('data-lo-style="Header"') == 1, got["content"]
+            assert "Live" in got["content"] and "LastGone" not in got["content"], got["content"]
+            assert got["content"].count("<img") == 1, got["content"]
+        finally:
+            TestingFactory.close_doc(rdoc)
+    finally:
+        if os.path.exists(img_path):
+            os.unlink(img_path)
+
+
+@native_test
+def test_header_read_keeps_edge_logo_drops_cell_logo_uno(ctx):
+    import uno
+
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+        f.write(_PNG_BYTES)
+        img_path = f.name
+    img_url = uno.systemPathToFileUrl(img_path)
+    try:
+        # AT_CHARACTER logo at the end edge of a deletion is kept in read and survives Accept.
+        rdoc = TestingFactory.create_native_doc(ctx, "writer")
+        try:
+            style, _ = _style(rdoc)
+            style.setPropertyValue("HeaderIsOn", True)
+            header = style.getPropertyValue("HeaderText")
+            cur = header.createTextCursor()
+            header.insertString(cur, "ab", False)
+            header.insertControlCharacter(cur, 0, False)
+            header.insertString(cur, "cdef", False)
+            cur.gotoStart(False)
+            cur.gotoNextParagraph(False)
+            cur.goRight(2, False)
+            g = rdoc.createInstance("com.sun.star.text.TextGraphicObject")
+            g.setPropertyValue("AnchorType", AT_CHARACTER)
+            g.setPropertyValue("GraphicURL", img_url)
+            header.insertTextContent(cur, g, False)
+
+            rdoc.setPropertyValue("RecordChanges", True)
+            del_cur = header.createTextCursor()
+            del_cur.gotoStart(False)
+            del_cur.goRight(2, False)
+            del_cur.gotoNextParagraph(True)
+            del_cur.goRight(2, True)
+            del_cur.setString("")
+
+            got = _get(rdoc, ctx, "header")
+            assert got["status"] == "ok", got
+            assert got["content"].count("<img") == 1, got["content"]
+            accept_all_changes(rdoc, ctx)
+            assert rdoc.getDrawPage().getCount() == 1
+        finally:
+            TestingFactory.close_doc(rdoc)
+
+        # Struck AT_PARAGRAPH logo inside a live cell has no <img> in header read.
+        rdoc = TestingFactory.create_native_doc(ctx, "writer")
+        try:
+            style, _ = _style(rdoc)
+            style.setPropertyValue("HeaderIsOn", True)
+            header = style.getPropertyValue("HeaderText")
+            tbl = rdoc.createInstance("com.sun.star.text.TextTable")
+            tbl.initialize(1, 1)
+            header.insertTextContent(header.getStart(), tbl, False)
+            cell = tbl.getCellByName("A1")
+            ccur = cell.createTextCursor()
+            cell.insertString(ccur, "keep", False)
+            cell.insertControlCharacter(ccur, 0, False)
+            cell.insertString(ccur, "drop", False)
+            g = rdoc.createInstance("com.sun.star.text.TextGraphicObject")
+            g.setPropertyValue("AnchorType", AT_PARAGRAPH)
+            g.setPropertyValue("GraphicURL", img_url)
+            cell.insertTextContent(ccur, g, False)
+
+            rdoc.setPropertyValue("RecordChanges", True)
+            del_cur = cell.createTextCursor()
+            del_cur.gotoStart(False)
+            del_cur.gotoEndOfParagraph(False)
+            del_cur.gotoNextParagraph(True)
+            del_cur.gotoEndOfParagraph(True)
+            del_cur.setString("")
+
+            got = _get(rdoc, ctx, "header")
+            assert got["status"] == "ok", got
+            assert "<img" not in got["content"], got["content"]
+            accept_all_changes(rdoc, ctx)
+            assert rdoc.getDrawPage().getCount() == 0
+        finally:
+            TestingFactory.close_doc(rdoc)
+    finally:
+        if os.path.exists(img_path):
+            os.unlink(img_path)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_write_keeps_picture_link_target_uno(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+
+    # Unrecorded AS_CHARACTER: target kept on re-insert.
+    img_path = _write_temp_png_file()
+    try:
+        _insert_header_logo(doc, header, img_path, AS_CHARACTER, name="HdrAsChar", link_url="https://example.com/old")
+        pic = doc.getGraphicObjects().getByName("HdrAsChar")
+        pic.setPropertyValue("HyperLinkTarget", "_blank")
+        html = _get(doc, ctx, "header")["content"].replace("https://example.com/old", "https://example.com/new")
+        res = _set(doc, ctx, "header", html)
+        assert res["status"] == "ok", res
+        pic2 = doc.getGraphicObjects().getByName("HdrAsChar")
+        assert pic2.getPropertyValue("HyperLinkURL") == "https://example.com/new"
+        assert pic2.getPropertyValue("HyperLinkTarget") == "_blank"
+
+        # Recorded AT_PARAGRAPH: survivor gets new URL and keeps target.
+        for i in range(doc.getGraphicObjects().getCount() - 1, -1, -1):
+            doc.getGraphicObjects().getByIndex(i).dispose()
+        header.setString("only")
+        _insert_header_logo(doc, header, img_path, AT_PARAGRAPH, name="HdrAtPara", link_url="https://example.com/old")
+        orig_pic = doc.getGraphicObjects().getByName("HdrAtPara")
+        orig_pic.setPropertyValue("HyperLinkTarget", "_blank")
+        html_p = _get(doc, ctx, "header")["content"].replace("https://example.com/old", "https://example.com/new")
+        doc.setPropertyValue("RecordChanges", True)
+        try:
+            from plugin.framework.uno_context import uno_same
+
+            res_p = _set(doc, ctx, "header", html_p)
+            assert res_p["status"] == "ok", res_p
+            assert doc.getGraphicObjects().getCount() == 1
+            pic3 = doc.getGraphicObjects().getByName("HdrAtPara")
+            assert uno_same(pic3, orig_pic)
+            assert pic3.getPropertyValue("HyperLinkURL") == "https://example.com/new"
+            assert pic3.getPropertyValue("HyperLinkTarget") == "_blank"
+        finally:
+            doc.setPropertyValue("RecordChanges", False)
+    finally:
+        os.unlink(img_path)
+
+
+@native_test
+@with_native_doc("writer")
+def test_page_set_header_preserves_tex_backslashes_uno(ctx, doc):
+    res = _set(doc, ctx, "header", r"<p>Rate $\nu$ and \(\tau\) a\nb</p>")
+    assert res["status"] == "ok", res
+    visible = _region_text(doc, "header").getString()
+    assert r"$\nu$" in visible, visible
+    assert r"\(\tau\)" in visible, visible
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_page_count_keeps_visible_numbering_uno(ctx, doc):
+    body = doc.getText()
+    body.setString("Page 1")
+    cur = body.createTextCursor()
+    cur.gotoEnd(False)
+    for idx in (2, 3):
+        body.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
+        cur.setPropertyValue("BreakType", PAGE_BEFORE)
+        body.insertString(cur, f"Page {idx}", False)
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    style.setPropertyValue("NumberingType", 3)
+
+    for nt, shown in ((4, "3"), (2, "III"), (7, "iii")):
+        header = style.getPropertyValue("HeaderText")
+        header.setString("of ")
+        hcur = header.createTextCursor()
+        hcur.gotoEnd(False)
+        field = doc.createInstance("com.sun.star.text.textfield.PageCount")
+        field.setPropertyValue("NumberingType", nt)
+        header.insertTextContent(hcur, field, False)
+        doc.getTextFields().refresh()
+        assert style.getPropertyValue("HeaderText").getString() == f"of {shown}"
+
+        got = _get(doc, ctx, "header")
+        assert got["status"] == "ok", got
+        res = _set(doc, ctx, "header", got["content"].replace("of ", "out of "))
+        assert res["status"] == "ok", res
+        doc.getTextFields().refresh()
+        assert style.getPropertyValue("HeaderText").getString() == f"out of {shown}"
+
+    res = _set(doc, ctx, "header", '<p>of <span title="page-count"/></p>')
+    assert res["status"] == "ok", res
+    doc.getTextFields().refresh()
+    assert style.getPropertyValue("HeaderText").getString() == "of 3"
+
+
+@native_test
+def test_header_fields_keep_properties_on_roundtrip_uno(ctx):
+    """Header file-name, fixed date/author, and chapter fields keep properties across page_get -> page_set."""
+    with tempfile.TemporaryDirectory() as td:
+        doc = TestingFactory.create_native_doc(ctx, "writer")
+        try:
+            url = uno.systemPathToFileUrl(os.path.join(td, "contract.odt"))
+            doc.storeAsURL(url, ())
+
+            style, _name = _style(doc)
+            style.setPropertyValue("HeaderIsOn", True)
+            header = style.getPropertyValue("HeaderText")
+            cur = header.createTextCursor()
+
+            fn = doc.createInstance("com.sun.star.text.textfield.FileName")
+            fn.setPropertyValue("FileFormat", 2)  # NAME
+            header.insertTextContent(cur, fn, False)
+            header.insertString(cur, " | ", False)
+
+            fn_fixed = doc.createInstance("com.sun.star.text.textfield.FileName")
+            fn_fixed.setPropertyValue("FileFormat", 0)  # FULL
+            fn_fixed.setPropertyValue("IsFixed", True)
+            fn_fixed.setPropertyValue("CurrentPresentation", "X")
+            header.insertTextContent(cur, fn_fixed, False)
+            header.insertString(cur, " | ", False)
+
+            dt = doc.createInstance("com.sun.star.text.textfield.DateTime")
+            dt.setPropertyValue("IsDate", True)
+            dt.setPropertyValue("IsFixed", True)
+            dv = UnoDateTime()
+            dv.Year, dv.Month, dv.Day = 2020, 1, 2
+            dt.setPropertyValue("DateTimeValue", dv)
+            header.insertTextContent(cur, dt, False)
+            header.insertString(cur, " | ", False)
+
+            dt_live = doc.createInstance("com.sun.star.text.textfield.DateTime")
+            dt_live.setPropertyValue("IsDate", True)
+            dt_live.setPropertyValue("IsFixed", False)
+            header.insertTextContent(cur, dt_live, False)
+            header.insertString(cur, " | ", False)
+
+            au = doc.createInstance("com.sun.star.text.textfield.Author")
+            au.setPropertyValue("IsFixed", True)
+            au.setPropertyValue("FullName", True)
+            au.setPropertyValue("Content", "Other Person")
+            header.insertTextContent(cur, au, False)
+            header.insertString(cur, " | ", False)
+
+            ch = doc.createInstance("com.sun.star.text.textfield.Chapter")
+            ch.setPropertyValue("ChapterFormat", 2)
+            ch.setPropertyValue("Level", 1)
+            header.insertTextContent(cur, ch, False)
+
+            doc.getTextFields().refresh()
+            got = _get(doc, ctx, "header")
+            assert got["status"] == "ok", got
+            res = _set(doc, ctx, "header", got["content"])
+            assert res["status"] == "ok", res
+            doc.getTextFields().refresh()
+
+            restored_header = style.getPropertyValue("HeaderText")
+            fields_by_svc: dict[str, list] = {}
+            para_enum = restored_header.createEnumeration()
+            while enum_has_more(para_enum):
+                para = para_enum.nextElement()
+                portion_enum = para.createEnumeration()
+                while enum_has_more(portion_enum):
+                    portion = portion_enum.nextElement()
+                    if portion.getPropertyValue("TextPortionType") == "TextField":
+                        tf = portion.getPropertyValue("TextField")
+                        for svc in ("FileName", "DateTime", "Author", "Chapter"):
+                            if tf.supportsService(f"com.sun.star.text.textfield.{svc}"):
+                                fields_by_svc.setdefault(svc, []).append(tf)
+
+            assert set(fields_by_svc) == {"FileName", "DateTime", "Author", "Chapter"}, fields_by_svc
+            assert len(fields_by_svc["FileName"]) == 2
+            assert len(fields_by_svc["DateTime"]) == 2
+
+            rf_fn, rf_fn_fixed = fields_by_svc["FileName"]
+            assert rf_fn.getPropertyValue("FileFormat") == 2
+            assert rf_fn.getPropertyValue("IsFixed") is False
+            assert rf_fn.getPropertyValue("CurrentPresentation") == "contract"
+
+            assert rf_fn_fixed.getPropertyValue("FileFormat") == 0
+            assert rf_fn_fixed.getPropertyValue("IsFixed") is True
+            assert rf_fn_fixed.getPropertyValue("CurrentPresentation") == "X"
+
+            rf_dt, rf_dt_live = fields_by_svc["DateTime"]
+            assert rf_dt.getPropertyValue("IsDate") is True
+            assert rf_dt.getPropertyValue("IsFixed") is True
+            rf_dv = rf_dt.getPropertyValue("DateTimeValue")
+            assert (rf_dv.Year, rf_dv.Month, rf_dv.Day) == (2020, 1, 2)
+
+            assert rf_dt_live.getPropertyValue("IsDate") is True
+            assert rf_dt_live.getPropertyValue("IsFixed") is False
+
+            rf_au = fields_by_svc["Author"][0]
+            assert rf_au.getPropertyValue("IsFixed") is True
+            assert rf_au.getPropertyValue("FullName") is True
+            assert rf_au.getPropertyValue("Content") == "Other Person"
+
+            rf_ch = fields_by_svc["Chapter"][0]
+            assert rf_ch.getPropertyValue("ChapterFormat") == 2
+            assert rf_ch.getPropertyValue("Level") == 1
+        finally:
+            TestingFactory.close_doc(doc)
+        assert os.listdir(td) == ["contract.odt"], os.listdir(td)
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_logo_past_tag_limit_round_trips_uno(ctx, doc):
+    from plugin.writer.images.image_tools import insert_image_into_header_footer
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    insert_image_into_header_footer(
+        doc, logo_32_path(), "header", width_mm=12, height_mm=12, style_name=_style_name(doc), ctx=ctx,
+    )
+    got = _get(doc, ctx, "header", include_images=True)
+    assert got["status"] == "ok", got
+    images = got.get("images") or []
+    assert images, got
+
+    applied = _set(doc, ctx, "header", got["content"])
+    assert applied["status"] == "ok", applied
+    got2 = _get(doc, ctx, "header", include_images=True)
+    assert got2["status"] == "ok", got2
+    assert images[0] in (got2.get("images") or []), got2
+    assert "<img" not in _region_text(doc, "header").getString()
+
+
+@native_test
+def test_header_logo_space_and_blank_line_round_trip_uno(ctx):
+    import tempfile
+    from pathlib import Path
+    import uno
+    from plugin.tests.testing_utils import TestingFactory
+    from tests.writer.corpus_fixture import logo, para, run, write_docx
+
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "header_logo.docx"
+        write_docx(
+            path,
+            para(run("Body")),
+            header=para(logo() + run(" Acme LLP"), "Header")
+            + para(run("Acme\xa0Street"), "Header")
+            + para("", "Header")
+            + para(run("Suite 100"), "Header"),
+        )
+        with TestingFactory.native_doc(ctx, doc_type=uno.systemPathToFileUrl(str(path)), reuse=False) as loaded:
+            before = _region_text(loaded, "header").getString()
+            got = _get(loaded, ctx, "header", include_images=True)
+            assert got.get("status") == "ok", got
+            applied = _set(loaded, ctx, "header", got["content"])
+            assert applied.get("status") == "ok", applied
+            after = _region_text(loaded, "header").getString()
+            assert after == before, (repr(after), repr(before))
+            assert after.startswith(" Acme LLP"), repr(after)
+            assert "\n\n" in after.replace("\r\n", "\n"), repr(after)
+            assert "Acme\xa0Street" in after, repr(after)
+
+
+def _collect_header_fields(header):
+    """Return all TextField objects in *header* in paragraph/portion order."""
+    fields = []
+    para_enum = header.createEnumeration()
+    while enum_has_more(para_enum):
+        para = para_enum.nextElement()
+        portion_enum = para.createEnumeration()
+        while enum_has_more(portion_enum):
+            portion = portion_enum.nextElement()
+            if portion.getPropertyValue("TextPortionType") == "TextField":
+                fields.append(portion.getPropertyValue("TextField"))
+    return fields
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_datetime_number_format_roundtrip_uno(ctx, doc):
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("")
+
+    # Default unformatted date and time fields must omit data-number-format*.
+    def_date = doc.createInstance("com.sun.star.text.textfield.DateTime")
+    def_date.setPropertyValue("IsDate", True)
+    def_time = doc.createInstance("com.sun.star.text.textfield.DateTime")
+    def_time.setPropertyValue("IsDate", False)
+    header.insertTextContent(header.getEnd(), def_date, False)
+    header.insertString(header.getEnd(), " | ", False)
+    header.insertTextContent(header.getEnd(), def_time, False)
+    doc.getTextFields().refresh()
+    got_default = _get(doc, ctx, "header")
+    assert got_default["status"] == "ok", got_default
+    assert "data-number-format" not in got_default["content"], got_default["content"]
+
+    header.setString("")
+    nf = doc.getNumberFormats()
+    # Explicit en-US and de-DE locales so the month-name assertions do not depend on the profile locale.
+    en_us = uno.createUnoStruct("com.sun.star.lang.Locale")
+    en_us.Language, en_us.Country = "en", "US"
+    de_de = uno.createUnoStruct("com.sun.star.lang.Locale")
+    de_de.Language, de_de.Country = "de", "DE"
+
+    date_key = nf.queryKey("MMMM d, yyyy", en_us, False)
+    if date_key == -1:
+        date_key = nf.addNew("MMMM d, yyyy", en_us)
+    time_key = nf.queryKey("HH:mm:ss", en_us, False)
+    if time_key == -1:
+        time_key = nf.addNew("HH:mm:ss", en_us)
+    de_key = nf.queryKey("TT. MMMM JJJJ", de_de, False)
+    if de_key == -1:
+        de_key = nf.addNew("TT. MMMM JJJJ", de_de)
+
+    dt_val = uno.createUnoStruct("com.sun.star.util.DateTime")
+    dt_val.Year, dt_val.Month, dt_val.Day = 2020, 1, 2
+    dt_val.Hours, dt_val.Minutes, dt_val.Seconds = 14, 5, 9
+
+    f_date = doc.createInstance("com.sun.star.text.textfield.DateTime")
+    f_date.setPropertyValue("IsDate", True)
+    f_date.setPropertyValue("IsFixed", True)
+    f_date.setPropertyValue("DateTimeValue", dt_val)
+    f_date.setPropertyValue("NumberFormat", date_key)
+
+    f_time = doc.createInstance("com.sun.star.text.textfield.DateTime")
+    f_time.setPropertyValue("IsDate", False)
+    f_time.setPropertyValue("IsFixed", True)
+    f_time.setPropertyValue("DateTimeValue", dt_val)
+    f_time.setPropertyValue("NumberFormat", time_key)
+
+    f_de = doc.createInstance("com.sun.star.text.textfield.DateTime")
+    f_de.setPropertyValue("IsDate", True)
+    f_de.setPropertyValue("IsFixed", True)
+    f_de.setPropertyValue("DateTimeValue", dt_val)
+    f_de.setPropertyValue("NumberFormat", de_key)
+
+    header.insertTextContent(header.getEnd(), f_date, False)
+    header.insertString(header.getEnd(), " | ", False)
+    header.insertTextContent(header.getEnd(), f_time, False)
+    header.insertString(header.getEnd(), " | ", False)
+    header.insertTextContent(header.getEnd(), f_de, False)
+    doc.getTextFields().refresh()
+
+    got = _get(doc, ctx, "header")
+    assert got["status"] == "ok", got
+    assert "data-number-format=" in got["content"], got["content"]
+    assert 'data-number-format-locale="de-DE"' in got["content"], got["content"]
+
+    res = _set(doc, ctx, "header", got["content"])
+    assert res["status"] == "ok", res
+    doc.getTextFields().refresh()
+
+    restored = _collect_header_fields(style.getPropertyValue("HeaderText"))
+    assert len(restored) == 3, restored
+    rf_date, rf_time, rf_de = restored
+    assert rf_date.supportsService("com.sun.star.text.textfield.DateTime")
+    assert rf_date.getPropertyValue("IsDate") is True
+    assert rf_date.getPresentation(False) == "January 2, 2020"
+    assert nf.getByKey(rf_date.getPropertyValue("NumberFormat")).getPropertyValue("FormatString") == "MMMM D, YYYY"
+
+    assert rf_time.supportsService("com.sun.star.text.textfield.DateTime")
+    assert rf_time.getPropertyValue("IsDate") is False
+    assert rf_time.getPresentation(False) == "14:05:09"
+    assert nf.getByKey(rf_time.getPropertyValue("NumberFormat")).getPropertyValue("FormatString") == "HH:MM:SS"
+
+    assert rf_de.supportsService("com.sun.star.text.textfield.DateTime")
+    assert rf_de.getPropertyValue("IsDate") is True
+    assert rf_de.getPresentation(False) == "02. Januar 2020"
+    de_props = nf.getByKey(rf_de.getPropertyValue("NumberFormat"))
+    assert de_props.getPropertyValue("FormatString") == "TT. MMMM JJJJ"
+    de_loc = de_props.getPropertyValue("Locale")
+    assert (de_loc.Language, de_loc.Country) == ("de", "DE")
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_docinfo_fixed_and_docstat_fields_roundtrip_uno(ctx, doc):
+    doc.getText().setString("Hello world from Writer")
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("")
+
+    f_title = doc.createInstance("com.sun.star.text.textfield.docinfo.Title")
+    f_title.setPropertyValue("IsFixed", True)
+    f_title.setPropertyValue("CurrentPresentation", "Frozen Title")
+
+    f_subject = doc.createInstance("com.sun.star.text.textfield.docinfo.Subject")
+    f_subject.setPropertyValue("IsFixed", True)
+    f_subject.setPropertyValue("CurrentPresentation", "Frozen Subject")
+
+    docstat_services = (
+        "com.sun.star.text.textfield.WordCount",
+        "com.sun.star.text.textfield.CharacterCount",
+        "com.sun.star.text.textfield.ParagraphCount",
+        "com.sun.star.text.textfield.TableCount",
+        "com.sun.star.text.textfield.GraphicObjectCount",
+        "com.sun.star.text.textfield.EmbeddedObjectCount",
+    )
+
+    header.insertTextContent(header.getEnd(), f_title, False)
+    header.insertString(header.getEnd(), " | ", False)
+    header.insertTextContent(header.getEnd(), f_subject, False)
+    for svc in docstat_services:
+        header.insertString(header.getEnd(), " | ", False)
+        f_stat = doc.createInstance(svc)
+        f_stat.setPropertyValue("NumberingType", 2)  # ROMAN_UPPER (non-default)
+        header.insertTextContent(header.getEnd(), f_stat, False)
+    doc.getTextFields().refresh()
+
+    got = _get(doc, ctx, "header")
+    assert got["status"] == "ok", got
+
+    res = _set(doc, ctx, "header", got["content"])
+    assert res["status"] == "ok", res
+    doc.getTextFields().refresh()
+
+    restored = _collect_header_fields(style.getPropertyValue("HeaderText"))
+    expected_services = (
+        "com.sun.star.text.textfield.docinfo.Title",
+        "com.sun.star.text.textfield.docinfo.Subject",
+        *docstat_services,
+    )
+    assert len(restored) == len(expected_services), restored
+    for tf, svc in zip(restored, expected_services):
+        assert tf.supportsService(svc), f"Expected {svc}, got {tf.getSupportedServiceNames()}"
+
+    assert restored[0].getPropertyValue("IsFixed") is True
+    assert restored[0].getPresentation(False) == "Frozen Title"
+    assert restored[1].getPropertyValue("IsFixed") is True
+    assert restored[1].getPresentation(False) == "Frozen Subject"
+    for tf in restored[2:]:
+        assert tf.getPropertyValue("NumberingType") == 2
+    pres = restored[4].getPresentation(False)
+    assert pres in ("I", "II"), f"Unexpected ParagraphCount presentation: {pres!r}"
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_header_set_does_not_bleed_last_paragraph_font_or_custom_style_uno(ctx, doc):
+    """page_set_header_footer_text clears leftover char formatting and custom style before import (PAGE-10, PARAGRAPH-04)."""
+
+    def _runs(text_obj):
+        out = []
+        for para in iter_elements(text_obj.createEnumeration()):
+            if not para.supportsService("com.sun.star.text.Paragraph"):
+                continue
+            row = [
+                (
+                    r.getString(),
+                    float(r.getPropertyValue("CharHeight")),
+                    float(r.getPropertyValue("CharWeight")),
+                )
+                for r in iter_elements(para.createEnumeration())
+                if r.getPropertyValue("TextPortionType") == "Text" and r.getString()
+            ]
+            out.append(row)
+        return out
+
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+
+    # 1. Whole-paragraph 8pt on line 2 must not bleed onto 12pt line 1.
+    header.setString("Acme LLP")
+    cur = header.createTextCursor()
+    cur.gotoEnd(False)
+    header.insertControlCharacter(cur, 0, False)
+    header.insertString(cur, "1 Main Street, Springfield", False)
+    cur.gotoStartOfParagraph(False)
+    cur.gotoEndOfParagraph(True)
+    cur.setPropertyValue("CharHeight", 8.0)
+    before_h1 = _runs(header)[0][0][1]
+    assert before_h1 > 8.0
+
+    got = _get(doc, ctx, "header")
+    assert got["status"] == "ok", got
+    res = _set(doc, ctx, "header", got["content"])
+    assert res["status"] == "ok", res
+    after1 = _runs(_region_text(doc, "header"))
+    assert after1[0][0][1] == before_h1, after1
+
+    # 2. Trailing 8pt run on line 2 round-trips without bleeding onto line 1 or the prefix of line 2.
+    header = _region_text(doc, "header")
+    header.setString("")
+    cur = header.createTextCursor()
+    cur.setAllPropertiesToDefault()
+    header.insertString(cur, "Acme LLP", False)
+    header.insertControlCharacter(cur, 0, False)
+    header.insertString(cur, "1 Main Street, Springfield", False)
+    cur.gotoEnd(False)
+    cur.goLeft(len("Springfield"), True)
+    cur.setPropertyValue("CharHeight", 8.0)
+
+    got2 = _get(doc, ctx, "header")
+    assert got2["status"] == "ok", got2
+    res2 = _set(doc, ctx, "header", got2["content"])
+    assert res2["status"] == "ok", res2
+    after2 = _runs(_region_text(doc, "header"))
+    assert after2 == [
+        [("Acme LLP", before_h1, 100.0)],
+        [("1 Main Street, ", before_h1, 100.0), ("Springfield", 8.0, 100.0)],
+    ], after2
+
+    # 3. Bold last paragraph must not bleed bold onto line 1.
+    header = _region_text(doc, "header")
+    header.setString("")
+    cur = header.createTextCursor()
+    cur.setAllPropertiesToDefault()
+    header.insertString(cur, "Acme LLP", False)
+    header.insertControlCharacter(cur, 0, False)
+    header.insertString(cur, "Bold disclaimer", False)
+    cur.gotoStartOfParagraph(False)
+    cur.gotoEndOfParagraph(True)
+    cur.setPropertyValue("CharWeight", 150.0)
+
+    got3 = _get(doc, ctx, "header")
+    assert got3["status"] == "ok", got3
+    res3 = _set(doc, ctx, "header", got3["content"])
+    assert res3["status"] == "ok", res3
+    after3 = _runs(_region_text(doc, "header"))
+    assert after3[0][0][2] == 100.0, after3
+
+    # 4. Custom header style with FollowStyle == self does not stamp size/slant/colour onto a Header paragraph.
+    fam = doc.getStyleFamilies().getByName("ParagraphStyles")
+    lead = doc.createInstance("com.sun.star.style.ParagraphStyle")
+    fam.insertByName("HeaderLead", lead)
+    lead.setParentStyle("Header")
+    lead.setPropertyValue("FollowStyle", "HeaderLead")
+    lead.setPropertyValue("CharHeight", 20.0)
+    lead.setPropertyValue("CharPosture", ITALIC)
+    lead.setPropertyValue("CharColor", 0x336699)
+
+    header = _region_text(doc, "header")
+    header.setString("")
+    cur = header.createTextCursor()
+    cur.setAllPropertiesToDefault()
+    cur.setPropertyValue("ParaStyleName", "HeaderLead")
+    header.insertString(cur, "Firm Name", False)
+    header.insertControlCharacter(cur, 0, False)
+    cur.setPropertyValue("ParaStyleName", "Header")
+    header.insertString(cur, "Address line", False)
+
+    got4 = _get(doc, ctx, "header")
+    assert got4["status"] == "ok", got4
+    res4 = _set(doc, ctx, "header", got4["content"])
+    assert res4["status"] == "ok", res4
+    paras4 = [p for p in iter_elements(_region_text(doc, "header").createEnumeration()) if p.getString()]
+    assert len(paras4) == 2, [p.getString() for p in paras4]
+    assert paras4[1].getPropertyValue("ParaStyleName") == "Header"
+    assert float(paras4[1].getPropertyValue("CharHeight")) == before_h1
+    assert paras4[1].getPropertyValue("CharPosture") == SLANT_NONE
+    assert int(paras4[1].getPropertyValue("CharColor")) == -1
+
+    # 5. Table-only header write preserves any surviving paragraph style (not just Header/Footer).
+    header = _region_text(doc, "header")
+    header.setString("")
+    cur = header.createTextCursor()
+    cur.setPropertyValue("ParaStyleName", "Header left")
+    res5 = _set(doc, ctx, "header", "<table><tr><td>h</td></tr></table>")
+    assert res5["status"] == "ok", res5
+    elems5 = list(iter_elements(_region_text(doc, "header").createEnumeration()))
+    assert elems5[-1].getPropertyValue("ParaStyleName") == "Header left"
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_tabs_roundtrip_uno(ctx, doc):
+    """Header tabs exported via body.xsl tabHandling round-trip as tabs with no trailing space."""
+    style, _name = _style(doc)
+    style.setPropertyValue("HeaderIsOn", True)
+    header = style.getPropertyValue("HeaderText")
+    header.setString("Acme LLP\tDraft\tPage 1")
+
+    got = _get(doc, ctx, "header")
+    assert got["status"] == "ok", got
+    assert "Acme LLP\tDraft\tPage 1" in got["content"], got["content"]
+
+    res = _set(doc, ctx, "header", got["content"])
+    assert res["status"] == "ok", res
+    assert style.getPropertyValue("HeaderText").getString() == "Acme LLP\tDraft\tPage 1"
+
+
+@native_test
+@with_native_doc("writer")
+def test_header_write_keeps_line_breaks_uno(ctx, doc):
+    res = _set(
+        doc,
+        ctx,
+        "header",
+        "<p>Acme Corp<br/></p><p><br/></p><p>Suite 5<br/> Floor 2</p>",
+    )
+    assert res["status"] == "ok", res
+    assert body_texts(_region_text(doc, "header")) == [
+        "Acme Corp\n",
+        "\n",
+        "Suite 5\n Floor 2",
+    ]
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_header_heading_does_not_inherit_standard_char_formatting_uno(ctx, doc):
+    """Header h4 keeps its bold style and normal-weight span without picking up Standard underline or case."""
+    styles = doc.getStyleFamilies().getByName("ParagraphStyles")
+    standard = styles.getByName("Standard")
+    standard.setPropertyValue("CharWeight", 100.0)
+    standard.setPropertyValue("CharUnderline", 1)
+    standard.setPropertyValue("CharCaseMap", 1)
+    h4 = styles.getByName("Heading 4")
+    h4.setPropertyValue("CharWeight", 150.0)
+    h4.setPropertyValue("CharUnderline", 0)
+    h4.setPropertyValue("CharCaseMap", 0)
+
+    res = _set(
+        doc,
+        ctx,
+        "header",
+        '<h4>Fees <span style="font-weight:normal">not refundable</span></h4>',
+    )
+    assert res["status"] == "ok", res
+    para = next(iter_elements(_region_text(doc, "header").createEnumeration()))
+    runs = [
+        (
+            run.getString(),
+            run.getPropertyValue("CharWeight"),
+            run.getPropertyValue("CharUnderline"),
+            run.getPropertyValue("CharCaseMap"),
+        )
+        for run in iter_elements(para.createEnumeration())
+    ]
+    assert runs == [
+        ("Fees ", 150.0, 0, 0),
+        ("not refundable", 100.0, 0, 0),
+    ], runs

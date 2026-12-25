@@ -1,0 +1,105 @@
+"""Unit tests for Writer outline tools."""
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from plugin.framework.errors import DocumentDisposedError
+from plugin.writer.outline import GetDocumentTree, collect_document_stats
+
+
+class TestGetDocumentTreeMergedStats:
+    def test_execute_includes_stats(self):
+        tree_svc = MagicMock()
+        tree_svc.get_document_tree.return_value = {
+            "status": "ok",
+            "children": [],
+            "total_paragraphs": 5,
+            "page_count": 2,
+        }
+        tree_svc.build_heading_tree.return_value = {
+            "children": [
+                {"children": []},
+                {"children": [{"children": []}]},
+            ]
+        }
+        ctx = MagicMock()
+        ctx.doc = MagicMock()
+        ctx.services.writer_tree = tree_svc
+        ctx.services.document = MagicMock()
+
+        with patch("plugin.writer.outline.visible_range_text", return_value="one two three four!"):
+            result = GetDocumentTree().execute(ctx, strategy="first_lines", depth=1)
+
+        assert result["stats"] == {
+            "character_count": 19,
+            "word_count": 4,
+            "paragraph_count": 5,
+            "page_count": 2,
+            "heading_count": 3,
+        }
+        assert "children" in result
+
+
+def test_get_document_tree_disposal_propagates():
+    ctx = MagicMock()
+    ctx.doc = MagicMock()
+    ctx.services.writer_tree.get_document_tree.return_value = {
+        "status": "ok",
+        "children": [],
+        "total_paragraphs": 5,
+        "page_count": 2,
+    }
+    ctx.services.writer_tree.build_heading_tree.side_effect = DocumentDisposedError(
+        "closed", object_type="Document"
+    )
+    with pytest.raises(DocumentDisposedError):
+        GetDocumentTree().execute(ctx, strategy="first_lines", depth=1)
+
+
+def test_collect_document_stats_counts_chars_words_and_headings():
+    doc = MagicMock()
+    tree = {
+        "children": [
+            {"children": []},
+            {"children": [{"children": []}]},
+        ]
+    }
+    with patch("plugin.writer.outline.visible_range_text", return_value="hello world"):
+        stats = collect_document_stats(
+            doc,
+            heading_tree=tree,
+            paragraph_count=4,
+            page_count=0,
+        )
+    assert stats["character_count"] == 11
+    assert stats["word_count"] == 2
+    assert stats["paragraph_count"] == 4
+    assert stats["heading_count"] == 3
+
+
+def test_collect_document_stats_text_failure_propagates():
+    doc = MagicMock()
+    with patch(
+        "plugin.writer.outline.visible_range_text",
+        side_effect=RuntimeError("no text"),
+    ):
+        with pytest.raises(RuntimeError):
+            collect_document_stats(
+                doc,
+                heading_tree={"children": []},
+                paragraph_count=1,
+                page_count=4,
+            )
+
+
+def test_collect_document_stats_propagates_disposal_on_the_tool_path():
+    doc = MagicMock()
+    doc.getText.side_effect = DocumentDisposedError("closed", object_type="Document")
+    with pytest.raises(DocumentDisposedError):
+        collect_document_stats(
+            doc,
+            heading_tree={"children": []},
+            paragraph_count=1,
+            page_count=1,
+        )

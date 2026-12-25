@@ -1,0 +1,239 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from plugin.chatbot.chat_sidebar_mode import (
+    CHAT_MODE_BRAINSTORMING,
+    CHAT_MODE_CHAT,
+    CHAT_MODE_IMAGE,
+    CHAT_MODE_LIBRARIAN,
+    CHAT_MODE_PPT_MASTER,
+    CHAT_MODE_WEB_RESEARCH,
+    CHAT_MODE_WRITING_PLAN,
+    SidebarModeFlags,
+    SidebarModeController,
+    _modes_for,
+    get_mode_labels,
+    librarian_default_mode,
+    mark_librarian_invoked,
+    mode_from_label,
+    mode_from_selector_with_flags,
+    populate_mode_selector_with_flags,
+    release_sticky_session,
+    set_selector_mode_with_flags,
+)
+from plugin.tests.testing_utils import DisposedException
+
+
+def test_mode_labels_match_modes_for_length_and_order():
+    for flags in (
+        SidebarModeFlags(include_brainstorming=False, include_writing_plan=True, include_ppt_master=False),
+        SidebarModeFlags(include_brainstorming=True, include_writing_plan=True, include_ppt_master=False),
+        SidebarModeFlags(include_brainstorming=False, include_writing_plan=False, include_ppt_master=True),
+        SidebarModeFlags(include_brainstorming=True, include_writing_plan=False, include_ppt_master=False),
+    ):
+        modes = _modes_for(flags)
+        labels = get_mode_labels(flags)
+        assert len(labels) == len(modes)
+        for mode, label in zip(modes, labels):
+            assert mode_from_label(label, flags) == mode
+
+
+def test_mode_labels_writing_plan_without_brainstorming():
+    flags = SidebarModeFlags(include_brainstorming=False, include_writing_plan=True, include_ppt_master=False)
+    labels = get_mode_labels(flags)
+    assert len(labels) == 5
+    assert mode_from_label(labels[3], flags) == CHAT_MODE_WRITING_PLAN
+    assert mode_from_label(labels[-1], flags) == CHAT_MODE_LIBRARIAN
+
+
+def test_mode_from_selector_reads_combobox_text():
+    ctrl = MagicMock()
+    flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True)
+    labels = get_mode_labels(flags)
+    ctrl.getSelectedItemPos.return_value = -1
+    ctrl.getText.return_value = labels[1]
+    assert mode_from_selector_with_flags(ctrl, flags) == CHAT_MODE_IMAGE
+
+
+def test_mode_from_selector_prefers_selected_index_over_stale_text():
+    """XDL ComboBox spin=true can keep the default Chat text while index is Librarian."""
+    ctrl = MagicMock()
+    flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True)
+    labels = get_mode_labels(flags)
+    ctrl.getSelectedItemPos.return_value = len(labels) - 1
+    ctrl.getText.return_value = labels[0]
+    assert (
+        mode_from_selector_with_flags(ctrl, flags)
+        == CHAT_MODE_LIBRARIAN
+    )
+
+
+def test_mode_from_selector_oob_index_falls_back_to_text():
+    ctrl = MagicMock()
+    flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True)
+    labels = get_mode_labels(flags)
+    ctrl.getSelectedItemPos.return_value = 99
+    ctrl.getText.return_value = labels[1]
+    assert mode_from_selector_with_flags(ctrl, flags) == CHAT_MODE_IMAGE
+
+
+def test_mode_from_selector_error_handling():
+    ctrl = MagicMock()
+    flags = SidebarModeFlags()
+    ctrl.getSelectedItemPos.side_effect = RuntimeError("Bridge failure")
+    assert mode_from_selector_with_flags(ctrl, flags) == CHAT_MODE_CHAT
+
+    ctrl.getSelectedItemPos.side_effect = DisposedException("object disposed")
+    with pytest.raises(DisposedException):
+        mode_from_selector_with_flags(ctrl, flags)
+
+
+def test_set_selector_mode_selects_by_index():
+    ctrl = MagicMock()
+    flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True)
+    labels = get_mode_labels(flags)
+    set_selector_mode_with_flags(ctrl, CHAT_MODE_WEB_RESEARCH, flags)
+    ctrl.selectItemPos.assert_called_once_with(2, True)
+    ctrl.setText.assert_called_once_with(labels[2])
+
+
+def test_populate_mode_selector_sets_items_on_control():
+    ctrl = MagicMock()
+    ctrl.getItemCount.return_value = 0
+    flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True)
+    populate_mode_selector_with_flags(ctrl, flags)
+    labels = tuple(str(x) for x in get_mode_labels(flags))
+    ctrl.addItems.assert_called_once_with(labels, 0)
+
+
+def test_release_sticky_session_brainstorming_to_chat_clears_topic():
+    listener = MagicMock()
+    listener._active_mode = CHAT_MODE_BRAINSTORMING
+    listener._mode_topic = "topic"
+    release_sticky_session(listener, CHAT_MODE_CHAT)
+    assert listener._active_mode == ""
+    assert listener._mode_topic == ""
+
+
+def test_release_sticky_session_active_writing_plan_leaves_mode_and_topic():
+    listener = MagicMock()
+    listener._active_mode = CHAT_MODE_WRITING_PLAN
+    listener._mode_topic = "plan topic"
+    release_sticky_session(listener, CHAT_MODE_CHAT)
+    assert listener._active_mode == CHAT_MODE_WRITING_PLAN
+    assert listener._mode_topic == "plan topic"
+
+
+def test_release_sticky_session_librarian_clears_active_mode_only():
+    listener = MagicMock()
+    listener._active_mode = CHAT_MODE_LIBRARIAN
+    listener._mode_topic = "preserved topic"
+    release_sticky_session(listener, CHAT_MODE_CHAT)
+    assert listener._active_mode == ""
+    assert listener._mode_topic == "preserved topic"
+
+
+def test_librarian_default_mode_first_then_chat():
+    with patch("plugin.framework.config.get_config", return_value=False), patch(
+        "plugin.chatbot.memory.user_profile_exists", return_value=False
+    ):
+        assert librarian_default_mode() == CHAT_MODE_LIBRARIAN
+    with patch("plugin.framework.config.get_config", return_value=True):
+        assert librarian_default_mode() == CHAT_MODE_CHAT
+    with patch("plugin.framework.config.save") as mock_set:
+        mark_librarian_invoked()
+        mock_set.assert_called_once_with({"chatbot.librarian_invoked": True})
+
+
+def test_librarian_default_mode_existing_profile_skips_and_sets_flag():
+    with patch("plugin.framework.config.get_config", return_value=False), patch(
+        "plugin.chatbot.memory.user_profile_exists", return_value=True
+    ), patch("plugin.chatbot.chat_sidebar_mode.mark_librarian_invoked") as mock_mark:
+        assert librarian_default_mode() == CHAT_MODE_CHAT
+        mock_mark.assert_called_once()
+
+
+def test_set_selector_mode_librarian_is_last_index():
+    ctrl = MagicMock()
+    flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True)
+    labels = get_mode_labels(flags)
+    set_selector_mode_with_flags(ctrl, CHAT_MODE_LIBRARIAN, flags)
+    ctrl.selectItemPos.assert_called_once_with(len(labels) - 1, True)
+
+
+def test_sidebar_mode_controller_brainstorming_finished():
+    panel = MagicMock()
+    panel.sidebar_mode_flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True)
+    panel.chat_mode_selector = MagicMock()
+    panel.apply_sidebar_mode = MagicMock()
+    panel._mode_topic = "Kitchen remodel"
+    panel._active_mode = CHAT_MODE_BRAINSTORMING
+
+    controller = SidebarModeController(panel)
+    with patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags") as mock_set:
+        controller.on_mode_finished(CHAT_MODE_BRAINSTORMING, {"spec_saved": True})
+    assert panel._mode_topic == "Implement the saved spec: Kitchen remodel"
+    assert panel._active_mode == CHAT_MODE_WRITING_PLAN
+    assert mock_set.call_args[0][1] == CHAT_MODE_WRITING_PLAN
+    panel.apply_sidebar_mode.assert_called_once_with(CHAT_MODE_WRITING_PLAN)
+
+    # Without spec saved
+    panel._mode_topic = "Kitchen remodel"
+    panel._active_mode = CHAT_MODE_BRAINSTORMING
+    panel.apply_sidebar_mode.reset_mock()
+    with patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags"):
+        controller.on_mode_finished(CHAT_MODE_BRAINSTORMING, {"spec_saved": False})
+    panel.apply_sidebar_mode.assert_called_once_with(CHAT_MODE_CHAT)
+
+
+def test_sidebar_mode_controller_other_modes_finished():
+    for mode_key in (CHAT_MODE_LIBRARIAN, CHAT_MODE_WRITING_PLAN, CHAT_MODE_PPT_MASTER):
+        panel = MagicMock()
+        panel.sidebar_mode_flags = SidebarModeFlags(include_brainstorming=True, include_writing_plan=True, include_ppt_master=True)
+        panel.chat_mode_selector = MagicMock()
+        panel.apply_sidebar_mode = MagicMock()
+        panel._active_mode = mode_key
+
+        controller = SidebarModeController(panel)
+        with patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags"):
+            controller.on_mode_finished(mode_key, {})
+        panel.apply_sidebar_mode.assert_called_once_with(CHAT_MODE_CHAT)
+
+
+def test_greeting_for_chat_mode_falls_back_to_document_greeting():
+    from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_CHAT, greeting_for_sidebar_mode
+
+    fake_model = MagicMock()
+    with patch("plugin.framework.prompts.get_greeting_for_document", return_value="Default doc greeting") as mock_fallback:
+        res = greeting_for_sidebar_mode(CHAT_MODE_CHAT, fake_model)
+        assert res == "Default doc greeting"
+        mock_fallback.assert_called_once_with(fake_model)
+
+
+def test_librarian_mode_finished_applies_chat_mode():
+    from types import SimpleNamespace
+
+    listener = SimpleNamespace(
+        sidebar_mode_flags=SidebarModeFlags(include_brainstorming=True, include_writing_plan=True),
+        chat_mode_selector=MagicMock(),
+        apply_sidebar_mode=MagicMock(),
+        _active_mode="librarian",
+    )
+    with patch("plugin.chatbot.chat_sidebar_mode.set_selector_mode_with_flags") as mock_set:
+        SidebarModeController(listener).on_mode_finished(CHAT_MODE_LIBRARIAN, {})
+
+    assert listener._active_mode == ""
+    mock_set.assert_called_once()
+    assert mock_set.call_args[0][1] == CHAT_MODE_CHAT
+    listener.apply_sidebar_mode.assert_called_once_with(CHAT_MODE_CHAT)

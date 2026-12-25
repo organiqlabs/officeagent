@@ -1,0 +1,800 @@
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Shared managed-subprocess bottom layer.
+
+Provides explicit start, environment merging, thread-guard refusal, bounded stderr,
+tree kill, reaping, and registered shutdown. Stderr can be subprocess.DEVNULL (no drain),
+and registry membership and start-error wrapping are optional. `raw_spawn=True` is a pass-through
+Popen for short-lived children, and ManagedSubprocess.run is subprocess.run plus Windows
+CREATE_NO_WINDOW from get_subprocess_creationflags(). ``run(..., kill_tree=True)`` uses
+its own session and kill_process_tree on timeout.
+The default constructor is the worker path: pipes, stderr drain, tree kill and the shutdown_all registry.
+When `stderr_name_with_pid` is true and `stderr_name` is set, the drain thread name is `{stderr_name}-{pid}`.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import queue
+import signal
+import subprocess
+import sys
+import threading
+import time
+from typing import IO, Any, Callable, cast
+
+from plugin.framework.worker_pool import (
+    StderrTail,
+    start_stderr_drain,
+    run_in_background,
+)
+from plugin.framework.subprocess_env import (
+    get_subprocess_creationflags,
+    scrub_subprocess_env,
+)
+
+log = logging.getLogger(__name__)
+
+# Wait timeout before reaping an orphaned process.
+_REAP_WAIT_SEC = 1.0
+_REAPER_MAX_PASSES = 5
+_REAPER_RETRY_PAUSE_SEC = 0.1
+_PIPE_BUF_TARGET = 1024 * 1024
+_RealPopen = subprocess.Popen
+
+
+class ManagedSubprocess:
+    """A managed child process providing explicit start, safe shutdown, and stderr tailing.
+
+    The default constructor is the worker (pipes, drain, registry).
+    On the worker path, ``stdin`` may be ``PIPE`` or ``DEVNULL`` and ``stderr`` may be
+    ``PIPE`` or ``DEVNULL``; ``stdout`` is always ``PIPE``.
+    raw_spawn=True is the TTS path and does not do those things. Callers of raw mode
+    own stop and reap. The raw Popen still passes CREATE_NO_WINDOW on Windows so
+    PowerShell playback does not open a console. run does not create an instance.
+    Callers own the stdout and stdin pipes (e.g. for JSON-RPC or custom framing).
+    This layer handles environment merging, process-tree killing, and cleanup.
+    These knobs default to the worker spawn (binary pipes, explicit merged env,
+    POSIX start_new_session, stderr pipe + drain, registry, wrapped start errors);
+    `text=True` is line-buffered text pipes.
+    When `die_with_parent=True` (Linux only, rejected with `raw_spawn=True`), the parent
+    resolves prctl before fork so the child avoids dlopen or imports, and `start()` enforces
+    that child creation runs on the supervisor spawner thread because Linux `PR_SET_PDEATHSIG`
+    follows the creating thread.
+    """
+
+    _cmd_line: list[str]
+    _cwd: str | None
+    _env: dict[str, str] | None
+    _base_env: dict[str, str] | None
+    _command_wrapper: Callable[..., list[str]] | None
+    _thread_guard: Callable[[], None] | None
+    _scrub_env: bool
+    _optimize_pipes: bool
+    _stderr_tail_chars: int | None
+    _stderr_name: str | None
+    _label: str
+    _drain_stderr: bool
+    _inherit_env: bool
+    _new_session: bool
+    _stderr: int
+    _register: bool
+    _log_start_failure: bool
+    _text: bool
+    _stderr_name_with_pid: bool
+    _raw_spawn: bool
+    _worker_stdin: Any
+    _raw_stdin: Any
+    _raw_stdout: Any
+    _raw_stderr: Any
+    _raw_encoding: str | None
+    _raw_errors: str | None
+    _proc: Any | None
+    _stderr_drain: StderrTail | None
+    _reaper_passes: int
+    _stdio_closed: bool
+    _die_with_parent: bool
+    _lock: threading.Lock
+
+    def __init__(
+        self,
+        cmd_line: list[str],
+        *,
+        env: dict[str, str] | None = None,
+        base_env: dict[str, str] | None = None,
+        cwd: str | None = None,
+        command_wrapper: Callable[..., list[str]] | None = None,
+        thread_guard: Callable[[], None] | None = None,
+        scrub_env: bool = False,
+        optimize_pipes: bool = False,
+        stderr_tail_chars: int | None = None,
+        stderr_name: str | None = None,
+        stderr_name_with_pid: bool = False,
+        label: str | None = None,
+        drain_stderr: bool = True,
+        inherit_env: bool = False,
+        new_session: bool = True,
+        stderr: Any = None,
+        text: bool = False,
+        register: bool = True,
+        log_start_failure: bool = True,
+        raw_spawn: bool = False,
+        stdin: Any = None,
+        stdout: Any = None,
+        encoding: str | None = None,
+        errors: str | None = None,
+        die_with_parent: bool = False,
+    ) -> None:
+        if raw_spawn and die_with_parent:
+            raise ValueError("raw_spawn does not support die_with_parent")
+        if inherit_env and (env is not None or base_env is not None or scrub_env):
+            raise ValueError("inherit_env cannot be combined with env, base_env, or scrub_env")
+        if not drain_stderr and (stderr_tail_chars is not None or stderr_name is not None):
+            raise ValueError(
+                "drain_stderr=False does not take stderr_tail_chars or stderr_name"
+            )
+        if not raw_spawn:
+            if stderr is None:
+                worker_stderr = subprocess.PIPE
+            elif stderr == subprocess.PIPE or stderr == subprocess.DEVNULL:
+                worker_stderr = stderr
+            else:
+                raise ValueError("stderr must be subprocess.PIPE or subprocess.DEVNULL")
+            self._stderr = worker_stderr
+            if stdin is None:
+                self._worker_stdin = subprocess.PIPE
+            elif stdin == subprocess.PIPE or stdin == subprocess.DEVNULL:
+                self._worker_stdin = stdin
+            else:
+                raise ValueError("stdin must be subprocess.PIPE or subprocess.DEVNULL")
+        self._cmd_line = cmd_line
+        self._cwd = cwd
+        self._env = env
+        self._base_env = base_env
+        self._command_wrapper = command_wrapper
+        self._thread_guard = thread_guard
+        self._scrub_env = scrub_env
+        self._optimize_pipes = optimize_pipes
+        self._stderr_tail_chars = stderr_tail_chars
+        self._stderr_name = stderr_name
+        self._label = label or "Managed subprocess"
+        self._drain_stderr = drain_stderr
+        self._inherit_env = inherit_env
+        self._new_session = new_session
+        self._text = text
+        self._register = register
+        self._log_start_failure = log_start_failure
+        self._stderr_name_with_pid = stderr_name_with_pid
+        self._raw_spawn = raw_spawn
+        self._raw_stdin = stdin
+        self._raw_stdout = stdout
+        self._raw_stderr = stderr
+        self._raw_encoding = encoding
+        self._raw_errors = errors
+        self._die_with_parent = die_with_parent
+        self._reaper_passes = 0
+        self._stdio_closed = False
+        self._proc = None
+        self._stderr_drain = None
+        self._lock = threading.Lock()
+
+    @property
+    def label(self) -> str:
+        return self._label
+
+    @property
+    def popen(self) -> subprocess.Popen[bytes] | None:
+        """Return the underlying subprocess.Popen instance or None if not started."""
+        return cast("subprocess.Popen[bytes] | None", self._proc)
+
+    @property
+    def pid(self) -> Any:
+        """The child's pid, or None before start. For log lines only; not a kill guard."""
+        return getattr(self._proc, "pid", None)
+
+    @classmethod
+    def wrap_existing(
+        cls,
+        proc: Any,
+        *,
+        label: str,
+        stderr_tail: StderrTail | None = None,
+        register: bool = False,
+    ) -> ManagedSubprocess:
+        """Attach a process this object did not spawn. Does not Popen.
+
+        Registers with the shutdown registry when *register* is True.
+        ``start()`` then raises single-use because ``_proc`` is already set.
+        Test doubles live here. ``kill_tree`` will not call ``kill_process_tree``
+        unless ``proc`` is a real ``subprocess.Popen``. An integer pid on a double
+        would be ``killpg`` of a live process group.
+        """
+        inst = cls(["managed-wrap"], label=label, register=register)
+        inst._proc = proc
+        inst._stderr_drain = stderr_tail
+        if register:
+            _register_instance(inst)
+        return inst
+
+    def kill_tree(self) -> None:
+        """Immediate SIGKILL of the process group. No pipe close, no wait, no unregister.
+
+        A double is not a Popen because kill_process_tree treats an int pid above 1 as a process group.
+        """
+        proc = self._proc
+        if proc is None:
+            return
+        try:
+            if isinstance(proc, _RealPopen):
+                kill_process_tree(proc)
+            elif proc.poll() is None:
+                proc.kill()
+        except Exception:
+            log.debug("kill_tree failed for %s pid=%s", self._label, self.pid, exc_info=True)
+
+    def close_stdio(self) -> None:
+        """Close stdin and stdout once. Leave stderr to the drain thread. A second call returns."""
+        if self._stdio_closed:
+            return
+        self._stdio_closed = True
+        proc = self._proc
+        if proc is None:
+            return
+        for stream in (proc.stdin, proc.stdout):
+            if stream is None:
+                continue
+            try:
+                stream.close()
+            except Exception:
+                log.debug("%s could not close a pipe", self._label, exc_info=True)
+
+    def wait_once(self) -> bool:
+        """``wait(_REAP_WAIT_SEC)`` even when ``poll`` has already reaped. True when ``poll()`` is not None.
+
+        ``None`` proc returns True. Exceptions from ``wait`` or ``poll`` are debug-logged
+        and a failed ``poll`` returns False. No timeout argument.
+        """
+        proc = self._proc
+        if proc is None:
+            return True
+        try:
+            proc.wait(timeout=_REAP_WAIT_SEC)
+        except Exception:
+            log.debug("%s wait failed", self._label, exc_info=True)
+        try:
+            return proc.poll() is not None
+        except Exception:
+            log.debug("%s poll failed", self._label, exc_info=True)
+            return False
+
+    def join_stderr(self, timeout: float = 1.0) -> str:
+        """``finish_text`` when a drain exists. On exception, debug-log and return ``text()``. No drain returns ``""``."""
+        drain = self._stderr_drain
+        if drain is None:
+            return ""
+        try:
+            return drain.finish_text(timeout=timeout)
+        except Exception:
+            log.debug("%s could not join stderr drain", self._label, exc_info=True)
+            return drain.text()
+
+    def stderr_text(self) -> str:
+        """``text()`` with no join. No drain returns ``""``."""
+        drain = self._stderr_drain
+        if drain is None:
+            return ""
+        return drain.text()
+
+    def abandon(self) -> None:
+        """Enqueue ``self``. Does not close pipes."""
+        _enqueue_reaper(self)
+
+    def reaper_pass(self) -> None:
+        """One abandon pass."""
+        proc = self._proc
+        if proc is None:
+            return
+        try:
+            if proc.poll() is not None:
+                self.join_stderr(1.0)
+                self.unregister()
+                return
+        except Exception:
+            log.debug("%s abandoned pid poll failed", self._label, exc_info=True)
+            return
+        try:
+            proc.wait(timeout=_REAP_WAIT_SEC)
+        except Exception:
+            log.debug("%s abandoned pid wait failed", self._label, exc_info=True)
+        try:
+            if proc.poll() is not None:
+                self.join_stderr(1.0)
+                self.unregister()
+                return
+        except Exception:
+            log.debug("%s abandoned pid poll failed", self._label, exc_info=True)
+            return
+        self._reaper_passes += 1
+        if self._reaper_passes >= _REAPER_MAX_PASSES:
+            log.warning("%s pid=%s still alive; reaper giving up", self._label, self.pid)
+            # Unregister and keep alive so Popen.__del__ does not block the reaper thread.
+            self.unregister()
+            if self not in _reaper_given_up:
+                _reaper_given_up.append(self)
+            return
+        time.sleep(_REAPER_RETRY_PAUSE_SEC)
+        _enqueue_reaper(self)
+
+    @property
+    def stdin(self) -> IO[bytes] | None:
+        if self._proc is not None:
+            return self._proc.stdin
+        return None
+
+    @property
+    def stdout(self) -> IO[bytes] | None:
+        if self._proc is not None:
+            return self._proc.stdout
+        return None
+
+    @property
+    def stderr_tail(self) -> StderrTail | None:
+        return self._stderr_drain
+
+    def is_alive(self) -> bool:
+        """Return True if the subprocess is currently running."""
+        return self._proc is not None and self._proc.poll() is None
+
+    def start(self) -> None:
+        """Spawn the child process.
+
+        The worker path uses pipes, drain, and registry. In raw_spawn mode,
+        Popen runs with requested stdio and environment; OSError propagates.
+        A second start() raises RuntimeError after a child was published
+        (_proc is not None); a start() that fails before _proc
+        is set leaves the instance reusable (worker and raw).
+        """
+        if self._die_with_parent and sys.platform == "linux":
+            # Lazy: warm_child imports this module, and the LibreHarper bundle ships this file without warm_child or child_runtime.
+            from plugin.framework.warm_child import supervisor
+
+            # Linux PR_SET_PDEATHSIG follows the thread that calls fork, not the process.
+            if threading.get_ident() != supervisor.spawner_ident:
+                supervisor.spawn(self)
+                return
+
+        with self._lock:
+            # Single-use once a child is published. A failure before _proc is set
+            # leaves the instance reusable.
+            if self._proc is not None:
+                raise RuntimeError("ManagedSubprocess is single-use")
+
+            if self._raw_spawn:
+                self._start_raw_locked()
+                return
+
+            if self._thread_guard:
+                self._thread_guard()
+
+            if self._inherit_env:
+                merged_env = None
+            else:
+                # Environment merge:
+                # 1. merged = dict(os.environ) when base_env is None, else merged = dict(base_env).
+                # 2. If scrub_env is true, merged = scrub_subprocess_env(merged).
+                # 3. If self._env is non-empty, merged.update(self._env).
+                if self._base_env is None:
+                    merged_env = dict(os.environ)
+                else:
+                    merged_env = dict(self._base_env)
+                if self._scrub_env:
+                    merged_env = scrub_subprocess_env(merged_env)
+                if self._env:
+                    merged_env.update(self._env)
+
+            popen_kw = get_subprocess_creationflags()
+            if self._new_session and sys.platform != "win32":
+                popen_kw["start_new_session"] = True
+            if self._die_with_parent and sys.platform == "linux":
+                from plugin.framework.child_runtime import bind_pdeathsig, pdeathsig_preexec
+
+                if bind_pdeathsig():
+                    popen_kw["preexec_fn"] = pdeathsig_preexec
+
+            cmd = (
+                self._command_wrapper(self._cmd_line, env=merged_env, cwd=self._cwd)
+                if self._command_wrapper is not None
+                else list(self._cmd_line)
+            )
+
+            # Hold the Popen instance locally until startup succeeds to avoid leaking on failure.
+            proc: subprocess.Popen[bytes] | None = None
+            drain: StderrTail | None = None
+            try:
+                extra: dict[str, Any] = {"text": True} if self._text else {}
+                proc = cast(
+                    "subprocess.Popen[bytes]",
+                    subprocess.Popen(
+                        cmd,
+                        stdin=self._worker_stdin,
+                        stdout=subprocess.PIPE,
+                        stderr=self._stderr,
+                        env=merged_env,
+                        cwd=self._cwd,
+                        bufsize=1 if self._text else 0,
+                        **extra,
+                        **popen_kw,
+                    ),
+                )
+                if self._stderr == subprocess.PIPE and self._drain_stderr:
+                    if self._stderr_name is not None:
+                        drain_name = (
+                            f"{self._stderr_name}-{proc.pid}"
+                            if self._stderr_name_with_pid
+                            else self._stderr_name
+                        )
+                    else:
+                        drain_name = f"managed-stderr-{proc.pid}"
+                    drain_kwargs: dict[str, Any] = {"name": drain_name}
+                    if self._stderr_tail_chars is not None:
+                        drain_kwargs["max_tail_chars"] = self._stderr_tail_chars
+                    drain = start_stderr_drain(
+                        proc.stderr,
+                        **drain_kwargs,
+                    )
+                if self._optimize_pipes:
+                    optimize_popen_pipes(proc)
+                self._proc = proc
+                self._stderr_drain = drain
+            except Exception as e:
+                if proc is not None:
+                    kill_process_tree(proc)
+                    try:
+                        proc.wait(timeout=1.0)
+                    except Exception:
+                        log.debug("managed subprocess wait after failed start failed", exc_info=True)
+                    for s in (proc.stdin, proc.stdout, proc.stderr):
+                        if s:
+                            try:
+                                s.close()
+                            except OSError:
+                                pass
+                if self._log_start_failure:
+                    log.exception("Failed to start managed subprocess")
+                    raise RuntimeError(f"Failed to start managed subprocess: {e}") from e
+                raise
+
+            if self._register:
+                _register_instance(self)
+
+    def _start_raw_locked(self) -> None:
+        # TTS stdio is DEVNULL or a pipe that communicate reads itself; a stderr
+        # drain would swallow Kokoro and Piper stderr; stop is a direct-child
+        # signal, not close(); start_new_session would detach players from the
+        # LibreOffice process group.
+        if self._command_wrapper is not None:
+            raise ValueError("raw_spawn does not take a command_wrapper")
+        if self._scrub_env:
+            raise ValueError("raw_spawn does not scrub env")
+        if self._optimize_pipes:
+            raise ValueError("raw_spawn does not optimize pipes")
+        if self._base_env is not None:
+            raise ValueError("raw_spawn does not merge base_env")
+        if (
+            self._stderr_tail_chars is not None
+            or self._stderr_name is not None
+            or self._stderr_name_with_pid
+        ):
+            raise ValueError("raw_spawn does not drain stderr")
+
+        if self._thread_guard:
+            self._thread_guard()
+
+        proc = subprocess.Popen(
+            list(self._cmd_line),
+            stdin=self._raw_stdin,
+            stdout=self._raw_stdout,
+            stderr=self._raw_stderr,
+            text=self._text,
+            encoding=self._raw_encoding,
+            errors=self._raw_errors,
+            env=self._env,
+            cwd=self._cwd,
+            # TTS PowerShell (MediaPlayer, SoundPlayer, SAPI) would otherwise flash a console.
+            **get_subprocess_creationflags(),
+        )
+        self._proc = proc
+
+    @staticmethod
+    def run(
+        args: list[str],
+        *,
+        check: bool = False,
+        capture_output: bool = False,
+        stdout: Any = None,
+        stderr: Any = None,
+        stdin: Any = None,
+        timeout: float | None = None,
+        env: dict[str, str] | None = None,
+        cwd: str | None = None,
+        text: bool = False,
+        encoding: str | None = None,
+        errors: str | None = None,
+        kill_tree: bool = False,
+    ) -> subprocess.CompletedProcess[Any]:
+        """One-shot subprocess.run with no env merge, no session, no drain, no registry.
+
+        Windows CREATE_NO_WINDOW comes from get_subprocess_creationflags().
+        Timeouts and OSError propagate.
+
+        When ``kill_tree`` is true, the child runs in its own POSIX session,
+        ``stdin`` defaults to ``subprocess.DEVNULL`` (soffice must not inherit
+        LibreOffice stdin), and a timeout calls ``kill_process_tree`` instead of
+        killing only the direct child (e.g. soffice → oosplash → soffice.bin).
+        """
+        if capture_output and (stdout is not None or stderr is not None):
+            raise ValueError("stdout and stderr arguments may not be used with capture_output.")
+        if not kill_tree:
+            return subprocess.run(
+                args,
+                capture_output=capture_output,
+                stdin=stdin,
+                stdout=stdout,
+                stderr=stderr,
+                env=env,
+                cwd=cwd,
+                text=text,
+                encoding=encoding,
+                errors=errors,
+                timeout=timeout,
+                check=check,
+                **get_subprocess_creationflags(),
+            )
+
+        if capture_output:
+            run_stdout: Any = subprocess.PIPE
+            run_stderr: Any = subprocess.PIPE
+        else:
+            run_stdout = stdout
+            run_stderr = stderr
+
+        popen_kw: dict[str, Any] = {
+            "stdin": stdin if stdin is not None else subprocess.DEVNULL,
+            "stdout": run_stdout,
+            "stderr": run_stderr,
+            "env": env,
+            "cwd": cwd,
+            "text": text,
+            "encoding": encoding,
+            "errors": errors,
+            **get_subprocess_creationflags(),
+        }
+        if sys.platform != "win32":
+            popen_kw["start_new_session"] = True
+
+        with subprocess.Popen(args, **popen_kw) as proc:
+            try:
+                out, err = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired as exc:
+                # subprocess.run kills only the Popen pid; LO convert spawns soffice.bin
+                # as a grandchild, so tear down the whole session group.
+                kill_process_tree(proc)
+                out, err = exc.output, exc.stderr
+                try:
+                    out, err = proc.communicate(timeout=_REAP_WAIT_SEC)
+                except subprocess.TimeoutExpired as exc2:
+                    # Grandchild outside the session group can hold the pipe open;
+                    # output may be bytes here.
+                    out, err = exc2.output, exc2.stderr
+                raise subprocess.TimeoutExpired(
+                    exc.cmd,
+                    exc.timeout,
+                    output=out,
+                    stderr=err,
+                ) from None
+            except BaseException:
+                if proc.poll() is None:
+                    kill_process_tree(proc)
+                raise
+
+            retcode = proc.returncode
+            if retcode is None:
+                retcode = proc.wait()
+            if check and retcode:
+                raise subprocess.CalledProcessError(retcode, args, output=out, stderr=err)
+            return subprocess.CompletedProcess(args, retcode, out, err)
+
+    def unregister(self) -> None:
+        """Unregister this instance from shutdown_all without closing pipes or killing processes."""
+        with self._lock:
+            _unregister_instance(self)
+
+
+def _kill_direct(proc: Any) -> None:
+    """SIGKILL this process when poll() is None. poll() errors propagate."""
+    if proc.poll() is None:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+def kill_process_tree(proc: subprocess.Popen[Any]) -> None:
+    """Kill *proc* and its descendants (POSIX process group, Windows ``taskkill /T``)."""
+    if sys.platform == "win32":
+        # Do not return early when poll() is not None: an exited worker's grandchildren still run, and taskkill /T reaches them.
+        _kill_process_tree_win32(proc)
+        return
+    # The worker is a session leader (start_new_session, so pgid == pid). If it has already
+    # exited, poll() has reaped it and getpgid(pid) raises ProcessLookupError,
+    # but grandchildren can still be in that group; killpg(pid) reaches them.
+    # ProcessLookupError from killpg means the group is gone.
+    pid = proc.pid
+    # A MagicMock pid is truthy, and int(MagicMock()) is 1. os.getpgid()
+    # accepts that, so getpgid(1) is process group 1. killpg(1) is
+    # kill(-1, SIGKILL): every process this user can signal, which ends
+    # the desktop session. Only a real pid above 1 is safe to look up.
+    if type(pid) is not int or pid <= 1:
+        _kill_direct(proc)
+        return
+
+    # Safely signal process group when owned by pid, falling back to direct process kill.
+    try:
+        pgid = os.getpgid(pid)
+        fallback = False
+    except ProcessLookupError:
+        # Leader is already gone. pgid = pid so a later killpg can reach
+        # grandchildren still in that session. A pid recycled between this
+        # getpgid failure and that killpg can be a new group leader; the
+        # pgid != pid and pgid == getpgrp() checks do not cover that window.
+        pgid = pid
+        fallback = True
+    except OSError:
+        _kill_direct(proc)
+        return
+
+    try:
+        if fallback and proc.poll() is None:
+            _kill_direct(proc)
+        elif type(pgid) is not int or pgid <= 1 or pgid == os.getpgrp():
+            # killpg on the host's own group (a reused pid, or a child without
+            # its own session) would kill LibreOffice. killpg(0) signals that
+            # same group. killpg(1) is kill(-1, SIGKILL). Kill only proc.
+            _kill_direct(proc)
+        elif pgid != pid:
+            # Avoid killpg on groups we don't own. Workers are spawned with
+            # start_new_session=True, so their process group ID equals pid.
+            # If pgid != pid, the process joined another group or the pid was
+            # recycled into a foreign group. Kill only proc.
+            _kill_direct(proc)
+        else:
+            os.killpg(pgid, signal.SIGKILL)
+    except OSError:
+        # PermissionError (restricted containers, foreign group ownership, or macOS EPERM
+        # for a zombie-only group) or a group that is already gone: kill the direct child.
+        _kill_direct(proc)
+
+
+def _kill_process_tree_win32(proc: subprocess.Popen[Any]) -> None:
+    """Terminate the Windows process tree; ``TerminateProcess`` does not kill grandchildren."""
+    pid = proc.pid
+    if not pid:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        return
+    try:
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+            **get_subprocess_creationflags(),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        return
+    _kill_direct(proc)
+
+
+def optimize_pipe(pipe_fd: int) -> None:
+    """Raise managed child process pipe capacity toward 1 MiB on Linux (default ~64 KiB).
+
+    Large IPC can exceed the default pipe buffer; F_SETPIPE_SZ requests a
+    larger kernel ring buffer so host and child block less. No-op on macOS/Windows
+    (no supported API). Silently no-ops when caps deny resize.
+    """
+    # crosshair: off
+    if sys.platform != "linux":
+        return
+    import fcntl
+
+    cmd = getattr(fcntl, "F_SETPIPE_SZ", None)
+    if cmd is None:
+        return
+    try:
+        fcntl.fcntl(pipe_fd, cmd, _PIPE_BUF_TARGET)
+    except OSError:
+        pass
+
+
+def optimize_popen_pipes(proc: subprocess.Popen[Any]) -> None:
+    """Apply :func:`optimize_pipe` to stdin/stdout/stderr of a piped child process."""
+    # crosshair: off
+    for stream in (proc.stdin, proc.stdout, proc.stderr):
+        if stream is None:
+            continue
+        try:
+            optimize_pipe(stream.fileno())
+        except (OSError, ValueError):
+            pass
+
+
+_instances: set[ManagedSubprocess] = set()
+_reaper_given_up: list[ManagedSubprocess] = []
+_registry_lock = threading.Lock()
+
+
+def _register_instance(inst: ManagedSubprocess) -> None:
+    with _registry_lock:
+        _instances.add(inst)
+
+
+def _unregister_instance(inst: ManagedSubprocess) -> None:
+    with _registry_lock:
+        _instances.discard(inst)
+
+
+def shutdown_all() -> None:
+    """SIGKILL every registered child and hand it to the abandon reaper.
+
+    Does not call ``close()``, does not close pipes, and does not wait.
+    """
+    # Signals process groups without touching pipes or blocking the caller.
+    with _registry_lock:
+        targets = list(_instances)
+    for inst in targets:
+        inst.kill_tree()
+        try:
+            inst.abandon()
+        except Exception:
+            log.exception("Error abandoning managed subprocess during shutdown_all")
+
+
+_reaper_queue: queue.Queue[ManagedSubprocess] = queue.Queue()
+_reaper_lock = threading.Lock()
+_reaper_started = False
+
+
+def _enqueue_reaper(item: ManagedSubprocess) -> None:
+    """Hand off a process that refused to die gracefully so the caller isn't blocked."""
+    global _reaper_started
+    with _reaper_lock:
+        _reaper_queue.put(item)
+        if _reaper_started:
+            return
+        # Set flag only after run_in_background succeeds so failed starts can retry.
+        run_in_background(
+            _reaper_loop,
+            name="managed-subprocess-reaper",
+            dedicated=True,
+        )
+        _reaper_started = True
+
+
+def _reaper_loop() -> None:
+    while True:
+        inst = _reaper_queue.get()
+        try:
+            inst.reaper_pass()
+        except Exception:
+            log.exception("abandoned child reap failed")
+        finally:
+            _reaper_queue.task_done()

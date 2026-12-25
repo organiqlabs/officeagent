@@ -1,0 +1,48 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Run registered tools against native Impress and Draw documents in UNO tests."""
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+from plugin.tests.testing_utils import TestingFactory
+
+
+def settled_shape(page: Any, index: int) -> Any:
+    """Wait for async URP ~SvxShape releases, then fetch *index* once.
+
+    Releasing a tool's local UNO shape proxy sends an asynchronous one-way URP
+    release on TID ``releasehack`` (binaryurp/source/bridge.cxx:
+    Bridge::makeReleaseCall). If SvxShape::~SvxShape
+    (svx/source/unodraw/unoshape.cxx) runs after SdrObject::getUnoShape
+    (svx/source/svdraw/svdobj.cxx) creates a new wrapper for a fresh
+    ``page.getByIndex``, it detaches the new wrapper. Settling once after a
+    shape-creating tool and keeping the returned proxy alive lets later tools
+    reuse the same wrapper with no further sleep.
+    """
+    time.sleep(0.05)
+    return page.getByIndex(index)
+
+
+def settled_shapes(page: Any) -> list[Any]:
+    """Wait for async URP ~SvxShape releases, then fetch and hold every shape on *page*.
+
+    See ``settled_shape`` for the URP release-race details.
+    """
+    time.sleep(0.05)
+    return [page.getByIndex(i) for i in range(int(page.getCount()))]
+
+
+def exec_tool(doc: Any, ctx: Any, name: str, args: dict[str, Any], *, doc_type: str = "impress") -> Any:
+    """Run tool *name* with *args* and return its result dict."""
+    return TestingFactory.execute_tool(doc, ctx, name, args, doc_type=doc_type)
+
+
+def exec_tool_json(doc: Any, ctx: Any, name: str, args: dict[str, Any], *, doc_type: str = "impress") -> str:
+    """Run tool *name* and return its result as JSON text, for tests that parse or print it."""
+    return json.dumps(exec_tool(doc, ctx, name, args, doc_type=doc_type))

@@ -1,0 +1,129 @@
+name: vision
+title: Vision / OCR
+requires: [config]
+
+settings_tab: false
+
+config_dialog:
+  id: VisionSettingsDialog
+  library: Dialogs
+  title: Vision / OCR Settings
+  width: 350
+  height: 94
+  moveable: true
+  resizeable: true
+  buttons: [run, preview, ok, close]
+  preview: { height: 200 }
+
+actions:
+  open_settings:
+    title: OCR settings...
+
+config:
+  ocr_backend:
+    type: string
+    default: rapidocr
+    widget: select
+    page: general
+    label: OCR engine
+    label_width: 50
+    x: 60
+    width: 282
+    helper: OCR engine Docling uses. Every engine except RapidOCR must be installed in the Python venv; Settings → Python → Test lists the installed ones.
+    # options below is both the XDL fallback stub and the label source for ocr_backend_options; OS compatibility lives on OcrBackend.sys_platform.
+    options_provider: plugin.vision.vision_common:ocr_backend_options
+    options:
+      - { value: rapidocr, label: "RapidOCR (default)" }
+      - { value: rapidocr_openvino, label: "RapidOCR on OpenVINO" }
+      - { value: rapidocr_paddle, label: "RapidOCR on PaddlePaddle" }
+      - { value: rapidocr_torch, label: "RapidOCR on PyTorch" }
+      - { value: easyocr, label: EasyOCR }
+      - { value: tesseract, label: "Tesseract (command line)" }
+      - { value: ocrmac, label: "Apple Vision (macOS)" }
+      - { value: nemotron, label: "NVIDIA Nemotron OCR (Linux, CUDA)" }
+
+  quality:
+    type: string
+    default: balanced
+    widget: select
+    page: general
+    label: Quality
+    label_width: 50
+    x: 60
+    width: 82
+    inline: true
+    helper: Speed against accuracy (default Balanced). RapidOCR uses a smaller or larger model (some languages have one model size); Apple Vision uses its fast or accurate mode. Other engines ignore it.
+    options:
+      - { value: fast, label: Fast }
+      - { value: balanced, label: Balanced }
+      - { value: accurate, label: Accurate }
+
+  text_score:
+    type: float
+    default: 0.5
+    min: 0.0
+    max: 1.0
+    widget: number
+    page: general
+    label: OCR confidence threshold
+    label_x: 150
+    label_width: 138
+    x: 290
+    width: 52
+    helper: Minimum confidence for recognized text (RapidOCR and EasyOCR; other engines ignore it). Raise it to drop garbage text; 0.0 keeps all text.
+
+  delete_image_after_insert:
+    type: boolean
+    default: false
+    widget: checkbox
+    page: general
+    label: Delete image after OCR
+    width: 136
+    inline: true
+    helper: Remove the source image from the document after OCR inserts its content.
+
+  document_timeout:
+    type: float
+    # 240 + DOCLING_DOCUMENT_TIMEOUT_MARGIN_SEC (60) == DOCLING_WORKER_TIMEOUT_SEC (300) so Docling returns finished PDF pages before the host kills the worker.
+    default: 240
+    min: 0
+    # Plus DOCLING_DOCUMENT_TIMEOUT_MARGIN_SEC (60) equals the 600 s python_exec_timeout ceiling.
+    max: 540
+    widget: number
+    page: general
+    label: Document timeout (s)
+    label_x: 150
+    label_width: 138
+    x: 290
+    width: 52
+    helper: Stops Docling processing of one document after this many seconds. A PDF keeps the pages finished so far; an image gives no text. Model download and loading do not count. 0 turns the limit off.
+
+  # Hidden from the dialog because it does not change Docling OCR crop resolution; Paddle fallback still reads it from writeragent.json.
+  images_scale:
+    type: float
+    default: 1.0
+    min: 0.5
+    max: 3.0
+    internal: true
+    helper: Scale for Docling layout/page images and Paddle input (does not change Docling OCR crop resolution, which defaults to 3.0x).
+
+  # Read by client._resolve_vision_timeout_sec; configured in writeragent.json only.
+  worker_timeout_sec:
+    type: int
+    default: 300
+    min: 30
+    max: 600
+    internal: true
+    helper: Host time limit for one Vision helper call, including Docling import and first model download.
+
+  artifacts_path:
+    type: string
+    default: ""
+    internal: true
+    helper: Optional folder from docling-tools models download (offline use).
+
+  force_full_page_ocr:
+    type: boolean
+    default: true
+    internal: true
+    helper: OCR the whole image, not only detected text regions. PDFs ignore this setting.

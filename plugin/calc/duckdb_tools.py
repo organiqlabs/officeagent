@@ -1,0 +1,500 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Calc DuckDB SQL tools (folder queries via trusted venv helper)."""
+
+from __future__ import annotations
+
+import logging
+import os
+import uuid
+from typing import TYPE_CHECKING, Any, NamedTuple
+import uno
+
+from plugin.calc.address_utils import format_range_address, qualify_a1, split_sheet_prefix
+from plugin.calc.base import ToolCalcPythonSqlBase
+from plugin.calc.bridge import CalcBridge, used_range_address
+from plugin.calc.calc_addin_data import check_python_data_size, values_from_inspector_range
+from plugin.calc.inspector import CellInspector
+from plugin.doc.document_research import resolve_listing_directory, open_document_for_read, close_document_research_document
+from plugin.doc.text_helpers import get_document_directory
+from plugin.framework.config import get_config
+from plugin.framework.errors import CalcError, ToolExecutionError, UnoObjectError, format_error_payload, is_disposal, uno_read
+from plugin.framework.queue_executor import main
+from plugin.framework.uno_context import create_property_value, resolve_document_by_url
+from plugin.scripting.config_limits import configured_python_max_data_cells
+from plugin.scripting.calc_functions_common import (
+    ANALYSIS_DATA_TABLE_ROWS as MAX_TABLE_ROWS,
+    FLAT_FILE_EXTS,
+    unsupported_flat_type_message,
+)
+
+from plugin.calc.ods_cache import EXCEL_EXTENSIONS, OdsCacheEntry, cache_entry, is_cacheable_office_source, lookup_cached_ods, write_sidecar_meta
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from plugin.framework.tool import ToolContext
+
+log = logging.getLogger(__name__)
+
+class QueryFolderSqlTool(ToolCalcPythonSqlBase):
+    """Run read-only SQL (DuckDB) over folder files and/or live Calc table sources.
+
+    ``tables`` catalog entries store a *stable identity* (sheet name, named /
+    database range, or frozen A1) — not expanded used-range bounds. Host
+    resolves bounds at read time so a later insert/append does not require
+    rewriting the catalog. Sibling ``files={"sales": "budget.xlsx#Sales"}``
+    is the same sheet used-range identity; the dict key is the SQL table name.
+    """
+
+    name: str | None = "sql_query_folder"
+    is_mutation: bool | None = False
+    description: str = (
+        "Run read-only SQL (via DuckDB) against folder files and/or live Calc ranges (Phase C multi-table). "
+        'Prefer stable table identity: tables={name: {sheet: "Sales_Analytics"}} (sheet used range) '
+        'or {named_range: "SalesData"} (Calc named/database range). '
+        'Absolute range: {range: "Sales.A1:F500"} stays frozen A1. '
+        'Sibling sheet used-range: files={name: "budget.xlsx#Sales"} (dict key is the SQL table). '
+        "Flat files: CSV/TSV, Parquet, JSON/JSONL/NDJSON (DuckDB read_*). "
+        "Spreadsheets (.xlsx/.xls/.ods) use the LibreOffice import path. "
+        'Optional tables file="budget.xlsx" reads that sibling instead of the active doc. '
+        "Host prepares all UNO data + validates. "
+        f"Results cap at {MAX_TABLE_ROWS} rows (MAX_TABLE_ROWS): truncated=true plus warning/flags/message "
+        "when the result is incomplete. COPY/EXPORT/ATTACH/INSTALL/LOAD and path escapes fail with READONLY_VIOLATION."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "sql": {"type": "string", "description": (f"Read-only SQL (SELECT/CTE/in-memory VIEW). COPY/EXPORT/ATTACH/INSTALL/LOAD and path escapes are rejected. Results longer than {MAX_TABLE_ROWS} rows are truncated and flagged.")},
+            "files": {
+                "type": "object",
+                "additionalProperties": {"type": "string"},
+                "description": (
+                    'Folder files as name -> basename/spec. Flat: {"ledger": "ledger.parquet"}, {"events": "events.json"}. Sibling spreadsheet used-range: {"sales": "budget.xlsx#Sales"} (#SheetName is the sheet identity; the dict key is the SQL table).'
+                ),
+            },
+            "data_range": {"type": "string", "description": "Frozen A1 on the active sheet (e.g. 'Sheet1.A1:F500'). Becomes table 'data'. Prefer tables={data: {sheet}} or {named_range} for stable identity."},
+            "headers": {"type": "boolean", "default": True, "description": "First row of data_range (or preloaded) contains column headers."},
+            "tables": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                        "sheet": {"type": "string", "description": "Sheet name: register that sheet's used range (resolved at read time)."},
+                        "named_range": {"type": "string", "description": "Calc named range or database range; current referred bounds at read time. Resolves active sheet, then workbook, then other visible sheets; Sheet.Name forces that sheet; database range is still accepted."},
+                        "range": {"type": "string", "description": "Frozen absolute A1 (e.g. 'Sales.A1:F500'). Does not grow with inserts."},
+                        "file": {"type": "string", "description": "Sibling workbook basename, optionally #SheetName (budget.xlsx#Sales)."},
+                        "headers": {"type": "boolean"},
+                    },
+                },
+                "description": ('Multi-table catalog. Exactly one identity per entry: sheet, named_range, or range. e.g. {"sales": {"sheet": "Sales_Analytics"}, "costs": {"named_range": "CostData"}}. Mix with files.'),
+            },
+            "task_hint": {"type": "string", "description": "Optional hint for logging/context."},
+        },
+        "required": ["sql"],
+    }
+    long_running: bool = True
+
+    def is_async(self) -> bool:
+        return True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        sql = kwargs["sql"].strip()
+        if not sql:
+            return self._tool_error("sql is required", code="INVALID_PARAM")
+        # files is {SQL table name: basename or basename#Sheet}. The argument gate turns numbers into strings but does not
+        # reject other nested types, so those are rejected here; a null or blank value means no file.
+        file_pairs: list[tuple[str, str]] = []
+        for name, spec in (kwargs.get("files") or {}).items():
+            if spec is None:
+                continue
+            if not isinstance(spec, str):
+                return self._tool_error(f"files[{name!r}] must be a file name such as 'budget.xlsx#Sales'; got {type(spec).__name__}", code="INVALID_PARAM")
+            if spec.strip():
+                file_pairs.append((name, spec))
+        data_range = str(kwargs.get("data_range") or "").strip() or None
+        headers: bool = kwargs["headers"]
+        tables = dict(kwargs.get("tables") or {})
+        if data_range:
+            if "data" in tables:
+                return self._tool_error("data_range and tables['data'] both define table 'data'; pass only one", code="INVALID_PARAM")
+            tables["data"] = {"range": data_range, "headers": headers}
+        task_hint = str(kwargs.get("task_hint") or "") or None
+
+        # Lazy: plugin.scripting.client loads trusted_rpc, the venv worker and the vision client (about 30 modules); only a folder SQL run needs them.
+        from plugin.scripting.client import run_folder_sql
+
+        # Only the UNO preload hops to the UI thread; run_folder_sql's venv IPC
+        # stays on this thread so Calc does not freeze while DuckDB runs.
+        try:
+            inputs: _SqlInputs = main.run(_load_sql_inputs, ctx, tables, file_pairs, headers)
+        except ToolExecutionError as exc:
+            return format_error_payload(exc)
+
+        result = run_folder_sql(ctx.ctx, inputs.scoped, sql, None, preloaded=inputs.preloaded, flat_files=inputs.flat_files)
+        if task_hint:
+            result = dict(result)
+            result.setdefault("task_hint", task_hint)
+        return result
+
+
+class _SqlInputs(NamedTuple):
+    """What the UI-thread preload hands back to the worker for run_folder_sql."""
+
+    scoped: str | None
+    preloaded: dict[str, Any] | None
+    flat_files: dict[str, str] | None
+
+
+def _load_sql_inputs(ctx: ToolContext, tables: dict[str, Any], file_pairs: list[tuple[str, str]], headers: bool) -> _SqlInputs:
+    """Read every table source and classify every folder file for one query. UNO calls only; the caller runs this on the UI thread."""
+    # Prefer listing dir (handles untitled -> Work) then fall back
+    scoped = resolve_listing_directory(ctx.ctx, ctx.doc) or get_document_directory(ctx.doc)
+
+    preloaded: dict[str, Any] = {}
+    flat_files: dict[str, str] = {}
+
+    for tbl_name, spec in tables.items():
+        if not tbl_name:
+            continue
+        try:
+            parsed = parse_table_source_spec(spec, default_headers=headers)
+            grid = read_table_source_grid(ctx.ctx, ctx.doc, scoped, parsed)
+            preloaded[tbl_name] = {"grid": grid, "headers": parsed["headers"]}
+        except CalcError as exc:
+            raise ToolExecutionError(str(exc), code="DUCKDB_SQL_ERROR") from exc
+        except ToolExecutionError as exc:
+            raise ToolExecutionError(
+                f"Failed to read table '{tbl_name}': {exc}",
+                code=exc.code,
+            ) from exc
+
+    # Separate direct DuckDB-readable files from office files that need LO import.
+    # Support "file.xlsx" or "file.xlsx#SheetName" syntax for sheets.
+    for name_hint, fspec in file_pairs:
+        spec = fspec.strip()
+        file_spec = parse_table_source_spec({"file": spec}, default_headers=headers)
+        bn = str(file_spec["file"] or "")
+
+        ext = os.path.splitext(bn)[1].lower()
+        if not scoped:
+            raise ToolExecutionError("A saved document folder is required to read sibling files", code="MISSING_SCOPED_DIR")
+        # A blank files key falls back to the basename as the table name.
+        table_name = name_hint or bn
+        if table_name in preloaded or table_name in flat_files:
+            raise ToolExecutionError(f"Duplicate SQL table name {table_name!r} for {spec!r}; give each tables/files source a distinct name", code="INVALID_PARAM")
+        full_path = os.path.join(scoped, bn)
+        if not os.path.isfile(full_path):
+            # A missing folder file fails here; passing the basename on would make DuckDB fail later with a generic IO or missing-FROM error.
+            raise ToolExecutionError(f"Folder file {bn!r} was not found under the document folder", code="MISSING_FILE")
+        if ext in EXCEL_EXTENSIONS + (".ods",):
+            # Office files that exist preload into a table or raise:
+            # _read_sibling_office_file_as_grid returns a grid, raises ToolExecutionError, or the
+            # bridge's UnoObjectError for a missing sheet.
+            office_grid = _read_sibling_office_file_as_grid(ctx.ctx, full_path, file_spec)
+            preloaded[table_name] = {"grid": office_grid, "headers": headers}
+            continue
+        if ext in FLAT_FILE_EXTS:
+            flat_files[table_name] = full_path
+            continue
+        raise ToolExecutionError(unsupported_flat_type_message(bn, ext), code="UNSUPPORTED_FILE_TYPE")
+
+    # Enforce the same data size limit used for analysis / =PY()
+    max_cells = configured_python_max_data_cells()
+    for name, entry in preloaded.items():
+        g = entry["grid"]
+        if g:
+            size_err = check_python_data_size(g, max_cells=max_cells)
+            if size_err:
+                raise ToolExecutionError(
+                    f"Preloaded table {name} too large for DuckDB SQL: {size_err}",
+                    code="DUCKDB_SQL_ERROR",
+                )
+
+    return _SqlInputs(scoped, preloaded or None, flat_files or None)
+
+
+def _grid_has_usable_values(grid: list[list[Any]]) -> bool:
+    """True when *grid* has at least one non-empty cell (0 / False count as data)."""
+    return any(cell is not None and cell != "" for row in grid for cell in row)
+
+
+def parse_table_source_spec(spec: Any, *, default_headers: bool = True) -> dict[str, Any]:
+    """Normalize a ``tables`` catalog entry to a source identity.
+
+    The catalog stores identity — sheet name, named/database range, or frozen
+    A1 — not the expanded used-range. Read-time helpers resolve current bounds
+    so callers can re-query after rows/columns are inserted without rewriting
+    A1 in the catalog.
+
+    Exactly one of ``sheet``, ``named_range``, or ``range`` is required, except
+    a sibling ``file`` alone (or ``file.xlsx#Sheet``) which means that sheet's
+    used range.
+    """
+    if isinstance(spec, str):
+        spec = {"range": spec}
+    if not isinstance(spec, dict):
+        raise ToolExecutionError(f"Table spec must be a string range or an object with sheet, named_range, or range; got {type(spec).__name__}", code="INVALID_PARAM")
+
+    headers = spec.get("headers", default_headers)
+    # The schema gate already converted boolean words and dropped null; anything else is not a yes/no.
+    if not isinstance(headers, bool):
+        raise ToolExecutionError(f"Table spec headers must be true or false; got {headers!r}", code="INVALID_PARAM")
+    file_spec = str(spec.get("file") or "").strip() or None
+    sheet = str(spec.get("sheet") or "").strip() or None
+    named_range = str(spec.get("named_range") or "").strip() or None
+    range_a1 = str(spec.get("range") or "").strip() or None
+
+    # Sibling shorthand: budget.xlsx#Sales is sheet used-range identity.
+    if file_spec and "#" in file_spec:
+        file_part, sheet_part = file_spec.rsplit("#", 1)
+        file_spec = os.path.basename(file_part.strip()) or None
+        hash_sheet = sheet_part.strip() or None
+        if hash_sheet:
+            if sheet and sheet != hash_sheet:
+                raise ToolExecutionError(f"Table spec file {file_spec!r}# sheet {hash_sheet!r} disagrees with sheet {sheet!r}", code="INVALID_PARAM")
+            sheet = hash_sheet
+    elif file_spec:
+        file_spec = os.path.basename(file_spec)
+
+    present: list[str] = [k for k, v in (("sheet", sheet), ("named_range", named_range), ("range", range_a1)) if v]
+    if len(present) > 1:
+        raise ToolExecutionError(f"Table spec must use exactly one of sheet, named_range, or range (got {', '.join(present)})", code="INVALID_PARAM")
+    if not present and not file_spec:
+        raise ToolExecutionError("Table spec needs sheet (used range), named_range, or range (absolute A1)", code="INVALID_PARAM")
+    kind = present[0] if present else "sheet"
+
+    return {"kind": kind, "sheet": sheet, "named_range": named_range, "range": range_a1, "file": file_spec, "headers": headers}
+
+
+def _container_element_names(container: Any) -> list[str]:
+    return uno_read(lambda: [str(n) for n in container.getElementNames()], [])
+
+
+def _available_named_sources(doc: Any) -> str:
+    named = _container_element_names(doc.NamedRanges)
+    db_ranges = _container_element_names(doc.DatabaseRanges)
+    parts: list[str] = []
+    if named:
+        parts.append(", ".join(named))
+    if db_ranges:
+        parts.append(", ".join(f"{n} (database)" for n in db_ranges))
+    return "; ".join(parts)
+
+
+def _lookup_database_range_object(doc: Any, name: str) -> Any | None:
+    dbrs = doc.DatabaseRanges
+    bare = split_sheet_prefix(name)[1]
+    for candidate in (name, bare):
+        if candidate and dbrs.hasByName(candidate):
+            return dbrs.getByName(candidate)
+    return None
+
+
+def _range_address_to_qualified_a1(doc: Any, addr: Any) -> str:
+    sheet_name = doc.getSheets().getByIndex(addr.Sheet).getName()
+    return qualify_a1(sheet_name, format_range_address(addr, collapse_single=True))
+
+
+def _named_object_to_qualified_a1(doc: Any, obj: Any, *, label: str) -> str:
+    cells = uno_read(lambda: obj.getReferredCells(), None)
+    addr = cells.getRangeAddress() if cells is not None and hasattr(cells, "getRangeAddress") else None
+    if addr is None:
+        addr = uno_read(lambda: obj.getDataArea(), None)
+    if addr is None:
+        raise ToolExecutionError(f"{label} does not refer to a cell range", code="DUCKDB_SQL_ERROR")
+    return _range_address_to_qualified_a1(doc, addr)
+
+
+def resolve_table_source_a1(model: Any, parsed: dict[str, Any]) -> str:
+    """Resolve a parsed identity to sheet-qualified A1 at read time.
+
+    Sheet → current used range. named_range → current NamedRanges /
+    DatabaseRanges bounds. range → the frozen A1 the caller stored.
+    """
+    kind = parsed["kind"]
+    if kind == "sheet":
+        bridge = CalcBridge(model)
+        sheet_name = parsed["sheet"]
+        if sheet_name:
+            target = bridge.get_sheet(str(sheet_name))
+        else:
+            target = model.getSheets().getByIndex(0)
+        addr = used_range_address(target)
+        return qualify_a1(target.getName(), format_range_address(addr, collapse_single=True))
+
+    if kind == "named_range":
+        name = str(parsed["named_range"] or "")
+        hit = CalcBridge(model).find_named_range(name)
+        if hit is not None:
+            return _named_object_to_qualified_a1(model, hit.named_range, label=f"Named range {name!r}")
+        dbr = _lookup_database_range_object(model, name)
+        if dbr is not None:
+            return _named_object_to_qualified_a1(model, dbr, label=f"Database range {name!r}")
+        available = _available_named_sources(model)
+        extra = f" Available: {available}" if available else ""
+        raise ToolExecutionError(f"No named range or database range named {name!r}.{extra}", code="DUCKDB_SQL_ERROR")
+
+    return str(parsed["range"] or "")
+
+
+def read_model_table_grid(model: Any, parsed: dict[str, Any]) -> list[list[Any]]:
+    """Read values for a parsed identity from an already-open Calc model."""
+    qualified = resolve_table_source_a1(model, parsed)
+    inspector = CellInspector(CalcBridge(model))
+    raw = inspector.read_range(qualified)
+    return values_from_inspector_range(raw)
+
+
+def read_table_source_grid(ctx: Any, active_doc: Any, scoped_dir: str | None, parsed: dict[str, Any]) -> list[list[Any]]:
+    """Read a catalog entry: active doc, or sibling ``file`` opened hidden."""
+    file_bn = parsed["file"]
+    if not file_bn:
+        grid = read_model_table_grid(active_doc, parsed)
+        if parsed["kind"] in ("sheet", "named_range") and not _grid_has_usable_values(grid):
+            raise ToolExecutionError(f"Table identity {parsed['kind']} resolved to an empty range; nothing to register for SQL", code="DUCKDB_SQL_ERROR")
+        return grid
+
+    if not scoped_dir:
+        raise ToolExecutionError(f"Sibling spreadsheet {file_bn!r} needs the document's folder; save the document first", code="MISSING_SCOPED_DIR")
+    full_path = os.path.join(scoped_dir, str(file_bn))
+    if not os.path.isfile(full_path):
+        raise ToolExecutionError(f"Sibling spreadsheet {file_bn!r} not found under the document folder", code="MISSING_FILE")
+    return _read_sibling_office_file_as_grid(ctx, full_path, parsed)
+
+
+def _sibling_office_error(full_path: str, message: str, *, sheet: str | None = None, code: str = "DUCKDB_SQL_ERROR") -> ToolExecutionError:
+    bn = os.path.basename(full_path)
+    where = f" sheet {sheet!r}" if sheet else ""
+    return ToolExecutionError(f"Sibling spreadsheet {bn!r}{where}: {message}", code=code)
+
+
+def _source_is_open_workbook(ctx: Any, full_path: str) -> bool:
+    """True when *full_path* is already loaded on the desktop.
+
+    The live workbook must not go through the ODS cache: unsaved edits would
+    be skipped, and ``storeToURL`` would export a user-visible document.
+    """
+    url = uno.systemPathToFileUrl(os.path.normpath(os.path.abspath(full_path)))
+    return uno_read(lambda: resolve_document_by_url(ctx, url)[0] is not None, False)
+
+
+def _export_model_to_cached_ods(model: Any, dest: Path) -> None:
+    """Save As ODS to *dest* (atomic replace via a ``.partial`` sibling)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # Unique temp name per writer: two cache writes sharing one .partial name would unlink each other's in-progress export.
+    tmp = dest.parent / f"{dest.name}.{uuid.uuid4().hex}.partial"
+    try:
+        url = uno.systemPathToFileUrl(str(tmp.resolve()))
+        props = (create_property_value("FilterName", "calc8"), create_property_value("Overwrite", True))
+        model.storeToURL(url, props)
+        # Empty storeToURL output must fail—do not publish a zero-byte cache file.
+        if not tmp.is_file() or tmp.stat().st_size == 0:
+            raise OSError(f"storeToURL wrote no data to {tmp}")
+        os.replace(str(tmp), str(dest))
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _resolve_sibling_open_path(ctx: Any, full_path: str) -> tuple[str, bool, OdsCacheEntry | None]:
+    """Return ``(path_to_open, cache_hit, entry)`` for a sibling spreadsheet.
+
+    Cache only ``.xlsx``/``.xls`` that are not already open. Native ``.ods``
+    and the live workbook always open the source path.
+    """
+    if not is_cacheable_office_source(full_path) or not get_config("calc.ods_cache_enabled"):
+        return full_path, False, None
+    if _source_is_open_workbook(ctx, full_path):
+        return full_path, False, None
+    hit = lookup_cached_ods(full_path)
+    if hit is not None:
+        return str(hit), True, None
+    return full_path, False, cache_entry(full_path)
+
+
+def _maybe_write_ods_cache(model: Any, full_path: str, *, opened_flag: bool, entry: OdsCacheEntry | None) -> None:
+    """On a conversion miss, Save As the imported XLSX/XLS into the folder cache.
+
+    ``opened_flag`` is the live-workbook guard: False means we reused a
+    desktop document, so we must not ``storeToURL`` it.
+    """
+    if not opened_flag or entry is None:
+        return
+    try:
+        _export_model_to_cached_ods(model, entry.ods)
+        if cache_entry(full_path) != entry:
+            # Source changed during import—drop partial ODS so the sidecar cannot serve stale grids.
+            log.debug("ODS cache write skipped: source changed during import: %s", full_path)
+            try:
+                entry.ods.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return
+        write_sidecar_meta(entry.meta, entry.abs_path, entry.mtime_ns, entry.size)
+    except Exception:
+        log.exception("Failed to write ODS cache for %s", full_path)
+
+
+def _read_sibling_office_file_as_grid(ctx: Any, full_path: str, parsed: dict[str, Any]) -> list[list[Any]]:
+    """Open a sibling .xlsx/.ods hidden+readonly and read a table identity.
+
+    Default / ``#SheetName`` is that sheet's used range (same
+    ``createCursor`` + ``gotoStart/EndOfUsedArea`` path as ``SheetAnalyzer``).
+    ``parsed`` is a ``parse_table_source_spec`` dict. Returns ``grid``.
+    Raises ``ToolExecutionError`` on open, missing sheet/name, or
+    empty/unusable used-range.
+
+    Sibling ``.xlsx``/``.xls`` reuse ``writeragent_ods_cache/`` when the
+    source mtime/size still match. Native ``.ods`` and the live workbook
+    skip the cache. Table name stays the *source* stem so a cache-hit open
+    does not register a hash filename.
+    """
+    open_path, cache_hit, entry = _resolve_sibling_open_path(ctx, full_path)
+    model = None
+    opened_flag = False
+    try:
+        model, doc_type, err, opened_flag = open_document_for_read(ctx, open_path)
+        if cache_hit and model is None:
+            # Stale or unreadable cache file: fall back to the source XLSX/XLS
+            # and rewrite the cache after a successful read.
+            log.warning("Cached ODS unreadable for %s; re-importing source", full_path)
+            entry = cache_entry(full_path)
+            model, doc_type, err, opened_flag = open_document_for_read(ctx, full_path)
+        if err or model is None:
+            raise _sibling_office_error(full_path, err or "LibreOffice failed to open the file")
+        if doc_type != "calc":
+            raise _sibling_office_error(full_path, f"not a spreadsheet (type={doc_type!r})")
+
+        try:
+            grid = read_model_table_grid(model, parsed)
+        except UnoObjectError as exc:
+            # A bridge UnoObjectError (e.g. a missing sheet with its similar names)
+            # keeps its code and details; only the file name is added.
+            raise UnoObjectError(
+                f"Sibling spreadsheet {os.path.basename(full_path)!r}: {exc.message}",
+                details=exc.details,
+            ) from exc
+        except ToolExecutionError as exc:
+            identity = parsed["sheet"] or parsed["named_range"]
+            raise _sibling_office_error(full_path, str(exc), sheet=identity) from exc
+        if parsed["kind"] in ("sheet", "named_range") and not _grid_has_usable_values(grid):
+            identity = parsed["named_range"] or parsed["sheet"] or os.path.basename(full_path)
+            raise _sibling_office_error(full_path, "used range is empty; nothing to register for SQL", sheet=identity)
+
+        _maybe_write_ods_cache(model, full_path, opened_flag=opened_flag, entry=entry)
+
+        return grid
+    except (ToolExecutionError, UnoObjectError):
+        raise
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        raise _sibling_office_error(full_path, f"failed to read used range: {exc}") from exc
+    finally:
+        if model is not None:
+            close_document_research_document(model, opened_for_document_research=opened_flag)

@@ -1,0 +1,56 @@
+name: agent_backend
+title: Agent Communication Protocol
+requires: [config, document]
+config_inline: mcp
+
+config:
+  backend_id:
+    type: string
+    default: builtin
+    widget: select
+    label: Backend
+    options:
+      - value: builtin
+        label: Built-in
+      - value: hermes
+        label: Hermes
+      - value: claude
+        label: Claude Code
+      - value: vibe
+        label: Mistral Vibe
+      - value: grok
+        label: Grok Build
+      - value: opencode
+        label: OpenCode
+      - value: antigravity
+        label: Antigravity
+
+  path:
+    type: string
+    default: ""
+    widget: text
+    label: Path
+    helper: "Path to the backend CLI. Empty = search PATH."
+    internal: true
+
+  args:
+    type: string
+    default: ""
+    widget: text
+    label: Extra arguments
+    helper: "Optional arguments for the selected backend (space-separated)."
+    internal: true
+
+  prompt_for_permission:
+    type: boolean
+    default: true
+    widget: checkbox
+    label: Prompt for Agent Permissions
+    helper: "Ask for confirmation before allowing the agent to use tools (read files, execute commands, etc.)"
+
+  model:
+    type: string
+    default: ""
+    widget: text
+    label: Model
+    helper: "Model id or name the selected agent offers, for example gemini-4-argon-medium, grok-4.6 or devstral-small. Empty keeps the agent's current model. Not used by Built-in."

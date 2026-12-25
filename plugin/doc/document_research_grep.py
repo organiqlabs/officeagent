@@ -1,0 +1,477 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+"""Cross-file text grep for the document_research outer sub-agent."""
+
+from __future__ import annotations
+
+import logging
+import os
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import re
+    from collections.abc import Callable
+
+from plugin.doc.document_research import (
+    DOC_READ_STOPPED_MSG,
+    FileEntry,
+    ListingState,
+    close_document_research_document,
+    file_entry_for_path,
+    open_document_for_read,
+    resolve_file_target,
+    scan_nearby_files,
+    unquote_path,
+)
+from plugin.calc.spreadsheet_search import search_spreadsheet_cells
+from plugin.doc.paragraph_search import compile_search_pattern, search_paragraph_texts
+from plugin.doc.text_helpers import (
+    PARAGRAPH_SERVICE,
+    TEXT_TABLE_SERVICE,
+    TrackedDeletions,
+    get_string_without_tracked_deletions,
+)
+from plugin.framework.errors import make_tool_error, uno_read, user_stopped_payload
+from plugin.framework.queue_executor import main
+from plugin.framework.send_cancellation import SendCancelled, SendCancellation, is_cancelled
+from plugin.writer.search_options import SEARCH_CASE_SENSITIVE_DEFAULT
+
+log = logging.getLogger(__name__)
+
+# Listing can already be truncated (list_nearby_files max 100). At most 50
+# candidates are opened. Each file returns at most 5 matches, and the scan
+# stops at 30 snippets (stopped_early). Draw also sets that hit's partial
+# when _DRAW_GREP_SHAPE_CAP (200) is hit with result budget left. A hit's
+# partial: true means that file has more matches than were returned. Stop
+# returns USER_STOPPED and drops hits. Stop during the listing also returns
+# USER_STOPPED.
+DEFAULT_GREP_MAX_FILES = 50
+DEFAULT_GREP_MAX_RESULTS_PER_FILE = 5
+DEFAULT_GREP_MAX_TOTAL_RESULTS = 30
+_DRAW_GREP_SHAPE_CAP = 200
+
+# Same 200-character preview budget as Search hit text (spreadsheet_search
+# _HIT_TEXT_MAX); not a user setting.
+_SNIPPET_MAX = 200
+
+
+def _snippet(text: str) -> str:
+    return text if len(text) <= _SNIPPET_MAX else text[:_SNIPPET_MAX] + "…"
+
+
+def resolve_grep_candidates(
+    ctx: Any,
+    active_model: Any,
+    *,
+    file_subset: str | None = None,
+    state: ListingState | None = None,
+    cancel: SendCancellation | None = None,
+) -> tuple[list[FileEntry], bool, str | None]:
+    """Return (candidates, truncated_files, error_message); raises SendCancelled on Stop.
+
+    *file_subset* is a basename token (e.g. ``budget`` → ``*budget*.od*``),
+    an absolute path (including ``~`` expansion), or a ``file://`` URL of one file.
+    """
+    raw = file_subset
+
+    if raw:
+        target = resolve_file_target(raw)
+        if target is not None and os.path.isfile(target[0]):
+            return [file_entry_for_path(target[0])], False, None
+        if raw.startswith("file:"):
+            return [], False, f"No file matching {raw!r}"
+
+    listing = scan_nearby_files(
+        ctx,
+        active_model,
+        name_filter=raw,
+        file_kind="documents",
+        state=state,
+        cancel=cancel,
+    )
+    if listing["status"] != "ok":
+        return [], False, listing["message"]
+
+    files: list[FileEntry] = listing["files"]
+    if raw and not files:
+        return [], False, f"No file matching {raw!r}"
+    listing_truncated: bool = listing["truncated"]
+
+    open_files = [f for f in files if f["is_open"]]
+    closed_files = [f for f in files if not f["is_open"]]
+    ordered = open_files + closed_files
+
+    truncated_files = listing_truncated or len(ordered) > DEFAULT_GREP_MAX_FILES
+    return ordered[:DEFAULT_GREP_MAX_FILES], truncated_files, None
+
+
+def _grep_text_in_writer(
+    model: Any,
+    services: Any,
+    pattern: str,
+    *,
+    regex: bool,
+    case_sensitive: bool,
+    max_results: int,
+    cancel: SendCancellation | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    doc_svc = services.document
+    para_ranges = doc_svc.get_paragraph_ranges(model)
+    para_texts: list[str] = []
+    # getString() includes tracked deletions, so the paragraphs are read with the
+    # tracked-deletion helper: grep must not match a keyword the author removed.
+    # The search is already on the main thread.
+    state = TrackedDeletions(model).state_at(model.getText())
+    for para in para_ranges:
+        if is_cancelled(cancel):
+            break
+        if para.supportsService(PARAGRAPH_SERVICE):
+            para_texts.append(get_string_without_tracked_deletions(para, state))
+        elif not state.in_delete and para.supportsService(TEXT_TABLE_SERVICE):
+            cell_texts = [
+                uno_read(lambda: get_string_without_tracked_deletions(para.getCellByName(name)), "")
+                for name in (para.getCellNames() or ())
+            ]
+            para_texts.append("\n".join(c for c in cell_texts if c))
+        else:
+            para_texts.append("")
+
+    # Poll cancel during Writer extract and paragraph scan so Stop returns USER_STOPPED promptly.
+    # The outer file loop still decides USER_STOPPED:
+    # the check after each file's search covers the last file, so Stop during
+    # that search is not status: ok.
+    matches, truncated = search_paragraph_texts(
+        pattern,
+        para_texts,
+        regex=regex,
+        case_sensitive=case_sensitive,
+        max_results=max_results,
+        context_paragraphs=2,  # Always include 2 paragraphs of context for Writer matches
+        cancel=cancel,
+    )
+    for match in matches:
+        match["text"] = _snippet(match["text"])
+        for context_entry in match["context"]:
+            context_entry["text"] = _snippet(context_entry["text"])
+    # match_count matches len(matches); partial is true when more hits exist or Stop truncated the scan.
+    partial = truncated or is_cancelled(cancel)
+    return matches, partial
+
+
+def _grep_text_in_calc(
+    model: Any,
+    pattern: str,
+    *,
+    regex: bool,
+    case_sensitive: bool,
+    max_results: int,
+    cancel: SendCancellation | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    # search_spreadsheet_cells stops at max_results with no truncated flag,
+    # and search_cells still needs the list. One extra hit
+    # distinguishes a full cap from a short sheet. partial here is truncation only.
+    fetched = search_spreadsheet_cells(
+        model,
+        pattern,
+        regex=regex,
+        case_sensitive=case_sensitive,
+        max_results=max_results + 1,
+        all_sheets=True,
+        cancel=cancel,
+    )
+    partial = len(fetched) > max_results
+    return fetched[:max_results], partial
+
+
+def _grep_text_in_draw(
+    model: Any,
+    pattern: str,
+    *,
+    regex: bool,
+    case_sensitive: bool,
+    max_results: int,
+    cancel: SendCancellation | None = None,
+) -> tuple[list[dict[str, Any]], bool]:
+    compiled = compile_search_pattern(pattern, regex=regex, case_sensitive=case_sensitive)
+
+    matches: list[dict[str, Any]] = []
+    shapes_visited = 0
+    partial = False
+
+    pages = model.getDrawPages()
+    page_count = pages.getCount()
+
+    scan_limit = max_results + 1
+    for page_idx in range(page_count):
+        if is_cancelled(cancel):
+            partial = True
+            break
+        if len(matches) >= scan_limit or shapes_visited >= _DRAW_GREP_SHAPE_CAP:
+            break
+        page = pages.getByIndex(page_idx)
+        # match_count must not exceed the matches returned. Searching
+        # each page with the full max_results lets a later page add
+        # another full batch; slicing the list while counting the
+        # unsliced length inflates the count. Pass the leftover budget
+        # per page (same as group recursion) and count that slice.
+        remaining = scan_limit - len(matches)
+        page_matches, shapes_visited, page_partial = _grep_shapes_on_page(
+            page,
+            page_idx,
+            compiled=compiled,
+            max_results=remaining,
+            shapes_visited=shapes_visited,
+            cancel=cancel,
+        )
+        matches.extend(page_matches)
+        partial = partial or page_partial
+        if shapes_visited >= _DRAW_GREP_SHAPE_CAP and len(matches) < max_results:
+            partial = True
+
+    # The shape walk has no truncated flag, so one extra hit distinguishes
+    # a full cap from a deck that ended on the last returned match.
+    returned = matches[:max_results]
+    return returned, partial or len(matches) > max_results
+
+
+def _grep_shapes_on_page(
+    xshapes: Any,
+    page_index: int,
+    *,
+    compiled: re.Pattern[str],
+    max_results: int,
+    shapes_visited: int,
+    path_prefix: str = "",
+    cancel: SendCancellation | None = None,
+) -> tuple[list[dict[str, Any]], int, bool]:
+    matches: list[dict[str, Any]] = []
+    partial = False
+
+    count = xshapes.getCount()
+
+    for i in range(count):
+        if is_cancelled(cancel):
+            partial = True
+            break
+        if len(matches) >= max_results or shapes_visited >= _DRAW_GREP_SHAPE_CAP:
+            partial = partial or shapes_visited >= _DRAW_GREP_SHAPE_CAP
+            break
+        shapes_visited += 1
+        shape = xshapes.getByIndex(i)
+
+        shape_path = f"{path_prefix}{i}" if path_prefix else str(i)
+
+        text = str(uno_read(lambda: shape.getString(), "") or "").strip()
+        if text and compiled.search(text):
+            snippet = _snippet(text)
+            matches.append({"page_index": page_index, "shape_index": shape_path, "text": snippet})
+
+        if "GroupShape" in str(uno_read(lambda: shape.getShapeType(), "")):
+            group_matches, shapes_visited, group_partial = _grep_shapes_on_page(
+                shape,
+                page_index,
+                compiled=compiled,
+                max_results=max_results - len(matches),
+                shapes_visited=shapes_visited,
+                path_prefix=f"{shape_path}.",
+                cancel=cancel,
+            )
+            matches.extend(group_matches)
+            if group_partial:
+                partial = True
+
+    return matches, shapes_visited, partial
+
+
+def _search_one_file(
+    ctx: Any,
+    target: str,
+    services: Any,
+    pattern: str,
+    *,
+    regex: bool,
+    case_sensitive: bool,
+    max_results: int,
+    cancel: SendCancellation | None = None,
+) -> tuple[list[dict[str, Any]], str | None, bool, str | None]:
+    """Open, search, and close one file in one main-thread hop.
+
+    Returns (matches, doc_type, partial, error). One hop means a queued but
+    cancelled item never opens a document, and a started item always closes it.
+    """
+    model, doc_type, open_err, opened = open_document_for_read(ctx, target)
+    if model is None or doc_type is None:
+        return [], None, False, open_err or "Open failed"
+    try:
+        if doc_type == "writer":
+            matches, partial = _grep_text_in_writer(
+                model,
+                services,
+                pattern,
+                regex=regex,
+                case_sensitive=case_sensitive,
+                max_results=max_results,
+                cancel=cancel,
+            )
+        elif doc_type == "calc":
+            matches, partial = _grep_text_in_calc(
+                model,
+                pattern,
+                regex=regex,
+                case_sensitive=case_sensitive,
+                max_results=max_results,
+                cancel=cancel,
+            )
+        elif doc_type == "draw":
+            matches, partial = _grep_text_in_draw(
+                model,
+                pattern,
+                regex=regex,
+                case_sensitive=case_sensitive,
+                max_results=max_results,
+                cancel=cancel,
+            )
+        else:
+            return [], doc_type, False, f"Unsupported doc_type {doc_type!r} for grep"
+        return matches, doc_type, partial, None
+    except Exception as e:
+        log.exception("grep search failed for doc_type=%s", doc_type)
+        return [], doc_type, False, str(e)
+    finally:
+        close_document_research_document(model, opened_for_document_research=opened)
+
+
+def grep_nearby_files(
+    ctx: Any,
+    active_model: Any,
+    services: Any,
+    pattern: str,
+    *,
+    file_subset: str | None = None,
+    regex: bool = False,
+    case_sensitive: bool = SEARCH_CASE_SENSITIVE_DEFAULT,
+    cancel: SendCancellation | None = None,
+    status_callback: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Search nearby LibreOffice files for *pattern*; return aggregated hits with snippets."""
+    pattern = str(pattern).strip()
+    if not pattern:
+        return make_tool_error("pattern is required", code="INVALID_PARAM")
+
+    try:
+        compile_search_pattern(pattern, regex=regex, case_sensitive=case_sensitive)
+    except ValueError as exc:
+        # Invalid regex fails once before opening files—the pattern does not depend on each document.
+        return make_tool_error(str(exc), code="INVALID_PARAM")
+
+    subset_norm = unquote_path(file_subset) if file_subset else None
+
+    try:
+        candidates, truncated_files, list_err = resolve_grep_candidates(
+            ctx,
+            active_model,
+            file_subset=subset_norm,
+            cancel=cancel,
+        )
+    except SendCancelled:
+        return user_stopped_payload(DOC_READ_STOPPED_MSG)
+
+    if list_err:
+        return make_tool_error(list_err)
+
+    hits: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+    total_snippets = 0
+    stopped_early = False
+    files_scanned = 0  # Files we attempted to open; a failed open still counts.
+
+    for idx, entry in enumerate(candidates):
+        if is_cancelled(cancel):
+            return user_stopped_payload(DOC_READ_STOPPED_MSG)
+
+        path = entry["path"]
+        name = entry["name"]
+        doc_type_guess = entry["doc_type_guess"]
+        if doc_type_guess == "unknown" or doc_type_guess == "image":
+            continue
+
+        if status_callback:
+            status_callback(f"Grep: {name} ({idx + 1}/{len(candidates)})...")
+
+        target = entry["url"]
+        per_file_limit = min(DEFAULT_GREP_MAX_RESULTS_PER_FILE, DEFAULT_GREP_MAX_TOTAL_RESULTS - total_snippets)
+
+        files_scanned += 1
+        try:
+            matches, doc_type, partial, file_err = main.call(
+                _search_one_file,
+                ctx,
+                target,
+                services,
+                pattern,
+                regex=regex,
+                case_sensitive=case_sensitive,
+                max_results=per_file_limit,
+                cancel=cancel,
+            )
+        except SendCancelled:
+            return user_stopped_payload(DOC_READ_STOPPED_MSG)
+        except (TimeoutError, RuntimeError) as exc:
+            # A file that cannot be marshalled must not abort the whole scan.
+            errors.append({"path": path, "message": str(exc)})
+            continue
+
+        if is_cancelled(cancel):
+            return user_stopped_payload(DOC_READ_STOPPED_MSG)
+
+        if file_err or doc_type is None:
+            errors.append({"path": path, "message": file_err or "Open failed"})
+            continue
+
+        if not matches:
+            continue
+
+        hit_entry: dict[str, Any] = {
+            "path": path,
+            "name": name,
+            "doc_type": doc_type,
+            "match_count": len(matches),
+            "matches": matches,
+        }
+        if partial:
+            hit_entry["partial"] = True
+        hits.append(hit_entry)
+        total_snippets += len(matches)
+
+        if total_snippets >= DEFAULT_GREP_MAX_TOTAL_RESULTS:
+            stopped_early = True
+            break
+
+    if files_scanned == 0:
+        # An empty hit list would read as "the text is in none of the files".
+        message = f"{subset_norm!r} is not a document that can be searched." if subset_norm else "No nearby documents to search."
+        return make_tool_error(message, code="NO_FILES_SCANNED")
+
+    result: dict[str, Any] = {
+        "status": "ok",
+        "pattern": pattern,
+        "file_subset": subset_norm,
+        "files_scanned": files_scanned,
+        "files_with_hits": len(hits),
+        "truncated_files": truncated_files,
+        "stopped_early": stopped_early,
+        "hits": hits,
+        "matched_case_sensitive": case_sensitive,
+    }
+    if errors:
+        result["errors"] = errors
+    if truncated_files or stopped_early:
+        result["hint"] = (
+            "File list or snippet list hit its cap. Narrow filter, pattern, or file_subset."
+        )
+    return result

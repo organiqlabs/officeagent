@@ -1,0 +1,483 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+from __future__ import annotations
+
+import os
+import sys
+
+# --- Minimal stdlib-only bootstrap (MUST be before any "from plugin..." import) ---
+# unopkg / pythonloader can load this file during `make deploy` (writeRegistryInfo)
+# before the extension root is on sys.path. We must fix that using only stdlib.
+_ext_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ext_root not in sys.path:
+    sys.path.insert(0, _ext_root)
+
+import logging
+
+from plugin.framework.uno_bootstrap import ensure_plugin_on_path
+
+# Shared sys.path setup for UNO-loaded entry points (plugin/, lib/, vendor/).
+ensure_plugin_on_path(
+    __file__,
+    levels_up=2,                    # plugin/main.py → plugin/ → extension root
+    also_add_plugin_dir=True,
+    also_add_lib=True,
+    also_add_vendor=True,           # root-level vendor/ when present (optional dev wheels)
+)
+
+# At import, config is not resolved, so the user-config half no-ops and only in-tree contrib/ is prepended.
+from plugin.scripting.native_binaries import ensure_native_binaries_on_path
+
+ensure_native_binaries_on_path()
+
+import unohelper
+from typing import TYPE_CHECKING, Any, ClassVar
+
+if TYPE_CHECKING:
+    from types import ModuleType
+
+    from com.sun.star.util import URL as UnoURL
+
+officehelper: ModuleType | None = None
+try:
+    import officehelper as _officehelper_module
+
+    officehelper = _officehelper_module
+except ImportError:
+    pass
+
+from plugin.framework.logging import init_logging, log_exception
+
+
+from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
+from plugin.framework.uno_context import (
+    get_active_document,
+    get_ctx,
+    get_desktop,
+)
+
+EXTENSION_ID = EXTENSION_ID_WRITERAGENT
+
+# ---------------------------------------------------------------------------
+# Bootstrapping (Dynamic discovery from loaded manifest)
+# ---------------------------------------------------------------------------
+
+log = logging.getLogger(__name__)
+
+import plugin.app as app
+import plugin.bootstrap as bootstrap
+from plugin.bootstrap import (
+    MainBootstrapJob as BaseMainBootstrapJob,
+)
+from plugin.framework.main_shared import ExtensionProtocolHandler, open_dialog_safely, register_action_handler, report_action_failure
+
+
+def _install_terminate_listener(ctx: Any) -> None:
+    """Register a desktop XTerminateListener to clean up child processes on app exit."""
+    # The first successful addTerminateListener is process-lifetime and is not
+    # removed or replaced; a failed install leaves the global None so the next
+    # bootstrap retries.
+    if app.terminate_listener() is not None:
+        return
+    try:
+        desktop = get_desktop(ctx)
+        if desktop is None:
+            return
+
+        from plugin.framework.uno_listeners import BaseTerminateListener
+
+        class _TerminateListener(BaseTerminateListener):
+            def notifyTermination(self, Event: Any) -> None:
+                try:
+                    from plugin.framework.quit_hooks import register_quit_hook_last, run_quit_hooks
+                    from plugin.framework.warm_child import supervisor
+
+                    # Last: cooperative hooks (e.g. MCP tunnel stop) need their child alive;
+                    # the managed sweep SIGKILLs registered peers.
+                    register_quit_hook_last(supervisor.shutdown_all)
+                    run_quit_hooks()
+                except Exception:
+                    # UNO boundary: XTerminateListener.notifyTermination callback
+                    log.exception("Error running quit hooks on desktop termination")
+
+        listener = _TerminateListener()
+        desktop.addTerminateListener(listener)
+        app.set_terminate_listener(listener)
+    except Exception:
+        # UNO boundary: desktop.addTerminateListener registration
+        log.exception("Failed to install terminate listener")
+
+
+def _register_writeragent_prompt_hooks() -> None:
+    from plugin.writeragent_hooks import register_writeragent_prompt_hooks
+
+    register_writeragent_prompt_hooks()
+
+
+def _writeragent_bootstrap_finish(ctx: Any) -> None:
+    from plugin.framework.queue_executor import Policy, main
+
+    from plugin.framework.service import ServiceRegistry
+
+    services = ServiceRegistry()
+    app.set_services(services)
+    services.register("uno", ctx)
+
+    # Skip terminate listener when running under the eval harness.
+    # The eval client already has a remote Desktop; this listener would shut down client subprocesses on office teardown.
+    if main.policy is not Policy.eval_harness:
+        _install_terminate_listener(ctx)
+
+    from plugin.doc.document_helpers import DocumentService
+    from plugin.framework.event_bus import get_event_bus
+
+    services.register("document", DocumentService())
+    services.register("events", get_event_bus())
+
+    from plugin.framework.tool import ToolRegistry
+    from plugin.writeragent_hooks import register_writeragent_tool_filters
+
+    tools = ToolRegistry(services)
+    app.set_tools(tools)
+    register_writeragent_tool_filters(tools)
+    services.register("tools", tools)
+    services.register("main_thread", main)
+
+    bootstrap.mark_initialized()
+
+    from plugin.framework.module_base import ModuleLoader
+
+    module_phase_failed = False
+    modules = app.loaded_modules()
+    try:
+        modules.extend(ModuleLoader.load_modules(services))
+    except Exception as exc:
+        module_phase_failed = True
+        log.exception("bootstrap failed while loading modules")
+        bootstrap.set_bootstrap_error(exc)
+        # Module load failure marks uninitialized when no module loaded, so bootstrap can retry.
+        if not modules:
+            bootstrap.mark_uninitialized()
+            return
+
+    for mod in modules:
+        try:
+            mod.start_background(services)
+        except Exception as exc:
+            module_phase_failed = True
+            log.exception("start_background failed for module %s", getattr(mod, "name", "?"))
+            if bootstrap.bootstrap_error() is None:
+                bootstrap.set_bootstrap_error(exc)
+
+    try:
+        # Subscribe to menu:update for dynamic menu text + icons.
+        # publish is @background and warns if it runs on the main thread; this subscriber
+        # always queues menu_status.publish with run_in_background.
+        from plugin.framework.worker_pool import run_in_background
+
+        services.get("events").subscribe(
+            "menu:update", lambda **kw: run_in_background(menu_status.publish)
+        )
+
+        if main.policy is Policy.production:
+            # Pre-load icons into ImageManager so first menu display has them.
+            # Eval harness is headless with no VCL pump — posting icons to "main"
+            # trips the UNO thread guard and can segfault soffice (issue #402 family).
+            run_in_background(menu_icons.post_apply)
+
+        # Headless eval connects via UNO pipe; menu/context-menu install
+        # calls get_desktop() in this process and can segfault soffice.
+        if main.policy is not Policy.eval_harness:
+            register_core_handlers()
+
+            # Pre-arm webview probe for Monaco only outside headless eval harness.
+            try:
+                from plugin.scripting.editor_host import arm_webview_probe_at_startup
+
+                arm_webview_probe_at_startup()
+            except Exception:
+                log.exception("bootstrap: failed to arm webview probe at startup")
+    except Exception as exc:
+        log.exception("bootstrap failed after the init flag was set")
+        if bootstrap.bootstrap_error() is None:
+            bootstrap.set_bootstrap_error(exc)
+        return
+
+    if not module_phase_failed:
+        bootstrap.clear_bootstrap_error()
+
+
+def _run_test_suite(module_name: str, test_name: str) -> None:
+    """Run a bundled in-OXT test suite on the UI thread and show the result.
+
+    Must not use ``run_blocking_in_thread``: synchronous UNO tools reject calls from
+    worker threads (see ``ToolBase.execute_safe``).
+    """
+    from plugin.chatbot.dialogs import msgbox
+    from plugin.framework.i18n import _
+
+    if not app.tests_bundled():
+        msgbox(get_ctx(), test_name, _("This WriterAgent build was packaged without the optional `plugin.tests` test modules."))
+        return
+
+    ctx = get_ctx()
+    try:
+        log.info(f"_run_test_suite start: {test_name}")
+        # Import test module dynamically on demand.
+        import importlib
+
+        test_module = importlib.import_module(module_name)
+        from plugin.testing_runner import run_module_suite
+
+        log.debug(f"Calling run_module_suite for {test_name}")
+        p, f, suite_log = run_module_suite(ctx, test_module, test_name)
+        log.info(f"_run_test_suite finished: {test_name}, p={p}, f={f}")
+        msgbox(ctx, test_name, _("{0}: {1} passed, {2} failed.").format(test_name, p, f) + "\n\n" + "\n".join(suite_log))
+    except Exception as e:
+        log.exception("_run_test_suite failed: %s", test_name)
+        msgbox(ctx, test_name, _("Tests failed to run: {0}").format(e))
+
+
+def register_core_handlers() -> None:
+    """Register core application handlers during bootstrap."""
+    from plugin.chatbot.dialog_views import settings_box
+    from plugin.chatbot.eval_dashboard_ui import show_eval_dashboard
+
+    def _open_settings(frame: Any = None) -> None:
+        open_dialog_safely(settings_box, "Failed to open settings")
+
+    register_action_handler("main", "settings", _open_settings)
+    register_action_handler("main", "EvaluationDashboard", lambda frame=None: open_dialog_safely(show_eval_dashboard, "Failed to show eval dashboard"))
+
+    test_suites = (
+        ("RunFormatTests", "plugin.tests.writer.test_format_uno", "writer.format_tests"),
+        ("RunCalcTests", "plugin.tests.calc.test_calc_uno", "calc.tests"),
+        ("RunCalcIntegrationTests", "plugin.tests.calc.test_calc_uno", "calc.integration_tests"),
+        ("RunDrawTests", "plugin.tests.draw.test_draw_uno", "draw.tests"),
+    )
+    for action, mod_name, test_name in test_suites:
+        register_action_handler(
+            "main",
+            action,
+            lambda frame=None, m=mod_name, t=test_name: _run_test_suite(m, t),
+        )
+    register_action_handler("main", "NoOp", lambda frame=None: None)
+
+    from plugin.menu_handlers import register_common_handlers
+
+    register_common_handlers()
+
+    def _open_search_dialog(frame: Any = None) -> None:
+        from plugin.embeddings.search_ui import show_search_dialog
+        show_search_dialog(get_ctx())
+
+    register_action_handler("embeddings", "search_dialog", _open_search_dialog)
+
+    from plugin.writer.review_view_attachment import refresh_review_toolbar
+
+    def _resolve_change_at_cursor(accept: bool) -> None:
+        from plugin.writer.inline_review import resolve_change_at_cursor, show_review_message
+
+        c = get_ctx()
+        model = get_active_document(c)
+        if model is not None:
+            ok, msg = resolve_change_at_cursor(model, c, accept)
+            log.debug("inline review: accept=%s -> ok=%s msg=%s", accept, ok, msg)
+            if not ok:
+                show_review_message(c, msg)
+            refresh_review_toolbar(model)
+        else:
+            log.debug("inline review: no current component")
+
+    register_action_handler("writer", "accept_change", lambda frame=None: _resolve_change_at_cursor(True))
+    register_action_handler("writer", "reject_change", lambda frame=None: _resolve_change_at_cursor(False))
+
+    def _resolve_all_agent(accept: bool) -> None:
+        from plugin.writer.inline_review import resolve_all_with_feedback, show_review_message
+
+        c = get_ctx()
+        model = get_active_document(c)
+        if model is not None:
+            n, msg = resolve_all_with_feedback(model, c, accept)
+            log.debug("inline review: resolve-all accept=%s -> %d changes", accept, n)
+            show_review_message(c, msg)
+            refresh_review_toolbar(model)
+
+    register_action_handler("writer", "review_accept_all", lambda frame=None: _resolve_all_agent(True))
+    register_action_handler("writer", "review_reject_all", lambda frame=None: _resolve_all_agent(False))
+
+    def _goto_adjacent_change(forward: bool) -> None:
+        """Move the cursor to the next/previous pending agent change, in document order, cycling."""
+        from plugin.writer.inline_review import goto_adjacent_agent_change
+
+        c = get_ctx()
+        model = get_active_document(c)
+        if model is None:
+            return
+        token = goto_adjacent_agent_change(model, forward)
+        log.debug("review nav: forward=%s -> token=%s", forward, token)
+        refresh_review_toolbar(model)
+
+    register_action_handler("writer", "review_next", lambda frame=None: _goto_adjacent_change(True))
+    register_action_handler("writer", "review_prev", lambda frame=None: _goto_adjacent_change(False))
+
+    try:
+        from plugin.writer.review_view_attachment import install
+
+        install(get_ctx())
+    except Exception:
+        log.exception("Review UI install failed")
+
+
+# ── Dynamic menu text infrastructure ─────────────────────────────────
+
+from plugin.menu_state import MenuIcons, MenuStatusPublisher, command_from_dispatch_url
+
+menu_icons = MenuIcons()
+menu_status = MenuStatusPublisher(menu_icons)
+
+
+# OnStartApp job (runs at office startup) and XJobExecutor for accelerator and toolbar triggers.
+class MainBootstrapJob(BaseMainBootstrapJob):
+    def init_logging(self, ctx: Any) -> None:
+        init_logging(ctx)
+
+    def on_start(self, ctx: Any) -> None:
+        try:
+            app.bootstrap(self.ctx)
+        except Exception:  # UNO boundary: XJob.execute entry point
+            log.exception("MainBootstrapJob.on_start failed to bootstrap")
+        try:
+            from plugin.writer.locale.ai_grammar_proofreader import ensure_writeragent_proofreader_configured
+
+            ensure_writeragent_proofreader_configured(self.ctx)
+        except Exception as e:  # UNO boundary: XJob.execute entry point
+            log.warning("[grammar] OnStartApp: could not load or run grammar proofreader bootstrap: %s", e, exc_info=True)
+
+    def trigger(self, Event: str) -> None:
+        try:
+            init_logging(self.ctx)
+        except Exception:  # UNO boundary: XJobExecutor.trigger entry point
+            log.exception("MainBootstrapJob.trigger: init_logging failed")
+
+        try:
+            if Event and "." in Event:
+                cmd = Event.removeprefix("plugin.")
+                app.dispatch_command(cmd)
+                return
+
+            model = get_active_document(self.ctx)
+            from plugin.framework.doc_type import get_document_type, DocumentType
+
+            doc_type = get_document_type(model)
+            if doc_type in (DocumentType.WRITER, DocumentType.CALC) and Event in ("ExtendSelection", "EditSelection"):
+                # Accelerators call bootstrap before ExtendSelection/EditSelection handlers run.
+                app.bootstrap()
+                from plugin.chatbot.selection import do_selection_action_for_document
+
+                do_selection_action_for_document(self.ctx, model, Event == "EditSelection")
+        except Exception as exc:  # UNO boundary: XJobExecutor.trigger entry point
+            report_action_failure(str(Event or "trigger"), exc)
+
+
+class DispatchHandler(ExtensionProtocolHandler):
+    """Protocol handler for WriterAgent dispatch URLs.
+
+    Handles menu dispatch and supports dynamic menu text via
+    FeatureStateEvent / addStatusListener.
+    """
+
+    EXTENSION_ID: ClassVar[str] = EXTENSION_ID
+    IMPL_NAME: ClassVar[str] = f"{EXTENSION_ID}.DispatchHandler"
+
+    # ── XDispatch ────────────────────────────────────────────────
+
+    def dispatch(self, URL: UnoURL, Arguments: Any) -> None:
+        command = command_from_dispatch_url(URL)
+        try:
+            init_logging(self.ctx)
+            log.info(f"Dispatch entered: {command}")
+            app.dispatch_command(command)
+            # After action, push updated menu text
+            from plugin.framework.worker_pool import run_in_background
+
+            run_in_background(menu_status.publish)
+        except Exception as e:  # UNO boundary: XDispatch.dispatch entry point
+            log_exception(e, context="Dispatch")
+            from plugin.chatbot.dialogs import msgbox_with_report
+            from plugin.framework.i18n import _
+
+            msgbox_with_report(
+                self.ctx,
+                _("Dispatch Error"),
+                str(e),
+                reportable=True,
+                report_title="Dispatch Error",
+                report_extra=str(e),
+            )
+
+    def addStatusListener(self, Control: Any, URL: UnoURL) -> None:
+        menu_status.add(Control, URL)
+
+    def removeStatusListener(self, Control: Any, URL: UnoURL) -> None:
+        menu_status.remove(Control, URL)
+
+
+# pythonloader loads a static g_ImplementationHelper variable
+g_ImplementationHelper = unohelper.ImplementationHelper()
+g_ImplementationHelper.addImplementation(
+    MainBootstrapJob,
+    f"{EXTENSION_ID}.Main",
+    ("com.sun.star.task.Job",),
+)
+g_ImplementationHelper.addImplementation(DispatchHandler, DispatchHandler.IMPL_NAME, DispatchHandler.SERVICE_NAMES)
+
+def bind() -> None:
+    """Register WriterAgent finish hooks (first call wins).
+
+    Out-of-office hosts must call this before ``plugin.app.bootstrap`` or ``get_tools()``.
+    """
+    app.bind_writeragent(
+        finish=_writeragent_bootstrap_finish,
+        register_prompt_hooks=_register_writeragent_prompt_hooks,
+    )
+
+
+bind()
+
+
+# Starting from Python IDE
+def main() -> None:
+    try:
+        # Using locals()/globals() bypasses static analyzer checks for XSCRIPTCONTEXT
+        ctx = globals()["XSCRIPTCONTEXT"]
+    except KeyError:
+        if officehelper is None:
+            print("ERROR: officehelper is not available (ImportError).")
+            sys.exit(1)
+        ctx = officehelper.bootstrap()
+        if ctx is None:
+            print("ERROR: Could not bootstrap default Office.")
+            sys.exit(1)
+    job = MainBootstrapJob(ctx)
+    job.execute(())
+
+
+# Starting from command line
+if __name__ == "__main__":
+    main()
+# vim: set shiftwidth=4 softtabstop=4 expandtab:

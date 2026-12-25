@@ -1,0 +1,885 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Impress shipped-design tools (list / current-doc apply).
+
+* PathSettings template dirs enumerate shipped ``.otp`` (Metropolis, …).
+* ``loadComponentFromURL`` + ``AsTemplate`` opens a designed untitled
+  document, used here as the hidden clone source.
+* ``loadStylesFromURL`` is absent/incomplete on Impress — do not use it.
+
+Current-doc restyle: do **not** use system-clipboard paste,
+``.uno:DiaMode`` Copy/Paste, or ``.uno:PresentationLayout`` PropertyValues
+(SDI formal args empty → silent no-op). Cross-doc ``MasterPage`` assign is
+a no-op / unsafe. ``XTransferableSupplier`` is not reachable on Impress
+controllers from PyUNO.
+
+Working path: Hidden-open the listed ``.otp``, **clone** its master into
+the open deck (``createInstance`` + ``add`` + set Size/Position **after**
+add so placeholder geometry matches; GraphicObjectShape via ``Graphic``),
+then ``page.MasterPage = cloned_master`` on every slide (Exchange-all).
+Style-family copies share the hidden source item pool and abort soffice,
+so they are not part of this path.
+
+``design_apply`` always restyles the **open** Impress deck this way. A new
+window would spawn a second sidebar agent with empty chat context — do not
+reintroduce a model-facing create-from-template tool. Start from a blank
+deck or File→Templates, then ``design_list`` → ``design_apply``. The result
+includes ``source_master`` and ``selection``; a fallback warning names the
+master when several untitled masters tie.
+
+``design_list`` includes a short ``look`` string (mood / accent hues /
+illustrated vs graphic chrome) derived from the ``.otp`` ZIP — see
+``design_look.derive_otp_look``. ZIP member reading and extraction are
+handled via ``otp_zip``. No Desktop open, no vision images.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import shutil
+import tempfile
+import xml.etree.ElementTree as ET  # nosemgrep: use-defused-xml  # shipped .otp styles.xml, size-capped by read_member
+import zipfile
+from typing import Any, NamedTuple
+
+from plugin.framework.doc_type import IMPRESS_DOCUMENT_SERVICE, is_impress
+from plugin.doc.document_research import path_settings_from_ctx, resolve_lo_directory_path, should_skip_filename
+from plugin.draw.bridge import page_size
+from plugin.draw.design_look import derive_otp_look
+from plugin.draw.masters import find_master, iter_masters
+from plugin.draw.otp_zip import extract_member, norm_zip_name, read_member
+from plugin.draw.shape_clone import FILL_STYLE_PROPS, clone_shape, copy_prop, fill_style_kind, read_prop
+from plugin.framework.tool import ToolBase, ToolContext
+from plugin.framework.errors import available_miss_details, best_effort, is_disposal
+from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+from plugin.framework.thread_guard import guard_uno
+from plugin.framework.uno_context import create_property_value, get_desktop, uno_same
+from plugin.framework.url_utils import path_to_file_url
+
+log = logging.getLogger(__name__)
+
+
+class ClonedMaster(NamedTuple):
+    master: Any
+    name: str
+    shape_count: int
+    graphic_shapes: int = 0
+    graphic_reimports: int = 0
+    warnings: tuple[str, ...] = ()
+    source_master: str = ""
+    selection: str = ""
+
+
+class DesignChromeMissingError(RuntimeError):
+    def __init__(
+        self,
+        message: str,
+        graphic_shapes: int = 0,
+        graphic_reimports: int = 0,
+        warnings: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__(message)
+        self.graphic_shapes: int = graphic_shapes
+        self.graphic_reimports: int = graphic_reimports
+        self.warnings: tuple[str, ...] = tuple(warnings)
+
+
+def _decode_odf_name(name: str) -> str:
+    """Decode ODF style name escapes (_20_ -> space, _5f_ -> _, _3a_ -> :)."""
+    return re.sub(r"_([0-9a-fA-F]{2})_", lambda m: chr(int(m.group(1), 16)), name)
+
+
+def _normalize_master_name(name: str) -> str:
+    """Normalize master name: decode ODF, lower, strip ratio suffix, and clean spaces."""
+    s = _decode_odf_name(str(name or "")).lower()
+    s = re.sub(r"(?:^|[\s_-]+)(?:16[:_x -]?9|4[:_x -]?3)\s*$", "", s)
+    s = re.sub(r"[_-]+", " ", s)
+    return " ".join(s.split())
+
+
+def _master_image_hrefs_from_zip(zf: Any, master_name: str) -> list[str] | None:
+    """Read styles.xml and collect draw:image/@xlink:href for the named master page."""
+    raw_xml = read_member(zf, "styles.xml")
+    if raw_xml is None:
+        return None
+    raw_upper = raw_xml.upper()
+    if b"<!DOCTYPE" in raw_upper or b"<!ENTITY" in raw_upper:
+        return None
+    try:
+        root = ET.fromstring(raw_xml)
+    except Exception:
+        return None
+    for elem in root.iter():
+        if elem.tag.endswith("master-page"):
+            raw_name = elem.attrib.get("{urn:oasis:names:tc:opendocument:xmlns:style:1.0}name")
+            if raw_name:
+                decoded = _decode_odf_name(raw_name)
+                if decoded.strip().lower() == master_name.strip().lower():
+                    hrefs: list[str] = []
+                    for desc in elem.iter():
+                        if desc.tag.endswith("image") and not desc.tag.endswith("fill-image"):
+                            href = desc.attrib.get("{http://www.w3.org/1999/xlink}href")
+                            if href:
+                                hrefs.append(href)
+                    return hrefs
+    return None
+
+_CLONE_MASTER_PAGE_PROPS = ("BackgroundFullSize", "BorderLeft", "BorderRight", "BorderTop", "BorderBottom", "Width", "Height")
+
+# PathSettings properties that hold template directories. Discover extras whose
+# name contains "emplate" so we do not hardcode an install prefix.
+_TEMPLATE_PROP_FALLBACK = ("Template", "Template_internal", "Template_user", "Template_writable")
+
+_OTP_EXT = ".otp"
+
+
+def _template_property_names(settings: Any) -> list[str]:
+    """Discover PathSettings template properties; never a filesystem prefix."""
+    names: list[str] = []
+    try:
+        info = settings.getPropertySetInfo()
+        if info is not None:
+            for prop in info.getProperties():
+                n = prop.Name
+                if n and "emplate" in n and n not in names:
+                    names.append(n)
+    except Exception:
+        log.debug("PathSettings getPropertySetInfo failed", exc_info=True)
+    for n in _TEMPLATE_PROP_FALLBACK:
+        if n not in names:
+            names.append(n)
+    return names
+
+
+def _split_pathsettings_value(raw: str) -> list[str]:
+    """Split a PathSettings value into file URLs or filesystem paths.
+
+    LO typically space-separates ``file://`` URLs; some builds use ``;``.
+    """
+    text = str(raw or "").strip()
+    if not text:
+        return []
+    if ";" in text:
+        return [p.strip() for p in text.split(";") if p.strip()]
+    if "file:" in text:
+        parts: list[str] = []
+        buf = ""
+        for token in text.split():
+            # Encoded spaces are %20; a raw space after file: starts a new URL.
+            if token.startswith("file:"):
+                if buf:
+                    parts.append(buf)
+                buf = token
+            elif buf:
+                buf = buf + " " + token
+            else:
+                parts.append(token)
+        if buf:
+            parts.append(buf)
+        return parts
+    return text.split()
+
+
+def _iter_template_directories(ctx: Any) -> list[str]:
+    """Resolve existing template directories from PathSettings (no install prefix)."""
+    settings = path_settings_from_ctx(ctx)
+    if settings is None:
+        return []
+    found: list[str] = []
+    seen: set[str] = set()
+    for prop_name in _template_property_names(settings):
+        raw: Any = None
+        try:
+            raw = settings.getPropertyValue(prop_name)
+        except Exception:
+            raw = getattr(settings, prop_name, None)
+        if raw is None:
+            continue
+        for chunk in _split_pathsettings_value(str(raw)):
+            resolved = resolve_lo_directory_path(ctx, chunk)
+            if resolved is None:
+                continue
+            key = os.path.normcase(resolved)
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append(resolved)
+    return found
+
+
+def _sorted_designs(designs_by_id: dict[str, dict[str, str]]) -> list[dict[str, str]]:
+    out = list(designs_by_id.values())
+    out.sort(key=lambda d: (d["name"].lower(), d["path"]))
+    return out
+
+
+def enumerate_impress_designs(ctx: Any, *, include_look: bool = True) -> list[dict[str, str]]:
+    """Walk PathSettings template dirs for ``.otp`` files. Stable id = stem lowercased."""
+    designs_by_id: dict[str, dict[str, str]] = {}
+    limit = 1000
+    for directory in _iter_template_directories(ctx):
+        for root, dirnames, files in os.walk(directory):
+            dirnames.sort()
+            files.sort()
+            for filename in files:
+                if should_skip_filename(filename):
+                    continue
+                if not filename.lower().endswith(_OTP_EXT):
+                    continue
+                full = os.path.normpath(os.path.join(root, filename))
+                if not os.path.isfile(full):
+                    continue
+                stem = os.path.splitext(os.path.basename(full))[0]
+                did = stem.strip().lower()
+                if len(designs_by_id) >= limit and did not in designs_by_id:
+                    return _sorted_designs(designs_by_id)
+                entry = {
+                    "id": did,
+                    "name": stem,
+                    "path": full,
+                    "url": path_to_file_url(full),
+                    # Name and path matching do not need the look, so design_apply passes include_look=False and no ZIP is opened.
+                    "look": derive_otp_look(full) if include_look else "",
+                }
+                designs_by_id[did] = entry
+    return _sorted_designs(designs_by_id)
+
+
+def _match_listed_design(designs: list[dict[str, str]], needle: str) -> dict[str, str] | None:
+    """Match a listed design by id, name, path, or file URL."""
+    lower = needle.lower()
+    lower_stem = lower[:-4] if lower.endswith(_OTP_EXT) else lower
+    path_norm = os.path.normcase(os.path.normpath(needle)) if not needle.startswith("file:") else ""
+    for entry in designs:
+        if entry["id"] == lower or entry["name"].lower() == lower:
+            return entry
+        if lower_stem != lower and (entry["id"] == lower_stem or entry["name"].lower() == lower_stem):
+            return entry
+        if path_norm and os.path.normcase(entry["path"]) == path_norm:
+            return entry
+        if needle.startswith("file:") and entry["url"] == needle:
+            return entry
+    return None
+
+
+def _master_entries(doc: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for i, m, name in iter_masters(doc):
+        shapes = int(m.getCount())
+        out.append({"index": i, "name": name, "shape_count": shapes})
+    return out
+
+
+def _blank_master_signal(masters: list[dict[str, Any]]) -> bool:
+    """True when the deck looks like factory Default (white / empty-ish master)."""
+    if not masters:
+        return True
+    names = [str(m.get("name") or "").strip().lower() for m in masters]
+    if any(n and n != "default" for n in names):
+        return False
+    return all(int(m.get("shape_count") or 0) < 3 for m in masters)
+
+
+def open_design_source_hidden(uno_ctx: Any, design: dict[str, str]) -> Any:
+    """Hidden-open a listed ``.otp`` as the master-clone source.
+
+    AsTemplate gives an untitled copy with the full master (SVG chrome included).
+    """
+    desktop = get_desktop(uno_ctx)
+    if desktop is None:
+        raise RuntimeError("LibreOffice desktop is not available.")
+    url = design.get("url") or path_to_file_url(design["path"])
+    model = load_scratch_document(desktop, url, props=(create_property_value("AsTemplate", True),))
+    if model is None:
+        raise RuntimeError("loadComponentFromURL returned no document for %s" % url)
+    try:
+        return guard_uno(model)
+    except Exception:
+        best_effort(
+            lambda: close_scratch_document(model),
+            "open_design_source_hidden: close hidden design source failed",
+        )
+        raise
+
+
+def _clear_master_shapes(master: Any) -> int:
+    """Remove factory placeholders so the clone is only source shapes."""
+    removed = 0
+    try:
+        count = int(master.getCount())
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        return 0
+    for i in range(count - 1, -1, -1):
+        try:
+            master.remove(master.getByIndex(i))
+            removed += 1
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.debug("clear master shape failed index=%s", i, exc_info=True)
+    return removed
+
+
+def _clone_master_background(dest_master: Any, src_master: Any, warnings: list[str]) -> None:
+    """Reconstruct page background without assigning source Background object."""
+    src_bg = read_prop(src_master, "Background")
+    if src_bg is None:
+        return
+    kind = fill_style_kind(read_prop(src_bg, "FillStyle"))
+    if kind == "none":
+        return
+
+    dest_bg = read_prop(dest_master, "Background")
+    if dest_bg is None:
+        warnings.append(f"fill {kind} not copied on master")
+        return
+
+    fill_spec = FILL_STYLE_PROPS.get(kind)
+    if fill_spec is None:
+        warnings.append(f"fill {kind} not copied on master")
+        return
+
+    main_prop, extra_prop = fill_spec
+    copy_prop(dest_bg, src_bg, "FillStyle")
+    if copy_prop(dest_bg, src_bg, main_prop) != "copied":
+        warnings.append(f"fill {kind} not copied on master")
+    elif extra_prop is not None:
+        copy_prop(dest_bg, src_bg, extra_prop)
+
+
+# Zip hrefs are document order and include draw:g children. A top-level-only
+# count fails the equality check, extraction is skipped, and every picture uses storeGraphic.
+def _count_graphic_shapes(container: Any) -> int:
+    try:
+        total = 0
+        for i in range(int(container.getCount())):
+            shape = container.getByIndex(i)
+            st = str(getattr(shape, "ShapeType", "") or "")
+            if "GraphicObject" in st:
+                total += 1
+            elif "GroupShape" in st:
+                total += _count_graphic_shapes(shape)
+        return total
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        return 0
+
+
+def clone_master_into_doc(dest_doc: Any, src_doc: Any, design: dict[str, str], uno_ctx: Any = None) -> ClonedMaster:
+    """Clone the source design master into *dest_doc* (same-document shapes).
+
+    Cross-doc ``MasterPage`` assign does not import. ``createInstance`` +
+    ``add`` of a GraphicObjectShape works; adding the foreign shape object
+    raises IllegalArgumentException (load-master probe).
+    """
+    src_masters = src_doc.getMasterPages()
+    if src_masters.getCount() < 1:
+        raise RuntimeError("Design source has no master pages.")
+
+    design_name = str(design.get("name") or "").strip()
+    design_id = str(design.get("id") or "").strip().lower()
+
+    dest_ratio = 16.0 / 9.0
+    dw = 0
+    dh = 0
+    try:
+        pages = dest_doc.getDrawPages()
+        p0 = pages.getByIndex(0) if pages.getCount() > 0 else None
+        if p0 is not None:
+            size = page_size(p0)
+            if size is None and hasattr(p0, "MasterPage") and p0.MasterPage:
+                size = page_size(p0.MasterPage)
+            if size is None:
+                m0 = find_master(dest_doc, index=0)
+                if m0 is not None:
+                    size = page_size(m0)
+            dw, dh = size or (0, 0)
+        if dw and dh and float(dh) > 0:
+            dest_ratio = float(dw) / float(dh)
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+
+    norm_design_id = _normalize_master_name(design_id)
+    norm_design_name = _normalize_master_name(design_name)
+
+    matching_candidates: list[tuple[int, Any, float, str]] = []
+    all_candidates: list[tuple[int, Any, float, str]] = []
+
+    for i in range(src_masters.getCount()):
+        try:
+            cand = src_masters.getByIndex(i)
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            continue
+        try:
+            cand_name = str(cand.Name or "")
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            cand_name = ""
+        decoded_cand_name = _decode_odf_name(cand_name)
+        norm_cand_name = _normalize_master_name(cand_name)
+
+        # Shipped .otp masters often report 16:9 geometry even when named 4:3; prefer named ratio.
+        # Check both raw and decoded forms so unencoded names like "X_16_9" (where _16_ decodes to \x16) still match.
+        name_forms = (cand_name, decoded_cand_name)
+        cand_ratio = 0.0
+        if any(re.search(r"4[:_x -]?3", s) for s in name_forms):
+            cand_ratio = 4.0 / 3.0
+        elif any(re.search(r"16[:_x -]?9", s) for s in name_forms):
+            cand_ratio = 16.0 / 9.0
+        else:
+            try:
+                sw = getattr(cand, "Width", 0) or 0
+                sh = getattr(cand, "Height", 0) or 0
+                if sw and sh and float(sh) > 0:
+                    cand_ratio = float(sw) / float(sh)
+            except Exception as exc:
+                if is_disposal(exc):
+                    raise
+                cand_ratio = 0.0
+            if not cand_ratio:
+                cand_ratio = dest_ratio
+        diff = abs(cand_ratio - dest_ratio)
+
+        item = (i, cand, diff, cand_name)
+        all_candidates.append(item)
+        if norm_cand_name and (norm_cand_name == norm_design_id or norm_cand_name == norm_design_name):
+            matching_candidates.append(item)
+
+    pool = matching_candidates if matching_candidates else all_candidates
+    _best_idx, src_master, best_diff, source_master_name = min(pool, key=lambda x: (x[2], x[0]))
+    aspect_mismatch = best_diff > 0.05
+
+    if matching_candidates:
+        selection = "name"
+    else:
+        tied_count = sum(1 for c in all_candidates if abs(c[2] - best_diff) < 1e-6)
+        selection = "ratio" if tied_count == 1 else "fallback"
+
+    if not design_name:
+        design_name = source_master_name or "Imported"
+
+    dest_masters = dest_doc.getMasterPages()
+    # Always insert a new master, so a failed clone never leaves an existing same-named master empty.
+    dest_master = dest_masters.insertNewByIndex(dest_masters.getCount())
+    if dest_master is None:
+        raise RuntimeError("Could not insert a destination master page.")
+
+    tmp_dir = tempfile.mkdtemp(prefix="wa_otp_clone_")
+    try:
+        try:
+            dest_master.Name = design_name
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.debug("rename cloned master to %s failed", design_name, exc_info=True)
+
+        warnings: list[str] = []
+        if selection == "fallback":
+            warnings.append(f"no master name matched; used '{source_master_name}'")
+        if aspect_mismatch:
+            warnings.append("aspect mismatch")
+        # Factory placeholders on the new master are not user content.
+        _clear_master_shapes(dest_master)
+        for prop in _CLONE_MASTER_PAGE_PROPS:
+            res = copy_prop(dest_master, src_master, prop)
+            if res == "rejected":
+                warnings.append(f"rejected {prop} on master")
+        # Size the clone to the destination deck so named 4:3 masters with 16:9 .otp geometry still apply as 4:3.
+        if dw and dh:
+            try:
+                dest_master.Width = int(dw)
+                dest_master.Height = int(dh)
+            except Exception as exc:
+                if is_disposal(exc):
+                    raise
+                log.debug("set cloned master size to dest deck failed", exc_info=True)
+        _clone_master_background(dest_master, src_master, warnings)
+        try:
+            src_count = int(src_master.getCount())
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            src_count = 0
+
+        graphic_shape_count = _count_graphic_shapes(src_master)
+
+        otp_path = str(design.get("path") or "").strip() or None
+        extracted_image_paths: list[str | None] = []
+        if otp_path and os.path.isfile(otp_path):
+            try:
+                with zipfile.ZipFile(otp_path, "r") as zf:
+                    hrefs = _master_image_hrefs_from_zip(zf, source_master_name)
+                    if hrefs is not None:
+                        if len(hrefs) == graphic_shape_count:
+                            for idx, href in enumerate(hrefs):
+                                path = extract_member(zf, href, tmp_dir, prefix=f"{idx}_")
+                                extracted_image_paths.append(path)
+                    elif graphic_shape_count == 1:
+                        pics = [n for n in zf.namelist() if norm_zip_name(n).startswith("pictures/") and not n.endswith("/")]
+                        if len(pics) == 1:
+                            path = extract_member(zf, pics[0], tmp_dir, prefix="0_")
+                            extracted_image_paths.append(path)
+            except Exception:
+                log.debug("reading otp zip failed for %s", otp_path, exc_info=True)
+
+        graphic_shapes = 0
+        graphic_reimports = 0
+        image_paths = extracted_image_paths or None
+        for i in range(src_count):
+            src_shape = src_master.getByIndex(i)
+            result = clone_shape(
+                dest_doc,
+                dest_master,
+                src_shape,
+                uno_ctx=uno_ctx,
+                image_paths=image_paths,
+                shape_index=i,
+                warnings=warnings,
+            )
+            if result.empty_group_message:
+                raise DesignChromeMissingError(result.empty_group_message, warnings=tuple(warnings))
+            graphic_shapes += result.graphic_shapes
+            graphic_reimports += result.graphic_reimports
+
+        dest_name = str(dest_master.Name or "") or design_name
+        # Do not copy the presentation style family here. Blind style-prop copies
+        # share the Hidden source SfxItemPool and abort soffice on source close
+        # (GetUserOrPoolDefaultItem). Shape primitives + reimported Graphic are
+        # enough for Metropolis chrome (title geom 14800 + SVG).
+        # MasterPage.getCount() does not fail on a live page.
+        shape_count = int(dest_master.getCount())
+        if shape_count < 1:
+            raise RuntimeError("Cloned master '%s' has no shapes." % dest_name)
+
+        if graphic_shapes >= 1 and graphic_reimports == 0:
+            raise DesignChromeMissingError(
+                "No chrome graphics could be imported for master '%s'." % dest_name,
+                graphic_shapes=graphic_shapes,
+                graphic_reimports=0,
+                warnings=tuple(warnings),
+            )
+
+        return ClonedMaster(
+            dest_master,
+            dest_name,
+            shape_count,
+            graphic_shapes,
+            graphic_reimports,
+            tuple(warnings),
+            source_master=source_master_name,
+            selection=selection,
+        )
+    except Exception:
+        try:
+            dest_masters.remove(dest_master)
+        except Exception as remove_exc:
+            if is_disposal(remove_exc):
+                raise
+            log.debug("remove partial cloned master failed", exc_info=True)
+        raise
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def assign_master_to_all_slides(doc: Any, master: Any) -> int:
+    """Exchange-background-page equivalent: assign *master* to every draw page."""
+    pages = doc.getDrawPages()
+    updated = 0
+    for i in range(pages.getCount()):
+        try:
+            pages.getByIndex(i).MasterPage = master
+            updated += 1
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.debug("assign_master_to_all_slides failed on page %s", i, exc_info=True)
+    return updated
+
+
+def _is_master_referenced(doc: Any, master: Any) -> bool:
+    """True if any draw page still references *master*."""
+    try:
+        pages = doc.getDrawPages()
+        for i in range(pages.getCount()):
+            if uno_same(pages.getByIndex(i).MasterPage, master):
+                return True
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        log.debug("error checking master reference; assuming referenced", exc_info=True)
+        return True
+    return False
+
+
+def _restore_slide_masters(snapshot: list[tuple[Any, Any]], *, swallow_disposal: bool = False) -> int:
+    """Restore previous MasterPage for each page in snapshot."""
+    restored = 0
+    for page, old_master in snapshot:
+        try:
+            page.MasterPage = old_master
+            restored += 1
+        except Exception as exc:
+            if not swallow_disposal and is_disposal(exc):
+                raise
+            log.debug("restore master page failed", exc_info=True)
+    return restored
+
+
+def _cleanup_previous_same_named_masters(dest_doc: Any, new_master: Any, design_name: str) -> None:
+    """Remove unreferenced masters matching design_name (case-insensitive), preserving Default."""
+    if not design_name:
+        return
+    target_lower = design_name.strip().lower()
+    if target_lower == "default":
+        return
+    to_remove: list[Any] = []
+    for _i, m, name in iter_masters(dest_doc):
+        if uno_same(m, new_master):
+            continue
+        if name.strip().lower() == target_lower:
+            if not _is_master_referenced(dest_doc, m):
+                to_remove.append(m)
+    for m in to_remove:
+        try:
+            dest_doc.getMasterPages().remove(m)
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.debug("remove old same-named master failed", exc_info=True)
+
+
+def apply_design_to_current_doc(uno_ctx: Any, dest_doc: Any, design: dict[str, str]) -> dict[str, Any]:
+    """Import a shipped ``.otp`` master into *dest_doc* and assign it to all slides."""
+    try:
+        # Every Impress model implements XStorable. On a closed document SfxBaseModel::isReadonly
+        # (sfx2/source/doc/sfxbasemodel.cxx:1620) raises DisposedException, which the is_disposal branch below re-raises.
+        is_ro = dest_doc.isReadonly() is True
+    except Exception as ro_exc:
+        if is_disposal(ro_exc):
+            raise
+        is_ro = False
+    if is_ro:
+        return {
+            "status": "error",
+            "code": "DOCUMENT_READONLY",
+            "message": "Presentation document is read-only.",
+        }
+    src = None
+    cloned: ClonedMaster | None = None
+    master_name = ""
+    slides_updated = 0
+    clone_warnings_list: list[str] = []
+    design_label = str(design.get("name") or design.get("id") or "?").strip()
+    target_design_name = design_label
+
+    try:
+        src = open_design_source_hidden(uno_ctx, design)
+        cloned = clone_master_into_doc(dest_doc, src, design, uno_ctx)
+        master_name = cloned.name
+        clone_warnings_list = list(cloned.warnings)
+
+        # Snapshot each page's MasterPage before assign
+        snapshot: list[tuple[Any, Any]] = []
+        try:
+            pages = dest_doc.getDrawPages()
+            for i in range(pages.getCount()):
+                p = pages.getByIndex(i)
+                snapshot.append((p, getattr(p, "MasterPage", None)))
+
+            slides_updated = assign_master_to_all_slides(dest_doc, cloned.master)
+            slide_count = int(dest_doc.getDrawPages().getCount())
+            if slides_updated != slide_count:
+                raise RuntimeError("Partial slide assignment")
+
+            # Replace previous unreferenced master of the same design name
+            _cleanup_previous_same_named_masters(dest_doc, cloned.master, target_design_name)
+            try:
+                cloned.master.Name = target_design_name
+                master_name = target_design_name
+            except Exception as exc:
+                if is_disposal(exc):
+                    raise
+                master_name = str(getattr(cloned.master, "Name", "") or "") or target_design_name
+        except Exception as post_exc:
+            if is_disposal(post_exc):
+                _restore_slide_masters(snapshot, swallow_disposal=True)
+                raise
+            slides_restored = _restore_slide_masters(snapshot)
+            if not _is_master_referenced(dest_doc, cloned.master):
+                try:
+                    dest_doc.getMasterPages().remove(cloned.master)
+                except Exception as rem_exc:
+                    if is_disposal(rem_exc):
+                        raise
+                    log.debug("remove rolled-back master failed", exc_info=True)
+            try:
+                # Re-read rather than trusting len(snapshot) in case the snapshot loop failed part-way.
+                slide_count = int(dest_doc.getDrawPages().getCount())
+            except Exception as exc:
+                if is_disposal(exc):
+                    raise
+                slide_count = len(snapshot)
+            log.info(
+                "design_apply partial assign rolled back design=%s updated=%s/%s restored=%s",
+                design_label,
+                slides_updated,
+                slide_count,
+                slides_restored,
+            )
+            return {
+                "status": "error",
+                "code": "DESIGN_PARTIAL_APPLY",
+                "message": "Rolled back after applying '%s' to %s of %s slides." % (design.get("name"), slides_updated, slide_count),
+                "design": design,
+                "applied_master": master_name,
+                "source_master": cloned.source_master,
+                "selection": cloned.selection,
+                "applied_master_shape_count": cloned.shape_count,
+                "masters": _master_entries(dest_doc),
+                "slides_updated": slides_updated,
+                "slide_count": slide_count,
+                "rolled_back": True,
+                "slides_restored": slides_restored,
+                "import_method": "clone_master",
+                "clone_warnings": clone_warnings_list[:12],
+                "clone_warning_count": len(clone_warnings_list),
+            }
+
+        log.info(
+            "design_apply design=%s master=%s shapes=%s graphics=%s/%s slides=%s",
+            design_label,
+            master_name,
+            cloned.shape_count,
+            cloned.graphic_reimports,
+            cloned.graphic_shapes,
+            slides_updated,
+        )
+    except DesignChromeMissingError as exc:
+        log.warning("design_apply failed chrome missing: %s", exc)
+        warns = list(exc.warnings)
+        return {
+            "status": "error",
+            "code": "DESIGN_CHROME_MISSING",
+            "message": str(exc),
+            "design": design,
+            "graphic_shapes": exc.graphic_shapes,
+            "graphic_reimports": exc.graphic_reimports,
+            "clone_warnings": warns[:12],
+            "clone_warning_count": len(warns),
+        }
+    finally:
+        if src is not None:
+            best_effort(
+                lambda: close_scratch_document(src),
+                "apply_design_to_current_doc: close hidden design source failed",
+            )
+
+    assert cloned is not None
+    masters = _master_entries(dest_doc)
+    slide_count = int(dest_doc.getDrawPages().getCount())
+    if cloned.graphic_shapes > 0 and cloned.graphic_reimports < cloned.graphic_shapes:
+        msg = (
+            "Applied design '%s' (master '%s') to the current presentation (%s of %s chrome shapes imported)."
+            % (design.get("name"), master_name, cloned.graphic_reimports, cloned.graphic_shapes)
+        )
+    else:
+        msg = "Applied design '%s' (master '%s') to the current presentation." % (design.get("name"), master_name)
+    return {
+        "status": "ok",
+        "design": design,
+        "applied_master": master_name,
+        "source_master": cloned.source_master,
+        "selection": cloned.selection,
+        "applied_master_shape_count": cloned.shape_count,
+        "graphic_shapes": cloned.graphic_shapes,
+        "graphic_reimports": cloned.graphic_reimports,
+        "masters": masters,
+        "blank_master": _blank_master_signal(masters),
+        "slides_updated": slides_updated,
+        "import_method": "clone_master",
+        "slide_count": slide_count,
+        "message": msg,
+        "clone_warnings": clone_warnings_list[:12],
+        "clone_warning_count": len(clone_warnings_list),
+    }
+
+
+class ListDesigns(ToolBase):
+    """Enumerate shipped Impress ``.otp`` designs via PathSettings."""
+
+    name: str | None = "design_list"
+    description: str = (
+        "List shipped Impress .otp designs from LibreOffice PathSettings template "
+        "directories (id, name, path, url, look). Read look to choose a design by "
+        "appearance (dark/tech vs candy/illustrated), not only by name. Use a listed "
+        "id with design_apply to restyle the open Impress deck. Does not hardcode the "
+        "install prefix."
+    )
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        designs = enumerate_impress_designs(ctx.ctx)
+        return {"status": "ok", "designs": designs, "count": len(designs)}
+
+
+class ApplyDesign(ToolBase):
+    """Restyle the open Impress deck from a listed ``.otp`` (clone_master)."""
+
+    name: str | None = "design_apply"
+    # Cloning internals (bitmap fills, style families, the shared source pool, untitled-master ties)
+    # are documented in docs/draw/impress-specialized-toolsets.md; when relevant, results report them in clone_warnings.
+    description: str = (
+        "Restyle the open Impress deck in place with a design from design_list: copies that "
+        "design's master (the one matching the deck's aspect ratio) into this document and "
+        "assigns it to every slide. Existing slide text keeps its current styles. Reapplying "
+        "the same design replaces the master it imported before. Fills or properties that could not be "
+        "copied are listed in clone_warnings. Impress only; does not open a new presentation."
+    )
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"design": {"type": "string", "description": "Design id, name, path, or url from design_list (e.g. Metropolis)."}}, "required": ["design"]}
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        # Probed Draw documents never list this tool, and callers that only pass the
+        # "draw" family label still reach execute, so the live document is checked here.
+        if not is_impress(ctx.doc):
+            return self._tool_error(
+                "design_apply requires an Impress presentation, not a Draw document.",
+                code="UNSUPPORTED_DOC_TYPE",
+                doc_type="draw",
+            )
+        design_key = kwargs["design"].strip()
+        if not design_key:
+            return self._tool_error("design is required.")
+        # One enumeration walk, no per-design ZIP open. A miss must not rescan the tree.
+        listed = enumerate_impress_designs(ctx.ctx, include_look=False)
+        entry = _match_listed_design(listed, design_key)
+        if entry is None:
+            avail = [d["id"] for d in listed][:40]
+            return self._tool_error(
+                "Design not found: %s" % design_key,
+                available=avail,
+                **available_miss_details(design_key, avail),
+            )
+        try:
+            return apply_design_to_current_doc(ctx.ctx, ctx.doc, entry)
+        except Exception as e:
+            if is_disposal(e):
+                raise
+            log.exception("current-doc design_apply failed for %s", entry.get("path"))
+            return self._tool_error("Failed to apply design to the current presentation: %s" % e, reason="current_doc_import_failed", hint="Hidden .otp master clone or MasterPage assign did not complete.")

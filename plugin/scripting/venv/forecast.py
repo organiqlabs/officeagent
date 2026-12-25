@@ -1,0 +1,857 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Trusted venv forecast compute — runs in user venv worker."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import logging
+from typing import Any
+
+from plugin.scripting.calc_functions_common import (
+    ANALYSIS_DATA_TABLE_ROWS as DATA_TABLE_ROWS,
+)
+from plugin.scripting.helper_registry import helper
+from plugin.scripting.venv.coerce import (
+    CoerceResult,
+    coerce_bool,
+    coerce_float,
+    coerce_int,
+    coerce_optional_int,
+    parse_date_column,
+    resolve_df,
+    table_from_df,
+)
+from plugin.scripting.venv.results import HelperError, catch_helper_error, error_result, ok_result
+from plugin.scripting.venv.trusted_dispatch import (
+    finite_float,
+    missing_package_error,
+    run_domain,
+)
+
+log = logging.getLogger(__name__)
+
+_MIN_FORECAST_POINTS = 8
+# Explicit holt_winters and auto used a literal 2. They share this constant
+# with Calendar, _resolve_period, and _cycle_shortfall so the cycle rule cannot drift.
+_MIN_DECOMPOSE_CYCLES = 2
+_MAX_FORECAST_PERIODS = 10_000
+
+
+
+def _require_statsmodels() -> Any | None:
+    try:
+        import statsmodels  # noqa: F401
+
+        return statsmodels
+    except ImportError:
+        return None
+
+
+def _prepare_time_series(
+    data: Any,
+    *,
+    date_col: str,
+    value_col: str,
+    headers: bool,
+    header_row: int,
+    sheet_hint: str | None,
+) -> tuple[CoerceResult, Any]:
+    """Return (coerced, series) or raise HelperError."""
+    import pandas as pd
+
+    coerced = resolve_df(data, headers=headers, header_row=header_row, sheet_hint=sheet_hint)
+    # resolve_df returns the same CoerceResult when the caller passed one.
+    # rows_dropped and duplicate_dates_collapsed were written into that dict, so
+    # a later helper that returns the same metadata reported this call's drops.
+    # Copy first; the caller's dict stays unchanged.
+    coerced = CoerceResult(df=coerced.df, metadata=dict(coerced.metadata))
+    df = coerced.df
+    if date_col not in df.columns:
+        raise HelperError("UNKNOWN_COLUMN", f"Column {date_col!r} not found")
+    if value_col not in df.columns:
+        raise HelperError("UNKNOWN_COLUMN", f"Column {value_col!r} not found")
+
+    # Equal names make df[[date_col, value_col]] a frame with duplicate labels.
+    # work[date_col] is then a DataFrame, and parse_date_column raises
+    # ValueError ("Data must be 1-dimensional"). run_forecast reported that as
+    # FORECAST_FAILED. Reject it before the selection.
+    if date_col == value_col:
+        raise HelperError(
+            "INVALID_PARAM",
+            f"date_col and value_col must be different columns, got {date_col!r}",
+        )
+
+    work = df[[date_col, value_col]].copy()
+    work[date_col] = parse_date_column(work[date_col])
+    # ±inf counts as missing; otherwise Holt-Winters fits it and returns NaN forecasts with ok status.
+    work[value_col] = pd.to_numeric(work[value_col], errors="coerce")
+    work[value_col] = work[value_col].replace([float("inf"), float("-inf")], float("nan"))
+    n_before_drop = len(work)
+    work = work.dropna(subset=[date_col, value_col]).sort_values(date_col)
+    dropped = n_before_drop - len(work)
+    if dropped > 0:
+        coerced.metadata["rows_dropped"] = int(dropped)
+    if work.empty:
+        raise HelperError("INSUFFICIENT_DATA", "No valid date/value rows after coercion")
+
+    # STL and Holt-Winters require a unique index. Two sheet rows on the same
+    # day must not be left as-is and then either error or distort the season.
+    n_before = len(work)
+    work = work.groupby(date_col, as_index=False, sort=True)[value_col].mean()
+    collapsed = n_before - len(work)
+    if collapsed:
+        coerced.metadata["duplicate_dates_collapsed"] = int(collapsed)
+
+    series = work.set_index(date_col)[value_col]
+    if len(series) < _MIN_FORECAST_POINTS:
+        raise HelperError(
+            "INSUFFICIENT_DATA",
+            f"Need at least {_MIN_FORECAST_POINTS} observations; got {len(series)}",
+        )
+    return coerced, series
+
+
+def _dropped_row_flags(coerced: CoerceResult) -> list[str]:
+    dropped = coerced.metadata.get("rows_dropped")
+    if dropped and int(dropped) > 0:
+        return [f"Dropped {int(dropped)} rows with an unparseable date or value"]
+    return []
+
+
+# One seasonal cycle for a regular calendar. Annual and sub-hour series have
+# no cycle we can safely guess, so they stay trend-only unless the caller
+# passes a period. BH is business hours 09:00-17:00, and 24 is neither a
+# business day nor a business week of those hours, so those series stay trend-only.
+_SEASON_BY_FREQ_BASE: dict[str, int] = {
+    **dict.fromkeys(("D", "C"), 7),
+    **dict.fromkeys(("B",), 5),
+    **dict.fromkeys(("W",), 52),
+    **dict.fromkeys(("M", "ME", "MS", "BM", "BMS", "BME"), 12),
+    **dict.fromkeys(("Q", "QE", "QS", "BQ", "BQS", "BQE"), 4),
+    **dict.fromkeys(("SME", "H"), 24),
+}
+
+
+def _freq_base(freq: str) -> str:
+    return str(freq).split("-", 1)[0].upper()
+
+
+def _weekday_daily(series: Any, step: Any) -> bool:
+    """True when the typical gap is one day and the index has no weekend."""
+    days = float(step.total_seconds() / 86400.0)
+    if not 0.5 <= days <= 1.5:
+        return False
+    weekdays = {int(day) for day in series.index.day_of_week}
+    return bool(weekdays) and weekdays.isdisjoint({5, 6})
+
+
+@dataclass(frozen=True)
+class Calendar:
+    step: Any
+    label: str
+    irregular: bool
+    season: int | None
+    season_reason: str | None
+
+    @classmethod
+    def compute(cls, series: Any) -> Calendar:
+        import pandas as pd
+
+        freq = pd.infer_freq(series.index)
+        if freq is not None:
+            step = pd.tseries.frequencies.to_offset(freq)
+            label = str(freq)
+            irregular = False
+            candidate = _SEASON_BY_FREQ_BASE.get(_freq_base(label))
+        else:
+            deltas = series.index.to_series().diff().dropna()
+            pos_deltas = deltas[deltas > pd.Timedelta(0)]
+            raw_step = pos_deltas.median()
+            if _weekday_daily(series, raw_step):
+                step = pd.tseries.frequencies.to_offset("B")
+                label = "B"
+                irregular = False
+                candidate = 5
+            else:
+                days = float(raw_step.total_seconds() / 86400.0)
+                max_delta = pos_deltas.max()
+                min_delta = pos_deltas.min()
+                irregular = bool((max_delta > 1.5 * raw_step) or (min_delta < 0.5 * raw_step))
+                if 27 <= days <= 32:
+                    if series.index.is_month_start.all():
+                        step = pd.tseries.frequencies.to_offset("MS")
+                        label = "MS"
+                    elif series.index.is_month_end.all():
+                        step = pd.tseries.frequencies.to_offset("ME")
+                        label = "ME"
+                    else:
+                        step = pd.DateOffset(months=1)
+                        label = "month"
+                    candidate = 12
+                elif 85 <= days <= 95:
+                    if series.index.is_quarter_end.all():
+                        step = pd.tseries.frequencies.to_offset("QE")
+                        label = "QE"
+                    elif series.index.is_quarter_start.all():
+                        step = pd.tseries.frequencies.to_offset("QS")
+                        label = "QS"
+                    else:
+                        step = pd.DateOffset(months=3)
+                        label = "quarter"
+                    candidate = 4
+                elif 360 <= days <= 370:
+                    if series.index.is_year_end.all():
+                        step = pd.tseries.frequencies.to_offset("YE")
+                        label = "YE"
+                    elif series.index.is_year_start.all():
+                        step = pd.tseries.frequencies.to_offset("YS")
+                        label = "YS"
+                    else:
+                        step = pd.DateOffset(years=1)
+                        label = "year"
+                    candidate = None
+                elif 0.5 <= days <= 1.5:
+                    step = raw_step
+                    label = "median_step"
+                    candidate = 7
+                elif 6 <= days <= 8:
+                    step = raw_step
+                    label = "median_step"
+                    candidate = 52
+                else:
+                    step = raw_step
+                    label = "median_step"
+                    candidate = None
+
+        if candidate is None:
+            season = None
+            if freq is not None:
+                season_reason = f"frequency {freq} has no seasonal period to infer; used trend-only"
+            else:
+                season_reason = "could not infer a seasonal period from the dates; used trend-only"
+        else:
+            need = candidate * _MIN_DECOMPOSE_CYCLES
+            if len(series) < need:
+                season = None
+                season_reason = (
+                    f"not enough cycles for a seasonal model "
+                    f"(need {need} observations for period {candidate}); used trend-only"
+                )
+            else:
+                season = candidate
+                season_reason = None
+
+        return cls(step=step, label=label, irregular=irregular, season=season, season_reason=season_reason)
+
+
+def _cycle_shortfall(series: Any, season: int) -> str | None:
+    """The shared two-cycle error, or None when the series is long enough."""
+    need = season * _MIN_DECOMPOSE_CYCLES
+    if len(series) < need:
+        return f"Need at least {need} observations for period={season}; got {len(series)}"
+    return None
+
+
+def _duplicate_date_flags(coerced: CoerceResult) -> list[str]:
+    collapsed = coerced.metadata.get("duplicate_dates_collapsed")
+    if not collapsed:
+        return []
+    return [f"Aggregated {int(collapsed)} duplicate date rows by mean"]
+
+
+def _future_index(series: Any, calendar: Calendar, periods: int) -> Any:
+    """Dates after the last observation."""
+    import pandas as pd
+
+    last_date = series.index[-1]
+    if calendar.label in ("month", "quarter", "year"):
+        future = pd.DatetimeIndex([last_date + calendar.step * k for k in range(1, periods + 1)])
+    else:
+        future = pd.date_range(start=last_date + calendar.step, periods=periods, freq=calendar.step)
+    return future
+
+
+def _resolve_period(series: Any, period: Any, helper: str) -> int:
+    coerced_period = coerce_optional_int(period, name="period")
+
+    if coerced_period is not None and coerced_period <= 1:
+        raise HelperError("INVALID_PARAM", "period must be an integer greater than 1")
+
+    calendar_season = Calendar.compute(series).season
+    season = coerced_period if coerced_period is not None else calendar_season
+    if season is None or season < 2:
+        raise HelperError(
+            "INSUFFICIENT_DATA",
+            f"{helper} needs an explicit period, or a date frequency with at least two full seasonal cycles",
+        )
+    shortfall = _cycle_shortfall(series, season)
+    if shortfall is not None:
+        raise HelperError("INSUFFICIENT_DATA", shortfall)
+    return season
+
+
+def _prepare_time_series_with_period(
+    data: Any,
+    *,
+    date_col: str,
+    value_col: str,
+    headers: bool,
+    header_row: int,
+    sheet_hint: str | None,
+    helper: str,
+    period: Any,
+) -> tuple[CoerceResult, Any, int]:
+    coerced, series = _prepare_time_series(
+        data,
+        date_col=date_col,
+        value_col=value_col,
+        headers=headers,
+        header_row=header_row,
+        sheet_hint=sheet_hint,
+    )
+    return coerced, series, _resolve_period(series, period, helper)
+
+
+def _forecast_moving_average(series: Any, *, periods: int, future_dates: Any, freq_label: str) -> tuple[Any, dict[str, Any]]:
+    import pandas as pd
+
+    window = max(2, min(12, len(series) // 3))
+    last_ma = float(series.rolling(window).mean().iloc[-1])
+    forecast_df = pd.DataFrame({"date": future_dates, "forecast": [last_ma] * periods})
+    metrics = {
+        "model": "moving_average",
+        "periods": periods,
+        "n_obs": int(len(series)),
+        "window": window,
+        "freq": freq_label,
+    }
+    return forecast_df, metrics
+
+
+def _fit_model(
+    name: str,
+    series: Any,
+    *,
+    periods: int,
+    season: int | None,
+    future_dates: Any,
+    freq_label: str,
+) -> tuple[Any, dict[str, Any], list[str]]:
+    """Fit one model by name; return its forecast table, metrics and the model's own flags.
+
+    name is one of holt_winters, arima, moving_average. The caller adds any
+    fallback flag; this function only fits.
+    """
+    if name == "holt_winters":
+        # The plan lists holt_winters only after a season has passed the cycle check.
+        assert season is not None
+        return _forecast_holt_winters(
+            series,
+            periods=periods,
+            seasonal_periods=season,
+            future_dates=future_dates,
+            freq_label=freq_label,
+        )
+    if name == "arima":
+        forecast_df, metrics = _forecast_arima(
+            series, periods=periods, future_dates=future_dates, freq_label=freq_label
+        )
+        return forecast_df, metrics, []
+    forecast_df, metrics = _forecast_moving_average(
+        series, periods=periods, future_dates=future_dates, freq_label=freq_label
+    )
+    return forecast_df, metrics, ["moving_average has no prediction interval"]
+
+
+# HoltWintersResults has forecast/predict/simulate and no get_prediction.
+# get_prediction lives on ETSResults / statespace results (statsmodels
+# tsa.holtwinters.results.HoltWintersResults). Calling it always raised
+# AttributeError, which was swallowed as "confidence intervals unavailable".
+_HW_SIM_REPETITIONS = 400
+_HW_INTERVALS_OMITTED_FLAG = (
+    "Holt-Winters prediction intervals are omitted; the forecast column is the point forecast."
+)
+_HW_INTERVALS_NOTE_MESSAGE = (
+    "HoltWintersResults has no analytic get_prediction; simulate() did not return a 95% band."
+)
+
+
+def _holt_winters_intervals(fit: Any, periods: int) -> tuple[Any, Any] | None:
+    """95% band from ``HoltWintersResults.simulate`` state-space paths.
+
+    Returns ``(lower, upper)`` aligned by position with the horizon, or
+    ``None`` when simulation cannot build a band. Callers must say so in
+    ``interval_note`` instead of inventing lower/upper.
+    """
+    import numpy as np
+    import pandas as pd
+
+    try:
+        sims = fit.simulate(
+            periods,
+            repetitions=_HW_SIM_REPETITIONS,
+            error="add",
+            rng=np.random.default_rng(0),
+        )
+    except TypeError:
+        # statsmodels before 0.14 named this argument random_state.
+        try:
+            sims = fit.simulate(
+                periods,
+                repetitions=_HW_SIM_REPETITIONS,
+                error="add",
+                random_state=0,
+            )
+        except Exception:
+            log.exception("Holt-Winters interval simulation failed")
+            return None
+    except Exception:
+        log.exception("Holt-Winters interval simulation failed")
+        return None
+
+    if not isinstance(sims, pd.DataFrame) or len(sims) != periods or sims.shape[1] < 2:
+        return None
+    lower = sims.quantile(0.025, axis=1)
+    upper = sims.quantile(0.975, axis=1)
+    if len(lower) != periods or len(upper) != periods:
+        return None
+    if not np.isfinite(lower.to_numpy()).all() or not np.isfinite(upper.to_numpy()).all():
+        return None
+    return lower, upper
+
+
+def _forecast_holt_winters(series: Any, *, periods: int, seasonal_periods: int, future_dates: Any, freq_label: str) -> tuple[Any, dict[str, Any], list[str]]:
+    import numpy as np
+    import pandas as pd
+    from statsmodels.tsa.holtwinters import ExponentialSmoothing
+
+    # Positional endog: a gapped DatetimeIndex has no frequency, statsmodels
+    # raises "No supported index is available", and auto would then fall back
+    # to a flat moving average. Dates come from _future_index.
+    endog = pd.Series(series.to_numpy(), index=pd.RangeIndex(len(series)))
+    model = ExponentialSmoothing(
+        endog,
+        trend="add",
+        seasonal="add",
+        seasonal_periods=seasonal_periods,
+    )
+    fit = model.fit(optimized=True)
+    forecast_vals = fit.forecast(periods)
+
+    flags: list[str] = []
+    intervals = _holt_winters_intervals(fit, periods)
+    point = np.asarray(forecast_vals, dtype=float)
+    if intervals is None:
+        flags.append(_HW_INTERVALS_OMITTED_FLAG)
+        forecast_df = pd.DataFrame({"date": future_dates, "forecast": point})
+    else:
+        lower, upper = intervals
+        forecast_df = pd.DataFrame({
+            "date": future_dates,
+            "forecast": point,
+            "lower": np.asarray(lower, dtype=float),
+            "upper": np.asarray(upper, dtype=float),
+        })
+
+    metrics: dict[str, Any] = {
+        "model": "holt_winters",
+        "periods": periods,
+        "n_obs": int(len(series)),
+        "seasonal_periods": seasonal_periods,
+        "freq": freq_label,
+    }
+    if hasattr(fit, "aic"):
+        metrics["aic"] = finite_float(fit.aic)
+    if hasattr(fit, "sse"):
+        metrics["sse"] = float(fit.sse)
+    if intervals is None:
+        metrics["interval_note"] = {
+            "available": False,
+            "method": "HoltWintersResults.simulate",
+            "message": _HW_INTERVALS_NOTE_MESSAGE,
+        }
+    return forecast_df, metrics, flags
+
+
+def _forecast_arima(series: Any, *, periods: int, future_dates: Any, freq_label: str) -> tuple[Any, dict[str, Any]]:
+    import numpy as np
+    import pandas as pd
+    from statsmodels.tsa.arima.model import ARIMA
+
+    # Positional endog: a gapped DatetimeIndex has no frequency, statsmodels
+    # raises "No supported index is available", and auto would then fall back
+    # to a flat moving average. Dates come from _future_index.
+    endog = pd.Series(series.to_numpy(), index=pd.RangeIndex(len(series)))
+    model = ARIMA(endog, order=(1, 1, 1))
+    fit = model.fit()
+    pred = fit.get_forecast(steps=periods)
+    forecast_vals = pred.predicted_mean
+    conf = pred.conf_int()
+
+    point = np.asarray(forecast_vals, dtype=float)
+    columns: dict[str, Any] = {"date": future_dates, "forecast": point}
+    if conf is not None and len(conf) >= periods:
+        columns["lower"] = np.asarray(conf.iloc[:periods, 0], dtype=float)
+        columns["upper"] = np.asarray(conf.iloc[:periods, 1], dtype=float)
+    forecast_df = pd.DataFrame(columns)
+    metrics: dict[str, Any] = {
+        "model": "arima",
+        "periods": periods,
+        "n_obs": int(len(series)),
+        "order": "(1,1,1)",
+        "freq": freq_label,
+    }
+    if hasattr(fit, "aic"):
+        metrics["aic"] = finite_float(fit.aic)
+    return forecast_df, metrics
+
+
+@helper("forecast")
+@catch_helper_error
+def forecast_time_series(
+    data: Any,
+    *,
+    periods: int = 12,
+    model: str = "auto",
+    date_col: str = "Date",
+    value_col: str = "Value",
+    seasonal_periods: int | None = None,
+    headers: bool = True,
+    header_row: int = 0,
+    sheet_hint: str | None = None,
+) -> dict[str, Any]:
+    """Forward predictions on a date-indexed series."""
+    helper = "forecast_time_series"
+    periods_val = coerce_int(periods, name="periods")
+    seasonal_periods_val = coerce_optional_int(seasonal_periods, name="seasonal_periods")
+
+    # Parameter errors are decided before the data is read, so they win over INSUFFICIENT_DATA.
+    # periods=0 must not become 1 via max(1, ...) and return one row with no flag.
+    if periods_val < 1:
+        return error_result(
+            "INVALID_PARAM",
+            "periods must be an integer greater than 0",
+            helper=helper,
+        )
+
+    model_name = str(model or "auto").strip().lower()
+    if model_name not in ("auto", "holt_winters", "arima", "moving_average"):
+        return error_result(
+            "INVALID_PARAM",
+            f"Unknown model {model_name!r}; must be one of auto, holt_winters, arima, moving_average",
+            helper=helper,
+        )
+
+    if seasonal_periods_val is not None and seasonal_periods_val <= 1:
+        return error_result(
+            "INVALID_PARAM",
+            "seasonal_periods must be an integer greater than 1",
+            helper=helper,
+        )
+
+    coerced, series = _prepare_time_series(
+        data,
+        date_col=date_col,
+        value_col=value_col,
+        headers=headers,
+        header_row=header_row,
+        sheet_hint=sheet_hint,
+    )
+
+    capped = periods_val > _MAX_FORECAST_PERIODS
+    periods_clamped = min(periods_val, _MAX_FORECAST_PERIODS)
+    flags: list[str] = _duplicate_date_flags(coerced)
+    if capped:
+        flags.append(f"periods capped at {_MAX_FORECAST_PERIODS}")
+
+    # The 10_000 cap is frequency-blind: a yearly series steps past
+    # pd.Timestamp.max, and only the statsmodels branches catch the raise.
+    # Build the horizon once here so every model returns a parameter error.
+    calendar = Calendar.compute(series)
+    try:
+        future_dates = _future_index(series, calendar, periods_clamped)
+    except (ValueError, OverflowError):
+        return error_result(
+            "INVALID_PARAM",
+            f"periods={periods_val} is past the supported date range for this series",
+            helper=helper,
+        )
+
+    plan: list[str]
+    season: int | None = None
+
+    if model_name == "moving_average":
+        plan = ["moving_average"]
+        if seasonal_periods_val is not None:
+            flags.append("seasonal_periods does not apply to moving_average; ignored")
+    elif _require_statsmodels() is None:
+        if model_name != "auto":
+            return missing_package_error(helper, "statsmodels")
+        plan = ["moving_average"]
+        flags.append("statsmodels missing; used moving_average fallback")
+    elif model_name == "holt_winters":
+        season = seasonal_periods_val if seasonal_periods_val is not None else calendar.season
+        if season is None:
+            return error_result(
+                "INSUFFICIENT_DATA",
+                "holt_winters requires seasonal_periods or enough data to infer seasonality",
+                helper=helper,
+            )
+        shortfall = _cycle_shortfall(series, season)
+        if shortfall is not None:
+            return error_result("INSUFFICIENT_DATA", shortfall, helper=helper)
+        plan = ["holt_winters"]
+    elif model_name == "arima":
+        if seasonal_periods_val is not None:
+            flags.append("seasonal_periods does not apply to non-seasonal ARIMA(1,1,1); ignored")
+        plan = ["arima"]
+    else:
+        # model_name == "auto"
+        if seasonal_periods_val is None:
+            season = calendar.season
+            if season is None:
+                flags.append(calendar.season_reason or "")
+        else:
+            need = seasonal_periods_val * _MIN_DECOMPOSE_CYCLES
+            if len(series) < need:
+                flags.append(
+                    f"seasonal_periods={seasonal_periods_val} needs at least {need} observations; got {len(series)}; used trend-only"
+                )
+            else:
+                season = seasonal_periods_val
+        plan = ["arima", "moving_average"] if season is None else ["holt_winters", "arima", "moving_average"]
+
+    # auto tries the plan in order. A fallback flag names the exception of the
+    # first model that failed: when holt_winters and then arima both fail, the
+    # moving_average flag reports why holt_winters failed. FORECAST_FAILED, when
+    # every model fails, carries the last exception.
+    first_exc: Exception | None = None
+    last_exc: Exception | None = None
+    for name in plan:
+        try:
+            forecast_df, metrics, model_flags = _fit_model(
+                name,
+                series,
+                periods=periods_clamped,
+                season=season,
+                future_dates=future_dates,
+                freq_label=calendar.label,
+            )
+        except Exception as exc:
+            if first_exc is None:
+                first_exc = exc
+            last_exc = exc
+            continue
+        if first_exc is not None:
+            lead = "primary model failed" if name == "arima" else "statsmodels forecast failed"
+            flags.append(f"{lead} ({first_exc}); used {name}")
+        flags.extend(model_flags)
+        break
+    else:
+        return error_result("FORECAST_FAILED", str(last_exc), helper=helper)
+
+    if calendar.irregular:
+        flags.append("Dates are irregular, so the forecast assumes equal spacing between observations.")
+    flags.extend(_dropped_row_flags(coerced))
+
+    table = table_from_df(forecast_df, name="forecast", max_rows=periods_clamped)
+    return ok_result(helper, metrics=metrics, tables=[table], flags=flags, metadata=coerced.metadata)
+
+
+def _append_truncation_flag(flags: list[str], table: dict[str, Any], row_count: int, label: str) -> None:
+    if table.get("truncated"):
+        flags.append(f"{label} shows the first {DATA_TABLE_ROWS} of {row_count} rows")
+
+
+@helper("forecast")
+@catch_helper_error
+def decompose_time_series(
+    data: Any,
+    *,
+    date_col: str = "Date",
+    value_col: str = "Value",
+    model: str = "additive",
+    period: int | None = None,
+    headers: bool = True,
+    header_row: int = 0,
+    sheet_hint: str | None = None,
+) -> dict[str, Any]:
+    """Trend / seasonal / residual decomposition via statsmodels."""
+    import pandas as pd
+
+    helper = "decompose_time_series"
+    if _require_statsmodels() is None:
+        return missing_package_error(helper, "statsmodels")
+
+    decomp_model = str(model or "additive").strip().lower()
+    if decomp_model not in ("additive", "multiplicative"):
+        return error_result("INVALID_PARAM", f"model must be additive or multiplicative, got {decomp_model!r}", helper=helper)
+
+    coerced, series, season = _prepare_time_series_with_period(
+        data,
+        date_col=date_col,
+        value_col=value_col,
+        headers=headers,
+        header_row=header_row,
+        sheet_hint=sheet_hint,
+        helper=helper,
+        period=period,
+    )
+
+    try:
+        from statsmodels.tsa.seasonal import seasonal_decompose
+
+        result = seasonal_decompose(series, model=decomp_model, period=season)
+    except Exception as exc:
+        return error_result("FORECAST_FAILED", str(exc), helper=helper)
+
+    decomp_df = pd.DataFrame(
+        {
+            "date": series.index,
+            "observed": series.values,
+            "trend": result.trend,
+            "seasonal": result.seasonal,
+            "resid": result.resid,
+        }
+    )
+    table = table_from_df(decomp_df, name="decomposition", max_rows=DATA_TABLE_ROWS)
+    metrics = {
+        "model": decomp_model,
+        "period": season,
+        "n_obs": int(len(series)),
+    }
+    flags = _duplicate_date_flags(coerced) + _dropped_row_flags(coerced)
+    _append_truncation_flag(flags, table, len(decomp_df), "decomposition table")
+    return ok_result(
+        helper,
+        metrics=metrics,
+        tables=[table],
+        flags=flags,
+        metadata=coerced.metadata,
+    )
+
+
+# Approximately Φ^{-1}(0.75), the factor that makes a MAD-based score
+# comparable to a standard deviation for normal residuals. The literal must stay 0.6745.
+_NORMAL_MAD_SCALE = 0.6745
+
+
+def _robust_z_scores(values: Any) -> Any:
+    """MAD-based robust z-scores; fall back to std when MAD is zero."""
+    import numpy as np
+
+    arr = np.asarray(values, dtype=float)
+    median = float(np.median(arr))
+    mad = float(np.median(np.abs(arr - median)))
+    if mad > 0:
+        return _NORMAL_MAD_SCALE * (arr - median) / mad
+    std = float(np.std(arr))
+    if std > 0:
+        return (arr - float(np.mean(arr))) / std
+    return np.zeros_like(arr)
+
+
+@helper("forecast")
+@catch_helper_error
+def anomaly_detection_time_series(
+    data: Any,
+    *,
+    date_col: str = "Date",
+    value_col: str = "Value",
+    period: int | None = None,
+    method: str = "stl_residual",
+    threshold: float = 3.0,
+    include_all: bool = False,
+    headers: bool = True,
+    header_row: int = 0,
+    sheet_hint: str | None = None,
+) -> dict[str, Any]:
+    """Flag temporal outliers via STL residuals and robust z-scores."""
+    import pandas as pd
+
+    helper = "anomaly_detection_time_series"
+    method_name = str(method or "stl_residual").strip().lower()
+    if method_name != "stl_residual":
+        return error_result("INVALID_PARAM", f"Unknown method {method_name!r}; only stl_residual is supported", helper=helper)
+
+    threshold_val = coerce_float(threshold, name="threshold")
+
+    # threshold <= 0 must not satisfy abs(score) > threshold for every row.
+    if threshold_val <= 0:
+        return error_result("INVALID_PARAM", "threshold must be a number greater than 0", helper=helper)
+
+    include_all_val = coerce_bool(include_all, name="include_all", default=False)
+
+    if _require_statsmodels() is None:
+        return missing_package_error(helper, "statsmodels")
+
+    coerced, series, season = _prepare_time_series_with_period(
+        data,
+        date_col=date_col,
+        value_col=value_col,
+        headers=headers,
+        header_row=header_row,
+        sheet_hint=sheet_hint,
+        helper=helper,
+        period=period,
+    )
+
+    try:
+        from statsmodels.tsa.seasonal import STL
+
+        stl_result = STL(series, period=season, robust=True).fit()
+    except Exception as exc:
+        return error_result("FORECAST_FAILED", str(exc), helper=helper)
+
+    expected = stl_result.trend + stl_result.seasonal
+    resid = stl_result.resid
+    scores = _robust_z_scores(resid.values)
+
+    scores_df = pd.DataFrame(
+        {
+            "date": series.index,
+            "observed": series.values,
+            "expected": expected.values,
+            "residual": resid.values,
+            "score": scores,
+        }
+    )
+    anomalies_df = scores_df[scores_df["score"].abs() > threshold_val].copy()
+
+    flags = _duplicate_date_flags(coerced) + _dropped_row_flags(coerced)
+
+    anomalies_table = table_from_df(anomalies_df, name="anomalies", max_rows=DATA_TABLE_ROWS)
+    _append_truncation_flag(flags, anomalies_table, len(anomalies_df), "anomalies table")
+    tables = [anomalies_table]
+
+    if include_all_val:
+        scores_table = table_from_df(scores_df, name="all_scores", max_rows=DATA_TABLE_ROWS)
+        _append_truncation_flag(flags, scores_table, len(scores_df), "all_scores table")
+        tables.append(scores_table)
+
+    metrics = {
+        "n_anomalies": int(len(anomalies_df)),
+        "period": season,
+        "threshold": threshold_val,
+        "method": method_name,
+        "n_obs": int(len(series)),
+    }
+    return ok_result(
+        helper,
+        metrics=metrics,
+        tables=tables,
+        flags=flags,
+        metadata=coerced.metadata,
+    )
+
+
+def run_forecast(
+    spec: dict[str, Any] | str,
+    data: Any,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Spec-driven dispatcher — single trusted entry for host RPC."""
+    return run_domain("forecast", spec, data, context=context)

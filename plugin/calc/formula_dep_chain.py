@@ -1,0 +1,107 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Formula dependency chain for Calc error diagnosis via ``XFormulaQuery``."""
+
+# crosshair: off
+from __future__ import annotations
+
+from itertools import islice
+from typing import Any
+
+from plugin.calc.address_utils import format_address, qualify_a1, split_sheet_prefix
+from plugin.calc.calc_utils import cell_value_and_type, query_interface, resolve_sheet_and_cell
+from plugin.framework.errors import best_effort
+
+# A full-column precedent such as A:Z is about 27 million cells. Walking
+# every one with getCellByPosition freezes the UI, and each snapshot is a
+# verbose dict. 80 matches the chat range budget in cells.py. Stop after
+# this many snapshots.
+_MAX_PRECEDENT_CELLS = 80
+
+
+def _cell_snapshot(sheet: Any, col: int, row: int, sheet_name: str) -> dict[str, Any]:
+    cell = sheet.getCellByPosition(col, row)
+    val, type_name = cell_value_and_type(cell, empty_as_none=False)
+    addr = qualify_a1(sheet_name, format_address(col, row))
+    snapshot: dict[str, Any] = {"address": addr, "type": type_name, "value": val}
+
+    err = cell.getError()
+    if err:
+        snapshot["error_code"] = err
+    if type_name == "formula":
+        snapshot["formula"] = cell.getFormula()
+    return snapshot
+
+
+def _precedents_via_formula_query(sheet: Any, col: int, row: int, doc: Any) -> dict[str, Any]:
+    """Build a lightweight precedent list from ``XFormulaQuery``.
+
+    Precedent ranges are expanded to cell snapshots up to
+    ``_MAX_PRECEDENT_CELLS``. ``truncated`` is true when the cap stopped
+    the walk (for example a whole-column ``SUM``). ``doc`` resolves
+    ``CellRangeAddress.Sheet`` so a cross-sheet precedent is read from
+    that sheet.
+    """
+    cell_range = sheet.getCellRangeByPosition(col, row, col, row)
+    # pyuno needs a UNO type here; the imported IDL class raises "Couldn't convert".
+    fq = query_interface(cell_range, "com.sun.star.sheet.XFormulaQuery")
+    if fq is None:
+        return {"source": "formula_query_unavailable", "precedents": []}
+
+    precedents: list[dict[str, Any]] = []
+    ranges = best_effort(lambda: fq.queryPrecedents(False), "queryPrecedents failed")
+    addresses = ranges.getRangeAddresses() if ranges is not None else ()
+    total_cells = sum(
+        (addr.EndRow - addr.StartRow + 1) * (addr.EndColumn - addr.StartColumn + 1)
+        for addr in addresses
+    )
+    for addr in addresses:
+        # Sheet lookup stays before the cap check so a bad Sheet index still
+        # throws after earlier addresses filled the cap exactly.
+        # CellRangeAddress.Sheet is the precedent sheet.
+        prec_sheet = doc.getSheets().getByIndex(int(addr.Sheet))
+        prec_name = prec_sheet.getName()
+        room = _MAX_PRECEDENT_CELLS - len(precedents)
+        if room <= 0:
+            break
+        cells = (
+            (r, c)
+            for r in range(addr.StartRow, addr.EndRow + 1)
+            for c in range(addr.StartColumn, addr.EndColumn + 1)
+        )
+        for r, c in islice(cells, room):
+            precedents.append(_cell_snapshot(prec_sheet, c, r, sheet_name=prec_name))
+    return {
+        "source": "formula_query",
+        "precedents": precedents,
+        "truncated": total_cells > _MAX_PRECEDENT_CELLS,
+        "total_cells": total_cells,
+        **(
+            {
+                "hint": (
+                    "Precedent list stopped at the cell cap. "
+                    "A whole-column reference was not expanded."
+                )
+            }
+            if total_cells > _MAX_PRECEDENT_CELLS
+            else {}
+        ),
+    }
+
+
+def fetch_formula_dep_chain(doc: Any, address: str) -> dict[str, Any] | None:
+    """Return precedent details for *address* using ``XFormulaQuery``."""
+    resolved = resolve_sheet_and_cell(doc, address)
+    if resolved is None:
+        return None
+    sheet, col, row = resolved
+
+    chain = _precedents_via_formula_query(sheet, col, row, doc)
+
+    local = format_address(col, row)
+    sheet_name = sheet.getName()
+    cell = qualify_a1(sheet_name, local) if split_sheet_prefix(address)[0] is not None else local
+    chain.setdefault("cell", cell)
+    return chain

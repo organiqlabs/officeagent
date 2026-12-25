@@ -1,0 +1,118 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""DuckDB SQL helpers and Run-Python-Script templates (host / LO process).
+
+Compute is lazy-loaded from ``plugin.scripting.venv.duckdb_sql`` via ``__getattr__``.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+from typing import Any
+
+from plugin.framework.deal_shim import deal
+from plugin.scripting._lazy_venv import install_lazy_exports
+from plugin.scripting.calc_functions_common import ANALYSIS_DATA_TABLE_ROWS as MAX_TABLE_ROWS
+from plugin.scripting.helper_domain import insert_helper_result_into_calc, is_status_helper_result
+
+# --- Constants (host) ---
+
+SQL_HELPER_NAMES = frozenset({"query_folder_sql", "query_sheet_sql"})
+SQL_RESULT_HELPERS = frozenset({"query_folder_sql", "query_sheet_sql", "run_sql"})
+SQL_RESULT_ERROR_CODES = frozenset({"READONLY_VIOLATION", "DUCKDB_SQL_ERROR", "DUCKDB_ERROR", "MISSING_SCOPED_DIR"})
+
+_DEFAULT_PARAMS: dict[str, dict[str, Any]] = {
+    "query_folder_sql": {"files": ["data.csv"]},
+    "query_sheet_sql": {"data_range": "A1:F100"},
+}
+
+_HELPER_DESCRIPTIONS: dict[str, str] = {
+    "query_folder_sql": "Run read-only SQL against CSV/TSV, Parquet, JSON/JSONL/NDJSON files (or .xlsx/.ods via LO) in the same folder as the saved document",
+    "query_sheet_sql": "Run read-only SQL on a live range from the active Calc sheet (registers as table 'data')",
+}
+
+
+_SQL_VENV_EXPORTS = frozenset(
+    {
+        "query_folder_sql",
+        "run_sql",
+        "session_duckdb",
+        "reset_session_duckdb",
+        "invalidate_session_tables",
+        "GuardedDuckDBConnection",
+        "SqlError",
+    }
+)
+
+install_lazy_exports(globals(), "duckdb_sql", _SQL_VENV_EXPORTS)
+
+
+# --- Templates for Run Python Script (Calc) ---
+
+def _sql_row_cap_note() -> str:
+    return (
+        f"Results cap at {MAX_TABLE_ROWS} rows (MAX_TABLE_ROWS). truncated/warning/flags mean "
+        "the table is incomplete — add LIMIT or aggregate."
+    )
+
+
+def _template_body(helper: str, params: dict[str, Any]) -> str:
+    note = _sql_row_cap_note()
+    params_json = json.dumps(params, separators=(",", ":"))
+    desc = _HELPER_DESCRIPTIONS[helper]
+    if helper == "query_sheet_sql":
+        how_to = "# Set the Data range in the toolbar (or select cells), then Run.\n"
+        call_args = (
+            '    None,  # folder not used for sheet\n'
+            '    "SELECT ... FROM data",\n'
+            '    None,\n'
+            '    {"data": data},  # provided by Run Python Script UI from data_range\n'
+        )
+    else:
+        how_to = "# Files must live beside the saved .ods/.xlsx. Edit the files list.\n"
+        call_args = (
+            "    None,  # the runner uses the saved document's folder\n"
+            '    "SELECT ... FROM \'yourfile.csv\'",\n'
+            f"    {params_json}.get('files', ['yourfile.csv']),\n"
+        )
+    return (
+        f"# {desc}\n"
+        f"# {note}\n"
+        f"{how_to}"
+        f"from writeragent.scripting.duckdb_sql import query_folder_sql\n\n"
+        f"result = query_folder_sql(\n"
+        f"{call_args}"
+        f")\n"
+    )
+
+
+@deal.post(lambda result: isinstance(result, dict) and "query_folder_sql" in result and "query_sheet_sql" in result)
+def get_sql_script_templates() -> dict[str, str]:
+    """Return built-in SQL helper templates for the Run Python Script picker."""
+    return {helper: _template_body(helper, dict(_DEFAULT_PARAMS[helper])) for helper in sorted(SQL_HELPER_NAMES)}
+
+
+def _deal_sql_result_value_ok_pytest(value: object) -> bool:
+    # Any value is in domain: is_sql_result must return False, not raise, for a long SQL error string.
+    # CrossHair swaps in a short-dict domain (scripts/crosshair_domains.py).
+    return True
+
+
+_deal_sql_result_value_ok = _deal_sql_result_value_ok_pytest
+
+
+@deal.pre(lambda value: _deal_sql_result_value_ok(value))
+def is_sql_result(value: Any) -> bool:
+    """True when *value* matches the compact DuckDB SQL helper result contract."""
+    return is_status_helper_result(value, SQL_RESULT_HELPERS, SQL_RESULT_ERROR_CODES)
+
+
+insert_sql_result_into_calc = functools.partial(
+    insert_helper_result_into_calc,
+    domain_label="SQL",
+    default_helper="query_folder_sql",
+    failed_message="SQL query failed.",
+)

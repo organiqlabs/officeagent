@@ -1,0 +1,6464 @@
+# Danish
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-24 19:54-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: Danish <LL@li.org>\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: plugin/_manifest.py
+msgid "Convert Sheet to Python..."
+msgstr "Konvertér ark til Python..."
+
+#: plugin/_manifest.py
+msgid "Convert VBA Functions to Python..."
+msgstr "Konverter VBA-funktioner til Python..."
+
+#: plugin/_manifest.py
+msgid "Extend Selection"
+msgstr "Udvid markering"
+
+#: plugin/_manifest.py
+msgid "Edit Selection"
+msgstr "Rediger markering"
+
+#: plugin/_manifest.py plugin/chatbot/panel_factory.py
+msgid "Search Nearby Files..."
+msgstr "Søg i nærliggende filer..."
+
+#: plugin/_manifest.py
+msgid "Toggle MCP Server"
+msgstr "Skift MCP-server"
+
+#: plugin/_manifest.py plugin/xdl_strings.py
+msgid "MCP Server Status"
+msgstr "MCP-serverstatus"
+
+#: plugin/_manifest.py
+msgid "Run All"
+msgstr "Kør alle"
+
+#: plugin/_manifest.py
+msgid "Run From Here"
+msgstr "Kør herfra"
+
+#: plugin/_manifest.py plugin/scripting/editor_ui_strings.py
+#: plugin/scripting/python_runner_ui.py plugin/xdl_strings.py
+msgid "Stop"
+msgstr "Stop"
+
+#: plugin/_manifest.py
+msgid "Reset Python Session"
+msgstr "Nulstil Python-session"
+
+#: plugin/_manifest.py plugin/calc/python/editor_context_menu.py
+#: plugin/chatbot/panel_factory.py
+msgid "Edit Python in Cell..."
+msgstr "Rediger Python i celle..."
+
+#: plugin/_manifest.py plugin/chatbot/panel_factory.py
+msgid "Run Python Script..."
+msgstr "Kør Python-script..."
+
+#: plugin/_manifest.py
+msgid "OCR settings..."
+msgstr "OCR-indstillinger..."
+
+#: plugin/_manifest.py
+msgid "◀ Prev"
+msgstr "◀ Forrige"
+
+#: plugin/_manifest.py
+msgid "Next ▶"
+msgstr "Næste ▶"
+
+#: plugin/_manifest.py plugin/chatbot/panel_factory.py
+msgid "Insert LaTeX Math..."
+msgstr "Indsæt LaTeX-matematik..."
+
+#: plugin/_manifest.py
+msgid "Accept all"
+msgstr "Acceptér alle"
+
+#: plugin/_manifest.py
+msgid "Reject all"
+msgstr "Afvis alle"
+
+#: plugin/_manifest.py plugin/chatbot/dialog_views.py
+#: plugin/chatbot/panel_factory.py plugin/xdl_strings.py
+msgid "Settings"
+msgstr "Indstillinger"
+
+#: plugin/_manifest.py plugin/chatbot/dialogs.py plugin/xdl_strings.py
+msgid "Report bug..."
+msgstr "Rapportér fejl..."
+
+#: plugin/_manifest.py
+msgid "Debug"
+msgstr "Fejlfinding"
+
+#: plugin/_manifest.py
+msgid "Run format tests"
+msgstr "Kør formattests"
+
+#: plugin/_manifest.py
+msgid "Run calc tests"
+msgstr "Kør Calc-tests"
+
+#: plugin/_manifest.py
+msgid "Run Calc API integration tests"
+msgstr "Kør Calc API-integrationstests"
+
+#: plugin/_manifest.py
+msgid "Run draw tests"
+msgstr "Kør Draw-tests"
+
+#: plugin/_manifest.py
+msgid "Evaluation Dashboard"
+msgstr "Evalueringspanel"
+
+#: plugin/_manifest.py
+msgid "Text Analytics..."
+msgstr "Tekstanalyse..."
+
+#: plugin/audio/kokoro_g2p.py
+msgid "Installing Kokoro phonemizer…"
+msgstr "Installerer Kokoro-fonemiser…"
+
+#: plugin/audio/kokoro_g2p.py
+msgid "Downloading Japanese phonemizer dictionary…"
+msgstr "Downloader japansk fonemiser-ordbog…"
+
+#: plugin/audio/kokoro_g2p.py
+#, python-brace-format
+msgid ""
+"Couldn't install the Kokoro phonemizer; this language may be misread. "
+"Install with: {0}"
+msgstr ""
+"Kunne ikke installere Kokoro-fonemiseren; dette sprog bliver muligvis læst "
+"forkert. Installer med: {0}"
+
+#: plugin/audio/stt_service.py
+#, python-brace-format
+msgid "Transcribing with local Whisper ({0})…"
+msgstr "Transskriberer med lokal Whisper ({0})…"
+
+#: plugin/audio/stt_service.py
+#, python-brace-format
+msgid ""
+"Transcribing with local Whisper ({0})… The first run downloads the model."
+msgstr ""
+"Transskriberer med lokal Whisper ({0})… Første kørsel downloader modellen."
+
+#: plugin/audio/stt_service.py
+msgid "Transcribing audio..."
+msgstr "Transskriberer lyd..."
+
+#: plugin/audio/stt_service.py
+#, python-brace-format
+msgid "Local Whisper failed: {0}"
+msgstr "Lokal Whisper fejlede: {0}"
+
+#: plugin/audio/stt_service.py
+msgid "Local Whisper did not return a transcript."
+msgstr "Lokal Whisper returnerede ikke en transskription."
+
+#: plugin/audio/stt_service.py
+msgid ""
+"Local Whisper timed out. Try again, or pick a smaller Local Model in "
+"Settings → Speech."
+msgstr ""
+"Lokal Whisper fik timeout. Prøv igen, eller vælg en mindre lokal model i "
+"Indstillinger → Tale."
+
+#: plugin/audio/stt_service.py
+msgid ""
+"Local Whisper timed out. The first run downloads model weights; try again, "
+"or pick a smaller Local Model in Settings → Speech."
+msgstr ""
+"Lokal Whisper fik timeout. Første kørsel downloader modelvægte; prøv igen, "
+"eller vælg en mindre lokal model i Indstillinger → Tale."
+
+#: plugin/audio/stt_service.py
+#, python-brace-format
+msgid ""
+"Local Whisper runs in the Settings → Python venv, not LibreOffice's Python. "
+"Set the venv, then install with: {0}"
+msgstr ""
+"Lokal Whisper kører i Indstillinger → Python venv, ikke i LibreOffices "
+"Python. Angiv venv, og installer derefter med: {0}"
+
+#: plugin/audio/stt_service.py
+msgid "Local Whisper script is missing from the extension."
+msgstr "Lokalt Whisper-script mangler i udvidelsen."
+
+#: plugin/audio/stt_service.py
+#, python-brace-format
+msgid "Local Whisper could not start ({0})."
+msgstr "Lokal Whisper kunne ikke starte ({0})."
+
+#: plugin/audio/stt_service.py
+#, python-brace-format
+msgid ""
+"faster-whisper is not installed in the Settings → Python venv. Install with:"
+" {0}. Settings → Python Test lists it under Audio optional packages."
+msgstr ""
+"faster-whisper er ikke installeret i Indstillinger → Python venv. Installer "
+"med: {0}. Indstillinger → Python-test viser den under valgfrie lydpakker."
+
+#: plugin/audio/stt_service.py
+msgid "no error output"
+msgstr "ingen fejloutput"
+
+#: plugin/audio/stt_service.py
+#, python-brace-format
+msgid "Local Whisper exited {0}: {1}."
+msgstr "Local Whisper afsluttede med {0}: {1}."
+
+#: plugin/audio/stt_service.py
+msgid ""
+"The process was killed; try a smaller Local Model in Settings → Speech."
+msgstr ""
+"Processen blev dræbt; prøv en mindre lokal model i Indstillinger → Tale."
+
+#: plugin/audio/stt_service.py
+msgid "No language-model client is available for endpoint speech-to-text."
+msgstr "Ingen sprogmodel-klient er tilgængelig for endpointet tale-til-tekst."
+
+#: plugin/audio/tts_endpoint.py
+#, python-brace-format
+msgid "Speech request failed ({0}): {1}"
+msgstr "Taleanmodning mislykkedes ({0}): {1}"
+
+#: plugin/audio/tts_endpoint.py
+#, python-brace-format
+msgid "Speech request failed: {0}"
+msgstr "Taleanmodning mislykkedes: {0}"
+
+#: plugin/audio/tts_endpoint.py
+#, python-brace-format
+msgid "Speech request failed ({0})."
+msgstr "Taleanmodning mislykkedes ({0})."
+
+#: plugin/audio/tts_endpoint.py
+msgid "Speech request failed."
+msgstr "Taleanmodning mislykkedes."
+
+#: plugin/audio/tts_endpoint.py
+msgid "Speech endpoint returned no audio."
+msgstr "Tale-endpunktet returnerede ingen lyd."
+
+#: plugin/audio/tts_models.py
+#, python-brace-format
+msgid "Downloading… {0}%"
+msgstr "Downloader… {0}%"
+
+#: plugin/audio/tts_models.py
+msgid "Not enough disk space to download the voice model."
+msgstr "Ikke nok diskplads til at downloade stemmemodellen."
+
+#: plugin/audio/tts_models.py
+msgid "Downloading Kokoro voice model…"
+msgstr "Downloader Kokoro-stemmemodel…"
+
+#: plugin/audio/tts_models.py
+msgid "Couldn't download Kokoro; using OS speech"
+msgstr "Kunne ikke downloade Kokoro; bruger operativsystemets tale"
+
+#: plugin/audio/tts_models.py
+#, python-brace-format
+msgid "Downloading Piper voice {0}…"
+msgstr "Downloader Piper-stemme {0}…"
+
+#: plugin/audio/tts_models.py
+#, python-brace-format
+msgid "Couldn't download {0}; using Lessac"
+msgstr "Kunne ikke downloade {0}; bruger Lessac"
+
+#: plugin/audio/tts_models.py
+#, python-brace-format
+msgid "Couldn't download {0}; using OS speech"
+msgstr "Kunne ikke downloade {0}; bruger operativsystemets tale"
+
+#: plugin/audio/tts_service.py
+msgid "Kokoro used English phonemes for non-English voice"
+msgstr "Kokoro brugte engelske fonemer til ikke-engelsk stemme"
+
+#: plugin/audio/tts_service.py
+msgid "Misaki not found; Kokoro used English phonemes"
+msgstr "Misaki ikke fundet; Kokoro brugte engelske fonemer"
+
+#: plugin/audio/tts_service.py
+msgid "Could not save speech audio."
+msgstr "Kunne ikke gemme tale-lyd."
+
+#: plugin/audio/tts_voices.py
+msgid "Hello, I'm your LibreOffice WriterAgent."
+msgstr "Hej, jeg er din LibreOffice WriterAgent."
+
+#: plugin/bootstrap_ui_hooks.py plugin/calc/python/cell_editor_ui.py
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#: plugin/chatbot/dialog_views.py plugin/chatbot/external_editor.py
+#: plugin/chatbot/panel.py plugin/chatbot/panel_voice.py
+#: plugin/chatbot/send_handlers.py plugin/chatbot/settings_dialog.py
+#: plugin/chatbot/tool_loop.py plugin/chatbot/tool_loop_actions.py
+#: plugin/chatbot/tool_loop_state.py plugin/scripting/editor_ui_strings.py
+#: plugin/scripting/python_runner.py plugin/scripting/python_runner_ui.py
+#: plugin/scripting/script_dialogs.py plugin/writer/math/latex_dialog.py
+msgid "Error"
+msgstr "Fejl"
+
+#: plugin/calc/cells.py
+msgid "WriterAgent: Copy range"
+msgstr "WriterAgent: Kopiér område"
+
+#: plugin/calc/cells.py
+msgid "WriterAgent: Write formulas"
+msgstr "WriterAgent: Skriv formler"
+
+#: plugin/calc/cells.py
+msgid "WriterAgent: Set style"
+msgstr "WriterAgent: Angiv typografi"
+
+#: plugin/calc/cells.py
+msgid "WriterAgent: Merge cells"
+msgstr "WriterAgent: Flet celler"
+
+#: plugin/calc/cells.py
+msgid "WriterAgent: Sort range"
+msgstr "WriterAgent: Sortér område"
+
+#: plugin/calc/charts.py
+msgid "WriterAgent: Insert chart"
+msgstr "WriterAgent: Indsæt diagram"
+
+#: plugin/calc/charts.py
+msgid ""
+"This chart was inserted directly and is not tracked (Ctrl+Z undoes it). Tell"
+" the user."
+msgstr ""
+"Dette diagram blev indsat direkte og spores ikke (Ctrl+Z fortryder det). "
+"Informer brugeren."
+
+#: plugin/calc/editselection.py
+msgid "WriterAgent: Edit Selection (Calc)"
+msgstr "WriterAgent: Rediger markering (Calc)"
+
+#: plugin/calc/editselection.py
+msgid "WriterAgent: Extend Selection (Calc)"
+msgstr "WriterAgent: Udvid markering (Calc)"
+
+#: plugin/calc/editselection.py
+msgid "Select one or more non-empty cells."
+msgstr "Vælg en eller flere celler, der ikke er tomme."
+
+#: plugin/calc/editselection.py
+#, python-brace-format
+msgid "Only the first {0} non-empty cells are edited."
+msgstr "Kun de første {0} ikke-tomme celler redigeres."
+
+#: plugin/calc/editselection.py
+msgid "Formula cells are skipped."
+msgstr "Formelceller springes over."
+
+#: plugin/calc/editselection.py plugin/draw/editselection.py
+#: plugin/writer/editselection.py
+msgid ""
+"The rewrite ran out of tokens before producing text. Try again or shorten "
+"the selection."
+msgstr ""
+"Omskrivningen løb tør for tokens før der blev produceret tekst. Prøv igen "
+"eller forkort markeringen."
+
+#: plugin/calc/editselection.py plugin/draw/editselection.py
+msgid "The model returned no text. Try again."
+msgstr "Modellen returnerede ingen tekst. Prøv igen."
+
+#: plugin/calc/excel_py_convert/auto_open.py
+#, python-brace-format
+msgid ""
+"Could not write Microsoft Excel Python package parts for:\n"
+"{0}\n"
+"\n"
+"The file was saved with LibreOffice =PY formulas. Excel will not see pythonScripts.xml / _xlws.PY until export succeeds.\n"
+"\n"
+"{1}"
+msgstr ""
+"Kunne ikke skrive Microsoft Excel Python-pakkedele for:\n"
+"{0}\n"
+"\n"
+"Filen blev gemt med LibreOffice =PY-formler. Excel vil ikke se pythonScripts.xml / _xlws.PY, før eksporten lykkes.\n"
+"\n"
+"{1}"
+
+#: plugin/calc/manipulator.py
+msgid "WriterAgent: Delete rows or columns"
+msgstr "WriterAgent: Slet rækker eller kolonner"
+
+#: plugin/calc/named_ranges.py
+msgid "WriterAgent: Edit named range"
+msgstr "WriterAgent: Rediger navngivet område"
+
+#: plugin/calc/pivot.py
+msgid "WriterAgent: Create pivot table"
+msgstr "WriterAgent: Opret pivottabel"
+
+#: plugin/calc/python/addin_values.py
+msgid ""
+"Error: Python venv not found. Open Settings → Python, set the venv path, "
+"then Test."
+msgstr ""
+"Fejl: Python venv blev ikke fundet. Åbn Indstillinger → Python, angiv venv-"
+"stien, og test derefter."
+
+#: plugin/calc/python/addin_values.py
+msgid ""
+"Error: Python timed out. Open Settings → Python to raise the timeout, or "
+"Test the venv."
+msgstr ""
+"Fejl: Python fik timeout. Åbn Indstillinger → Python for at øge timeout-"
+"værdien, eller test venv."
+
+#: plugin/calc/python/addin_values.py
+#, python-brace-format
+msgid "Error: Main-thread execution timed out ({0})"
+msgstr "Fejl: Udførelse i hovedtråden fik timeout ({0})"
+
+#: plugin/calc/python/addin_values.py plugin/chatbot/quick_setup.py
+#: plugin/framework/errors.py plugin/scripting/session_manager.py
+#, python-brace-format
+msgid "Error: {0}"
+msgstr "Fejl: {0}"
+
+#: plugin/calc/python/addin_values.py plugin/chatbot/tool_loop_actions.py
+#: plugin/scripting/python_runner.py plugin/scripting/python_runner_ui.py
+msgid "Unknown error"
+msgstr "Ukendt fejl"
+
+#: plugin/calc/python/cell_editor_ui.py plugin/chatbot/panel_wiring.py
+#: plugin/chatbot/tool_loop_state.py plugin/scripting/editor_ui_strings.py
+#: plugin/xdl_strings.py
+msgid "Ready"
+msgstr "Klar"
+
+#: plugin/calc/python/cell_editor_ui.py plugin/scripting/editor_ui_strings.py
+msgid "Data ranges apply only when saving as a =PY() formula."
+msgstr "Dataområder gælder kun ved lagring som en =PY()-formel."
+
+#: plugin/calc/python/cell_editor_ui.py plugin/scripting/editor_ui_strings.py
+msgid "Calc injects `data` and `ranges` from these range(s) at runtime."
+msgstr "Calc indsætter `data` og `ranges` fra disse område(r) ved kørsel."
+
+#: plugin/calc/python/cell_editor_ui.py plugin/scripting/editor_ui_strings.py
+msgid "Status:"
+msgstr "Status:"
+
+#: plugin/calc/python/cell_editor_ui.py plugin/scripting/editor_ui_strings.py
+msgid "Saving…"
+msgstr "Gemmer…"
+
+#: plugin/calc/python/cell_editor_ui.py plugin/scripting/editor_ui_strings.py
+msgid "Saved."
+msgstr "Gemt."
+
+#: plugin/calc/python/cell_editor_ui.py
+msgid "Could not save the cell."
+msgstr "Kunne ikke gemme cellen."
+
+#: plugin/calc/python/cell_editor_ui.py
+msgid "PythonCellEditorDialog could not be loaded from the extension."
+msgstr "PythonCellEditorDialog kunne ikke indlæses fra udvidelsen."
+
+#: plugin/calc/python/editor.py
+msgid "this cell"
+msgstr "denne celle"
+
+#: plugin/calc/python/editor.py
+#, python-brace-format
+msgid ""
+"Save changes to {0}?\n"
+"\n"
+"Yes saves. No discards and opens the new cell. Cancel keeps editing {0}."
+msgstr ""
+"Gem ændringer til {0}?\n"
+"\n"
+"Ja gemmer. Nej kasserer og åbner den nye celle. Annuller fortsætter redigering af {0}."
+
+#: plugin/calc/python/editor.py
+#, python-format
+msgid "Could not rewrite xl() range literals into =PY data arguments: %s"
+msgstr "Kunne ikke omskrive xl()-områdelitteraler til =PY-dataargumenter: %s"
+
+#: plugin/calc/python/editor.py
+#, python-brace-format
+msgid "Saved code in {0}."
+msgstr "Kode gemt i {0}."
+
+#: plugin/calc/python/editor.py
+msgid "WriterAgent: Save Python cell"
+msgstr "WriterAgent: Gem Python-celle"
+
+#: plugin/calc/python/editor.py
+msgid "Saved without =PY()."
+msgstr "Gemt uden =PY()."
+
+#: plugin/calc/python/editor.py plugin/xdl_strings.py
+msgid "Python cell editor"
+msgstr "Python-celleeditor"
+
+#: plugin/calc/python/editor.py plugin/scripting/editor_ui_strings.py
+#: plugin/xdl_strings.py
+msgid "Save without =PY()"
+msgstr "Gem uden =PY()"
+
+#: plugin/calc/python/editor.py plugin/scripting/editor_ui_strings.py
+#: plugin/scripting/python_runner.py plugin/scripting/python_runner_ui.py
+#: plugin/xdl_strings.py
+msgid "Save"
+msgstr "Gem"
+
+#: plugin/calc/python/editor.py
+msgid "The Python editor failed unexpectedly."
+msgstr "Python-editoren fejlede uventet."
+
+#: plugin/calc/python/editor.py
+msgid "Select a cell in a Calc spreadsheet to edit Python."
+msgstr "Vælg en celle i et Calc-regneark for at redigere Python."
+
+#: plugin/calc/python/editor.py
+#, python-brace-format
+msgid "Could not open the code cell {0}."
+msgstr "Kunne ikke åbne kodecellen {0}."
+
+#: plugin/calc/python/editor.py
+msgid "Could not open the built-in Python cell editor."
+msgstr "Kunne ikke åbne den indbyggede Python-celleditor."
+
+#: plugin/calc/python/function.py
+msgid "Image inserted"
+msgstr "Billede indsat"
+
+#: plugin/calc/python/function.py
+msgid "Images inserted"
+msgstr "Billeder indsat"
+
+#: plugin/calc/python/geometric_recalc.py
+#, python-format
+msgid ""
+"Geometric Recalc Order skipped sheet '%(sheet)s': found %(cap)s or more "
+"Python cells (discovery cap). The sheet was left unchained so a partial list"
+" is not treated as complete."
+msgstr ""
+"Geometrisk genberegningsrækkefølge sprang ark '%(sheet)s' over: fandt "
+"%(cap)s eller flere Python-celler (opdagelsesgrænse). Arket blev efterladt "
+"uændret, så en delvis liste ikke behandles som komplet."
+
+#: plugin/calc/python/image_egress.py
+msgid "WriterAgent: Insert plot"
+msgstr "WriterAgent: Indsæt plot"
+
+#: plugin/calc/python/init_script_editor.py
+msgid "Edit Initialization Script"
+msgstr "Rediger initialiseringsscript"
+
+#: plugin/calc/python/init_script_editor.py
+msgid "Open a Calc spreadsheet first."
+msgstr "Åbn et Calc-regneark først."
+
+#: plugin/calc/python/init_script_editor.py
+msgid ""
+"The Python editor window is disabled by "
+"\"scripting.force_internal_script_editor\" in writeragent.json."
+msgstr ""
+"Python-editorvinduet er deaktiveret af "
+"\"scripting.force_internal_script_editor\" i writeragent.json."
+
+#: plugin/calc/python/init_script_editor.py
+msgid "Configure a Python venv path in Settings → Python."
+msgstr "Konfigurer en Python venv-sti i Indstillinger → Python."
+
+#: plugin/calc/python/init_script_editor.py
+msgid "The Python editor check is still running. Open this again in a moment."
+msgstr "Python-editorkontrollen kører stadig. Åbn dette igen om et øjeblik."
+
+#: plugin/calc/python/init_script_editor.py
+msgid "Cannot import webview (pywebview) in the configured venv."
+msgstr "Kan ikke importere webview (pywebview) i den konfigurerede venv."
+
+#: plugin/calc/python/init_script_editor.py
+msgid "The spreadsheet is no longer open. Reopen it and try again."
+msgstr "Regnearket er ikke længere åbent. Genåbn det og prøv igen."
+
+#: plugin/calc/python/init_script_editor.py
+#: plugin/scripting/editor_ui_strings.py
+msgid "Initialization script saved."
+msgstr "Initialiseringsscript gemt."
+
+#: plugin/calc/python/init_script_editor.py
+msgid "Save initialization script"
+msgstr "Gem initialiseringsscript"
+
+#: plugin/calc/rich_html.py
+msgid "WriterAgent: Insert HTML"
+msgstr "WriterAgent: Indsæt HTML"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "a link to another file, #REF! or something else that cannot be read"
+msgstr "et link til en anden fil, #REF! eller noget andet, der ikke kan læses"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "an AI prompt"
+msgstr "en AI-prompt"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "an array formula"
+msgstr "en matrixformel"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "a circular reference"
+msgstr "en cirkulær reference"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "an unexpected error, see the log"
+msgstr "en uventet fejl, se loggen"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "Python gave another value"
+msgstr "Python gav en anden værdi"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#, python-brace-format
+msgid "{0} is not converted here"
+msgstr "{0} konverteres ikke her"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "part of the formula"
+msgstr "en del af formlen"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#, python-brace-format
+msgid "… and {0} more reasons"
+msgstr "… og {0} flere årsager"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "These stayed Calc formulas:"
+msgstr "Disse forblev Calc-formler:"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#, python-brace-format
+msgid "{0} formula(s) without a function, like =A1*2, stay as they are."
+msgstr ""
+"{0} formel(er) uden en funktion, som f.eks. =A1*2, forbliver som de er."
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid "Conversion finished with mismatches"
+msgstr "Konvertering afsluttet med uoverensstemmelser"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#, python-brace-format
+msgid ""
+"{0} cell(s) did not verify (original formula kept).\n"
+"First: {1}: {2}\n"
+"\n"
+"{3}"
+msgstr ""
+"{0} celle(r) blev ikke verificeret (oprindelig formel bevaret).\n"
+"Første: {1}: {2}\n"
+"\n"
+"{3}"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#: plugin/scripting/python_runner_ui.py
+msgid "Success"
+msgstr "Succes"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#, python-brace-format
+msgid ""
+"Conversion completed successfully!\n"
+"\n"
+"{0}"
+msgstr ""
+"Konvertering fuldført med succes!\n"
+"\n"
+"{0}"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#: plugin/calc/vba_import/dialog.py
+msgid "Active document is not a spreadsheet."
+msgstr "Det aktive dokument er ikke et regneark."
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+msgid ""
+"This spreadsheet is open read-only. Turn on Edit > Edit Mode, then convert "
+"it."
+msgstr ""
+"Dette regneark er åbnet som skrivebeskyttet. Slå Rediger > "
+"Redigeringstilstand til, og konverter det derefter."
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#, python-brace-format
+msgid "Failed to open import dialog: {0}"
+msgstr "Kunne ikke åbne importdialog: {0}"
+
+#: plugin/calc/spreadsheet_import/import_dialog.py
+#, python-brace-format
+msgid "Conversion failed: {0}"
+msgstr "Konvertering mislykkedes: {0}"
+
+#: plugin/calc/spreadsheet_import/pipeline.py plugin/xdl_strings.py
+msgid "Convert Sheet to Python"
+msgstr "Konvertér ark til Python"
+
+#: plugin/calc/tabular_egress.py plugin/writer/html_insert.py
+msgid "WriterAgent: Insert result"
+msgstr "WriterAgent: Indsæt resultat"
+
+#: plugin/calc/vba_import/convert.py
+msgid "an error"
+msgstr "en fejl"
+
+#: plugin/calc/vba_import/convert.py
+#, python-brace-format
+msgid "{0} gave {1} instead of {2}."
+msgstr "{0} gav {1} i stedet for {2}."
+
+#: plugin/calc/vba_import/convert.py
+#, python-brace-format
+msgid "{0} from an earlier conversion needs another value of {1}."
+msgstr "{0} fra en tidligere konvertering kræver en anden værdi for {1}."
+
+#: plugin/calc/vba_import/convert.py
+#, python-brace-format
+msgid "Python could not run the converted functions: {0}"
+msgstr "Python kunne ikke køre de konverterede funktioner: {0}"
+
+#: plugin/calc/vba_import/convert.py
+msgid "This workbook is read-only."
+msgstr "Denne projektmappe er skrivebeskyttet."
+
+#: plugin/calc/vba_import/convert.py
+#, python-brace-format
+msgid "This workbook counts dates from {0}, and VBA from 1899-12-30."
+msgstr "Denne projektmappe tæller datoer fra {0}, og VBA fra 1899-12-30."
+
+#: plugin/calc/vba_import/convert.py
+#, python-brace-format
+msgid "The initialization script of this workbook has an error in line {0}."
+msgstr ""
+"Initialiseringsscriptet til denne projektmappe indeholder en fejl på linje "
+"{0}."
+
+#: plugin/calc/vba_import/convert.py
+#, python-brace-format
+msgid "The initialization script already defines {0}."
+msgstr "Initialiseringsscriptet definerer allerede {0}."
+
+#: plugin/calc/vba_import/convert.py
+msgid "It calls a function that stays VBA."
+msgstr "Den kalder en funktion, der forbliver VBA."
+
+#: plugin/calc/vba_import/convert.py
+msgid "It calls a function that gave another answer."
+msgstr "Den kalder en funktion, der gav et andet svar."
+
+#: plugin/calc/vba_import/convert.py
+msgid "Convert VBA functions to Python"
+msgstr "Konverter VBA-funktioner til Python"
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "{0} stays VBA."
+msgstr "{0} forbliver VBA."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "Cells that call it: {0}."
+msgstr "Celler, der kalder den: {0}."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "{0} can be converted."
+msgstr "{0} kan konverteres."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "Cells that give the answer Excel saved: {0}."
+msgstr "Celler, der giver det svar, Excel gemte: {0}."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "Cells that give the answer they show now: {0}."
+msgstr "Celler, der giver det svar, de viser nu: {0}."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "Cells without an answer to compare with: {0}."
+msgstr "Celler uden et svar at sammenligne med: {0}."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "Cells that give an error, and gave one before or had no answer: {0}."
+msgstr ""
+"Celler, der giver en fejl, og gav en før eller ikke havde noget svar: {0}."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "Cells that keep calling the VBA function: {0}."
+msgstr "Celler, der fortsat kalder VBA-funktionen: {0}."
+
+#: plugin/calc/vba_import/dialog.py
+msgid "No cell calls it."
+msgstr "Ingen celle kalder den."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid ""
+"VBA functions that can be converted: {0} of {1}. Cells that would change: "
+"{2}."
+msgstr ""
+"VBA-funktioner, der kan konverteres: {0} af {1}. Celler, der ville ændre "
+"sig: {2}."
+
+#: plugin/calc/vba_import/dialog.py
+msgid ""
+"Macros are off, so a cell that keeps calling a VBA function shows an error "
+"as soon as it recalculates."
+msgstr ""
+"Makroer er slået fra, så en celle, der fortsat kalder en VBA-funktion, viser"
+" en fejl, så snart den genberegnes."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid ""
+"Converting makes {0} of them do that now, because they use a cell that "
+"changes, and undo does not bring their answers back."
+msgstr ""
+"Konvertering får {0} af dem til at gøre det nu, fordi de bruger en celle, "
+"der ændres, og fortryd bringer ikke deres svar tilbage."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid ""
+"Cells that would show an error after converting: {0}. With macros on they "
+"keep working."
+msgstr ""
+"Celler, der ville vise en fejl efter konvertering: {0}. Med makroer slået "
+"til fortsætter de med at fungere."
+
+#: plugin/calc/vba_import/dialog.py
+msgid ""
+"A cell keeps calling a function that can be converted when it passes a "
+"logical value, a date or nothing where that would count differently in "
+"Python, when it also calls one that stays VBA, and when it is protected or "
+"part of an array formula."
+msgstr ""
+"En celle fortsætter med at kalde en funktion, der kan konverteres, når den "
+"overfører en logisk værdi, en dato eller ingenting, hvor det ville tælle "
+"anderledes i Python, når den også kalder en, der forbliver VBA, og når den "
+"er beskyttet eller en del af en matrixformel."
+
+#: plugin/calc/vba_import/dialog.py plugin/xdl_strings.py
+msgid "Convert VBA Functions to Python"
+msgstr "Konverter VBA-funktioner til Python"
+
+#: plugin/calc/vba_import/dialog.py
+msgid "This workbook has no VBA functions that cells can call."
+msgstr "Denne projektmappe har ingen VBA-funktioner, som celler kan kalde."
+
+#: plugin/calc/vba_import/dialog.py
+msgid ""
+"LibreOffice did not read its VBA code, because \"Load Basic code\" is off in"
+" Tools > Options > Load/Save > VBA Properties."
+msgstr ""
+"LibreOffice indlæste ikke sin VBA-kode, fordi \"Indlæs Basic-kode\" er slået"
+" fra i Funktioner > Indstillinger > Indlæs/gem > VBA-egenskaber."
+
+#: plugin/calc/vba_import/dialog.py
+#, python-brace-format
+msgid "Failed to open the conversion report: {0}"
+msgstr "Kunne ikke åbne konverteringsrapporten: {0}"
+
+#: plugin/calc/vba_import/parser.py
+msgid "a very long expression"
+msgstr "et meget langt udtryk"
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} could not be read ({word})."
+msgstr "Linje {line} kunne ikke læses ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} uses cells or sheets that are not arguments ({word})."
+msgstr ""
+"Linje {line} bruger celler eller ark, der ikke er argumenter ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} calls an Excel worksheet function ({word})."
+msgstr "Linje {line} kalder en Excel-regnearksfunktion ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} asks Excel for something ({word})."
+msgstr "Linje {line} beder Excel om noget ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} uses an object ({word})."
+msgstr "Linje {line} bruger et objekt ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} uses files, the system or another program ({word})."
+msgstr "Linje {line} bruger filer, systemet eller et andet program ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} shows a dialog ({word})."
+msgstr "Linje {line} viser en dialogboks ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} uses a value kept between calls ({word})."
+msgstr "Linje {line} bruger en værdi, der bevares mellem kald ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} gives another answer on each run ({word})."
+msgstr "Linje {line} giver et andet svar ved hver kørsel ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} changes a cell ({word})."
+msgstr "Linje {line} ændrer en celle ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} jumps to another line ({word})."
+msgstr "Linje {line} springer til en anden linje ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line}: the function returns more than one value ({word})."
+msgstr "Linje {line}: funktionen returnerer mere end én værdi ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} uses a statement that is not converted ({word})."
+msgstr "Linje {line} bruger en sætning, der ikke konverteres ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} uses a name that is not in the workbook ({word})."
+msgstr ""
+"Linje {line} bruger et navn, der ikke findes i projektmappen ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line}: {word} is defined more than once in the workbook."
+msgstr "Linje {line}: {word} er defineret mere end én gang i projektmappen."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} uses something that is not converted yet ({word})."
+msgstr "Linje {line} bruger noget, der endnu ikke er konverteret ({word})."
+
+#: plugin/calc/vba_import/scope.py
+#, python-brace-format
+msgid "Line {line} calls {word}, which cannot be converted."
+msgstr "Linje {line} kalder {word}, som ikke kan konverteres."
+
+#: plugin/calc/vision_egress.py
+msgid "Anchor the image to a cell, select it, then Run again."
+msgstr "Forankr billedet til en celle, vælg det, og kør derefter igen."
+
+#: plugin/calc/viz.py plugin/scripting/viz.py
+msgid "Viz helper returned no image payload."
+msgstr "Visualiseringshjælper returnerede ingen billednyttelast."
+
+#: plugin/chatbot/chat_session.py
+msgid "Chat history could not be opened. This conversation will not be saved."
+msgstr "Chat-historikken kunne ikke åbnes. Denne samtale gemmes ikke."
+
+#: plugin/chatbot/chat_sidebar_mode.py plugin/xdl_strings.py
+msgid "Chat"
+msgstr "Chat"
+
+#: plugin/chatbot/chat_sidebar_mode.py plugin/xdl_strings.py
+msgid "Image"
+msgstr "Billede"
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Web Research"
+msgstr "Websøgning"
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid ""
+"AI: I can do web research to answer any question, or summarize a web page, "
+"without seeing or changing your document. Let's chat."
+msgstr ""
+"AI: Jeg kan foretage websøgninger for at besvare ethvert spørgsmål eller "
+"opsummere en webside uden at se eller ændre dit dokument. Lad os chatte."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Unknown research error."
+msgstr "Ukendt research-fejl."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Deep Research"
+msgstr "Deep Research"
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid ""
+"AI: Deep Research mode runs a multi-step web investigation (planning, "
+"several searches, synthesis) and can insert a formatted report into your "
+"document. It takes longer but produces more thorough results."
+msgstr ""
+"AI: Deep Research-tilstand kører en undersøgelse på nettet i flere trin "
+"(planlægning, flere søgninger, syntese) og kan indsætte en formateret "
+"rapport i dit dokument. Det tager længere tid, men giver mere grundige "
+"resultater."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Unknown deep research error."
+msgstr "Ukendt fejl ved deep research."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Brainstorming"
+msgstr "Brainstorming"
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid ""
+"AI: Let's explore and design your idea together. I'll ask questions, suggest"
+" approaches, and help you build an approved spec in your document when "
+"you're ready."
+msgstr ""
+"AI: Lad os udforske og designe din idé sammen. Jeg vil stille spørgsmål, "
+"foreslå fremgangsmåder og hjælpe dig med at opbygge en godkendt "
+"specifikation i dit dokument, når du er klar."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Unknown brainstorming error."
+msgstr "Ukendt brainstorming-fejl."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Brainstorming complete."
+msgstr "Brainstorming fuldført."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Writing Plan"
+msgstr "Skriveplan"
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid ""
+"AI: Let's draft your document section-by-section. I'll help you create a "
+"writing plan outline, and then implement it incrementally with your "
+"approval."
+msgstr ""
+"AI: Lad os udarbejde dit dokument sektion for sektion. Jeg hjælper dig med "
+"at oprette en disposition for skriveplanen og derefter implementere den "
+"trinvist med din godkendelse."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Unknown writing plan error."
+msgstr "Ukendt fejl i skriveplan."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Writing plan complete."
+msgstr "Skriveplan fuldført."
+
+#: plugin/chatbot/chat_sidebar_mode.py plugin/chatbot/dialog_views.py
+msgid "PPT-Master"
+msgstr "PPT-Master"
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid ""
+"AI: PPT-Master mode — I'll run the ppt-master workflow in your configured "
+"Python venv (scripts + export to Impress). Describe your topic or point me "
+"at a project folder."
+msgstr ""
+"AI: PPT-Master-tilstand — Jeg kører ppt-master-workflowet i dit "
+"konfigurerede Python venv (scripts + eksport til Impress). Beskriv dit emne "
+"eller henvis mig til en projektmappe."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Unknown PPT-Master error."
+msgstr "Ukendt PPT-Master-fejl."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "PPT-Master session complete."
+msgstr "PPT-Master-session fuldført."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Librarian"
+msgstr "Bibliotekar"
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid ""
+"AI: I'm the WriterAgent Librarian — a host who can learn your name, favorite"
+" colors, and give a short tour. Pick Chat in the dropdown whenever you want "
+"to work on the document."
+msgstr ""
+"AI: Jeg er WriterAgent-bibliotekaren — en vært, der kan lære dit navn og "
+"dine yndlingsfarver at kende og give en kort rundvisning. Vælg Chat i "
+"rullemenuen, når du vil arbejde på dokumentet."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Unknown librarian error."
+msgstr "Ukendt bibliotekarfejl."
+
+#: plugin/chatbot/chat_sidebar_mode.py
+msgid "Perfect! I'm switching you to the main assistant now."
+msgstr "Perfekt! Jeg skifter dig til hovedassistenten nu."
+
+#: plugin/chatbot/compaction.py plugin/chatbot/slash_commands.py
+msgid "Configure an API key to compact."
+msgstr "Konfigurer en API-nøgle for at komprimere."
+
+#: plugin/chatbot/compaction.py plugin/chatbot/tool_loop.py
+msgid "Compacting conversation..."
+msgstr "Komprimerer samtale..."
+
+#: plugin/chatbot/compaction.py plugin/chatbot/send_handlers.py
+#: plugin/chatbot/slash_commands.py plugin/chatbot/tool_loop.py
+msgid "Thinking..."
+msgstr "Tænker..."
+
+#: plugin/chatbot/dialog_views.py plugin/chatbot/module_config_dialog.py
+#: plugin/librepy/settings.py
+msgid "Invalid Setting"
+msgstr "Ugyldig indstilling"
+
+#: plugin/chatbot/dialog_views.py
+#, python-brace-format
+msgid "Failed to open Settings: {0}"
+msgstr "Kunne ikke åbne Indstillinger: {0}"
+
+#: plugin/chatbot/dialog_views.py
+msgid "Testing connection..."
+msgstr "Tester forbindelse..."
+
+#: plugin/chatbot/dialog_views.py
+msgid "Speech"
+msgstr "Tale"
+
+#: plugin/chatbot/dialog_views.py
+msgid "Could not play the voice sample."
+msgstr "Kunne ikke afspille stemmeprøven."
+
+#: plugin/chatbot/dialog_views.py
+msgid ""
+"Speech output is off. Turn on Enable Speech Output (TTS) to hear this voice."
+msgstr ""
+"Taleoutput er slået fra. Slå Aktivér taleoutput (TTS) til for at høre denne "
+"stemme."
+
+#: plugin/chatbot/dialog_views.py
+#, python-brace-format
+msgid "API Key ({where}):"
+msgstr "API-nøgle ({where}):"
+
+#: plugin/chatbot/dialog_views.py
+msgid "Audio Library Download"
+msgstr "Download af lydbibliotek"
+
+#: plugin/chatbot/dialogs.py
+msgid "Agent requests approval"
+msgstr "Agent anmoder om godkendelse"
+
+#: plugin/chatbot/dialogs.py
+msgid "Proceed with this action?"
+msgstr "Fortsæt med denne handling?"
+
+#: plugin/chatbot/dialogs.py plugin/chatbot/web_research.py
+#: plugin/chatbot/web_research_chat.py
+#, python-format
+msgid "Tool: %s"
+msgstr "Værktøj: %s"
+
+#: plugin/chatbot/dialogs.py
+msgid "this editor"
+msgstr "denne editor"
+
+#: plugin/chatbot/dialogs.py
+#, python-brace-format
+msgid ""
+"Save changes to {0}?\n"
+"\n"
+"Yes saves them before switching. No discards them. Cancel keeps the current editor."
+msgstr ""
+"Gem ændringer til {0}?\n"
+"\n"
+"Ja gemmer dem før skift. Nej kasserer dem. Annuller beholder den nuværende editor."
+
+#: plugin/chatbot/dialogs.py
+msgid "Copied!"
+msgstr "Kopieret!"
+
+#: plugin/chatbot/dialogs.py plugin/xdl_strings.py
+msgid "Copy URL"
+msgstr "Kopiér URL"
+
+#: plugin/chatbot/extension_update_check.py
+msgid "Update available"
+msgstr "Opdatering tilgængelig"
+
+#: plugin/chatbot/extension_update_check.py
+#, python-format
+msgid ""
+"A newer %(name)s (%(version)s) is available. Use Tools → Extension Manager "
+"to check for updates and install the latest extension."
+msgstr ""
+"En nyere %(name)s (%(version)s) er tilgængelig. Brug Funktioner → "
+"Udvidelsesstyring for at tjekke for opdateringer og installere den nyeste "
+"udvidelse."
+
+#: plugin/chatbot/external_editor.py
+#, python-brace-format
+msgid "Could not create config file: {0}"
+msgstr "Kunne ikke oprette konfigurationsfil: {0}"
+
+#: plugin/chatbot/external_editor.py
+#, python-brace-format
+msgid "Could not start editor: {0}"
+msgstr "Kunne ikke starte editor: {0}"
+
+#: plugin/chatbot/external_editor.py
+#, python-brace-format
+msgid ""
+"Could not open an editor. Path:\n"
+"{0}"
+msgstr ""
+"Kunne ikke åbne en editor. Sti:\n"
+"{0}"
+
+#: plugin/chatbot/external_editor.py
+#, python-brace-format
+msgid ""
+"No editor found (install Kate or Gedit, or set EDITOR). Path:\n"
+"{0}"
+msgstr ""
+"Ingen editor fundet (installer Kate eller Gedit, eller angiv EDITOR). Sti:\n"
+"{0}"
+
+#: plugin/chatbot/hamburger_menu.py
+msgid "MCP Server (Running)"
+msgstr "MCP-server (kører)"
+
+#: plugin/chatbot/hamburger_menu.py
+msgid "MCP Server (Stopped)"
+msgstr "MCP-server (stoppet)"
+
+#: plugin/chatbot/librarian.py plugin/chatbot/smol_agent.py
+#, python-format
+msgid "%s..."
+msgstr "%s..."
+
+#: plugin/chatbot/memory.py
+#, python-format
+msgid "[Memory update: %s]"
+msgstr "[Hukommelsesopdatering: %s]"
+
+#: plugin/chatbot/memory.py
+#, python-format
+msgid "[Memory update: key %(key)s value %(value)s]"
+msgstr "[Hukommelsesopdatering: nøgle %(key)s værdi %(value)s]"
+
+#: plugin/chatbot/module_config_dialog.py
+#: plugin/scripting/editor_ui_strings.py
+msgid "Running…"
+msgstr "Kører…"
+
+#: plugin/chatbot/module_config_dialog.py
+msgid "Cancelled."
+msgstr "Annulleret."
+
+#: plugin/chatbot/module_config_dialog.py
+#, python-brace-format
+msgid "Preview failed: {error}"
+msgstr "Eksempel mislykkedes: {error}"
+
+#: plugin/chatbot/module_config_dialog.py
+#, python-brace-format
+msgid "Run failed: {error}"
+msgstr "Kørsel mislykkedes: {error}"
+
+#: plugin/chatbot/panel.py
+#, python-brace-format
+msgid "[Agent backend error: {0}]"
+msgstr "[Agent-backend-fejl: {0}]"
+
+#: plugin/chatbot/panel.py
+msgid "[No compatible LibreOffice document found.]"
+msgstr "[Intet kompatibelt LibreOffice-dokument fundet.]"
+
+#: plugin/chatbot/panel.py
+msgid "Only in Calc"
+msgstr "Kun i Calc"
+
+#: plugin/chatbot/panel.py
+msgid "Getting document..."
+msgstr "Henter dokument..."
+
+#: plugin/chatbot/panel.py
+msgid ""
+"[No compatible LibreOffice document (Writer, Calc, or Draw) found in the "
+"active window.]"
+msgstr ""
+"[Intet kompatibelt LibreOffice-dokument (Writer, Calc eller Draw) fundet i "
+"det aktive vindue.]"
+
+#: plugin/chatbot/panel.py
+msgid "[Audio error: recording stopped without a sound file.]"
+msgstr "[Lydfejl: optagelse stoppet uden en lydfil.]"
+
+#: plugin/chatbot/panel.py
+msgid "Starting..."
+msgstr "Starter..."
+
+#: plugin/chatbot/panel.py
+msgid "[Peer send requires Chat mode on this sidebar.]"
+msgstr "[Peer-afsendelse kræver Chat-tilstand i dette sidepanel.]"
+
+#: plugin/chatbot/panel_events.py
+msgid "Accept"
+msgstr "Acceptér"
+
+#: plugin/chatbot/panel_events.py
+msgid "Change"
+msgstr "Skift"
+
+#: plugin/chatbot/panel_events.py
+msgid "Reject"
+msgstr "Afvis"
+
+#: plugin/chatbot/panel_events.py
+msgid "Waiting for approval…"
+msgstr "Venter på godkendelse…"
+
+#: plugin/chatbot/panel_events.py
+msgid "MCP server started"
+msgstr "MCP-server startet"
+
+#: plugin/chatbot/panel_events.py
+msgid "MCP server stopped"
+msgstr "MCP-server stoppet"
+
+#: plugin/chatbot/panel_events.py
+msgid "[MCP Result]"
+msgstr "[MCP-resultat]"
+
+#: plugin/chatbot/panel_factory.py
+msgid "Size:"
+msgstr "Størrelse:"
+
+#: plugin/chatbot/panel_factory.py
+msgid "Height:"
+msgstr "Højde:"
+
+#: plugin/chatbot/panel_factory.py
+msgid "Width:"
+msgstr "Bredde:"
+
+#: plugin/chatbot/panel_factory.py plugin/librepy/sidebar_menus.py
+msgid "More actions..."
+msgstr "Flere handlinger..."
+
+#: plugin/chatbot/panel_factory.py
+msgid ""
+"Send. Record: click to record one message, hold 2 seconds for hands-free. "
+"Stop Rec: send the recording (hands-free keeps listening)."
+msgstr ""
+"Send. Optag: klik for at optage én besked, hold nede i 2 sekunder for "
+"håndfri. Stop optagelse: send optagelsen (håndfri fortsætter med at lytte)."
+
+#: plugin/chatbot/panel_factory.py
+msgid ""
+"Stop the reply or speech (also ends hands-free). While recording: the first "
+"click leaves hands-free, the next click cancels the recording."
+msgstr ""
+"Stop svaret eller talen (afslutter også håndfri). Under optagelse: det "
+"første klik forlader håndfri, det næste klik annullerer optagelsen."
+
+#: plugin/chatbot/panel_factory.py
+msgid "Speak responses aloud (TTS)"
+msgstr "Oplæs svar (TTS)"
+
+#: plugin/chatbot/panel_voice.py plugin/chatbot/tool_loop.py
+#, python-brace-format
+msgid "[Transcription error: {0}]"
+msgstr "[Transskriberingsfejl: {0}]"
+
+#: plugin/chatbot/panel_voice.py
+msgid "Hands-free off"
+msgstr "Håndfri fra"
+
+#: plugin/chatbot/panel_voice.py
+#, python-format
+msgid "Recording audio… (%d ms silence)"
+msgstr "Optager lyd… (%d ms stilhed)"
+
+#: plugin/chatbot/panel_voice.py plugin/chatbot/tool_loop.py
+msgid "[No speech detected.]"
+msgstr "[Ingen tale registreret.]"
+
+#: plugin/chatbot/panel_voice.py
+msgid "[Hands-free off: no speech heard.]"
+msgstr "[Håndfri fra: ingen tale registreret.]"
+
+#: plugin/chatbot/panel_voice.py
+#, python-brace-format
+msgid ""
+"[Model {0} does not support native audio. Please select an STT Model in "
+"Settings.]"
+msgstr ""
+"[Model {0} understøtter ikke indbygget lyd. Vælg venligst en STT-model i "
+"Indstillinger.]"
+
+#: plugin/chatbot/quick_setup.py
+msgid "Authentication failed (401 Unauthorized). Please check your API key."
+msgstr ""
+"Godkendelse mislykkedes (401 Unauthorized). Kontrollér venligst din API-"
+"nøgle."
+
+#: plugin/chatbot/quick_setup.py
+msgid "Models endpoint not found (404). Check the endpoint URL."
+msgstr ""
+"Modellernes slutpunkt blev ikke fundet (404). Kontrollér slutpunktets URL."
+
+#: plugin/chatbot/quick_setup.py
+#, python-brace-format
+msgid "Connection failed: {0}"
+msgstr "Forbindelse mislykkedes: {0}"
+
+#: plugin/chatbot/quick_setup.py
+msgid "Endpoint URL cannot be empty."
+msgstr "Endepunkt-URL må ikke være tom."
+
+#: plugin/chatbot/quick_setup.py
+msgid "Invalid endpoint URL."
+msgstr "Ugyldig endepunkt-URL."
+
+#: plugin/chatbot/quick_setup.py
+#, python-brace-format
+msgid "✓ Connected successfully! ({0}ms, {1} models available)"
+msgstr "✓ Forbindelse oprettet! ({0}ms, {1} modeller tilgængelige)"
+
+#: plugin/chatbot/quick_setup.py
+msgid "Authentication setup failed. Check the API key."
+msgstr "Konfiguration af godkendelse mislykkedes. Kontrollér API-nøglen."
+
+#: plugin/chatbot/record_gesture.py
+msgid "Hands-free recording..."
+msgstr "Håndfri optagelse..."
+
+#: plugin/chatbot/record_gesture.py
+#, python-format
+msgid "Hands-free… (%d ms silence)"
+msgstr "Håndfri… (%d ms stilhed)"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "about"
+msgstr "om"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "aim"
+msgstr "formål"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "any"
+msgstr "enhver"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "best"
+msgstr "bedste"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "brief"
+msgstr "brief"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "can"
+msgstr "kan"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "choices"
+msgstr "valg"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "compile"
+msgstr "kompilér"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "concise"
+msgstr "kortfattet"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "description"
+msgstr "beskrivelse"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "detail"
+msgstr "detalje"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "details"
+msgstr "detaljer"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "display"
+msgstr "vis"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "each"
+msgstr "hver"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "find"
+msgstr "find"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "get"
+msgstr "hent"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "give"
+msgstr "giv"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "how"
+msgstr "hvordan"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "identify"
+msgstr "identificer"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "include"
+msgstr "inkluder"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "info"
+msgstr "info"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "information"
+msgstr "information"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "key"
+msgstr "nøgle"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "least"
+msgstr "mindst"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "limit"
+msgstr "grænse"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "list"
+msgstr "liste"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "me"
+msgstr "mig"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "overall"
+msgstr "overordnet"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "plain"
+msgstr "almindelig"
+
+#: plugin/chatbot/research_cache_fluff.py plugin/chatbot/settings_fields.py
+msgid "plain text"
+msgstr "almindelig tekst"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "please"
+msgstr "venligst"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "preferences"
+msgstr "indstillinger"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "provide"
+msgstr "angiv"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "query"
+msgstr "forespørgsel"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "question"
+msgstr "spørgsmål"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "recommendation"
+msgstr "anbefaling"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "report"
+msgstr "rapport"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "research"
+msgstr "research"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "search"
+msgstr "søg"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "short"
+msgstr "kort"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "show"
+msgstr "vis"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "source"
+msgstr "kilde"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "sources"
+msgstr "kilder"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "such"
+msgstr "sådan"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "suitable"
+msgstr "egnet"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "summary"
+msgstr "oversigt"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "tell"
+msgstr "fortæl"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "text"
+msgstr "tekst"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "their"
+msgstr "deres"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "top"
+msgstr "top"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "types"
+msgstr "typer"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "what"
+msgstr "hvad"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "when"
+msgstr "hvornår"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "where"
+msgstr "hvor"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "who"
+msgstr "hvem"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "why"
+msgstr "hvorfor"
+
+#: plugin/chatbot/research_cache_fluff.py
+msgid "you"
+msgstr "du"
+
+#: plugin/chatbot/rich_text.py plugin/chatbot/rich_text_paste.py
+msgid "Assistant:"
+msgstr "Assistent:"
+
+#: plugin/chatbot/selection.py
+msgid "Please enter edit instructions!"
+msgstr "Indtast venligst redigeringsinstruktioner!"
+
+#: plugin/chatbot/selection.py plugin/xdl_strings.py
+msgid "Input"
+msgstr "Input"
+
+#: plugin/chatbot/selection.py
+msgid "Edit"
+msgstr "Rediger"
+
+#: plugin/chatbot/selection.py
+msgid "Extend"
+msgstr "Udvid"
+
+#: plugin/chatbot/selection.py
+#, python-brace-format
+msgid "{0} selection not supported for this document type"
+msgstr "{0} markering understøttes ikke for denne dokumenttype"
+
+#: plugin/chatbot/selection.py
+msgid "No document open"
+msgstr "Intet dokument åbent"
+
+#: plugin/chatbot/send_handlers.py
+msgid "[Using image model (direct).]"
+msgstr "[Bruger billedmodel (direkte).]"
+
+#: plugin/chatbot/send_handlers.py
+msgid "AI: Creating image..."
+msgstr "AI: Opretter billede..."
+
+#: plugin/chatbot/send_handlers.py
+msgid "Creating image..."
+msgstr "Opretter billede..."
+
+#: plugin/chatbot/send_handlers.py
+msgid "[Using external agent backend.]"
+msgstr "[Bruger ekstern agent-backend.]"
+
+#: plugin/chatbot/send_handlers.py
+msgid "Starting agent..."
+msgstr "Starter agent..."
+
+#: plugin/chatbot/send_handlers.py
+#, python-brace-format
+msgid "[Document context error: {0}]"
+msgstr "[Dokumentkontekstfejl: {0}]"
+
+#: plugin/chatbot/send_handlers.py
+#, python-brace-format
+msgid ""
+"[Agent backend '{0}' is not available. Check Settings (path, install).]"
+msgstr ""
+"[Agent-backend '{0}' er ikke tilgængelig. Kontrollér Indstillinger (sti, "
+"installation).]"
+
+#: plugin/chatbot/send_handlers.py
+msgid ""
+"MCP server is off: LibreOffice edits from this agent require the MCP server."
+" Enable it in Settings → MCP → Enable MCP Server."
+msgstr ""
+"MCP-serveren er slået fra: LibreOffice-redigeringer fra denne agent kræver "
+"MCP-serveren. Aktivér den under Indstillinger → MCP → Aktivér MCP-server."
+
+#: plugin/chatbot/send_handlers.py
+msgid "Starting research..."
+msgstr "Starter research..."
+
+#: plugin/chatbot/send_handlers.py
+#, python-brace-format
+msgid "[{0} error: {1}]"
+msgstr "[{0} fejl: {1}]"
+
+#: plugin/chatbot/settings_dialog.py plugin/xdl_strings.py
+msgid "Square"
+msgstr "Kvadrat"
+
+#: plugin/chatbot/settings_dialog.py
+msgid "Landscape (16:9)"
+msgstr "Liggende (16:9)"
+
+#: plugin/chatbot/settings_dialog.py
+msgid "Portrait (9:16)"
+msgstr "Stående (9:16)"
+
+#: plugin/chatbot/settings_dialog.py
+msgid "Landscape (3:2)"
+msgstr "Liggende (3:2)"
+
+#: plugin/chatbot/settings_dialog.py
+msgid "Portrait (2:3)"
+msgstr "Stående (2:3)"
+
+#: plugin/chatbot/settings_dialog.py
+#, python-brace-format
+msgid "Failed to save settings: {0}"
+msgstr "Kunne ikke gemme indstillinger: {0}"
+
+#: plugin/chatbot/settings_fields.py
+msgid "system keyring"
+msgstr "systemnøglering"
+
+#: plugin/chatbot/settings_fields.py
+#, python-brace-format
+msgid "Stored in: {where}"
+msgstr "Gemt i: {where}"
+
+#: plugin/chatbot/sidebar_test_hooks.py
+msgid "Stop Rec"
+msgstr "Stop optagelse"
+
+#: plugin/chatbot/slash_commands.py
+msgid "[focus]"
+msgstr "[fokus]"
+
+#: plugin/chatbot/slash_commands.py
+msgid "[target]"
+msgstr "[mål]"
+
+#: plugin/chatbot/slash_commands.py
+msgid "[what]"
+msgstr "[hvad]"
+
+#: plugin/chatbot/slash_commands.py
+msgid "<description>"
+msgstr "<beskrivelse>"
+
+#: plugin/chatbot/slash_commands.py
+msgid "<language>"
+msgstr "<sprog>"
+
+#: plugin/chatbot/slash_commands.py
+msgid "<fact>"
+msgstr "<faktum>"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Failed to save memory."
+msgstr "Kunne ikke gemme i hukommelsen."
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid "Saved to memory: {0}"
+msgstr "Gemt i hukommelsen: {0}"
+
+#: plugin/chatbot/slash_commands.py
+msgid "help"
+msgstr "hjælp"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Print the command list"
+msgstr "Udskriv kommandolisten"
+
+#: plugin/chatbot/slash_commands.py
+msgid "clear"
+msgstr "ryd"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Start a new chat"
+msgstr "Start en ny chat"
+
+#: plugin/chatbot/slash_commands.py
+msgid "stop"
+msgstr "stop"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Cancel the in-flight send"
+msgstr "Annuller igangværende afsendelse"
+
+#: plugin/chatbot/slash_commands.py
+msgid "summarize"
+msgstr "opsummer"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Summarize the selection or document in the sidebar"
+msgstr "Opsummér markeringen eller dokumentet i sidepanelet"
+
+#: plugin/chatbot/slash_commands.py
+msgid ""
+"Summarize the selected text, or the whole document if nothing is selected."
+msgstr ""
+"Opsummér den markerede tekst, eller hele dokumentet hvis intet er markeret."
+
+#: plugin/chatbot/slash_commands.py
+msgid "proofread"
+msgstr "korrekturlæs"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Fix spelling, grammar, and punctuation without restyling"
+msgstr "Ret stavning, grammatik og tegnsætning uden at ændre stil"
+
+#: plugin/chatbot/slash_commands.py
+msgid ""
+"Fix spelling, grammar, and punctuation only. Do not change style, tone, or "
+"meaning."
+msgstr ""
+"Ret kun stavning, grammatik og tegnsætning. Ændr ikke stil, tone eller "
+"betydning."
+
+#: plugin/chatbot/slash_commands.py
+msgid "shorten"
+msgstr "forkort"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Shorten the selection"
+msgstr "Gør markeringen kortere"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Make the text shorter while preserving the meaning."
+msgstr "Gør teksten kortere, mens betydningen bevares."
+
+#: plugin/chatbot/slash_commands.py
+msgid "expand"
+msgstr "udvid"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Expand the selection with more detail"
+msgstr "Udvid markeringen med flere detaljer"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Expand the text with more detail and clarity."
+msgstr "Udvid teksten med flere detaljer og klarhed."
+
+#: plugin/chatbot/slash_commands.py
+msgid "tone"
+msgstr "tone"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Rewrite the selection to match a described tone"
+msgstr "Omskriv markeringen så den matcher en beskrevet tone"
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid "Rewrite the text to match this tone or style: {arg}"
+msgstr "Omskriv teksten så den matcher denne tone eller stil: {arg}"
+
+#: plugin/chatbot/slash_commands.py
+msgid "translate"
+msgstr "oversæt"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Translate the selection (sidebar when nothing is selected in Writer)"
+msgstr "Oversæt markeringen (sidepanel når intet er markeret i Writer)"
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid "Translate the text into {arg}. Keep formatting and structure."
+msgstr "Oversæt teksten til {arg}. Bevar formatering og struktur."
+
+#: plugin/chatbot/slash_commands.py
+msgid "explain"
+msgstr "forklar"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Explain the selection or active Calc formula"
+msgstr "Forklar markeringen eller den aktive Calc-formel"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Explain the following in plain language."
+msgstr "Forklar følgende i et klart sprog."
+
+#: plugin/chatbot/slash_commands.py
+msgid "remember"
+msgstr "husk"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Save a fact to persistent memory"
+msgstr "Gem et faktum i vedvarende hukommelse"
+
+#: plugin/chatbot/slash_commands.py
+msgid "compact"
+msgstr "kompakt"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Compact older chat history now"
+msgstr "Komprimer ældre chathistorik nu"
+
+#: plugin/chatbot/slash_commands.py
+msgid "undo"
+msgstr "fortryd"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Undo the last agent edit as one step"
+msgstr "Fortryd den sidste agent-redigering som ét trin"
+
+#: plugin/chatbot/slash_commands.py
+msgid "formula"
+msgstr "formel"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Write a Calc formula from a plain-English description"
+msgstr "Skriv en Calc-formel ud fra en engelsk beskrivelse"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Mock command (echo only)"
+msgstr "Mock-kommando (kun ekko)"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Apply last draft (mock)"
+msgstr "Anvend sidste kladde (mock)"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Web research (mock)"
+msgstr "Web-research (mock)"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Switch model (mock)"
+msgstr "Skift model (mock)"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Slash commands:"
+msgstr "Slash-kommandoer:"
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid "Usage: {0}"
+msgstr "Anvendelse: {0}"
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid "Additional instruction: {0}"
+msgstr "Yderligere instruktion: {0}"
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid ""
+"Selected text:\n"
+"{0}"
+msgstr ""
+"Markeret tekst:\n"
+"{0}"
+
+#: plugin/chatbot/slash_commands.py
+msgid "No single cell or range selected."
+msgstr "Ingen enkeltcelle eller område markeret."
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid "Cell {0} formula: {1}"
+msgstr "Celle {0} formel: {1}"
+
+#: plugin/chatbot/slash_commands.py
+#, python-brace-format
+msgid "Cell {0} value: {1}"
+msgstr "Celle {0} værdi: {1}"
+
+#: plugin/chatbot/slash_commands.py
+msgid ""
+"Reply with the translation only, in the sidebar. Do not call or write out "
+"any tool."
+msgstr ""
+"Svar kun med oversættelsen i sidepanelet. Kald eller udskriv ikke noget "
+"værktøj."
+
+#: plugin/chatbot/slash_commands.py
+msgid "WriterAgent"
+msgstr "WriterAgent"
+
+#: plugin/chatbot/slash_commands.py
+msgid "Conversation compacted."
+msgstr "Samtale komprimeret."
+
+#: plugin/chatbot/slash_commands.py
+msgid "Nothing to compact."
+msgstr "Intet at komprimere."
+
+#: plugin/chatbot/slash_commands.py
+msgid "Compaction is not available for this model."
+msgstr "Komprimering er ikke tilgængelig for denne model."
+
+#: plugin/chatbot/slash_commands.py
+msgid "Compaction failed."
+msgstr "Komprimering mislykkedes."
+
+#: plugin/chatbot/slash_commands.py
+msgid "Wait for the current reply to finish before /compact."
+msgstr "Vent på at det nuværende svar er færdigt før /compact."
+
+#: plugin/chatbot/slash_commands.py
+msgid "Chat compaction is disabled in settings."
+msgstr "Chat-komprimering er deaktiveret i indstillingerne."
+
+#: plugin/chatbot/slash_commands.py
+msgid "Compaction cancelled."
+msgstr "Komprimering annulleret."
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid "WriterAgent: Formula"
+msgstr "WriterAgent: Formel"
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid "Wait for the current operation to finish before /undo."
+msgstr "Vent på at den nuværende handling afsluttes før /undo."
+
+#: plugin/chatbot/slash_undo_formula.py plugin/scripting/document_scripts.py
+msgid "No document is open."
+msgstr "Intet dokument er åbent."
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid "Select a cell first."
+msgstr "Vælg en celle først."
+
+#: plugin/chatbot/slash_undo_formula.py
+#, python-brace-format
+msgid "Write exactly one LibreOffice Calc formula for this request: {0}"
+msgstr "Skriv præcis én LibreOffice Calc-formel til denne forespørgsel: {0}"
+
+#: plugin/chatbot/slash_undo_formula.py
+#, python-brace-format
+msgid "Target cell: {0} on sheet \"{1}\"."
+msgstr "Målcelle: {0} på ark \"{1}\"."
+
+#: plugin/chatbot/slash_undo_formula.py
+#, python-brace-format
+msgid "Used range: {0}."
+msgstr "Anvendt område: {0}."
+
+#: plugin/chatbot/slash_undo_formula.py
+#, python-brace-format
+msgid "Header row: {0}."
+msgstr "Overskriftsrække: {0}."
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid "(empty)"
+msgstr "(tom)"
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid ""
+"Reply with the formula only. It must start with =. Use English function "
+"names. No prose or markdown."
+msgstr ""
+"Svar kun med formlen. Den skal starte med =. Brug engelske funktionsnavne. "
+"Ingen prosa eller markdown."
+
+#: plugin/chatbot/slash_undo_formula.py
+#, python-brace-format
+msgid "Formula for {0}: {1}"
+msgstr "Formel for {0}: {1}"
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid "The cell shows an error"
+msgstr "Cellen viser en fejl"
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid ""
+"You write LibreOffice Calc formulas. Output a single formula starting with "
+"=, nothing else."
+msgstr ""
+"Du skriver LibreOffice Calc-formler. Output en enkelt formel, der starter "
+"med =, intet andet."
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid "Stopped."
+msgstr "Stoppet."
+
+#: plugin/chatbot/slash_undo_formula.py
+msgid "Formula generation failed."
+msgstr "Formelgenerering mislykkedes."
+
+#: plugin/chatbot/smol_agent.py
+#, python-format
+msgid "Tool: %s..."
+msgstr "Værktøj: %s..."
+
+#: plugin/chatbot/tool_loop.py
+msgid "[Model does not support audio. Falling back to STT...]"
+msgstr "[Modellen understøtter ikke lyd. Falder tilbage til STT...]"
+
+#: plugin/chatbot/tool_loop.py
+msgid "[Failed to load tools.]"
+msgstr "[Kunne ikke indlæse værktøjer.]"
+
+#: plugin/chatbot/tool_loop.py
+msgid "Reading document..."
+msgstr "Læser dokument..."
+
+#: plugin/chatbot/tool_loop.py plugin/chatbot/tool_loop_actions.py
+msgid "[Document closed or unavailable.]"
+msgstr "[Dokument lukket eller utilgængeligt.]"
+
+#: plugin/chatbot/tool_loop.py plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "[Error reading document: %s]"
+msgstr "[Fejl ved læsning af dokument: %s]"
+
+#: plugin/chatbot/tool_loop.py
+msgid "Connecting to AI (tools=True)..."
+msgstr "Forbinder til AI (tools=True)..."
+
+#: plugin/chatbot/tool_loop.py
+#, python-format
+msgid "Thinking (round %d)..."
+msgstr "Tænker (runde %d)..."
+
+#: plugin/chatbot/tool_loop.py
+msgid "Finishing..."
+msgstr "Afslutter..."
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "[Running delegate (%(domain)s): %(task)s]"
+msgstr "[Kører delegat (%(domain)s): %(task)s]"
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "[Running delegate (%s)...]"
+msgstr "[Kører delegat (%s)...]"
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "[delegate (%(label)s) failed: %(note)s]"
+msgstr "[delegat (%(label)s) mislykkedes: %(note)s]"
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "[delegate (%(label)s) incomplete: %(note)s]"
+msgstr "[delegat (%(label)s) ufuldstændig: %(note)s]"
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "[delegate (%(label)s): %(note)s]"
+msgstr "[delegat (%(label)s): %(note)s]"
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "[delegate (%s): done]"
+msgstr "[deleger (%s): udført]"
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "Running: delegate (%s)"
+msgstr "Kører: deleger (%s)"
+
+#: plugin/chatbot/tool_loop_actions.py
+#, python-format
+msgid "Running: %s"
+msgstr "Kører: %s"
+
+#: plugin/chatbot/tool_loop_state.py
+msgid "Stopped"
+msgstr "Stoppet"
+
+#: plugin/chatbot/tool_loop_state.py
+#, python-format
+msgid "[Running tool: %s...]"
+msgstr "[Kører værktøj: %s...]"
+
+#: plugin/chatbot/tool_loop_state.py
+#, python-format
+msgid "Running tool: %(name)s with %(args)s"
+msgstr "Kører værktøj: %(name)s med %(args)s"
+
+#: plugin/chatbot/tool_loop_state.py
+msgid "Reached the maximum number of tool rounds."
+msgstr "Nåede det maksimale antal værktøjsrunder."
+
+#: plugin/chatbot/web_research.py plugin/chatbot/web_research_chat.py
+#, python-format
+msgid "This search query '%s' will be sent to Wikimedia Commons."
+msgstr "Denne søgeforespørgsel '%s' vil blive sendt til Wikimedia Commons."
+
+#: plugin/chatbot/web_research.py
+msgid "all fetched pages"
+msgstr "alle hentede sider"
+
+#: plugin/chatbot/web_research.py plugin/chatbot/web_research_deep.py
+msgid "Web research completed."
+msgstr "Webresearch fuldført."
+
+#: plugin/chatbot/web_research.py
+#, python-brace-format
+msgid ""
+"Warning: the model's context window ({0} tokens) is small for web research, "
+"so the answer may be incomplete. Use a model or setting with at least {1} "
+"tokens for better results.\n"
+msgstr ""
+"Advarsel: modellens kontekstvindue ({0} tokens) er lille til websøgning, så "
+"svaret kan være ufuldstændigt. Brug en model eller indstilling med mindst "
+"{1} tokens for bedre resultater.\n"
+
+#: plugin/chatbot/web_research.py
+#, python-brace-format
+msgid ""
+"Warning: Firefox web research unavailable ({0}; run `make vendor` if "
+"deploying from source). Falling back to static HTTP.\n"
+msgstr ""
+"Advarsel: Firefox-websøgning er ikke tilgængelig ({0}; kør `make vendor`, "
+"hvis du installerer fra kildekode). Falder tilbage på statisk HTTP.\n"
+
+#: plugin/chatbot/web_research_chat.py
+#, python-format
+msgid "This search query '%s' will be sent to the search engine."
+msgstr "Denne søgeforespørgsel '%s' sendes til søgemaskinen."
+
+#: plugin/chatbot/web_research_chat.py
+#, python-format
+msgid ""
+"Research cache hit (fuzzy, %(pct)s%% match: %(lang_bit)s%(cache_key)s → "
+"%(matched)s)"
+msgstr ""
+"Research cache-hit (fuzzy, %(pct)s%% match: %(lang_bit)s%(cache_key)s → "
+"%(matched)s)"
+
+#: plugin/chatbot/web_research_chat.py
+#, python-format
+msgid ""
+"Research cache hit (embedding, %(pct)s%% match: %(lang_bit)s%(cache_key)s → "
+"%(matched)s)"
+msgstr ""
+"Research-cache-hit (embedding, %(pct)s%% match: %(lang_bit)s%(cache_key)s → "
+"%(matched)s)"
+
+#: plugin/chatbot/web_research_chat.py
+#, python-format
+msgid "Research cache hit (key: %s)"
+msgstr "Research-cache-hit (nøgle: %s)"
+
+#: plugin/chatbot/web_research_chat.py
+#, python-format
+msgid "Research cache saved (key: %s)"
+msgstr "Research-cache gemt (nøgle: %s)"
+
+#: plugin/chatbot/web_research_chat.py
+#, python-format
+msgid "Opening '%s' for read-only access."
+msgstr "Åbner '%s' til skrivebeskyttet adgang."
+
+#: plugin/chatbot/web_research_deep.py
+#, python-brace-format
+msgid "Deep research round {round}/{rounds}, query {started}/{max}"
+msgstr ""
+"Dybdegående undersøgelse runde {round}/{rounds}, forespørgsel "
+"{started}/{max}"
+
+#: plugin/chatbot/web_research_deep.py
+#, python-brace-format
+msgid "Research notes (automatic synthesis failed) for: {query}"
+msgstr "Forskningsnoter (automatisk syntese mislykkedes) for: {query}"
+
+#: plugin/chatbot/web_research_deep.py
+msgid "Sources consulted:"
+msgstr "Konsulterede kilder:"
+
+#: plugin/chatbot/web_research_deep.py
+#, python-brace-format
+msgid "Planning {count} research queries..."
+msgstr "Planlægger {count} undersøgelsesforespørgsler..."
+
+#: plugin/chatbot/web_research_deep.py
+msgid "Deep research: assessing coverage..."
+msgstr "Dybdegående undersøgelse: vurderer dækning..."
+
+#: plugin/chatbot/web_research_deep.py
+msgid "Web research collected no usable evidence."
+msgstr "Websøgning indsamlede ingen brugbare beviser."
+
+#: plugin/chatbot/web_research_deep.py
+msgid "Deep research: synthesizing report..."
+msgstr "Dybdegående research: syntetiserer rapport..."
+
+#: plugin/doc/agent_undo.py
+msgid "There is no agent edit to undo."
+msgstr "Der er ingen agent-redigering at fortryde."
+
+#: plugin/doc/agent_undo.py
+msgid "The document was edited since the last agent edit."
+msgstr "Dokumentet er blevet redigeret siden den sidste agent-redigering."
+
+#: plugin/doc/agent_undo.py
+msgid "Could not undo the last agent edit."
+msgstr "Kunne ikke fortryde den sidste agent-redigering."
+
+#: plugin/doc/agent_undo.py
+#, python-brace-format
+msgid "Undid the last agent edit ({0} steps)"
+msgstr "Fortrød den sidste agent-redigering ({0} trin)"
+
+#: plugin/doc/compound_undo.py
+msgid ""
+"LibreOffice is not recording undo for this document, so nothing was changed."
+" Save, close, and reopen the document; if it still fails, set Undo/Steps in "
+"LibreOffice's Expert Configuration to at least 1."
+msgstr ""
+"LibreOffice registrerer ikke fortryd-handlinger for dette dokument, så intet"
+" blev ændret. Gem, luk og genåbn dokumentet; hvis det stadig fejler, så sæt "
+"Fortryd/Trin i LibreOffices ekspertkonfiguration til mindst 1."
+
+#: plugin/doc/specialized_base.py
+msgid ""
+"Local OCR requires Settings → Python venv with Docling or PaddleOCR "
+"(Settings → Python → Test for install hints)."
+msgstr ""
+"Lokal OCR kræver Indstillinger → Python venv med Docling eller PaddleOCR "
+"(Indstillinger → Python → Test for installationshjælp)."
+
+#: plugin/doc/specialized_base.py
+msgid "Running local OCR on selected image(s)..."
+msgstr "Kører lokal OCR på valgt(e) billede(r)..."
+
+#: plugin/doc/undo.py
+msgid "Resolve agent changes"
+msgstr "Løs agentændringer"
+
+#: plugin/doc/visual_helpers.py
+#, python-format
+msgid "Could not delete the image: %s"
+msgstr "Kunne ikke slette billedet: %s"
+
+#: plugin/doc/visual_helpers.py
+msgid ""
+"LibreOffice cannot record deleting this image as a tracked change, so it was"
+" kept. Ask the user to delete it."
+msgstr ""
+"LibreOffice kan ikke registrere sletning af dette billede som en sporet "
+"ændring, så det blev beholdt. Bed brugeren om at slette det."
+
+#: plugin/doc/visual_helpers.py
+msgid "Image not found."
+msgstr "Billede ikke fundet."
+
+#: plugin/doc/visual_helpers.py
+msgid ""
+"Select an embedded image (or a range containing images), then Run again."
+msgstr ""
+"Vælg et indlejret billede (eller et område, der indeholder billeder), og kør"
+" derefter igen."
+
+#: plugin/doc/visual_helpers.py
+msgid "Select an embedded image, then Run again."
+msgstr "Vælg et indlejret billede, og kør derefter igen."
+
+#: plugin/doc/visual_helpers.py
+#, python-brace-format
+msgid ""
+"Image '{name}' not found. Use image_list or leave image_name empty and "
+"select the graphic."
+msgstr ""
+"Billedet '{name}' blev ikke fundet. Brug image_list eller lad image_name "
+"være tom og vælg grafikken."
+
+#: plugin/draw/comments.py
+msgid "WriterAgent: Page comment"
+msgstr "WriterAgent: Sidekommentar"
+
+#: plugin/draw/editselection.py
+msgid "Select a text shape. Tables are not rewritten."
+msgstr "Vælg en tekstform. Tabeller bliver ikke omskrevet."
+
+#: plugin/draw/editselection.py
+msgid "Select a text shape."
+msgstr "Vælg en tekstform."
+
+#: plugin/draw/editselection.py
+msgid "WriterAgent: Edit Selection (Draw)"
+msgstr "WriterAgent: Rediger markering (Draw)"
+
+#: plugin/draw/editselection.py
+msgid "WriterAgent: Extend Selection (Draw)"
+msgstr "WriterAgent: Udvid markering (Draw)"
+
+#: plugin/draw/editselection.py
+#, python-brace-format
+msgid "Only the first {0} non-empty shapes are edited."
+msgstr "Kun de første {0} ikke-tomme figurer redigeres."
+
+#: plugin/draw/editselection.py
+msgid "Could not register undo for this edit. The change was not applied."
+msgstr ""
+"Kunne ikke registrere fortryd for denne redigering. Ændringen blev ikke "
+"anvendt."
+
+#: plugin/draw/shapes.py
+msgid ""
+"This shape was inserted directly and is not tracked (Ctrl+Z undoes it). Tell"
+" the user."
+msgstr ""
+"Denne figur blev indsat direkte og spores ikke (Ctrl+Z fortryder det). "
+"Informér brugeren."
+
+#: plugin/draw/shapes.py
+msgid ""
+"This shape was changed directly and is not tracked (Ctrl+Z undoes it). Tell "
+"the user."
+msgstr ""
+"Denne figur blev ændret direkte og spores ikke (Ctrl+Z fortryder det). "
+"Informér brugeren."
+
+#: plugin/draw/shapes.py
+msgid ""
+"This shape was deleted directly and is not tracked (Ctrl+Z undoes it). Tell "
+"the user."
+msgstr ""
+"Denne figur blev slettet direkte og spores ikke (Ctrl+Z fortryder det). "
+"Informér brugeren."
+
+#: plugin/draw/shapes.py
+msgid ""
+"LibreOffice records no undo step for deleting a shape inside a group, so "
+"this deletion cannot be undone and Ctrl+Z reverts the edit before it. Tell "
+"the user."
+msgstr ""
+"LibreOffice registrerer intet fortrydelsestrin for sletning af en figur i en"
+" gruppe, så denne sletning kan ikke fortrydes, og Ctrl+Z annullerer "
+"redigeringen før den. Informér brugeren."
+
+#: plugin/draw/shapes.py
+msgid "It is also not a tracked change."
+msgstr "Det er heller ikke en sporet ændring."
+
+#: plugin/draw/shapes.py
+msgid "WriterAgent: Shape"
+msgstr "WriterAgent: Figur"
+
+#: plugin/draw/shapes.py
+msgid "WriterAgent: Diagram"
+msgstr "WriterAgent: Diagram"
+
+#: plugin/draw/shapes.py
+msgid "WriterAgent: Delete shape"
+msgstr "WriterAgent: Slet figur"
+
+#: plugin/draw/shapes.py
+msgid "WriterAgent: Shapes"
+msgstr "WriterAgent: Figurer"
+
+#: plugin/draw/shapes.py
+msgid "WriterAgent: Delete shapes"
+msgstr "WriterAgent: Slet figurer"
+
+#: plugin/draw/tables.py
+msgid "WriterAgent: Insert table"
+msgstr "WriterAgent: Indsæt tabel"
+
+#: plugin/embeddings/search_ui.py
+msgid "just now"
+msgstr "lige nu"
+
+#: plugin/embeddings/search_ui.py
+#, python-brace-format
+msgid "{0}m ago"
+msgstr "for {0}m siden"
+
+#: plugin/embeddings/search_ui.py
+#, python-brace-format
+msgid "{0}h ago"
+msgstr "for {0}t siden"
+
+#: plugin/embeddings/search_ui.py
+#, python-brace-format
+msgid "{0}d ago"
+msgstr "for {0}d siden"
+
+#: plugin/embeddings/search_ui.py
+msgid "Failed to open search dialog."
+msgstr "Kunne ikke åbne søgedialogen."
+
+#: plugin/embeddings/search_ui.py plugin/xdl_strings.py
+msgid "Search Nearby Files"
+msgstr "Søg i nærliggende filer"
+
+#: plugin/embeddings/search_ui.py
+msgid "Cache Status: No active document"
+msgstr "Cache-status: Intet aktivt dokument"
+
+#: plugin/embeddings/search_ui.py
+msgid "Cache Status: Folder not resolved"
+msgstr "Cache-status: Mappe ikke fundet"
+
+#: plugin/embeddings/search_ui.py
+msgid "Cache Status: Not built (zvec)"
+msgstr "Cache-status: Ikke bygget (zvec)"
+
+#: plugin/embeddings/search_ui.py
+msgid "Cache Status: Not built (lancedb)"
+msgstr "Cache-status: Ikke bygget (lancedb)"
+
+#: plugin/embeddings/search_ui.py
+msgid "Cache Status: Not built"
+msgstr "Cache-status: Ikke bygget"
+
+#: plugin/embeddings/search_ui.py
+#, python-brace-format
+msgid "Cache Status: Built ({0})"
+msgstr "Cache-status: Bygget ({0})"
+
+#: plugin/embeddings/search_ui.py
+msgid "Cache Status: Built"
+msgstr "Cache-status: Bygget"
+
+#: plugin/embeddings/search_ui.py
+#, python-brace-format
+msgid "Cache Status: Error ({0})"
+msgstr "Cache-status: Fejl ({0})"
+
+#: plugin/embeddings/search_ui.py plugin/xdl_strings.py
+msgid "Search"
+msgstr "Søg"
+
+#: plugin/embeddings/search_ui.py
+msgid "Please enter a search query."
+msgstr "Indtast venligst en søgeforespørgsel."
+
+#: plugin/embeddings/search_ui.py
+msgid "Searching..."
+msgstr "Søger..."
+
+#: plugin/embeddings/search_ui.py
+msgid "No active document found."
+msgstr "Intet aktivt dokument fundet."
+
+#: plugin/embeddings/search_ui.py
+msgid ""
+"Cross-file search is disabled. Enable Embeddings + FTS in Settings → "
+"Embeddings."
+msgstr ""
+"Søgning på tværs af filer er deaktiveret. Aktivér Embeddings + FTS under "
+"Indstillinger → Embeddings."
+
+#: plugin/embeddings/search_ui.py
+msgid "Error: "
+msgstr "Fejl: "
+
+#: plugin/embeddings/search_ui.py
+msgid ""
+"Folder index is building in the background. Please retry search shortly."
+msgstr "Mappeindeks bygges i baggrunden. Prøv venligst at søge igen om lidt."
+
+#: plugin/embeddings/search_ui.py
+msgid "No matches found."
+msgstr "Ingen resultater fundet."
+
+#: plugin/embeddings/search_ui.py
+msgid "Error running search: "
+msgstr "Fejl ved kørsel af søgning: "
+
+#: plugin/embeddings/search_ui.py
+msgid "Rebuilding cache..."
+msgstr "Genopbygger cache..."
+
+#: plugin/embeddings/search_ui.py
+msgid "No active folder resolved."
+msgstr "Ingen aktiv mappe fundet."
+
+#: plugin/embeddings/search_ui.py
+msgid "Cache rebuild completed successfully."
+msgstr "Cache-genopbygning fuldført."
+
+#: plugin/embeddings/search_ui.py
+msgid "Rebuild failed: "
+msgstr "Genopbygning mislykkedes: "
+
+#: plugin/framework/client/anthropic_shim.py
+msgid "Anthropic model is not set. Choose a model in Settings."
+msgstr "Anthropic-model er ikke angivet. Vælg en model i Indstillinger."
+
+#: plugin/framework/client/base_provider_shim.py
+#: plugin/framework/client/llm_client.py
+msgid "Stream ended with finish_reason=error"
+msgstr "Stream sluttede med finish_reason=error"
+
+#: plugin/framework/client/base_provider_shim.py
+msgid ""
+"This provider cannot edit an existing image. Clear the image selection to "
+"generate a new image, or switch to a provider that supports image edits."
+msgstr ""
+"Denne udbyder kan ikke redigere et eksisterende billede. Ryd markeringen af "
+"billedet for at generere et nyt billede, eller skift til en udbyder, der "
+"understøtter billedredigering."
+
+#: plugin/framework/client/errors.py
+#, python-brace-format
+msgid ""
+"The local Ollama/llama.cpp process crashed because the prompt overflowed a "
+"{0} context window."
+msgstr ""
+"Den lokale Ollama/llama.cpp-proces crashede, fordi prompten overskred et {0}"
+" kontekstvindue."
+
+#: plugin/framework/client/errors.py
+msgid ""
+"The local Ollama/llama.cpp process crashed because the prompt overflowed a "
+"too-small context window."
+msgstr ""
+"Den lokale Ollama/llama.cpp-proces crashede, fordi prompten overskred et for"
+" lille kontekstvindue."
+
+#: plugin/framework/client/errors.py
+msgid "AI Provider"
+msgstr "AI-udbyder"
+
+#: plugin/framework/client/errors.py
+#, python-brace-format
+msgid "HTTP Error {0} from {1}: {2}"
+msgstr "HTTP-fejl {0} fra {1}: {2}"
+
+#: plugin/framework/client/errors.py
+#, python-brace-format
+msgid ""
+" If your API key is from a GLM Coding Plan subscription, set endpoint to {0}"
+" (not the general /api/paas URL)."
+msgstr ""
+" Hvis din API-nøgle er fra et GLM Coding Plan-abonnement, skal du indstille "
+"slutpunktet til {0} (ikke den generelle /api/paas-URL)."
+
+#: plugin/framework/client/errors.py
+#, python-brace-format
+msgid " Request model was: {0}."
+msgstr " Anmodet model var: {0}."
+
+#: plugin/framework/client/llm_client.py
+msgid ""
+"The model is repeating the same chunk (infinite loop). Try again or use a "
+"different model."
+msgstr ""
+"Modellen gentager den samme blok (uendelig løkke). Prøv igen eller brug en "
+"anden model."
+
+#: plugin/framework/client/request_controls.py
+#, python-brace-format
+msgid "Provider busy, retrying in {0}s…"
+msgstr "Udbyder er optaget, prøver igen om {0}s…"
+
+#: plugin/framework/client/request_controls.py
+#, python-brace-format
+msgid "Provider asked to wait {0}s, which is above the {1}s retry cap."
+msgstr ""
+"Udbyderen bad om at vente {0}s, hvilket er over grænsen for genforsøg på "
+"{1}s."
+
+#: plugin/framework/client/request_controls.py
+#, python-brace-format
+msgid "Spacing free-model requests, next send in {0}s…"
+msgstr "Afventer free-model-anmodninger, næste afsendelse om {0}s…"
+
+#: plugin/framework/config.py
+msgid "Please set Endpoint in Settings."
+msgstr "Angiv venligst Endpoint i Indstillinger."
+
+#: plugin/framework/config.py
+msgid "Please set Model in Settings."
+msgstr "Angiv venligst Model i Indstillinger."
+
+#: plugin/framework/config.py
+msgid "Please select a valid model in Settings (not a placeholder)."
+msgstr "Vælg venligst en gyldig model i Indstillinger (ikke en pladsholder)."
+
+#: plugin/framework/errors.py
+msgid "Invalid API Key. Please check your settings."
+msgstr "Ugyldig API-nøgle. Tjek venligst dine indstillinger."
+
+#: plugin/framework/errors.py
+msgid "API access Forbidden. Your key may lack permissions for this model."
+msgstr ""
+"API-adgang forbudt. Din nøgle mangler muligvis tilladelser til denne model."
+
+#: plugin/framework/errors.py
+msgid "Endpoint not found (404). Check your URL and Model name."
+msgstr "Slutpunkt ikke fundet (404). Tjek din URL og modelnavn."
+
+#: plugin/framework/errors.py
+msgid "Rate limited (429). Wait a moment and try again."
+msgstr "Hastighedsbegrænset (429). Vent et øjeblik og prøv igen."
+
+#: plugin/framework/errors.py
+#, python-brace-format
+msgid "No API key configured for {0}. Open Settings and add a key."
+msgstr ""
+"Ingen API-nøgle konfigureret til {0}. Åbn Indstillinger og tilføj en nøgle."
+
+#: plugin/framework/errors.py
+msgid "No API key configured. Open Settings and add a key."
+msgstr "Ingen API-nøgle konfigureret. Åbn Indstillinger og tilføj en nøgle."
+
+#: plugin/framework/errors.py
+msgid "The system keyring is locked. Unlock it to use the saved API key."
+msgstr ""
+"Systemets nøglering er låst. Lås den op for at bruge den gemte API-nøgle."
+
+#: plugin/framework/errors.py
+#, python-brace-format
+msgid "TLS/SSL Error: {0}"
+msgstr "TLS/SSL-fejl: {0}"
+
+#: plugin/framework/errors.py
+#, python-brace-format
+msgid "Server error ({0}). The AI provider is having issues."
+msgstr "Serverfejl ({0}). AI-udbyderen har problemer."
+
+#: plugin/framework/errors.py
+#, python-brace-format
+msgid "HTTP Error {0}: {1}"
+msgstr "HTTP-fejl {0}: {1}"
+
+#: plugin/framework/errors.py
+msgid "Request Timed Out. Try increasing 'Request Timeout' in Settings."
+msgstr ""
+"Anmodningen fik timeout. Prøv at øge 'Anmodnings-timeout' i Indstillinger."
+
+#: plugin/framework/errors.py
+msgid ""
+"Connection Refused. Is your local AI server (Ollama/LM Studio) running?"
+msgstr "Forbindelse afvist. Kører din lokale AI-server (Ollama/LM Studio)?"
+
+#: plugin/framework/errors.py
+msgid "DNS Error. Could not resolve the endpoint URL."
+msgstr "DNS-fejl. Kunne ikke opløse slutpunktets URL."
+
+#: plugin/framework/errors.py
+#, python-brace-format
+msgid "Connection Error: {0}"
+msgstr "Forbindelsesfejl: {0}"
+
+#: plugin/framework/errors.py
+msgid ""
+"Python venv not found. Open Settings → Python, set the venv path, then Test."
+msgstr ""
+"Python venv blev ikke fundet. Åbn Indstillinger → Python, angiv stien til "
+"venv, og test derefter."
+
+#: plugin/framework/errors.py
+msgid ""
+"Python execution timed out. Open Settings → Python to raise the timeout."
+msgstr ""
+"Python-kørsel fik timeout. Åbn Indstillinger → Python for at øge timeout-"
+"værdien."
+
+#: plugin/framework/errors.py
+msgid "Formula spill collision: destination range contains non-empty cells."
+msgstr ""
+"Formel-spill-kollision: destinationsområdet indeholder celler, der ikke er "
+"tomme."
+
+#: plugin/framework/errors.py
+msgid "The AI provider reported an error. Try again."
+msgstr "AI-udbyderen rapporterede en fejl. Prøv igen."
+
+#: plugin/framework/llm_lanes.py
+msgid "Waiting for another document's reply..."
+msgstr "Venter på svar fra et andet dokument..."
+
+#: plugin/framework/model_lru.py
+msgid "(Enter API Key to load models)"
+msgstr "(Indtast API-nøgle for at indlæse modeller)"
+
+#: plugin/framework/model_lru.py
+msgid "(Connection failed)"
+msgstr "(Forbindelse mislykkedes)"
+
+#: plugin/framework/model_lru.py
+msgid "(No image models on this endpoint)"
+msgstr "(Ingen billedmodeller på dette slutpunkt)"
+
+#: plugin/framework/prompts.py
+msgid ""
+"AI: I can help you with formulas, data analysis, and colorful charts. Try "
+"me!"
+msgstr ""
+"AI: Jeg kan hjælpe dig med formler, dataanalyse og farverige diagrammer. "
+"Prøv mig!"
+
+#: plugin/framework/prompts.py
+msgid ""
+"AI: I can help you create and edit polished, colorful shapes in Draw and "
+"Impress. Try me!"
+msgstr ""
+"AI: Jeg kan hjælpe dig med at oprette og redigere polerede, farverige "
+"figurer i Draw og Impress. Prøv mig!"
+
+#: plugin/framework/prompts.py
+msgid ""
+"AI: I can edit or translate your document instantly with professional "
+"formatting and color. Try me!"
+msgstr ""
+"AI: Jeg kan redigere eller oversætte dit dokument øjeblikkeligt med "
+"professionel formatering og farve. Prøv mig!"
+
+#: plugin/framework/thread_guard.py
+msgid "UNO Thread Violation"
+msgstr "UNO-trådovertrædelse"
+
+#: plugin/librepy/python_sidebar.py
+msgid "Shared kernel"
+msgstr "Delt kerne"
+
+#: plugin/librepy/python_sidebar.py
+msgid "Isolated"
+msgstr "Isoleret"
+
+#: plugin/librepy/python_sidebar.py
+#, python-brace-format
+msgid ""
+"{mode}\n"
+"Venv: (LibreOffice embedded Python)"
+msgstr ""
+"{mode}\n"
+"Venv: (LibreOffice indlejret Python)"
+
+#: plugin/librepy/python_sidebar.py
+#, python-brace-format
+msgid ""
+"{mode}\n"
+"Venv: {path}"
+msgstr ""
+"{mode}\n"
+"Venv: {path}"
+
+#: plugin/librepy/python_sidebar.py
+#, python-brace-format
+msgid ""
+"{mode}\n"
+"Venv: missing python at {path}"
+msgstr ""
+"{mode}\n"
+"Venv: mangler python ved {path}"
+
+#: plugin/librepy/python_sidebar.py
+msgid "(no diagnostics yet)"
+msgstr "(ingen diagnostik endnu)"
+
+#: plugin/librepy/python_sidebar.py
+msgid "(no =PY() cells on active sheet)"
+msgstr "(ingen =PY()-celler på aktivt ark)"
+
+#: plugin/librepy/settings.py
+msgid "Cython Accelerator Download"
+msgstr "Download af Cython-accelerator"
+
+#: plugin/librepy/settings.py
+msgid "Download Cython serialization binary:"
+msgstr "Download Cython-serialiseringsbinærfil:"
+
+#: plugin/librepy/settings.py
+msgid "Python Settings"
+msgstr "Python-indstillinger"
+
+#: plugin/librepy/settings.py
+msgid "Could not open Settings."
+msgstr "Kunne ikke åbne Indstillinger."
+
+#: plugin/main.py
+msgid ""
+"This WriterAgent build was packaged without the optional `plugin.tests` test"
+" modules."
+msgstr ""
+"Denne WriterAgent-version blev pakket uden de valgfrie "
+"`plugin.tests`-testmoduler."
+
+#: plugin/main.py
+#, python-brace-format
+msgid "{0}: {1} passed, {2} failed."
+msgstr "{0}: {1} bestået, {2} fejlet."
+
+#: plugin/main.py
+#, python-brace-format
+msgid "Tests failed to run: {0}"
+msgstr "Test kunne ikke køre: {0}"
+
+#: plugin/main.py
+msgid "Dispatch Error"
+msgstr "Afsendelsesfejl"
+
+#: plugin/mcp_client/settings_ui.py
+msgid ""
+"Unlock the keyring or clear the Token field before renaming this server."
+msgstr ""
+"Lås nøgleringen op eller ryd feltet Token, før du omdøber denne server."
+
+#: plugin/mcp_client/settings_ui.py
+msgid ""
+"The token is in the keyring but could not be read. Unlock the keyring to see"
+" it, or clear the Token field to remove it."
+msgstr ""
+"Tokenet findes i nøgleringen, men kunne ikke læses. Lås nøgleringen op for "
+"at se det, eller ryd feltet Token for at fjerne det."
+
+#: plugin/mcp_client/settings_ui.py
+#, python-brace-format
+msgid "A server named {name} already exists."
+msgstr "En server med navnet {name} findes allerede."
+
+#: plugin/mcp_client/settings_ui.py plugin/writer/locale/grammar_obs.py
+msgid "Checking…"
+msgstr "Kontrollerer…"
+
+#: plugin/mcp_client/settings_ui.py
+#, python-brace-format
+msgid "Connected: {count} tools"
+msgstr "Forbundet: {count} værktøjer"
+
+#: plugin/mcp_client/settings_ui.py
+#, python-brace-format
+msgid "Failed: {error}"
+msgstr "Fejlede: {error}"
+
+#: plugin/mcp_server/__init__.py
+msgid ""
+"The port is in use by another process. Close whatever is holding it, or set "
+"mcp.mcp_port in Settings (or writeragent.json) to a free port, then try "
+"again. A local preview/viewer server may default to the same port."
+msgstr ""
+"Porten er i brug af en anden proces. Luk det program, der bruger den, eller "
+"indstil mcp.mcp_port i Indstillinger (eller writeragent.json) til en ledig "
+"port, og prøv derefter igen. En lokal forhåndsvisnings-/fremvisningsserver "
+"kan som standard bruge den samme port."
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Could not bind {0} — {1}"
+msgstr "Kunne ikke binde {0} — {1}"
+
+#: plugin/mcp_server/__init__.py
+msgid "Check writeragent_debug.log in your LibreOffice user config folder"
+msgstr ""
+"Tjek writeragent_debug.log i din LibreOffice-brugerkonfigurationsmappe"
+
+#: plugin/mcp_server/__init__.py
+msgid "MCP server failed to start"
+msgstr "MCP-server kunne ikke starte"
+
+#: plugin/mcp_server/__init__.py
+msgid "Stop MCP Server"
+msgstr "Stop MCP-server"
+
+#: plugin/mcp_server/__init__.py
+msgid "Start MCP Server"
+msgstr "Start MCP-server"
+
+#: plugin/mcp_server/__init__.py
+msgid "MCP server is not running"
+msgstr "MCP-server kører ikke"
+
+#: plugin/mcp_server/__init__.py plugin/xdl_strings.py
+msgid "MCP server running"
+msgstr "MCP-server kører"
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Routes: {0}"
+msgstr "Ruter: {0}"
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Local URL: {0}"
+msgstr "Lokal URL: {0}"
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Public URL: {0}"
+msgstr "Offentlig URL: {0}"
+
+#: plugin/mcp_server/__init__.py plugin/xdl_strings.py
+msgid "Local Endpoint:"
+msgstr "Lokalt slutpunkt:"
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Public Tunnel ({0}):"
+msgstr "Offentlig tunnel ({0}):"
+
+#: plugin/mcp_server/__init__.py
+msgid "Status: Active (connected)"
+msgstr "Status: Aktiv (forbundet)"
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Status: Reconnecting — {0}"
+msgstr "Status: Genopretter forbindelse — {0}"
+
+#: plugin/mcp_server/__init__.py
+msgid "retrying…"
+msgstr "forsøger igen…"
+
+#: plugin/mcp_server/__init__.py
+msgid "Status: Starting tunnel…"
+msgstr "Status: Starter tunnel…"
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Status: Failed — {0}"
+msgstr "Status: Mislykkedes — {0}"
+
+#: plugin/mcp_server/__init__.py
+#, python-brace-format
+msgid "Status: Not running (is {0} binary installed?)"
+msgstr "Status: Kører ikke (er {0}-binærfilen installeret?)"
+
+#: plugin/mcp_server/mcp_ui.py
+msgid "✓ Copied!"
+msgstr "✓ Kopieret!"
+
+#: plugin/mcp_server/mcp_ui.py
+msgid "Testing…"
+msgstr "Tester…"
+
+#: plugin/mcp_server/mcp_ui.py
+msgid "Test Tunnel"
+msgstr "Test tunnel"
+
+#: plugin/mcp_server/mcp_ui.py
+msgid "MCP Tunnel Test"
+msgstr "MCP-tunneltest"
+
+#: plugin/mcp_server/tunnel.py
+msgid ""
+"the tunnel token could not be read (keyring locked?). Unlock it, then stop "
+"and start the MCP server."
+msgstr ""
+"tunnel-tokenet kunne ikke læses (er nøgleringen låst?). Lås den op, og stop "
+"og start derefter MCP-serveren."
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Public tunnel via {0} (no auth)"
+msgstr "Offentlig tunnel via {0} (ingen godkendelse)"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Public tunnel via {0}: {1}"
+msgstr "Offentlig tunnel via {0}: {1}"
+
+#: plugin/mcp_server/tunnel.py
+msgid "reconnecting…"
+msgstr "genopretter forbindelse…"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Public tunnel via {0} starting…"
+msgstr "Offentlig tunnel via {0} starter…"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Public tunnel via {0} failed: {1}"
+msgstr "Offentlig tunnel via {0} mislykkedes: {1}"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Public tunnel via {0} not running (is the provider binary installed?)"
+msgstr ""
+"Offentlig tunnel via {0} kører ikke (er udbyderens binære fil installeret?)"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Tunnel test mode: {0} provider simulated successfully."
+msgstr "Tunnel-testtilstand: {0}-udbyder simuleret korrekt."
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Unknown tunnel provider: {0}"
+msgstr "Ukendt tunnel-udbyder: {0}"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid ""
+"Binary '{0}' for {1} not found on PATH.\n"
+"\n"
+"Install from: {2}"
+msgstr ""
+"Binær fil '{0}' til {1} blev ikke fundet i PATH.\n"
+"\n"
+"Installer fra: {2}"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid "Failed to execute {0} binary ({1}): {2}"
+msgstr "Kunne ikke udføre {0} binær fil ({1}): {2}"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid ""
+"{0} tunnel is running and responsive!\n"
+"\n"
+"Public endpoint:\n"
+"{1}\n"
+"\n"
+"Health check: OK (200)"
+msgstr ""
+"{0} tunnel kører og svarer!\n"
+"\n"
+"Offentligt slutpunkt:\n"
+"{1}\n"
+"\n"
+"Sundhedstjek: OK (200)"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid ""
+"{0} tunnel is active!\n"
+"\n"
+"Public endpoint:\n"
+"{1}\n"
+"\n"
+"(Public URL acquired from active tunnel session.)"
+msgstr ""
+"{0} tunnel er aktiv!\n"
+"\n"
+"Offentligt slutpunkt:\n"
+"{1}\n"
+"\n"
+"(Offentlig URL hentet fra aktiv tunnelsession.)"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid ""
+"{0} binary '{1}' is verified ({2}).\n"
+"\n"
+"(Note: An active {3} tunnel is currently running at {4}.)"
+msgstr ""
+"{0} binær fil '{1}' er verificeret ({2}).\n"
+"\n"
+"(Bemærk: En aktiv {3} tunnel kører i øjeblikket på {4}.)"
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid ""
+"{0} binary '{1}' is installed and verified ({2}).\n"
+"\n"
+"MCP server is running locally on port {3}.\n"
+"Check 'Expose via public tunnel' and click OK to activate public routing."
+msgstr ""
+"{0} binær fil '{1}' er installeret og verificeret ({2}).\n"
+"\n"
+"MCP-server kører lokalt på port {3}.\n"
+"Marker 'Eksponer via offentlig tunnel' og klik på OK for at aktivere offentlig routing."
+
+#: plugin/mcp_server/tunnel.py
+#, python-brace-format
+msgid ""
+"{0} binary '{1}' is installed and verified ({2}).\n"
+"\n"
+"Note: MCP server is not currently running on port {3}."
+msgstr ""
+"{0} binær fil '{1}' er installeret og verificeret ({2}).\n"
+"\n"
+"Bemærk: MCP-server kører i øjeblikket ikke på port {3}."
+
+#: plugin/notebook/layout.py
+msgid "Run code cell"
+msgstr "Kør kodecelle"
+
+#: plugin/notebook/layout.py
+msgid "Code"
+msgstr "Kode"
+
+#: plugin/notebook/notebook_runner.py
+msgid "Cell execution failed."
+msgstr "Cellekørsel mislykkedes."
+
+#: plugin/notebook/notebook_runner.py
+msgid "No notebook registry on document."
+msgstr "Ingen notesbogs-registreringsdatabase i dokumentet."
+
+#: plugin/notebook/notebook_runner.py
+msgid "Unknown notebook cell."
+msgstr "Ukendt notesbogscelle."
+
+#: plugin/notebook/notebook_runner.py
+msgid "Code field is missing."
+msgstr "Kodefelt mangler."
+
+#: plugin/notebook/notebook_runner.py
+msgid "Code cell is empty."
+msgstr "Kodecelle er tom."
+
+#: plugin/notebook/notebook_runner.py
+msgid "Could not find notebook cell for this control."
+msgstr "Kunne ikke finde notebook-celle til dette kontrolfelt."
+
+#: plugin/notebook/notebook_runner.py
+msgid "Open a Writer document first."
+msgstr "Åbn et Writer-dokument først."
+
+#: plugin/notebook/notebook_runner.py
+msgid "Notebook run is only supported in LibreOffice Writer."
+msgstr "Notebook-kørsel understøttes kun i LibreOffice Writer."
+
+#: plugin/notebook/notebook_runner.py
+msgid ""
+"This document has no imported notebook. File → Open a Jupyter notebook "
+"(.ipynb) first."
+msgstr ""
+"Dette dokument har ingen importeret notebook. Filer → Åbn en Jupyter-"
+"notebook (.ipynb) først."
+
+#: plugin/scripting/document_scripts.py
+msgid "Stored document scripts are unreadable, so they were left unchanged."
+msgstr "Gemte dokumentscripts kan ikke læses, så de blev efterladt uændrede."
+
+#: plugin/scripting/document_scripts.py
+msgid "Document is read-only or properties cannot be written."
+msgstr "Dokumentet er skrivebeskyttet, eller egenskaber kan ikke skrives."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid ""
+"Stored document scripts are in an unsupported format (version {0}), so they "
+"were left unchanged."
+msgstr ""
+"Gemte dokumentscripts er i et ikke-understøttet format (version {0}), så de "
+"blev efterladt uændrede."
+
+#: plugin/scripting/document_scripts.py
+msgid "No document is open to save scripts."
+msgstr "Intet dokument er åbent til at gemme scripts."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Document scripts are too large to store in the document ({0} bytes)."
+msgstr ""
+"Dokumentscripts er for store til at blive gemt i dokumentet ({0} bytes)."
+
+#: plugin/scripting/document_scripts.py
+msgid ""
+"Document properties cannot be written (missing or unwriteable "
+"UserDefinedProperties)."
+msgstr ""
+"Dokumentegenskaber kan ikke skrives (mangler eller UserDefinedProperties kan"
+" ikke skrives)."
+
+#: plugin/scripting/document_scripts.py plugin/scripting/editor_ui_strings.py
+msgid "Script name cannot be empty."
+msgstr "Scriptnavn må ikke være tomt."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "'{0}' starts with a reserved prefix."
+msgstr "'{0}' starter med et reserveret præfiks."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "'{0}' is reserved for the workbook init script."
+msgstr "'{0}' er reserveret til projektmappens init-script."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Script '{0}' does not exist in this document."
+msgstr "Scriptet '{0}' findes ikke i dette dokument."
+
+#: plugin/scripting/document_scripts.py plugin/scripting/editor_ui_strings.py
+msgid "My Scripts"
+msgstr "Mine scripts"
+
+#: plugin/scripting/document_scripts.py
+msgid "This Document"
+msgstr "Dette dokument"
+
+#: plugin/scripting/document_scripts.py
+msgid ""
+"Built-in helpers are read-only. Use Save As to copy one into My Scripts."
+msgstr ""
+"Indbyggede hjælpere er skrivebeskyttede. Brug Gem som for at kopiere en til "
+"Mine scripts."
+
+#: plugin/scripting/document_scripts.py plugin/scripting/editor_ui_strings.py
+msgid ""
+"Document changed — close and reopen Run Python Script to edit document "
+"scripts."
+msgstr ""
+"Dokument ændret — luk og genåbn Kør Python-script for at redigere dokument-"
+"scripts."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Script '{0}' does not exist in Samples."
+msgstr "Scriptet '{0}' findes ikke i Eksempler."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Could not save script '{0}': {1}"
+msgstr "Kunne ikke gemme scriptet '{0}': {1}"
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Script '{0}' does not exist in My Scripts."
+msgstr "Scriptet '{0}' findes ikke i Mine scripts."
+
+#: plugin/scripting/document_scripts.py plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Script '%s' saved to this document."
+msgstr "Scriptet '%s' er gemt i dette dokument."
+
+#: plugin/scripting/document_scripts.py
+#, python-format
+msgid "Script '%s' saved successfully."
+msgstr "Script '%s' blev gemt korrekt."
+
+#: plugin/scripting/document_scripts.py plugin/scripting/editor_ui_strings.py
+msgid "Built-in helpers cannot be deleted."
+msgstr "Indbyggede hjælpere kan ikke slettes."
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid ""
+"Script '{0}' is not in My Scripts or this document, so it was not saved."
+msgstr ""
+"Scriptet '{0}' findes ikke i Mine scripts eller i dette dokument, så det "
+"blev ikke gemt."
+
+#: plugin/scripting/document_scripts.py plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Script '%s' deleted."
+msgstr "Scriptet '%s' er slettet."
+
+#: plugin/scripting/document_scripts.py plugin/scripting/text_analytics_ui.py
+msgid "The document was closed."
+msgstr "Dokumentet blev lukket."
+
+#: plugin/scripting/domain_registry.py plugin/scripting/python_runner.py
+#, python-brace-format
+msgid "Vision '{helper}' completed. No text detected. (took {time})"
+msgstr "Vision '{helper}' fuldført. Ingen tekst fundet. (tog {time})"
+
+#: plugin/scripting/domain_registry.py
+#, python-brace-format
+msgid ""
+"Vision '{helper}' completed. Inserted HTML ({blocks} blocks, {tables} "
+"tables). (took {time})"
+msgstr ""
+"Vision '{helper}' fuldført. Indsat HTML ({blocks} blokke, {tables} "
+"tabeller). (tog {time})"
+
+#: plugin/scripting/domain_registry.py plugin/scripting/python_runner.py
+#, python-brace-format
+msgid "Vision '{helper}' completed. Inserted formatted HTML. (took {time})"
+msgstr "Vision '{helper}' fuldført. Indsat formateret HTML. (tog {time})"
+
+#: plugin/scripting/domain_registry.py
+#, python-brace-format
+msgid "{domain} '{helper}' completed. Wrote {rows} rows. (took {time})"
+msgstr "{domain} '{helper}' fuldført. Skrev {rows} rækker. (tog {time})"
+
+#: plugin/scripting/domain_registry.py
+#, python-brace-format
+msgid "{domain} '{helper}' completed. (took {time})"
+msgstr "{domain} '{helper}' fuldført. (tog {time})"
+
+#: plugin/scripting/domain_registry.py
+msgid "Vision Helpers"
+msgstr "Vision-hjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Math Helpers"
+msgstr "Matematik-hjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Units Helpers"
+msgstr "Enhedshjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Analysis Helpers"
+msgstr "Analyseshjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "SQL Helpers"
+msgstr "SQL-hjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Viz Helpers"
+msgstr "Visualiseringshjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Quant Helpers"
+msgstr "Kvantitative hjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Optimize Helpers"
+msgstr "Optimeringshjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Forecast Helpers"
+msgstr "Prognosehjælpere"
+
+#: plugin/scripting/domain_registry.py
+msgid "Samples"
+msgstr "Eksempler"
+
+#: plugin/scripting/editor_host.py
+msgid ""
+"Set the Python venv path in Settings → Python (same venv where you ran 'uv "
+"pip install pywebview'). LibreOffice's built-in Python cannot run the "
+"editor."
+msgstr ""
+"Angiv stien til Python venv i Indstillinger → Python (samme venv hvor du "
+"kørte 'uv pip install pywebview'). LibreOffices indbyggede Python kan ikke "
+"køre editoren."
+
+#: plugin/scripting/editor_host.py
+#, python-brace-format
+msgid ""
+"No python executable found under configured venv: {0} (expected bin/python, "
+"Scripts/python.exe, or env-root python.exe)."
+msgstr ""
+"Ingen python-eksekverbar fil fundet under konfigureret venv: {0} (forventede"
+" bin/python, Scripts/python.exe eller env-root python.exe)."
+
+#: plugin/scripting/editor_host.py
+msgid "The script list update timed out."
+msgstr "Opdatering af scriptlisten fik timeout."
+
+#: plugin/scripting/editor_host.py
+msgid "The script list update failed."
+msgstr "Opdatering af scriptlisten mislykkedes."
+
+#: plugin/scripting/editor_host.py
+msgid "Script execution failed."
+msgstr "Scriptkørsel mislykkedes."
+
+#: plugin/scripting/editor_host.py
+msgid "Saving the script timed out."
+msgstr "Lagring af scriptet fik timeout."
+
+#: plugin/scripting/editor_host.py
+msgid "Saving the script failed."
+msgstr "Lagring af scriptet mislykkedes."
+
+#: plugin/scripting/editor_host.py
+msgid "the initialization script"
+msgstr "initialiseringsscriptet"
+
+#: plugin/scripting/editor_host.py
+msgid "the LaTeX formula"
+msgstr "LaTeX-formlen"
+
+#: plugin/scripting/editor_host.py
+msgid "Could not start the Python editor."
+msgstr "Kunne ikke starte Python-editoren."
+
+#: plugin/scripting/editor_host.py
+msgid "The Python editor window did not start."
+msgstr "Python-editorvinduet startede ikke."
+
+#: plugin/scripting/editor_host.py
+msgid "The Python editor exited before it could load your code."
+msgstr "Python-editoren afsluttede, før den kunne indlæse din kode."
+
+#: plugin/scripting/editor_host.py
+msgid "Could not talk to the Python editor."
+msgstr "Kunne ikke kommunikere med Python-editoren."
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Stopping…"
+msgstr "Stopper…"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Editor loader missing."
+msgstr "Editor-indlæser mangler."
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Install jedi in the Python venv for completions."
+msgstr "Installer jedi i Python venv for at få fuldførelse."
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/python_runner.py
+#: plugin/scripting/python_runner_ui.py plugin/xdl_strings.py
+msgid "Run"
+msgstr "Kør"
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/python_runner.py
+#: plugin/writer/math/latex_dialog.py plugin/xdl_strings.py
+msgid "Close"
+msgstr "Luk"
+
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
+msgid "Cancel"
+msgstr "Annuller"
+
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
+msgid "Data:"
+msgstr "Data:"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "A1:C1  or  A1:C1, C1:C5"
+msgstr "A1:C1 eller A1:C1, C1:C5"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Attach to this document (no document is open)"
+msgstr "Tilknyt til dette dokument (intet dokument er åbent)"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Attach to this document (this document is read-only)"
+msgstr "Tilknyt til dette dokument (dette dokument er skrivebeskyttet)"
+
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
+msgid "New"
+msgstr "Nyt"
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/script_dialogs.py
+#: plugin/xdl_strings.py
+msgid "New Python Script"
+msgstr "Nyt Python-script"
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/script_dialogs.py
+#: plugin/xdl_strings.py
+msgid "Script name:"
+msgstr "Scriptnavn:"
+
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
+msgid "Attach to this document"
+msgstr "Vedhæft til dette dokument"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Attach to this document (this document changed)"
+msgstr "Tilknyt til dette dokument (dette dokument er ændret)"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Create"
+msgstr "Opret"
+
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
+msgid "Script:"
+msgstr "Script:"
+
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
+msgid "Save As..."
+msgstr "Gem som..."
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/python_runner_ui.py
+msgid "Save Script As"
+msgstr "Gem script som"
+
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
+msgid "Delete"
+msgstr "Slet"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Scripts"
+msgstr "Scripts"
+
+#: plugin/scripting/editor_ui_strings.py
+#, python-brace-format
+msgid "Loaded script '{0}'."
+msgstr "Indlæste script '{0}'."
+
+#: plugin/scripting/editor_ui_strings.py
+#, python-brace-format
+msgid "Saving script '{0}'..."
+msgstr "Gemmer script '{0}'..."
+
+#: plugin/scripting/editor_ui_strings.py
+#, python-brace-format
+msgid "Deleting script '{0}'..."
+msgstr "Sletter scriptet '{0}'..."
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/python_runner_ui.py
+#, python-brace-format
+msgid "A script named '{0}' already exists in this document. Overwrite?"
+msgstr ""
+"Et script med navnet '{0}' findes allerede i dette dokument. Overskriv?"
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/python_runner_ui.py
+#, python-brace-format
+msgid "A script named '{0}' already exists in My Scripts. Overwrite?"
+msgstr "Et script med navnet '{0}' findes allerede i Mine scripts. Overskriv?"
+
+#: plugin/scripting/editor_ui_strings.py
+#, python-brace-format
+msgid "Are you sure you want to delete script '{0}'?"
+msgstr "Er du sikker på, at du vil slette scriptet '{0}'?"
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "this script"
+msgstr "dette script"
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/python_runner_ui.py
+msgid "No script is selected to save. Use Save As or choose Don't save."
+msgstr "Intet script er valgt til lagring. Brug Gem som eller vælg Gem ikke."
+
+#: plugin/scripting/editor_ui_strings.py plugin/scripting/python_runner.py
+msgid "Select data range or enter A1 address (injected as data)."
+msgstr "Vælg dataområde eller indtast A1-adresse (indsættes som data)."
+
+#: plugin/scripting/editor_ui_strings.py plugin/writer/math/latex_dialog.py
+#: plugin/xdl_strings.py
+msgid "Insert as display block (centered paragraph)"
+msgstr "Indsæt som visningsblok (centreret afsnit)"
+
+#: plugin/scripting/editor_ui_strings.py plugin/writer/math/latex_dialog.py
+#: plugin/xdl_strings.py
+msgid "Insert"
+msgstr "Indsæt"
+
+#: plugin/scripting/editor_ui_strings.py plugin/writer/math/latex_dialog.py
+msgid "Formula inserted."
+msgstr "Formel indsat."
+
+#: plugin/scripting/helper_domain.py
+#, python-brace-format
+msgid "Script stopped. (took {time})"
+msgstr "Script stoppet. (tog {time})"
+
+#: plugin/scripting/helper_domain.py
+#, python-brace-format
+msgid "Failed to insert result: {error} (took {time})"
+msgstr "Kunne ikke indsætte resultat: {error} (tog {time})"
+
+#: plugin/scripting/helper_domain.py
+#, python-brace-format
+msgid "{domain} '{helper}' completed. Inserted: {preview} (took {time})"
+msgstr "{domain} '{helper}' fuldført. Indsat: {preview} (tog {time})"
+
+#: plugin/scripting/helper_domain.py
+#, python-brace-format
+msgid "Plot inserted ({title}). (took {time})"
+msgstr "Plot indsat ({title}). (tog {time})"
+
+#: plugin/scripting/helper_domain.py
+#, python-brace-format
+msgid "Viz '{helper}' completed. {msg}"
+msgstr "Viz '{helper}' fuldført. {msg}"
+
+#: plugin/scripting/python_runner.py
+msgid "Vision helpers require a Writer, Calc, Draw, or Impress document."
+msgstr ""
+"Vision-hjælpere kræver et Writer-, Calc-, Draw- eller Impress-dokument."
+
+#: plugin/scripting/python_runner.py
+#, python-brace-format
+msgid ""
+"Vision '{helper}' completed. Inserted formatted HTML for {count} images. "
+"(took {time})"
+msgstr ""
+"Vision '{helper}' fuldført. Indsatte formateret HTML for {count} billeder. "
+"(tog {time})"
+
+#: plugin/scripting/python_runner.py
+#, python-brace-format
+msgid ""
+"Vision '{helper}' completed for {count} images. Text returned only (not "
+"inserted). (took {time})"
+msgstr ""
+"Vision '{helper}' fuldført for {count} billeder. Kun tekst returneret (ikke "
+"indsat). (tog {time})"
+
+#: plugin/scripting/python_runner.py
+#, python-brace-format
+msgid ""
+"Vision '{helper}' completed for {count} images. No text detected. (took "
+"{time})"
+msgstr ""
+"Vision '{helper}' fuldført for {count} billeder. Ingen tekst fundet. (tog "
+"{time})"
+
+#: plugin/scripting/python_runner.py
+#, python-brace-format
+msgid ""
+"Vision '{helper}' completed. Text returned only (not inserted). (took "
+"{time})"
+msgstr ""
+"Vision '{helper}' fuldført. Kun tekst returneret (ikke indsat). (tog {time})"
+
+#: plugin/scripting/python_runner.py
+#, python-brace-format
+msgid ""
+"Script executed successfully, but returned no result and produced no output."
+" (took {time})"
+msgstr ""
+"Script udført korrekt, men returnerede intet resultat og producerede intet "
+"output. (tog {time})"
+
+#: plugin/scripting/python_runner.py
+msgid "Info"
+msgstr "Info"
+
+#: plugin/scripting/python_runner.py
+msgid "Result insertion into Draw/Impress is not yet supported. PRs welcome!"
+msgstr ""
+"Indsættelse af resultat i Draw/Impress understøttes endnu ikke. PR'er er "
+"velkomne!"
+
+#: plugin/scripting/python_runner.py
+msgid "Unsupported document type for result insertion."
+msgstr "Ikke-understøttet dokumenttype til indsættelse af resultat."
+
+#: plugin/scripting/python_runner.py
+#, python-brace-format
+msgid "Script executed successfully. (took {time})"
+msgstr "Script udført korrekt. (tog {time})"
+
+#: plugin/scripting/python_runner.py
+#, python-brace-format
+msgid "{status} ({count} line(s) printed.)"
+msgstr "{status} ({count} linje(r) udskrevet.)"
+
+#: plugin/scripting/python_runner.py plugin/scripting/python_runner_ui.py
+msgid "Script executed successfully."
+msgstr "Script blev udført korrekt."
+
+#: plugin/scripting/python_runner.py
+msgid "Script saved."
+msgstr "Script gemt."
+
+#: plugin/scripting/python_runner.py
+msgid "A script is already running."
+msgstr "Et script kører allerede."
+
+#: plugin/scripting/python_runner.py
+msgid "No script is selected. Use New or Save As to keep this code."
+msgstr ""
+"Intet script er valgt. Brug Ny eller Gem som for at beholde denne kode."
+
+#: plugin/scripting/python_runner.py plugin/xdl_strings.py
+msgid "Run Python Script"
+msgstr "Kør Python-script"
+
+#: plugin/scripting/python_runner.py
+msgid "Run Python Script failed to open the editor."
+msgstr "Kørsel af Python-script kunne ikke åbne editoren."
+
+#: plugin/scripting/python_runner.py
+msgid "Could not open the built-in script dialog."
+msgstr "Kunne ikke åbne den indbyggede script-dialog."
+
+#: plugin/scripting/python_runner.py
+msgid "An unexpected error occurred while opening Run Python Script."
+msgstr "Der opstod en uventet fejl under åbning af Kør Python-script."
+
+#: plugin/scripting/python_runner_ui.py
+msgid "The document is no longer open."
+msgstr "Dokumentet er ikke længere åbent."
+
+#: plugin/scripting/python_runner_ui.py
+msgid "PythonScriptDialog could not be loaded from the extension."
+msgstr "PythonScriptDialog kunne ikke indlæses fra udvidelsen."
+
+#: plugin/scripting/python_runner_ui.py
+msgid "Stopping..."
+msgstr "Stopper..."
+
+#: plugin/scripting/python_runner_ui.py
+msgid "Running..."
+msgstr "Kører..."
+
+#: plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Script '%s' saved to My Scripts."
+msgstr "Scriptet '%s' er gemt i Mine scripts."
+
+#: plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Are you sure you want to delete script '%s'?"
+msgstr "Er du sikker på, at du vil slette scriptet '%s'?"
+
+#: plugin/scripting/python_runner_ui.py
+msgid "Delete Script"
+msgstr "Slet script"
+
+#: plugin/scripting/python_runner_ui.py
+msgid "New Script"
+msgstr "Nyt script"
+
+#: plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Script '%s' created in this document."
+msgstr "Scriptet '%s' er oprettet i dette dokument."
+
+#: plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Script '%s' created in My Scripts."
+msgstr "Scriptet '%s' er oprettet i Mine scripts."
+
+#: plugin/scripting/python_runner_ui.py
+msgid "Execution Error"
+msgstr "Udførelsesfejl"
+
+#: plugin/scripting/python_runner_ui.py
+msgid "Output"
+msgstr "Output"
+
+#: plugin/scripting/session_manager.py
+msgid ""
+"This Writer document has no imported notebook registry. File → Open a "
+"Jupyter notebook (.ipynb) first."
+msgstr ""
+"Dette Writer-dokument har intet importeret notebook-register. Filer → Åbn en"
+" Jupyter-notebook (.ipynb) først."
+
+#: plugin/scripting/session_manager.py
+msgid ""
+"This notebook has no Python worker session yet. The execution counter was "
+"reset."
+msgstr ""
+"Denne notesbog har endnu ingen Python-arbejdssession. Udførelsestælleren "
+"blev nulstillet."
+
+#: plugin/scripting/session_manager.py
+msgid "Could not reset Python session."
+msgstr "Kunne ikke nulstille Python-session."
+
+#: plugin/scripting/session_manager.py
+msgid "Notebook Python session reset for this document."
+msgstr "Python-session for notesbog nulstillet for dette dokument."
+
+#: plugin/scripting/session_manager.py
+msgid "This spreadsheet has no Python worker session yet."
+msgstr "Dette regneark har endnu ingen Python-arbejdssession."
+
+#: plugin/scripting/session_manager.py
+msgid "Could not restore the initialization script."
+msgstr "Kunne ikke gendanne initialiseringsscriptet."
+
+#: plugin/scripting/session_manager.py
+msgid "Python session reset for this workbook."
+msgstr "Python-session nulstillet for denne projektmappe."
+
+#: plugin/scripting/session_manager.py
+msgid ""
+"Initialization script and any in-memory init state were reset for this "
+"workbook. Cell variables were already isolated per cell."
+msgstr ""
+"Initialiseringsscript og enhver in-memory init-tilstand blev nulstillet for "
+"denne projektmappe. Cellevariabler var allerede isoleret pr. celle."
+
+#: plugin/scripting/session_manager.py
+msgid ""
+"Python session mode is Isolated (each =PY() cell uses its own variables). "
+"There is no shared cell session to reset. Add an initialization script if "
+"you need to clear expensive one-time workbook setup."
+msgstr ""
+"Python-sessionstilstand er Isoleret (hver =PY()-celle bruger sine egne "
+"variabler). Der er ingen delt cellesession, der kan nulstilles. Tilføj et "
+"initialiseringsscript, hvis du har brug for at rydde op i dyre "
+"engangsopsætninger af projektmappen."
+
+#: plugin/scripting/session_manager.py
+msgid "This document has no Python worker session yet."
+msgstr "Dette dokument har endnu ingen Python-arbejdssession."
+
+#: plugin/scripting/session_manager.py
+msgid "Python session reset for this document."
+msgstr "Python-session nulstillet for dette dokument."
+
+#: plugin/scripting/session_manager.py
+msgid ""
+"Several Calc spreadsheets are open and none is focused. Switch to the "
+"spreadsheet to reset and try again."
+msgstr ""
+"Flere Calc-regneark er åbne, og ingen er i fokus. Skift til regnearket for "
+"at nulstille og prøve igen."
+
+#: plugin/scripting/session_manager.py
+msgid ""
+"Several Writer documents are open and none is focused. Switch to the "
+"document to reset and try again."
+msgstr ""
+"Flere Writer-dokumenter er åbne, og ingen er i fokus. Skift til dokumentet "
+"for at nulstille og prøve igen."
+
+#: plugin/scripting/session_manager.py
+msgid ""
+"Several Draw documents are open and none is focused. Switch to the document "
+"to reset and try again."
+msgstr ""
+"Flere Draw-dokumenter er åbne, og ingen er i fokus. Skift til dokumentet for"
+" at nulstille og prøve igen."
+
+#: plugin/scripting/session_manager.py
+msgid "Reset Python Session applies to Writer, Calc, and Draw documents."
+msgstr "Nulstil Python-session gælder for Writer-, Calc- og Draw-dokumenter."
+
+#: plugin/scripting/session_manager.py
+msgid "Open a Writer, Calc, or Draw document and try again."
+msgstr "Åbn et Writer-, Calc- eller Draw-dokument og prøv igen."
+
+#: plugin/scripting/symbolic.py
+msgid "Symbolic helper failed."
+msgstr "Symbolsk hjælper fejlede."
+
+#: plugin/scripting/symbolic.py
+msgid "Symbolic helper returned no LaTeX."
+msgstr "Symbolsk hjælper returnerede ingen LaTeX."
+
+#: plugin/scripting/symbolic.py
+#, python-brace-format
+msgid "Failed to convert LaTeX to Writer Math: {error}"
+msgstr "Kunne ikke konvertere LaTeX til Writer Math: {error}"
+
+#: plugin/scripting/symbolic.py
+msgid "No active document view."
+msgstr "Ingen aktiv dokumentvisning."
+
+#: plugin/scripting/symbolic.py
+msgid "Unsupported document type for symbolic insertion."
+msgstr "Ikke-understøttet dokumenttype til symbolsk indsættelse."
+
+#: plugin/scripting/text_analytics_ui.py plugin/xdl_strings.py
+msgid "Text Analytics"
+msgstr "Tekstanalyse"
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Could not load the analytics dialog."
+msgstr "Kunne ikke indlæse analysedialogen."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Could not read the scope checkbox."
+msgstr "Kunne ikke læse afkrydsningsfeltet for omfang."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Checking spaCy / textdescriptives / transformers installation..."
+msgstr ""
+"Kontrollerer installation af spaCy / textdescriptives / transformers..."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Open a Writer document to analyze."
+msgstr "Åbn et Writer-dokument for at analysere."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Nothing is selected."
+msgstr "Intet er valgt."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Not enough text in the chosen scope."
+msgstr "Ikke nok tekst i det valgte område."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Analyzing..."
+msgstr "Analyserer..."
+
+#: plugin/scripting/text_analytics_ui.py
+#, python-brace-format
+msgid ""
+"Error from the Text Analytics worker:\n"
+"{err}"
+msgstr ""
+"Fejl fra tekstanalysens worker:\n"
+"{err}"
+
+#: plugin/scripting/text_analytics_ui.py
+#, python-format
+msgid ""
+"Error: %s\n"
+"\n"
+"Required packages may be missing in your configured venv (Settings → Python). Click Check Venv in this dialog or use the full Test in Settings → Python for details on spacy, textdescriptives, transformers, torch etc."
+msgstr ""
+"Fejl: %s\n"
+"\n"
+"Nødvendige pakker mangler muligvis i dit konfigurerede venv (Indstillinger → Python). Klik på Tjek Venv i denne dialog eller brug den fulde Test i Indstillinger → Python for detaljer om spacy, textdescriptives, transformers, torch osv."
+
+#: plugin/scripting/text_analytics_ui.py
+#, python-format
+msgid "Error: %s"
+msgstr "Fejl: %s"
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "No Writer document to insert into."
+msgstr "Intet Writer-dokument at indsætte i."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Nothing to insert. Run an analysis first."
+msgstr "Intet at indsætte. Kør en analyse først."
+
+#: plugin/scripting/text_analytics_ui.py
+msgid ""
+"Switch back to the document that was analyzed, or run the analysis again."
+msgstr ""
+"Skift tilbage til det dokument, der blev analyseret, eller kør analysen "
+"igen."
+
+#: plugin/scripting/text_analytics_ui.py
+#, python-format
+msgid "Insert failed: %s"
+msgstr "Indsættelse mislykkedes: %s"
+
+#: plugin/scripting/text_analytics_ui.py
+msgid "Inserted after selection/caret."
+msgstr "Indsat efter markering/markør."
+
+#: plugin/scripting/text_analytics_ui.py
+#, python-brace-format
+msgid "Note: Only the first {analyzed} of {total} characters were analyzed."
+msgstr "Bemærk: Kun de første {analyzed} ud af {total} tegn blev analyseret."
+
+#: plugin/scripting/units.py
+msgid "Units helper failed."
+msgstr "Enhedshjælper mislykkedes."
+
+#: plugin/scripting/units.py
+msgid "Units helper returned no formatted text."
+msgstr "Enhedshjælper returnerede ingen formateret tekst."
+
+#: plugin/scripting/units.py
+msgid "Unsupported document type for units insertion."
+msgstr "Ikke-understøttet dokumenttype til indsættelse af enheder."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid ""
+"On Linux also install the system PortAudio package from your distribution "
+"(sounddevice needs it; the package name differs)."
+msgstr ""
+"På Linux skal du også installere systemets PortAudio-pakke fra din "
+"distribution (sounddevice kræver den; pakkenavnet varierer)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Audio probe timed out (sounddevice import failed or hung)."
+msgstr "Audio-probe fik timeout (import af sounddevice fejlede eller hang)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Audio probe failed (see writeragent_debug.log)."
+msgstr "Audio-probe fejlede (se writeragent_debug.log)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "UI / Editor probe timed out."
+msgstr "UI / Editor-søgning fik timeout."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "UI / Editor probe failed (see writeragent_debug.log)."
+msgstr "UI / Editor-søgning mislykkedes (se writeragent_debug.log)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid ""
+"Text/NLP probe timed out (spaCy or transformers cold import can take 10–30s "
+"on first check)."
+msgstr ""
+"Text/NLP-sonde fik timeout (spaCy- eller transformers-koldimport kan tage "
+"10–30 sekunder ved første tjek)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Text/NLP probe failed (see writeragent_debug.log)."
+msgstr "Text/NLP-sonde mislykkedes (se writeragent_debug.log)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid ""
+"Vision probe timed out (Docling import can take 10–30s on first check)."
+msgstr ""
+"Vision-sonde fik timeout (Docling-import kan tage 10–30 sek. ved første "
+"tjek)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Vision probe failed (see writeragent_debug.log)."
+msgstr "Vision-sonde mislykkedes (se writeragent_debug.log)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid ""
+"Vector Search probe timed out (sentence-transformers import can take 10–30s "
+"on first check)."
+msgstr ""
+"Vector Search-probe fik timeout (sentence-transformers import kan tage 10–30"
+" sek. ved første tjek)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Vector Search probe failed (see writeragent_debug.log)."
+msgstr "Vector Search-probe fejlede (se writeragent_debug.log)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "DuckDB probe timed out."
+msgstr "DuckDB-test fik timeout."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "DuckDB probe failed (see writeragent_debug.log)."
+msgstr "DuckDB-test mislykkedes (se writeragent_debug.log)."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Scientific Libraries"
+msgstr "Videnskabelige biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Data Analysis / EDA Libraries"
+msgstr "Dataanalyse / EDA-biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "UI / Editor Libraries"
+msgstr "UI / Editor-biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Visualization Libraries"
+msgstr "Visualiseringsbiblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Computer Algebra"
+msgstr "Computer-algebra"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Quantitative Finance Libraries"
+msgstr "Kvantitative finansielle biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Data Engineering Libraries"
+msgstr "Data Engineering-biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "OCR engine:"
+msgstr "OCR-motor:"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "This OCR engine is not known to WriterAgent."
+msgstr "Denne OCR-motor er ukendt for WriterAgent."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "none"
+msgstr "ingen"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "languages:"
+msgstr "sprog:"
+
+#: plugin/scripting/venv_diagnostics.py
+#, python-brace-format
+msgid "{0} is installed but does not work: {1}"
+msgstr "{0} er installeret, men virker ikke: {1}"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Nemotron OCR cannot start in this venv:"
+msgstr "Nemotron OCR kan ikke starte i dette venv:"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "No microphone input devices detected."
+msgstr "Ingen mikrofon-inputenheder fundet."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Local TTS engines (optional):"
+msgstr "Lokale TTS-motorer (valgfrit):"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Local Whisper (optional):"
+msgstr "Lokal Whisper (valgfri):"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "To install remaining packages:"
+msgstr "For at installere resterende pakker:"
+
+#: plugin/scripting/venv_diagnostics.py
+#, python-brace-format
+msgid "version {0} is older than the required {1}"
+msgstr "version {0} er ældre end den påkrævede {1}"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Starting Python worker..."
+msgstr "Starter Python-arbejder..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Reading Python version..."
+msgstr "Læser Python-version..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Audio & Speech: checking sounddevice, TTS, and local Whisper..."
+msgstr "Lyd & Tale: tjekker sounddevice, TTS og lokal Whisper..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Audio Recording & Speech"
+msgstr "Lydoptagelse og tale"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "UI / Editor Libraries: checking outside the script worker..."
+msgstr "UI / Editor-biblioteker: tjekker uden for script-worker..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Text / NLP Libraries: loading (first run may take a while)..."
+msgstr ""
+"Text / NLP-biblioteker: indlæser (første kørsel kan tage et stykke tid)..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Text / NLP Libraries"
+msgstr "Tekst- / NLP-biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Vision Libraries: loading (first run may take a while)..."
+msgstr ""
+"Vision-biblioteker: indlæser (første kørsel kan tage et stykke tid)..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Vision Libraries"
+msgstr "Vision-biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Vector Search Libraries: loading (first run may take a while)..."
+msgstr ""
+"Vector Search-biblioteker: indlæser (første kørsel kan tage et stykke "
+"tid)..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Vector Search Libraries"
+msgstr "Vector Search-biblioteker"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Using LibreOffice process Python..."
+msgstr "Bruger LibreOffice-proces Python..."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid ""
+"No process interpreter: sys.executable is missing, not a file, or not "
+"executable. Set a venv path in Settings → Python, or fix the LibreOffice "
+"install."
+msgstr ""
+"Ingen procesfortolker: sys.executable mangler, er ikke en fil eller er ikke "
+"eksekverbar. Angiv en venv-sti i Indstillinger → Python, eller reparer "
+"LibreOffice-installationen."
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Resolving venv Python..."
+msgstr "Finder venv Python..."
+
+#: plugin/scripting/venv_diagnostics.py
+#, python-brace-format
+msgid "Not a Python executable: {0}"
+msgstr "Ikke en Python-eksekverbar fil: {0}"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid ""
+"No python found. Use the venv root (folder containing bin/ or Scripts/), the"
+" bin/ or Scripts/ folder, env-root python.exe (conda/pyenv-win), or the full"
+" path to the interpreter."
+msgstr ""
+"Ingen Python fundet. Brug venv-roden (mappen der indeholder bin/ eller "
+"Scripts/), bin/- eller Scripts/-mappen, env-root python.exe (conda/pyenv-"
+"win) eller den fulde sti til fortolkeren."
+
+#: plugin/scripting/venv_diagnostics.py
+#, python-brace-format
+msgid "Path not found: {0}"
+msgstr "Sti ikke fundet: {0}"
+
+#: plugin/scripting/venv_diagnostics.py
+msgid "Using"
+msgstr "Bruger"
+
+#: plugin/scripting/venv_probe_ui.py plugin/xdl_strings.py
+msgid "Python Test"
+msgstr "Python-test"
+
+#: plugin/scripting/venv_probe_ui.py
+msgid "Could not open the Python test progress dialog."
+msgstr "Kunne ikke åbne dialogboksen for Python-testforløb."
+
+#: plugin/scripting/venv_probe_ui.py plugin/xdl_strings.py
+msgid "Testing Python environment..."
+msgstr "Tester Python-miljø..."
+
+#: plugin/scripting/venv_probe_ui.py
+msgid "Done"
+msgstr "Udført"
+
+#: plugin/scripting/venv_probe_ui.py
+msgid "Failed"
+msgstr "Mislykkedes"
+
+#: plugin/scripting/venv_probe_ui.py
+msgid "Venv OK"
+msgstr "Venv OK"
+
+#: plugin/scripting/venv_probe_ui.py
+msgid "Venv check failed"
+msgstr "Venv-tjek mislykkedes"
+
+#: plugin/scripting/viz.py
+msgid "Unsupported document type for plot insertion."
+msgstr "Ikke-understøttet dokumenttype til indsættelse af plot."
+
+#: plugin/scripting/viz.py
+msgid "Viz helper failed."
+msgstr "Visualiseringshjælper fejlede."
+
+#: plugin/vision/vision_egress.py
+#, python-brace-format
+msgid "Source images deleted: {count}."
+msgstr "Kildebilleder slettet: {count}."
+
+#: plugin/vision/vision_egress.py
+msgid ""
+"Image kept because LibreOffice cannot record deleting it as a tracked "
+"change."
+msgstr ""
+"Billede beholdt, da LibreOffice ikke kan registrere sletningen som en sporet"
+" ændring."
+
+#: plugin/vision/vision_egress.py
+msgid "Vision helper failed."
+msgstr "Vision-hjælper mislykkedes."
+
+#: plugin/vision/vision_egress.py
+msgid "Writer document has no controller."
+msgstr "Writer-dokumentet har ingen controller."
+
+#: plugin/vision/vision_egress.py
+msgid "Could not resolve the image anchor for insert."
+msgstr "Kunne ikke finde billedankeret til indsættelse."
+
+#: plugin/vision/vision_egress.py
+#, python-format
+msgid "Could not position insert after the image: %s"
+msgstr "Kunne ikke placere indsættelse efter billedet: %s"
+
+#: plugin/vision/vision_egress.py
+msgid "The image was removed while preparing OCR insert."
+msgstr "Billedet blev fjernet under forberedelse af OCR-indsættelse."
+
+#: plugin/vision/vision_egress.py
+msgid "Cannot delete an unnamed image after OCR insert."
+msgstr "Kan ikke slette et unavngivet billede efter OCR-indsættelse."
+
+#: plugin/vision/vision_egress.py
+msgid "The image was removed during OCR insert."
+msgstr "Billedet blev fjernet under OCR-indsættelse."
+
+#: plugin/vision/vision_egress.py
+msgid "WriterAgent: Insert OCR"
+msgstr "WriterAgent: Indsæt OCR"
+
+#: plugin/vision/vision_preview.py
+msgid "Loading models…"
+msgstr "Indlæser modeller…"
+
+#: plugin/vision/vision_preview.py
+msgid "Recognizing text…"
+msgstr "Genkender tekst…"
+
+#: plugin/vision/vision_preview.py
+msgid "No text detected."
+msgstr "Ingen tekst fundet."
+
+#: plugin/vision/vision_preview.py
+msgid "Rendering preview…"
+msgstr "Gengiver forhåndsvisning…"
+
+#: plugin/vision/vision_preview.py
+#, python-brace-format
+msgid "Done: {count} characters."
+msgstr "Færdig: {count} tegn."
+
+#: plugin/vision/vision_preview.py
+msgid ""
+"Vision OCR insert requires a Writer or Calc document; use Preview for "
+"Draw/Impress."
+msgstr ""
+"Vision OCR-indsættelse kræver et Writer- eller Calc-dokument; brug "
+"Forhåndsvisning til Draw/Impress."
+
+#: plugin/vision/vision_preview.py
+msgid "Inserting…"
+msgstr "Indsætter…"
+
+#: plugin/vision/vision_preview.py
+#, python-brace-format
+msgid "Inserted {count} images."
+msgstr "Indsatte {count} billeder."
+
+#: plugin/vision/vision_preview.py
+#, python-brace-format
+msgid "Inserted: {count} characters."
+msgstr "Indsat: {count} tegn."
+
+#: plugin/vision/vision_preview.py
+msgid "Could not create the preview document."
+msgstr "Kunne ikke oprette forhåndsvisningsdokumentet."
+
+#: plugin/vision/vision_preview.py
+msgid "Could not render the preview page."
+msgstr "Kunne ikke gengive eksempelvisningssiden."
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid "Image '{name}' could not be exported: {error}"
+msgstr "Billedet '{name}' kunne ikke eksporteres: {error}"
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid "Could not export the selected image: {error}"
+msgstr "Kunne ikke eksportere det valgte billede: {error}"
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid "Image '{name}' could not be exported."
+msgstr "Billedet '{name}' kunne ikke eksporteres."
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid ""
+"Image is too large to send to the vision worker ({size} bytes; limit "
+"{limit})."
+msgstr ""
+"Billedet er for stort til at blive sendt til vision-worker ({size} bytes; "
+"grænse {limit})."
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid "OCR engine does not support {unsupported}; used {used} instead."
+msgstr "OCR-motoren understøtter ikke {unsupported}; brugte {used} i stedet."
+
+#: plugin/vision/vision_runner.py
+msgid "Cancelled by user."
+msgstr "Annulleret af brugeren."
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid ""
+"OCR failed for {failed} ({error}); {count} of {total} images completed."
+msgstr ""
+"OCR mislykkedes for {failed} ({error}); {count} ud af {total} billeder "
+"fuldført."
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid "Stopped after {count} of {total} images."
+msgstr "Stoppet efter {count} af {total} billeder."
+
+#: plugin/vision/vision_runner.py
+#, python-brace-format
+msgid "OCR complete ({count} images)."
+msgstr "OCR fuldført ({count} billeder)."
+
+#: plugin/vision/vision_runner.py
+msgid "OCR complete."
+msgstr "OCR fuldført."
+
+#: plugin/vision/vision_runner.py
+msgid "OCR complete. No text detected."
+msgstr "OCR fuldført. Ingen tekst fundet."
+
+#: plugin/vision/vision_runner.py
+msgid "OCR complete (text returned only; not inserted)."
+msgstr "OCR fuldført (kun tekst returneret; ikke indsat)."
+
+#: plugin/vision/vision_tools.py
+msgid "Vision OCR requires a Writer, Calc, Draw, or Impress document."
+msgstr "Vision OCR kræver et Writer-, Calc-, Draw- eller Impress-dokument."
+
+#: plugin/vision/vision_tools.py
+msgid ""
+"Draw and Impress return vision text only; omit insert_into_document or set "
+"it to false."
+msgstr ""
+"Draw og Impress returnerer kun vision-tekst; udelad insert_into_document "
+"eller sæt den til false."
+
+#: plugin/writer/change_context_menu.py
+msgid "Accept whole change (agent)"
+msgstr "Acceptér hele ændringen (agent)"
+
+#: plugin/writer/change_context_menu.py
+msgid "Reject whole change (agent)"
+msgstr "Afvis hele ændringen (agent)"
+
+#: plugin/writer/editselection.py
+msgid "Select text first"
+msgstr "Marker tekst først"
+
+#: plugin/writer/editselection.py
+msgid "WriterAgent: Extend Selection"
+msgstr "WriterAgent: Udvid markering"
+
+#: plugin/writer/editselection.py
+msgid "The document is empty."
+msgstr "Dokumentet er tomt."
+
+#: plugin/writer/editselection.py
+msgid "WriterAgent: Edit Selection"
+msgstr "WriterAgent: Rediger markering"
+
+#: plugin/writer/format_preserving_replace.py
+msgid "WriterAgent: Replace text"
+msgstr "WriterAgent: Erstat tekst"
+
+#: plugin/writer/images/image_tools.py
+msgid "Could not decode the preview image."
+msgstr "Kunne ikke afkode eksempelbilledet."
+
+#: plugin/writer/images/image_tools.py
+msgid "WriterAgent: Insert image"
+msgstr "WriterAgent: Indsæt billede"
+
+#: plugin/writer/images/image_tools.py
+msgid "WriterAgent: Insert image in header/footer"
+msgstr "WriterAgent: Indsæt billede i sidehoved/sidefod"
+
+#: plugin/writer/images/image_tools.py
+msgid "WriterAgent: Replace image"
+msgstr "WriterAgent: Erstat billede"
+
+#: plugin/writer/images/images.py
+msgid ""
+"LibreOffice cannot record replacing a picture in place as a tracked change, "
+"so it was replaced directly and cannot be rejected (Ctrl+Z undoes it). Tell "
+"the user."
+msgstr ""
+"LibreOffice kan ikke registrere erstatning af et billede på stedet som en "
+"sporet ændring, så det blev erstattet direkte og kan ikke afvises (Ctrl+Z "
+"fortryder det). Informér brugeren."
+
+#: plugin/writer/images/images.py
+msgid "WriterAgent: Set image properties"
+msgstr "WriterAgent: Indstil billedegenskaber"
+
+#: plugin/writer/images/images.py
+msgid "WriterAgent: Crop and highlight image"
+msgstr "WriterAgent: Beskær og fremhæv billede"
+
+#: plugin/writer/inline_review.py
+#, python-format
+msgid "%d overlapping agent changes accepted together."
+msgstr "%d overlappende agentændringer accepteret samtidigt."
+
+#: plugin/writer/inline_review.py
+#, python-format
+msgid "%d overlapping agent changes rejected together."
+msgstr "%d overlappende agentændringer afvist samtidigt."
+
+#: plugin/writer/inline_review.py
+msgid "Change accepted."
+msgstr "Ændring accepteret."
+
+#: plugin/writer/inline_review.py
+msgid "Change rejected."
+msgstr "Ændring afvist."
+
+#: plugin/writer/inline_review.py
+msgid ""
+"Couldn't read this document's tracked changes reliably just now -- nothing "
+"was changed. Please try again."
+msgstr ""
+"Kunne ikke læse dokumentets registrerede ændringer pålideligt lige nu – "
+"intet blev ændret. Prøv venligst igen."
+
+#: plugin/writer/inline_review.py
+msgid ""
+"Started resolving changes but couldn't confirm the result -- some may have "
+"been resolved. Please review remaining changes in Edit > Track Changes > "
+"Manage."
+msgstr ""
+"Startede løsning af ændringer, men kunne ikke bekræfte resultatet – nogle "
+"kan være blevet løst. Gennemse venligst resterende ændringer i Rediger > "
+"Registrer ændringer > Håndtér."
+
+#: plugin/writer/inline_review.py
+msgid ""
+"Nothing was changed. Resolve remaining changes from Edit > Track Changes > "
+"Manage."
+msgstr ""
+"Intet blev ændret. Løs resterende ændringer fra Rediger > Registrer "
+"ændringer > Håndtér."
+
+#: plugin/writer/inline_review.py
+msgid ""
+"Could not resolve this change here -- it may share a paragraph with one of "
+"your tracked changes or another agent change. Resolve it from Edit > Track "
+"Changes > Manage."
+msgstr ""
+"Kunne ikke løse denne ændring her – den deler muligvis et afsnit med en af "
+"dine registrerede ændringer eller en anden agent-ændring. Løs den fra "
+"Rediger > Registrer ændringer > Håndtér."
+
+#: plugin/writer/inline_review.py
+msgid "No agent changes to review in this document."
+msgstr "Ingen agentændringer at gennemse i dette dokument."
+
+#: plugin/writer/inline_review.py
+msgid ""
+"None could be resolved here -- each overlaps with another tracked change. "
+"Resolve them from Edit > Track Changes > Manage."
+msgstr ""
+"Ingen kunne løses her -- hver overlapper med en anden sporet ændring. Løs "
+"dem fra Rediger > Registrer ændringer > Håndter."
+
+#: plugin/writer/inline_review.py
+#, python-format
+msgid ""
+"Resolved %(resolved)d of %(total)d. The rest overlap with another tracked "
+"change -- resolve those from Edit > Track Changes > Manage."
+msgstr ""
+"Løste %(resolved)d ud af %(total)d. Resten overlapper med en anden sporet "
+"ændring -- løs dem fra Rediger > Registrer ændringer > Håndter."
+
+#: plugin/writer/inline_review.py
+msgid "Put the cursor on a highlighted agent change first."
+msgstr "Placer markøren på en fremhævet agent-ændring først."
+
+#: plugin/writer/inline_review.py
+msgid "Review agent changes"
+msgstr "Gennemse agent-ændringer"
+
+#: plugin/writer/locale/ai_grammar_proofreader.py
+msgid "AI Grammar"
+msgstr "AI-grammatik"
+
+#: plugin/writer/locale/grammar_obs.py
+msgid "Grammar check complete"
+msgstr "Grammatikkontrol fuldført"
+
+#: plugin/writer/locale/grammar_obs.py
+#, python-brace-format
+msgid "Failed ({result})"
+msgstr "Mislykkedes ({result})"
+
+#: plugin/writer/locale/grammar_obs.py
+msgid "Grammar check failed"
+msgstr "Grammatikkontrol mislykkedes"
+
+#: plugin/writer/locale/grammar_proofread_text.py
+msgid "No automatic replacement is available."
+msgstr "Ingen automatisk erstatning er tilgængelig."
+
+#: plugin/writer/locale/grammar_proofread_text.py
+msgid ""
+"Suggested fix: delete the highlighted text (the blank replacement below)."
+msgstr ""
+"Foreslået rettelse: slet den markerede tekst (den tomme erstatning "
+"herunder)."
+
+#: plugin/writer/locale/grammar_proofread_text.py
+msgid "Suggested fix: replace with one space (the blank replacement below)."
+msgstr ""
+"Foreslået rettelse: erstat med ét mellemrum (den tomme erstatning herunder)."
+
+#: plugin/writer/locale/grammar_proofread_text.py
+msgid "Choose a replacement below."
+msgstr "Vælg en erstatning herunder."
+
+#: plugin/writer/locale/harper_binary.py
+msgid "Checking Harper release…"
+msgstr "Kontrollerer Harper-udgivelse…"
+
+#: plugin/writer/locale/harper_binary.py
+#, python-brace-format
+msgid "Downloading harper-ls v{version}…"
+msgstr "Downloader harper-ls v{version}…"
+
+#: plugin/writer/locale/harper_binary.py
+msgid "Extracting harper-ls…"
+msgstr "Udpakker harper-ls…"
+
+#: plugin/writer/locale/harper_binary.py
+msgid "Resolving harper-ls binary…"
+msgstr "Finder harper-ls-binærfil…"
+
+#: plugin/writer/locale/harper_binary.py
+msgid "Using system harper-ls"
+msgstr "Bruger systemets harper-ls"
+
+#: plugin/writer/locale/harper_binary.py
+#, python-brace-format
+msgid "Using installed harper-ls v{version}"
+msgstr "Bruger installeret harper-ls v{version}"
+
+#: plugin/writer/math/latex_dialog.py
+msgid "Update"
+msgstr "Opdater"
+
+#: plugin/writer/math/latex_dialog.py
+msgid "Could not open the LaTeX input dialog."
+msgstr "Kunne ikke åbne LaTeX-inputdialogen."
+
+#: plugin/writer/math/latex_dialog.py
+msgid "Edit LaTeX Math"
+msgstr "Rediger LaTeX-formel"
+
+#: plugin/writer/math/latex_dialog.py
+msgid "Select a single formula to update. Multiple formulas are selected."
+msgstr "Vælg en enkelt formel, der skal opdateres. Flere formler er valgt."
+
+#: plugin/writer/math/latex_dialog.py
+msgid ""
+"Could not identify the selected formula. Click in the text, then insert a "
+"new formula."
+msgstr ""
+"Kunne ikke identificere den valgte formel. Klik i teksten, og indsæt "
+"derefter en ny formel."
+
+#: plugin/writer/math/latex_dialog.py
+msgid "Could not convert formula to LaTeX. Enter formula manually."
+msgstr "Kunne ikke konvertere formel til LaTeX. Indtast formel manuelt."
+
+#: plugin/writer/math/latex_dialog.py
+msgid "Unknown conversion error"
+msgstr "Ukendt konverteringsfejl"
+
+#: plugin/writer/math/latex_dialog.py
+#, python-brace-format
+msgid ""
+"Failed to convert LaTeX to StarMath:\n"
+"\n"
+"{0}"
+msgstr ""
+"Kunne ikke konvertere LaTeX til StarMath:\n"
+"\n"
+"{0}"
+
+#: plugin/writer/math/latex_dialog.py
+msgid "The selected formula is no longer in the document."
+msgstr "Den valgte formel findes ikke længere i dokumentet."
+
+#: plugin/writer/math/latex_dialog.py
+msgid "Formula updated."
+msgstr "Formel opdateret."
+
+#: plugin/writer/math/latex_dialog.py
+msgid "This command is only available in Writer documents."
+msgstr "Denne kommando er kun tilgængelig i Writer-dokumenter."
+
+#: plugin/writer/math/latex_dialog.py
+msgid "LaTeX Math Editor"
+msgstr "LaTeX-formeleditor"
+
+#: plugin/writer/math/latex_dialog.py
+msgid "LaTeX Conversion Error"
+msgstr "LaTeX-konverteringsfejl"
+
+#: plugin/writer/math/latex_dialog.py
+msgid "An unexpected error occurred during LaTeX insertion."
+msgstr "Der opstod en uventet fejl under indsættelse af LaTeX."
+
+#: plugin/writer/math/math_mml_convert.py
+msgid "WriterAgent: Insert formula"
+msgstr "WriterAgent: Indsæt formel"
+
+#: plugin/writer/page.py
+msgid ""
+"Turning on the header or footer or its auto height cleared the document's "
+"undo history (LibreOffice does that on every page style change), so Ctrl+Z "
+"cannot undo this change or earlier edits. Tell the user."
+msgstr ""
+"Aktivering af sidehoved eller sidefod eller dens automatiske højde ryddede "
+"dokumentets fortrydelseshistorik (LibreOffice gør dette ved hver ændring af "
+"sidestil), så Ctrl+Z kan ikke fortryde denne ændring eller tidligere "
+"redigeringer. Informer brugeren."
+
+#: plugin/writer/record_changes.py
+msgid "WriterAgent: Insert object"
+msgstr "WriterAgent: Indsæt objekt"
+
+#: plugin/writer/recorded_edit.py
+msgid "Do not accept or reject it yourself."
+msgstr "Acceptér eller afvis den ikke selv."
+
+#: plugin/writer/recorded_edit.py
+#, python-format
+msgid ""
+"LibreOffice cannot record deleting a %s as a tracked change, so it was "
+"deleted directly and cannot be rejected (Ctrl+Z undoes it). Tell the user."
+msgstr ""
+"LibreOffice kan ikke registrere sletning af et %s som en sporet ændring, så "
+"det blev slettet direkte og kan ikke afvises (Ctrl+Z fortryder det). "
+"Informér brugeren."
+
+#: plugin/writer/review_click_popup.py
+msgid "Accept this change"
+msgstr "Acceptér denne ændring"
+
+#: plugin/writer/review_click_popup.py
+msgid "Reject this change"
+msgstr "Afvis denne ændring"
+
+#: plugin/writer/specialized/comments.py
+msgid ""
+"This comment change is not a tracked change, so rejecting changes does not "
+"undo it (Ctrl+Z does). Tell the user."
+msgstr ""
+"Denne kommentarændring er ikke en sporet ændring, så afvisning af ændringer "
+"fortryder den ikke (Ctrl+Z gør). Informer brugeren."
+
+#: plugin/writer/specialized/comments.py
+msgid ""
+"The reply is a tracked change, but the resolved mark is not: it stays after "
+"rejecting changes (Ctrl+Z undoes it). Tell the user."
+msgstr ""
+"Svaret er en sporet ændring, men markeringen som løst er det ikke: den "
+"forbliver efter afvisning af ændringer (Ctrl+Z fortryder det). Informer "
+"brugeren."
+
+#: plugin/writer/specialized/comments.py
+msgid ""
+"The commented text is a pending tracked insertion. If that insertion is "
+"rejected while the comment is kept, the comment stays in the document as a "
+"comment on an empty point."
+msgstr ""
+"Den kommenterede tekst er en afventende sporet indsættelse. Hvis den "
+"indsættelse afvises, mens kommentaren beholdes, bliver kommentaren i "
+"dokumentet som en kommentar på et tomt punkt."
+
+#: plugin/writer/specialized/comments.py
+msgid ""
+"Track Changes recorded the deletion. If the user rejects it, the comment "
+"comes back without the text range it was attached to (as a comment on one "
+"point)."
+msgstr ""
+"Spor ændringer registrerede sletningen. Hvis brugeren afviser den, kommer "
+"kommentaren tilbage uden det tekstområde, den var knyttet til (som en "
+"kommentar på et punkt)."
+
+#: plugin/writer/specialized/footnotes.py
+msgid ""
+"LibreOffice cannot record changing a note's custom mark as a tracked change,"
+" so the mark was changed directly and rejecting changes does not restore it "
+"(Ctrl+Z undoes it). Tell the user."
+msgstr ""
+"LibreOffice kan ikke registrere ændring af en notes brugerdefinerede "
+"markering som en sporet ændring, så markeringen blev ændret direkte, og "
+"afvisning af ændringer gendanner den ikke (Ctrl+Z fortryder det). Informer "
+"brugeren."
+
+#: plugin/writer/specialized/forms.py
+msgid "WriterAgent: Form Control"
+msgstr "WriterAgent: Kontrolelement"
+
+#: plugin/writer/specialized/forms.py
+msgid "WriterAgent: Form Create"
+msgstr "WriterAgent: Opret formular"
+
+#: plugin/writer/specialized/forms.py
+msgid "WriterAgent: Form Generate"
+msgstr "WriterAgent: Generer formular"
+
+#: plugin/writer/specialized/forms.py
+msgid "WriterAgent: Edit form control"
+msgstr "WriterAgent: Rediger kontrolelement"
+
+#: plugin/writer/specialized/forms.py
+msgid "WriterAgent: Delete form control"
+msgstr "WriterAgent: Slet kontrolelement"
+
+#: plugin/writer/specialized/indexes.py
+msgid ""
+"The document holds pending tracked changes, and LibreOffice builds the index"
+" as if they were accepted: struck text is left out (a wholly struck heading "
+"leaves a blank row) and pending insertions are included. Run "
+"index_update_all again after the user accepts or rejects them."
+msgstr ""
+"Dokumentet indeholder afventende registrerede ændringer, og LibreOffice "
+"opbygger indekset, som om de var accepteret: overstreget tekst udelades (en "
+"helt overstreget overskrift efterlader en tom række), og afventende "
+"indsættelser medtages. Kør index_update_all igen, efter brugeren har "
+"accepteret eller afvist dem."
+
+#: plugin/writer/specialized/indexes.py
+msgid "WriterAgent: Update indexes"
+msgstr "WriterAgent: Opdatér indekser"
+
+#: plugin/writer/specialized/indexes.py
+msgid ""
+"The index rebuild is not recorded as a tracked change (Ctrl+Z undoes it). "
+"Tell the user."
+msgstr ""
+"Indeksgenopbygningen registreres ikke som en ændring (Ctrl+Z fortryder den)."
+" Informér brugeren."
+
+#: plugin/writer/specialized/indexes.py
+msgid ""
+"The index itself is not a tracked change: rejecting changes does not remove "
+"it. The text it replaced is a tracked deletion pending the user's review, so"
+" that text is still in the document until the user accepts it."
+msgstr ""
+"Selve indekset er ikke en sporet ændring: afvisning af ændringer fjerner det"
+" ikke. Teksten, det erstattede, er en sporet sletning, der afventer "
+"brugerens gennemgang, så den tekst er stadig i dokumentet, indtil brugeren "
+"accepterer den."
+
+#: plugin/writer/specialized/indexes.py
+msgid ""
+"The index itself is not a tracked change: rejecting changes does not remove "
+"it."
+msgstr ""
+"Selve indekset er ikke en registreret ændring: afvisning af ændringer "
+"fjerner det ikke."
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Create section"
+msgstr "WriterAgent: Opret sektion"
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Delete section"
+msgstr "WriterAgent: Slet sektion"
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Set section columns"
+msgstr "WriterAgent: Angiv sektionsspalter"
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Set section protection"
+msgstr "WriterAgent: Angiv sektionsbeskyttelse"
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Set section visibility"
+msgstr "WriterAgent: Angiv sektionssynlighed"
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Set section password"
+msgstr "WriterAgent: Angiv sektionsadgangskode"
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Rename section"
+msgstr "WriterAgent: Omdøb sektion"
+
+#: plugin/writer/specialized/sections.py
+msgid "WriterAgent: Set section margins"
+msgstr "WriterAgent: Angiv sektionsmargener"
+
+#: plugin/writer/specialized/tables.py
+msgid "WriterAgent: Set table cell"
+msgstr "WriterAgent: Indstil tabelcelle"
+
+#: plugin/writer/specialized/tables.py
+msgid "WriterAgent: Delete row"
+msgstr "WriterAgent: Slet række"
+
+#: plugin/writer/specialized/tables.py
+msgid "WriterAgent: Delete column"
+msgstr "WriterAgent: Slet kolonne"
+
+#: plugin/writer/specialized/tables.py
+msgid ""
+"LibreOffice cannot record merging table cells as a tracked change, so the "
+"cells were merged directly and rejecting changes does not split them again "
+"(Ctrl+Z undoes it). Tell the user."
+msgstr ""
+"LibreOffice kan ikke registrere fletning af tabelceller som en sporet "
+"ændring, så cellerne blev flettet direkte, og afvisning af ændringer "
+"splitter dem ikke igen (Ctrl+Z fortryder det). Informer brugeren."
+
+#: plugin/writer/specialized/tables.py
+msgid ""
+"LibreOffice records splitting a table cell into rows but not into columns, "
+"so this split was made directly and rejecting changes does not undo it "
+"(Ctrl+Z does). Tell the user."
+msgstr ""
+"LibreOffice registrerer opdeling af en tabelcelle i rækker, men ikke i "
+"kolonner, så denne opdeling blev foretaget direkte, og afvisning af "
+"ændringer fortryder den ikke (Ctrl+Z gør). Informer brugeren."
+
+#: plugin/writer/specialized/tables.py
+msgid "WriterAgent: Delete table"
+msgstr "WriterAgent: Slet tabel"
+
+#: plugin/writer/specialized/textframes.py
+msgid "WriterAgent: Set text frame properties"
+msgstr "WriterAgent: Angiv egenskaber for tekstramme"
+
+#: plugin/writer/specialized/textframes.py
+msgid "WriterAgent: Insert text frame"
+msgstr "WriterAgent: Indsæt tekstramme"
+
+#: plugin/writer/specialized/textframes.py
+msgid ""
+"This text frame was inserted directly and is not tracked, but the text it "
+"replaced is a tracked deletion pending the user's review, so that text is "
+"still in the document (Ctrl+Z undoes both)."
+msgstr ""
+"Denne tekstramme blev indsat direkte og spores ikke, men teksten, den "
+"erstattede, er en sporet sletning, der afventer brugerens gennemgang, så den"
+" tekst er stadig i dokumentet (Ctrl+Z fortryder begge)."
+
+#: plugin/writer/specialized/textframes.py
+msgid ""
+"This text frame was inserted directly and is not tracked (Ctrl+Z undoes it)."
+" Tell the user."
+msgstr ""
+"Denne tekstramme blev indsat direkte og spores ikke (Ctrl+Z fortryder den). "
+"Informér brugeren."
+
+#: plugin/writer/specialized/textframes.py
+msgid "WriterAgent: Delete text frame"
+msgstr "WriterAgent: Slet tekstramme"
+
+#: plugin/writer/streamed_edit.py
+msgid ""
+"This selection contains tracked changes. Accept or reject them first. The "
+"selection was not modified."
+msgstr ""
+"Dette markerede område indeholder sporede ændringer. Acceptér eller afvis "
+"dem først. Det markerede område blev ikke ændret."
+
+#: plugin/writer/streamed_edit.py
+msgid ""
+"This selection includes a table. Edit Selection and Extend Selection work on"
+" text only: select text outside the table or inside one cell. The selection "
+"was not modified."
+msgstr ""
+"Dette markerede område indeholder en tabel. Rediger markering og Udvid "
+"markering virker kun på tekst: markér tekst uden for tabellen eller inde i "
+"én celle. Det markerede område blev ikke ændret."
+
+#: plugin/writer/streamed_edit.py
+msgid ""
+"This document contains a table. Whole-document rewrite works on text "
+"documents without tables."
+msgstr ""
+"Dette dokument indeholder en tabel. Omskrivning af hele dokumentet fungerer "
+"kun i tekstdokumenter uden tabeller."
+
+#: plugin/writer/streamed_edit.py
+#, python-brace-format
+msgid "Failed to write streamed text to the document: {0}"
+msgstr "Kunne ikke skrive streamet tekst til dokumentet: {0}"
+
+#: plugin/writer/streamed_edit.py
+#, python-brace-format
+msgid "Links to a renamed or deleted heading could not all be updated: {0}"
+msgstr ""
+"Links til en omdøbt eller slettet overskrift kunne ikke alle opdateres: {0}"
+
+#: plugin/writer/streamed_edit.py
+msgid "WriterAgent: Edit selection"
+msgstr "WriterAgent: Rediger markering"
+
+#: plugin/writer/streamed_edit.py
+msgid "restore generated text failed"
+msgstr "gendannelse af genereret tekst mislykkedes"
+
+#: plugin/writer/streamed_edit.py
+#, python-brace-format
+msgid ""
+"Failed to finalize the tracked edit and preserve the generated text: {0}"
+msgstr ""
+"Kunne ikke færdiggøre den sporede redigering og bevare den genererede tekst:"
+" {0}"
+
+#: plugin/writer/streamed_edit.py
+msgid ""
+"Failed to collapse the streamed edit into a single tracked change. The "
+"generated text was kept, but it may still appear as multiple tracked "
+"changes."
+msgstr ""
+"Kunne ikke samle den streamede redigering til en enkelt sporet ændring. Den "
+"genererede tekst blev bevaret, men den kan stadig fremstå som flere sporede "
+"ændringer."
+
+#: plugin/writer/streamed_edit.py
+msgid "WriterAgent: Extend selection"
+msgstr "WriterAgent: Udvid markering"
+
+#: plugin/writer/streamed_edit.py
+msgid "restore continuation failed"
+msgstr "gendannelse af fortsættelse mislykkedes"
+
+#: plugin/writer/streamed_edit.py
+#, python-brace-format
+msgid ""
+"Failed to collapse the streamed continuation into a single tracked change: "
+"{0}"
+msgstr ""
+"Kunne ikke samle den streamede fortsættelse til en enkelt sporet ændring: "
+"{0}"
+
+#: plugin/writer/streamed_edit.py
+msgid ""
+"Failed to collapse the streamed continuation into a single tracked change. "
+"The text was kept, but may not be reviewable."
+msgstr ""
+"Kunne ikke samle den streamede fortsættelse til en enkelt sporet ændring. "
+"Teksten blev bevaret, men kan muligvis ikke gennemgås."
+
+#: plugin/writer/structural.py
+msgid ""
+"The cloned block was inserted directly and is not tracked (Ctrl+Z undoes "
+"it). Tell the user."
+msgstr ""
+"Den klonede blok blev indsat direkte og spores ikke (Ctrl+Z fortryder det). "
+"Informer brugeren."
+
+#: plugin/writer/structural.py
+#, python-brace-format
+msgid ""
+"The source block holds pending tracked insertions by {authors}. Nothing "
+"recorded the clone, so the copy holds that text as ordinary text that stays "
+"even if those insertions are rejected; struck text was left out. Tell the "
+"user. To get a copy that follows the review, ask the user to accept or "
+"reject the pending changes first, or to turn on Track Changes so the clone "
+"is recorded."
+msgstr ""
+"Kildeblokken indeholder afventende sporede indsættelser af {authors}. Intet "
+"registrerede klonen, så kopien indeholder teksten som almindelig tekst, der "
+"bliver stående, selv hvis disse indsættelser afvises; overstreget tekst blev"
+" udeladt. Informér brugeren. For at få en kopi, der følger gennemgangen, "
+"skal brugeren først acceptere eller afvise de afventende ændringer, eller "
+"slå Registrering af ændringer til, så klonen registreres."
+
+#: plugin/writer/styles.py
+msgid "WriterAgent: Clone style"
+msgstr "WriterAgent: Klon typografi"
+
+#: plugin/xdl_strings.py
+msgid "-1"
+msgstr "-1"
+
+#: plugin/xdl_strings.py
+msgid "AI Model:"
+msgstr "AI-model:"
+
+#: plugin/xdl_strings.py
+msgid "API Key:"
+msgstr "API-nøgle:"
+
+#: plugin/xdl_strings.py
+msgid "Active Sheet"
+msgstr "Aktivt ark"
+
+#: plugin/xdl_strings.py
+msgid "Additional Instructions (History):"
+msgstr "Yderligere instruktioner (historik):"
+
+#: plugin/xdl_strings.py
+msgid "Additional Instructions:"
+msgstr "Yderligere instruktioner:"
+
+#: plugin/xdl_strings.py
+msgid "All"
+msgstr "Alle"
+
+#: plugin/xdl_strings.py
+msgid "Ask / instruct:"
+msgstr "Spørg / instruér:"
+
+#: plugin/xdl_strings.py
+msgid "Aspect Ratio:"
+msgstr "Billedformat:"
+
+#: plugin/xdl_strings.py
+msgid "Auto Gallery"
+msgstr "Auto-galleri"
+
+#: plugin/xdl_strings.py
+msgid "Base Size:"
+msgstr "Basestørrelse:"
+
+#: plugin/xdl_strings.py
+msgid "Base:"
+msgstr "Base:"
+
+#: plugin/xdl_strings.py
+msgid "Cache Status: Checking..."
+msgstr "Cache-status: Kontrollerer..."
+
+#: plugin/xdl_strings.py
+msgid "Calc"
+msgstr "Calc"
+
+#: plugin/xdl_strings.py
+msgid "Categories:"
+msgstr "Kategorier:"
+
+#: plugin/xdl_strings.py
+msgid "Check Venv"
+msgstr "Kontrollér Venv"
+
+#: plugin/xdl_strings.py
+msgid "Clear"
+msgstr "Ryd"
+
+#: plugin/xdl_strings.py
+msgid "Convert"
+msgstr "Konverter"
+
+#: plugin/xdl_strings.py
+msgid "Copy"
+msgstr "Kopiér"
+
+#: plugin/xdl_strings.py
+msgid "Diagnostics:"
+msgstr "Diagnostik:"
+
+#: plugin/xdl_strings.py
+msgid "Draw"
+msgstr "Draw"
+
+#: plugin/xdl_strings.py
+msgid "Edit Cell"
+msgstr "Rediger celle"
+
+#: plugin/xdl_strings.py
+msgid "Edit Init Script"
+msgstr "Rediger init-script"
+
+#: plugin/xdl_strings.py
+msgid "Edit config (JSON)…"
+msgstr "Rediger konfiguration (JSON)…"
+
+#: plugin/xdl_strings.py
+msgid "Edit extra tokens:"
+msgstr "Rediger ekstra tokens:"
+
+#: plugin/xdl_strings.py
+msgid "Edit search query"
+msgstr "Rediger søgeforespørgsel"
+
+#: plugin/xdl_strings.py
+msgid "Endpoint URL (/v1 added):"
+msgstr "Endpoint-URL (/v1 tilføjet):"
+
+#: plugin/xdl_strings.py
+msgid "Endpoint URL:"
+msgstr "Endpoint-URL:"
+
+#: plugin/xdl_strings.py
+msgid "Enter LaTeX math code to convert and insert as formula:"
+msgstr "Indtast LaTeX-matematikkode for at konvertere og indsætte som formel:"
+
+#: plugin/xdl_strings.py
+msgid ""
+"Enter Python code to execute in the user virtual environment.\n"
+"Assign the result to the 'result' variable."
+msgstr ""
+"Indtast Python-kode, der skal udføres i brugerens virtuelle miljø.\n"
+"Tildel resultatet til variablen 'result'."
+
+#: plugin/xdl_strings.py
+msgid "Entities"
+msgstr "Enheder"
+
+#: plugin/xdl_strings.py
+msgid "Extend max tokens:"
+msgstr "Udvid maks. tokens:"
+
+#: plugin/xdl_strings.py
+msgid "Extra tokens beyond original text length. 0 = same length as original."
+msgstr ""
+"Ekstra tokens ud over den oprindelige tekstlængde. 0 = samme længde som "
+"originalen."
+
+#: plugin/xdl_strings.py
+msgid "Filter:"
+msgstr "Filter:"
+
+#: plugin/xdl_strings.py
+msgid "General"
+msgstr "Generelt"
+
+#: plugin/xdl_strings.py
+msgid "Get API Key:"
+msgstr "Hent API-nøgle:"
+
+#: plugin/xdl_strings.py
+msgid "Hugging Face"
+msgstr "Hugging Face"
+
+#: plugin/xdl_strings.py
+msgid "Image Model:"
+msgstr "Billedmodel:"
+
+#: plugin/xdl_strings.py
+msgid "In-place replacement"
+msgstr "Erstat på stedet"
+
+#: plugin/xdl_strings.py
+msgid "Input:"
+msgstr "Input:"
+
+#: plugin/xdl_strings.py
+msgid "Insert Frame"
+msgstr "Indsæt ramme"
+
+#: plugin/xdl_strings.py
+msgid "Insert LaTeX Math"
+msgstr "Indsæt LaTeX-matematik"
+
+#: plugin/xdl_strings.py
+msgid "Insert report here"
+msgstr "Indsæt rapport her"
+
+#: plugin/xdl_strings.py
+msgid "Key Phrases"
+msgstr "Nøglefraser"
+
+#: plugin/xdl_strings.py
+msgid "Max Tokens:"
+msgstr "Maks. tokens:"
+
+#: plugin/xdl_strings.py
+msgid "Message"
+msgstr "Meddelelse"
+
+#: plugin/xdl_strings.py
+msgid "Models to Test:"
+msgstr "Modeller der skal testes:"
+
+#: plugin/xdl_strings.py
+msgid "Multimodal"
+msgstr "Multimodal"
+
+#: plugin/xdl_strings.py
+msgid "NVIDIA NIM"
+msgstr "NVIDIA NIM"
+
+#: plugin/xdl_strings.py
+msgid "New Sheet (PythonImport)"
+msgstr "Nyt ark (PythonImport)"
+
+#: plugin/xdl_strings.py
+msgid "Number of Responses:"
+msgstr "Antal svar:"
+
+#: plugin/xdl_strings.py
+msgid "OK"
+msgstr "OK"
+
+#: plugin/xdl_strings.py
+msgid "OpenRouter"
+msgstr "OpenRouter"
+
+#: plugin/xdl_strings.py
+msgid "Options"
+msgstr "Indstillinger"
+
+#: plugin/xdl_strings.py
+msgid "Output Mode"
+msgstr "Output-tilstand"
+
+#: plugin/xdl_strings.py
+msgid "Please enter edit instructions:"
+msgstr "Indtast redigeringsinstruktioner:"
+
+#: plugin/xdl_strings.py
+msgid "Public Tunnel:"
+msgstr "Offentlig tunnel:"
+
+#: plugin/xdl_strings.py
+msgid "Python Settings…"
+msgstr "Python-indstillinger…"
+
+#: plugin/xdl_strings.py
+msgid "Python cells (active sheet):"
+msgstr "Python-celler (aktivt ark):"
+
+#: plugin/xdl_strings.py
+msgid "Python:"
+msgstr "Python:"
+
+#: plugin/xdl_strings.py
+msgid "Readability"
+msgstr "Læsbarhed"
+
+#: plugin/xdl_strings.py
+msgid "Rebuild"
+msgstr "Genopbyg"
+
+#: plugin/xdl_strings.py
+msgid "Refresh"
+msgstr "Opdater"
+
+#: plugin/xdl_strings.py
+msgid "Reset Session"
+msgstr "Nulstil session"
+
+#: plugin/xdl_strings.py
+msgid "Results:"
+msgstr "Resultater:"
+
+#: plugin/xdl_strings.py
+msgid "Run Benchmark"
+msgstr "Kør benchmark"
+
+#: plugin/xdl_strings.py
+msgid "Run Script"
+msgstr "Kør script"
+
+#: plugin/xdl_strings.py
+msgid "Scope"
+msgstr "Omfang"
+
+#: plugin/xdl_strings.py
+msgid "Search Query:"
+msgstr "Søgeforespørgsel:"
+
+#: plugin/xdl_strings.py
+msgid "Search query:"
+msgstr "Søgeforespørgsel:"
+
+#: plugin/xdl_strings.py
+msgid "Seed:"
+msgstr "Seed:"
+
+#: plugin/xdl_strings.py
+msgid "Selection"
+msgstr "Markering"
+
+#: plugin/xdl_strings.py
+msgid "Send"
+msgstr "Send"
+
+#: plugin/xdl_strings.py
+msgid "Sentiment"
+msgstr "Sentiment"
+
+#: plugin/xdl_strings.py
+msgid "Status: Ready"
+msgstr "Status: Klar"
+
+#: plugin/xdl_strings.py
+msgid "Steps:"
+msgstr "Trin:"
+
+#: plugin/xdl_strings.py
+msgid "Temperature:"
+msgstr "Temperatur:"
+
+#: plugin/xdl_strings.py
+msgid "Test Connection"
+msgstr "Test forbindelse"
+
+#: plugin/xdl_strings.py
+msgid "Text/Chat Model:"
+msgstr "Tekst/chat-model:"
+
+#: plugin/xdl_strings.py
+msgid "Timeout (s):"
+msgstr "Timeout (s):"
+
+#: plugin/xdl_strings.py
+msgid "Together AI"
+msgstr "Together AI"
+
+#: plugin/xdl_strings.py
+msgid "Topics"
+msgstr "Emner"
+
+#: plugin/xdl_strings.py
+msgid "Vectorize columns when safe"
+msgstr "Vektorisér kolonner når det er sikkert"
+
+#: plugin/xdl_strings.py
+msgid "Verify recalc (oracle diff)"
+msgstr "Verificér genberegning (oracle diff)"
+
+#: plugin/xdl_strings.py
+msgid "Whole Document"
+msgstr "Hele dokumentet"
+
+#: plugin/xdl_strings.py
+msgid "Writer"
+msgstr "Writer"
+
+#: plugin/xdl_strings.py
+msgid "WriterAgent Evaluation Dashboard"
+msgstr "WriterAgent-evalueringspanel"
+
+#: plugin/xdl_strings.py
+msgid "√x"
+msgstr "√x"
+
+#: plugin/xdl_strings.py
+msgid "☰"
+msgstr "☰"
+
+#: plugin/xdl_strings.py
+msgid "⚙"
+msgstr "⚙"
+
+#: plugin/xdl_strings.py
+msgid "🔍"
+msgstr "🔍"
+
+msgid "Agent Communication Protocol"
+msgstr "Agent-kommunikationsprotokol"
+
+msgid "Backend"
+msgstr "Backend"
+
+msgid "Built-in"
+msgstr "Indbygget"
+
+msgid "Hermes"
+msgstr "Hermes"
+
+msgid "Claude Code"
+msgstr "Claude Code"
+
+msgid "Mistral Vibe"
+msgstr "Mistral Vibe"
+
+msgid "Grok Build"
+msgstr "Grok Build"
+
+msgid "OpenCode"
+msgstr "OpenCode"
+
+msgid "Antigravity"
+msgstr "Antigravity"
+
+msgid "Prompt for Agent Permissions"
+msgstr "Anmod om agenttilladelser"
+
+msgid ""
+"Ask for confirmation before allowing the agent to use tools (read files, "
+"execute commands, etc.)"
+msgstr ""
+"Bed om bekræftelse, før agenten får lov til at bruge værktøjer (læse filer, "
+"udføre kommandoer osv.)"
+
+msgid "Model"
+msgstr "Model"
+
+msgid ""
+"Model id or name the selected agent offers, for example gemini-4-argon-"
+"medium, grok-4.6 or devstral-small. Empty keeps the agent's current model. "
+"Not used by Built-in."
+msgstr ""
+"Model-id eller navn, som den valgte agent tilbyder, for eksempel "
+"gemini-4-argon-medium, grok-4.6 eller devstral-small. Tomt felt bevarer "
+"agentens nuværende model. Bruges ikke af indbyggede agenter."
+
+msgid "STT Provider"
+msgstr "STT-udbyder"
+
+msgid ""
+"LLM Endpoint uses Audio Model and POST /v1/audio/transcriptions. Local "
+"Whisper runs faster-whisper in the Settings → Python venv (not LibreOffice's"
+" Python)."
+msgstr ""
+"LLM-slutpunkt bruger lydmodel og POST /v1/audio/transcriptions. Lokal "
+"Whisper kører faster-whisper i Indstillinger → Python venv (ikke "
+"LibreOffices Python)."
+
+msgid "LLM Endpoint"
+msgstr "LLM-slutpunkt"
+
+msgid "Local Whisper (faster-whisper)"
+msgstr "Lokal Whisper (faster-whisper)"
+
+msgid "Audio Model:"
+msgstr "Lydmodel:"
+
+msgid ""
+"Speech-to-text model when STT Provider is LLM Endpoint and the chat model "
+"cannot take audio input."
+msgstr ""
+"Tal-til-tekst-model, når STT-udbyder er LLM-slutpunkt, og chatmodellen ikke "
+"kan modtage lydinput."
+
+msgid "Local Model"
+msgstr "Lokal model"
+
+msgid ""
+"faster-whisper size. The first transcription downloads weights into the "
+"Hugging Face cache (base, the default, is about 150 MB; tiny ~75 MB, small "
+"~500 MB, medium ~1.5 GB)."
+msgstr ""
+"faster-whisper størrelse. Den første transskribering downloader vægte til "
+"Hugging Face-cachen (base, som er standard, fylder ca. 150 MB; tiny ~75 MB, "
+"small ~500 MB, medium ~1,5 GB)."
+
+msgid "tiny (~75 MB)"
+msgstr "tiny (~75 MB)"
+
+msgid "base (~150 MB)"
+msgstr "base (~150 MB)"
+
+msgid "small (~500 MB)"
+msgstr "small (~500 MB)"
+
+msgid "medium (~1.5 GB)"
+msgstr "medium (~1,5 GB)"
+
+msgid "Enable Speech Output (TTS)"
+msgstr "Aktivér taleoutput (TTS)"
+
+msgid "Speak assistant responses aloud using text-to-speech."
+msgstr "Oplæs assistentens svar ved hjælp af tekst-til-tale."
+
+msgid "Speak sentence by sentence (Local)"
+msgstr "Oplæs sætning for sætning (lokalt)"
+
+msgid ""
+"Synthesize the next sentences while the current one plays, so a short "
+"sentence is not followed by a gap. Stop discards clips that are not playing "
+"yet. Turn off to speak the whole reply as one clip."
+msgstr ""
+"Syntetisér de næste sætninger, mens den nuværende afspilles, så en kort "
+"sætning ikke efterfølges af en pause. Stop kasserer klip, der endnu ikke "
+"afspilles. Slå fra for at oplæse hele svaret som ét klip."
+
+msgid "Keep replies brief"
+msgstr "Hold svar korte"
+
+msgid ""
+"Aim for about one paragraph unless the user asks for more. Only applies "
+"while speech output (TTS) is on."
+msgstr ""
+"Sigt efter cirka ét afsnit, medmindre brugeren beder om mere. Gælder kun, "
+"når taleoutput (TTS) er slået til."
+
+msgid "TTS Provider"
+msgstr "TTS-udbyder"
+
+msgid ""
+"Choose whether to use built-in OS speech, a local neural engine, or your API"
+" endpoint."
+msgstr ""
+"Vælg om du vil bruge operativsystemets indbyggede tale, en lokal neural "
+"motor eller dit API-endepunkt."
+
+msgid "OS Native (say / SAPI / spd-say)"
+msgstr "OS Native (say / SAPI / spd-say)"
+
+msgid "Kokoro (Local Neural, ONNX CPU)"
+msgstr "Kokoro (lokal neural, ONNX CPU)"
+
+msgid "Piper (Local Fast Neural, CPU)"
+msgstr "Piper (lokal hurtig neural, CPU)"
+
+msgid "TTS Model"
+msgstr "TTS-model"
+
+msgid "Model for speech synthesis (used when TTS Provider is LLM Endpoint)."
+msgstr "Model til talesyntese (bruges når TTS-udbyder er LLM-slutpunkt)."
+
+msgid "Voice"
+msgstr "Stemme"
+
+msgid ""
+"Voice for the selected provider. The list matches the Piper or Kokoro "
+"catalog for your locale."
+msgstr ""
+"Stemme for den valgte udbyder. Listen matcher Piper- eller Kokoro-kataloget "
+"for dit sprogområde."
+
+msgid "alloy (OpenAI Neutral)"
+msgstr "alloy (OpenAI neutral)"
+
+msgid "US Female - Sky"
+msgstr "US-engelsk kvinde - Sky"
+
+msgid "US English Female - Lessac"
+msgstr "US-engelsk kvinde - Lessac"
+
+msgid "default (System Default)"
+msgstr "default (Systemstandard)"
+
+msgid "Test voice"
+msgstr "Test stemme"
+
+msgid "Speech Speed"
+msgstr "Talehastighed"
+
+msgid ""
+"Speech speed (1.0x–2.0x, or custom down to 0.25x). Kokoro (local or "
+"OpenRouter) and local Piper speak at this speed; other online voices are "
+"sped up during playback (0.5x–2.0x; on Linux this needs ffplay or mpv)."
+msgstr ""
+"Talehastighed (1.0x–2.0x eller brugerdefineret ned til 0.25x). Kokoro (lokal"
+" eller OpenRouter) og lokal Piper taler med denne hastighed; andre online-"
+"stemmer fremskyndes under afspilning (0.5x–2.0x; på Linux kræver dette "
+"ffplay eller mpv)."
+
+msgid "1.0x"
+msgstr "1.0x"
+
+msgid "1.1x"
+msgstr "1.1x"
+
+msgid "1.25x"
+msgstr "1.25x"
+
+msgid "1.5x"
+msgstr "1.5x"
+
+msgid "1.75x"
+msgstr "1.75x"
+
+msgid "2.0x"
+msgstr "2.0x"
+
+msgid "Calc spreadsheet tools"
+msgstr "Calc-regnearksværktøjer"
+
+msgid "Max Rows Display"
+msgstr "Maks. antal rækker vist"
+
+msgid "Cache Excel siblings as ODS"
+msgstr "Cache Excel-søskendefiler som ODS"
+
+msgid ""
+"Convert sibling .xlsx/.xls to writeragent_ods_cache/ beside the folder so "
+"repeated DuckDB SQL reuses the ODS. Native .ods and the live workbook are "
+"never cached. Set calc.ods_cache_enabled false in writeragent.json to "
+"disable."
+msgstr ""
+"Konvertér søskendefiler .xlsx/.xls til writeragent_ods_cache/ ved siden af "
+"mappen, så gentagen DuckDB SQL genbruger ODS-filen. Native .ods-filer og den"
+" aktive projektmappe caches aldrig. Indstil calc.ods_cache_enabled false i "
+"writeragent.json for at deaktivere."
+
+msgid "Sidebar"
+msgstr "Sidepanel"
+
+msgid "Max Tool Rounds"
+msgstr "Maks. antal værktøjsrunder"
+
+msgid "Step limit for main chat, sub-agents, and deep research."
+msgstr "Trinbegrænsning for hovedchat, underagenter og dybdegående research."
+
+msgid "Max Web Research Steps"
+msgstr "Maks. web-research-trin"
+
+msgid "Step limit for quick web research. Deep research uses Max Tool Rounds."
+msgstr ""
+"Trinbegrænsning for hurtig web-research. Dybdegående research bruger Maks. "
+"værktøjsrunder."
+
+msgid "Web Research Cache"
+msgstr "Web-research-cache"
+
+msgid ""
+"Cache completed web research reports by normalized query (uses web cache "
+"database)."
+msgstr ""
+"Cachelagr fuldførte web-forskningsrapporter efter normaliseret forespørgsel "
+"(bruger web-cachedatabase)."
+
+msgid "Prompt for Web Research"
+msgstr "Spørg om web-research"
+
+msgid "Ask for confirmation before sending a web search query"
+msgstr "Bed om bekræftelse før afsendelse af en web-søgningsforespørgsel"
+
+msgid "Web Research Browser"
+msgstr "Web-research-browser"
+
+msgid ""
+"Select the browser backend to use for webpage visits during research (Off "
+"uses static HTTP requests)."
+msgstr ""
+"Vælg browser-backend til brug ved besøg på websider under research (Fra "
+"bruger statiske HTTP-anmodninger)."
+
+msgid "Off (Static HTTP)"
+msgstr "Fra (Statisk HTTP)"
+
+msgid "Brave (CDP)"
+msgstr "Brave (CDP)"
+
+msgid "Chromium (CDP)"
+msgstr "Chromium (CDP)"
+
+msgid "Chrome (CDP)"
+msgstr "Chrome (CDP)"
+
+msgid "Firefox (WebDriver BiDi)"
+msgstr "Firefox (WebDriver BiDi)"
+
+msgid "Cache max (MB)"
+msgstr "Cache maks. (MB)"
+
+msgid "Max disk size for web search cache (0 to disable)"
+msgstr "Maks. diskstørrelse for web-søgnings-cache (0 for at deaktivere)"
+
+msgid "Cache validity (days)"
+msgstr "Cache-gyldighed (dage)"
+
+msgid "How many days cache entries should be considered valid."
+msgstr "Hvor mange dage cache-poster skal betragtes som gyldige."
+
+msgid "Rich Text Control Sidebar"
+msgstr "Sidepanel til RTF-kontrol"
+
+msgid "Formatted chat via RichTextControl. Requires restart."
+msgstr "Formateret chat via RichTextControl. Kræver genstart."
+
+msgid "Enter sends message"
+msgstr "Enter sender besked"
+
+msgid ""
+"When on, Enter in the sidebar query runs the same action as Send; "
+"Shift+Enter inserts a newline. When off, Enter inserts a newline."
+msgstr ""
+"Når aktiveret, udfører Enter i sidepanelets forespørgsel den samme handling "
+"som Send; Shift+Enter indsætter en ny linje. Når deaktiveret, indsætter "
+"Enter en ny linje."
+
+msgid "Humanizer skill (natural prose)"
+msgstr "Humanizer-færdighed (naturlig prosa)"
+
+msgid ""
+"When enabled, injects built-in guidance into the system prompt so the model "
+"makes generated or revised document text sound more natural and human "
+"(removes AI slop patterns)."
+msgstr ""
+"Når aktiveret, indsættes indbygget vejledning i system-prompten, så modellen"
+" får genereret eller revideret dokumenttekst til at lyde mere naturlig og "
+"menneskelig (fjerner AI-slop-mønstre)."
+
+msgid "Silence before send (ms)"
+msgstr "Stilhed før afsendelse (ms)"
+
+msgid ""
+"Pause after you stop talking, then auto-stop and send (Record). 0 = wait "
+"until you click Stop Rec."
+msgstr ""
+"Pause efter du holder op med at tale, derefter stop automatisk og send "
+"(Optag). 0 = vent indtil du klikker på Stop opt."
+
+msgid "Doc"
+msgstr "Dok"
+
+msgid "Enable grammar checker (Writer)"
+msgstr "Aktivér grammatikkontrol (Writer)"
+
+msgid ""
+"Off = disabled. AI (LLM) = use your configured text model/API. LanguageTool "
+"/ Vale = local engines via Settings → Python venv. Harper = offline Rust "
+"binary auto-downloaded to your profile (no venv required)."
+msgstr ""
+"Fra = deaktiveret. AI (LLM) = brug din konfigurerede tekstmodel/API. "
+"LanguageTool / Vale = lokale motorer via Indstillinger → Python venv. Harper"
+" = offline Rust-binærfil, der automatisk hentes til din profil (ingen venv "
+"påkrævet)."
+
+msgid "Off"
+msgstr "Fra"
+
+msgid "AI (LLM)"
+msgstr "AI (LLM)"
+
+msgid "Harper"
+msgstr "Harper"
+
+msgid "LanguageTool (Local)"
+msgstr "LanguageTool (lokal)"
+
+msgid "Vale (Local Style) (WIP)"
+msgstr "Vale (lokal stil) (WIP)"
+
+msgid "Model (optional)"
+msgstr "Model (valgfri)"
+
+msgid "Leave empty to use the same text model as chat."
+msgstr "Lad stå tom for at bruge samme tekstmodel som chatten."
+
+msgid "Recheck this document"
+msgstr "Kontrollér dette dokument igen"
+
+msgid ""
+"Clears cached grammar results for this document and asks Writer to check "
+"again. Use after changing checker or model."
+msgstr ""
+"Rydder cachelagrede grammatikresultater for dette dokument og beder Writer "
+"om at kontrollere igen. Bruges efter ændring af kontrolværktøj eller model."
+
+msgid "Recheck"
+msgstr "Kontrollér igen"
+
+msgid "Pause grammar while chat/agent runs"
+msgstr "Pause grammatik mens chat/agent kører"
+
+msgid ""
+"When on, AI grammar skips background requests while sidebar chat or agent "
+"runs, to avoid concurrent API calls."
+msgstr ""
+"Når aktiveret, springer AI-grammatikkontrollen baggrundsanmodninger over, "
+"mens sidepanel-chat eller agent kører, for at undgå samtidige API-kald."
+
+msgid "Batch sentences"
+msgstr "Batch-sætninger"
+
+msgid ""
+"Number of sentences to send per LLM request (1-8). 1 (default) is most "
+"reliable; higher values are faster and cheaper but may hit token limits or "
+"cause model errors."
+msgstr ""
+"Antal sætninger der sendes pr. LLM-forespørgsel (1-8). 1 (standard) er mest "
+"pålidelig; højere værdier er hurtigere og billigere, men kan ramme token-"
+"grænser eller forårsage model-fejl."
+
+msgid "Concurrent requests"
+msgstr "Samtidige anmodninger"
+
+msgid ""
+"Max simultaneous background grammar API calls (1-8). 1 matches prior "
+"behavior. Raise for OpenRouter or other providers that allow parallel "
+"requests; use with care alongside sidebar chat."
+msgstr ""
+"Maks. antal samtidige baggrundsopkald til grammatik-API (1-8). 1 svarer til "
+"tidligere adfærd. Øg værdien for OpenRouter eller andre udbydere, der "
+"tillader parallelle forespørgsler; brug med forsigtighed sammen med "
+"sidepanelets chat."
+
+msgid "Sentence language detection"
+msgstr "Sprogregistrering af sætning"
+
+msgid ""
+"Verify each complete sentence's language against the document locale. AI "
+"uses your grammar/chat API; Local uses langdetect in your Python venv "
+"(Settings → Python; no API call). Mismatches update CharLocale and re-check "
+"grammar."
+msgstr ""
+"Verificer hver komplet sætnings sprog mod dokumentets sprogindstilling. AI "
+"bruger din grammatik/chat-API; Lokal bruger langdetect i dit Python venv "
+"(Indstillinger → Python; intet API-kald). Uoverensstemmelser opdaterer "
+"CharLocale og tjekker grammatikken igen."
+
+msgid "Local (langdetect)"
+msgstr "Lokal (langdetect)"
+
+msgid "Agent edit review"
+msgstr "Agent-redigeringsgennemgang"
+
+msgid ""
+"Off = direct edits. Record = tracked changes you accept/reject yourself. "
+"Wait = apply_content blocks (on chat/MCP worker thread) until you review."
+msgstr ""
+"Fra = direkte redigeringer. Optag = registrerede ændringer, som du selv "
+"accepterer/afviser. Vent = anvend apply_content-blokke (i chat/MCP-"
+"arbejdstråd), indtil du har gennemset dem."
+
+msgid "Record (track changes)"
+msgstr "Registrér (spor ændringer)"
+
+msgid "Wait for review"
+msgstr "Vent på gennemgang"
+
+msgid "Draw and Impress tools"
+msgstr "Draw- og Impress-værktøjer"
+
+msgid "Cross-file search"
+msgstr "Søgning på tværs af filer"
+
+msgid ""
+"Indexed semantic + keyword search for document_research (corpus.db). "
+"Requires embeddings venv — see Python Test."
+msgstr ""
+"Indekseret semantisk + nøgleordssøgning til document_research (corpus.db). "
+"Kræver embeddings venv — se Python-test."
+
+msgid "Embeddings + FTS"
+msgstr "Embeddings + FTS"
+
+msgid "LlamaIndex"
+msgstr "LlamaIndex"
+
+msgid "Zvec (experimental)"
+msgstr "Zvec (eksperimentel)"
+
+msgid "LanceDB (experimental)"
+msgstr "LanceDB (eksperimentel)"
+
+msgid "Embedding Model"
+msgstr "Indlejringsmodel"
+
+msgid "HuggingFace model ID for local provider, or endpoint-specific model ID"
+msgstr ""
+"HuggingFace-model-id for lokal udbyder eller endpoints-specifikt model-id"
+
+msgid "Enable cross-file rerank"
+msgstr "Aktiver rerank på tværs af filer"
+
+msgid ""
+"Second-stage cross-encoder after hybrid retrieve (Embeddings + FTS and "
+"LlamaIndex). Off by default."
+msgstr ""
+"Cross-encoder i andet trin efter hybrid hentning (Embeddings + FTS og "
+"LlamaIndex). Deaktiveret som standard."
+
+msgid "Rerank model"
+msgstr "Rerank-model"
+
+msgid ""
+"Used only when rerank is enabled. English MiniLM is fast; bge-reranker-v2-m3"
+" is multilingual and downloads ~2.3 GB."
+msgstr ""
+"Bruges kun når rerank er aktiveret. Engelsk MiniLM er hurtig; bge-"
+"reranker-v2-m3 er flersproget og downloader ca. 2,3 GB."
+
+msgid "cross-encoder/ms-marco-MiniLM-L-6-v2"
+msgstr "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
+msgid "BAAI/bge-reranker-v2-m3"
+msgstr "BAAI/bge-reranker-v2-m3"
+
+msgid "Core services (config, events, logging)"
+msgstr "Kernetjenester (konfiguration, hændelser, logning)"
+
+msgid "Integrations"
+msgstr "Integrationer"
+
+msgid "MCP servers for the sidebar chat"
+msgstr "MCP-servere til sidepanel-chat"
+
+msgid "Server"
+msgstr "Server"
+
+msgid "Add"
+msgstr "Tilføj"
+
+msgid "Remove"
+msgstr "Fjern"
+
+msgid "Use this MCP server in chat"
+msgstr "Brug denne MCP-server i chat"
+
+msgid ""
+"Sidebar chat only (mcp domain); never exposed to WriterAgent's MCP server or"
+" to scripts."
+msgstr ""
+"Kun sidepanel-chat (mcp-domæne); eksponeres aldrig for WriterAgents MCP-"
+"server eller scripts."
+
+msgid "Trust its read-only tools (no prompt)"
+msgstr "Stol på dens skrivebeskyttede værktøjer (ingen prompt)"
+
+msgid ""
+"Tools the server marks readOnlyHint run without Accept / Change / Reject; "
+"every other call still asks"
+msgstr ""
+"Værktøjer som serveren markerer som readOnlyHint kører uden Acceptér / Ændr "
+"/ Afvis; alle andre kald spørger stadig"
+
+msgid "Name"
+msgstr "Navn"
+
+msgid "Prefixes this server's tool names (e.g. home -> mcp__home__tool)."
+msgstr ""
+"Præfikser dette servers værktøjsnavne (f.eks. home -> mcp__home__tool)."
+
+msgid "Server URL"
+msgstr "Server-URL"
+
+msgid "Streamable-HTTP MCP endpoint, e.g. http://localhost:8000/mcp"
+msgstr "Streamable-HTTP MCP-slutpunkt, f.eks. http://localhost:8000/mcp"
+
+msgid "Token"
+msgstr "Token"
+
+msgid ""
+"Bearer token. Settings OK stores it in the system keyring when one is "
+"available, otherwise in writeragent.json."
+msgstr ""
+"Bearer-token. Indstillinger OK gemmer det i systemets nøglering, hvis en "
+"sådan er tilgængelig, ellers i writeragent.json."
+
+msgid "Status"
+msgstr "Status"
+
+msgid "MCP"
+msgstr "MCP"
+
+msgid "Enable MCP Server"
+msgstr "Aktivér MCP-server"
+
+msgid ""
+"Localhost only, no auth. Clients use http://localhost:<port>/mcp (streamable"
+" HTTP)."
+msgstr ""
+"Kun localhost, ingen godkendelse. Klienter bruger "
+"http://localhost:<port>/mcp (streambar HTTP)."
+
+msgid "MCP Port"
+msgstr "MCP-port"
+
+msgid "Tool Exposure"
+msgstr "Værktøjseksponering"
+
+msgid ""
+"How specialized tools are surfaced to MCP clients. delegate=reached via the "
+"delegate gateway (today's behavior); direct_flat=all MCP-reachable "
+"specialized tools listed directly, excluding sidebar-only flows (best for "
+"clients with their own tool-search); direct_discovery=small core list plus "
+"tool_find (domain catalog, then per-domain tool schemas; best for any "
+"client)."
+msgstr ""
+"Hvordan specialiserede værktøjer præsenteres for MCP-klienter. delegate=nås "
+"via delegate-gateway (nuværende opførsel); direct_flat=alle MCP-tilgængelige"
+" specialiserede værktøjer listes direkte, eksklusive flows kun til "
+"sidepanelet (bedst til klienter med egen værktøjssøgning); "
+"direct_discovery=lille kerne-liste plus tool_find (domænekatalog, derefter "
+"værktøjsskemaer pr. domæne; bedst til enhver klient)."
+
+msgid "Delegate (default)"
+msgstr "Delegate (standard)"
+
+msgid "Direct — list all tools"
+msgstr "Direct — list alle værktøjer"
+
+msgid "Direct — discovery (tool_find)"
+msgstr "Direkte — opdagelse (tool_find)"
+
+msgid "Public tunnel"
+msgstr "Offentlig tunnel"
+
+msgid "Expose via public tunnel"
+msgstr "Eksponer via offentlig tunnel"
+
+msgid ""
+"Requires the selected provider binary on PATH (cloudflared, bore, ngrok, or "
+"tailscale). MCP has no auth — anyone with the public URL can call tools. See"
+" MCP Server Status for the public /mcp URL when ready."
+msgstr ""
+"Kræver den valgte udbyder-binærfil på PATH (cloudflared, bore, ngrok eller "
+"tailscale). MCP har ingen godkendelse — alle med den offentlige URL kan "
+"kalde værktøjer. Se MCP-serverstatus for den offentlige /mcp URL, når den er"
+" klar."
+
+msgid "Provider"
+msgstr "Udbyder"
+
+msgid ""
+"Cloudflare quick tunnel (default), Bore, Ngrok, or Tailscale Funnel (must "
+"already be logged in)."
+msgstr ""
+"Cloudflare quick tunnel (standard), Bore, Ngrok eller Tailscale Funnel (skal"
+" allerede være logget ind)."
+
+msgid "Cloudflare"
+msgstr "Cloudflare"
+
+msgid "Bore"
+msgstr "Bore"
+
+msgid "Ngrok"
+msgstr "Ngrok"
+
+msgid "Tailscale"
+msgstr "Tailscale"
+
+msgid "Provider config"
+msgstr "Udbyderkonfiguration"
+
+msgid ""
+"Ngrok authtoken; Cloudflare tunnel token; Bore server or 'server secret'. "
+"Empty = provider default / CLI config. Unused for Tailscale."
+msgstr ""
+"Ngrok-authtoken; Cloudflare-tunneltoken; Bore-server eller 'server secret'. "
+"Tom = udbyderstandard / CLI-konfiguration. Bruges ikke til Tailscale."
+
+msgid "Client config (copy into Claude / Hermes-Agent):"
+msgstr "Klientkonfiguration (kopier til Claude / Hermes-Agent):"
+
+msgid "Copy Config"
+msgstr "Kopiér konfiguration"
+
+msgid "Notebook"
+msgstr "Notesbog"
+
+msgid "Python"
+msgstr "Python"
+
+msgid "Python venv path"
+msgstr "Sti til Python venv"
+
+msgid ""
+"If set, runs =PY() and Run Python Script in that venv (bin/python, "
+"Scripts/python.exe, or conda/pyenv-win env-root python.exe). Paste the path "
+"without surrounding quotes. If empty, uses this process's sys.executable "
+"(basic stdlib); use a venv for numpy/pandas and Vision Helpers (paddleocr, "
+"paddlepaddle)."
+msgstr ""
+"Hvis angivet, køres =PY() og Kør Python-script i det pågældende venv "
+"(bin/python, Scripts/python.exe eller conda/pyenv-win env-root python.exe). "
+"Indsæt stien uden anførselstegn. Hvis tom, bruges denne proces' "
+"sys.executable (grundlæggende stdlib); brug et venv til numpy/pandas og "
+"Vision Helpers (paddleocr, paddlepaddle)."
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Download platform-specific audio and serialization binaries:"
+msgstr "Download platformspecifikke lyd- og serialiseringsbinærfiler:"
+
+msgid "Download"
+msgstr "Download"
+
+msgid "Python script timeout (seconds)"
+msgstr "Timeout for Python-script (sekunder)"
+
+msgid "Wall-clock limit for Run Python Script and =PYTHON() / =PY()."
+msgstr "Tidsgrænse for Kør Python-script og =PYTHON() / =PY()."
+
+msgid "Max Calc data cells"
+msgstr "Maks. Calc-dataceller"
+
+msgid ""
+"Maximum cells in =PYTHON() data or Run Python Script data/data_range. Larger"
+" values use more RAM and time; UNO range read still dominates."
+msgstr ""
+"Maksimalt antal celler i =PYTHON()-data eller Kør Python-script "
+"data/data_område. Større værdier bruger mere RAM og tid; UNO-områdelæsning "
+"er stadig den dominerende faktor."
+
+msgid "Python session mode"
+msgstr "Python-sessionstilstand"
+
+msgid ""
+"Isolated: each =PYTHON() cell gets a fresh namespace. Shared: one namespace "
+"per workbook (variables carry between cells)."
+msgstr ""
+"Isoleret: hver =PYTHON() celle får et nyt navnerum. Delt: ét navnerum pr. "
+"projektmappe (variabler overføres mellem celler)."
+
+msgid "Isolated (default)"
+msgstr "Isoleret (standard)"
+
+msgid "Geometric Recalc Order (Experimental)"
+msgstr "Geometrisk genberegningsrækkefølge (Eksperimentel)"
+
+msgid ""
+"Ensures PY cells evaluate in sheet order. Most useful with Shared kernel."
+msgstr ""
+"Sikrer at PY-celler evalueres i ark-rækkefølge. Mest nyttig med delt kerne."
+
+msgid "Python auto spill in Calc"
+msgstr "Python-autospejl i Calc"
+
+msgid ""
+"Automatically spill multi-cell array/DataFrame results from =PYTHON() into "
+"adjacent cells."
+msgstr ""
+"Spejl automatisk resultater fra multi-celle-arrays/DataFrame fra =PYTHON() "
+"til tilstødende celler."
+
+msgid "Rewrite xl() ranges"
+msgstr "Omskriv xl()-områder"
+
+msgid ""
+"On Edit Python in Cell save, lift static xl(\"A1:…\") onto =PY data args and"
+" rewrite to data / data[i] / .to_pandas()."
+msgstr ""
+"Ved gemning af Python i celle, løft statisk xl(\"A1:…\") til =PY-"
+"dataargumenter og omskriv til data / data[i] / .to_pandas()."
+
+msgid "Allow network access"
+msgstr "Tillad netværksadgang"
+
+msgid ""
+"When checked, Python may open network connections (socket, requests, http, "
+"urllib, ssl, and the other network imports). When unchecked, those imports "
+"are blocked."
+msgstr ""
+"Når markeret, kan Python åbne netværksforbindelser (socket, requests, http, "
+"urllib, ssl og andre netværks-imports). Når umarkeret, blokeres disse "
+"imports."
+
+msgid "Allow file access"
+msgstr "Tillad filadgang"
+
+msgid ""
+"When checked, Python may read and write files anywhere (open, io, pathlib, "
+"shutil, tempfile, sqlite3, glob, and os file calls such as listdir and "
+"stat). When unchecked, those reads and writes are blocked; in-memory buffers"
+" (io.BytesIO, io.StringIO) and the document file helpers (wa.document.open, "
+"wa.document.save, wa.document.export, which are MCP and Python-script "
+"reachable, not offered to the sidebar chat model) stay available."
+msgstr ""
+"Når markeret, kan Python læse og skrive filer overalt (open, io, pathlib, "
+"shutil, tempfile, sqlite3, glob og os-filkald såsom listdir og stat). Når "
+"umarkeret, blokeres disse læsninger og skrivninger; in-memory buffere "
+"(io.BytesIO, io.StringIO) og dokumentfil-hjælpere (wa.document.open, "
+"wa.document.save, wa.document.export, som er tilgængelige via MCP og Python-"
+"scripts, men ikke tilbydes til sidepanelets chatmodel) forbliver "
+"tilgængelige."
+
+msgid "Allow OS access"
+msgstr "Tillad OS-adgang"
+
+msgid ""
+"When checked, Python gets the real os module and may run other programs "
+"(subprocess, multiprocessing, pty, os.system). Includes file read and write."
+" When unchecked, process spawning is blocked."
+msgstr ""
+"Når markeret, får Python det rigtige os-modul og kan køre andre programmer "
+"(subprocess, multiprocessing, pty, os.system). Inkluderer fillæsning og "
+"-skrivning. Når umarkeret, blokeres oprettelse af processer."
+
+msgid "Extra allowed modules"
+msgstr "Ekstra tilladte moduler"
+
+msgid ""
+"Comma-separated extra modules Python may import (each name also allows "
+"name.*). Overrides the sandbox blocklist, including the file, network, and "
+"process lists (os, socket, subprocess)."
+msgstr ""
+"Kommaseparerede ekstra moduler som Python må importere (hvert navn tillader "
+"også navn.*). Tilsidesætter sandkassens blokliste, inklusiv fil-, netværks- "
+"og proceslisterne (os, socket, subprocess)."
+
+msgid "Python editor"
+msgstr "Python-editor"
+
+msgid ""
+"Editor window for Edit Python in Cell, Run Python Script, the init script "
+"and LaTeX."
+msgstr ""
+"Editorvindue til Rediger Python i celle, Kør Python-script, init-scriptet og"
+" LaTeX."
+
+msgid "CodeMirror"
+msgstr "CodeMirror"
+
+msgid "Monaco"
+msgstr "Monaco"
+
+msgid "Vision / OCR"
+msgstr "Vision / OCR"
+
+msgid "OCR engine"
+msgstr "OCR-motor"
+
+msgid ""
+"OCR engine Docling uses. Every engine except RapidOCR must be installed in "
+"the Python venv; Settings → Python → Test lists the installed ones."
+msgstr ""
+"OCR-motor som Docling bruger. Enhver motor undtagen RapidOCR skal "
+"installeres i Python-venv; Indstillinger → Python → Test viser de "
+"installerede."
+
+msgid "RapidOCR (default)"
+msgstr "RapidOCR (standard)"
+
+msgid "RapidOCR on OpenVINO"
+msgstr "RapidOCR på OpenVINO"
+
+msgid "RapidOCR on PaddlePaddle"
+msgstr "RapidOCR på PaddlePaddle"
+
+msgid "RapidOCR on PyTorch"
+msgstr "RapidOCR på PyTorch"
+
+msgid "EasyOCR"
+msgstr "EasyOCR"
+
+msgid "Tesseract (command line)"
+msgstr "Tesseract (kommandolinje)"
+
+msgid "Apple Vision (macOS)"
+msgstr "Apple Vision (macOS)"
+
+msgid "NVIDIA Nemotron OCR (Linux, CUDA)"
+msgstr "NVIDIA Nemotron OCR (Linux, CUDA)"
+
+msgid "Quality"
+msgstr "Kvalitet"
+
+msgid ""
+"Speed against accuracy (default Balanced). RapidOCR uses a smaller or larger"
+" model (some languages have one model size); Apple Vision uses its fast or "
+"accurate mode. Other engines ignore it."
+msgstr ""
+"Hastighed mod nøjagtighed (standard er Balanceret). RapidOCR bruger en "
+"mindre eller større model (nogle sprog har kun én modelstørrelse); Apple "
+"Vision bruger sin hurtige eller nøjagtige tilstand. Andre motorer ignorerer "
+"dette."
+
+msgid "Fast"
+msgstr "Hurtig"
+
+msgid "Balanced"
+msgstr "Balanceret"
+
+msgid "Accurate"
+msgstr "Nøjagtig"
+
+msgid "OCR confidence threshold"
+msgstr "Tærskelværdi for OCR-konfidens"
+
+msgid ""
+"Minimum confidence for recognized text (RapidOCR and EasyOCR; other engines "
+"ignore it). Raise it to drop garbage text; 0.0 keeps all text."
+msgstr ""
+"Minimum konfidens for genkendt tekst (RapidOCR og EasyOCR; andre motorer "
+"ignorerer dette). Hæv den for at fjerne uønsket tekst; 0.0 beholder al "
+"tekst."
+
+msgid "Delete image after OCR"
+msgstr "Slet billede efter OCR"
+
+msgid ""
+"Remove the source image from the document after OCR inserts its content."
+msgstr "Fjern kildebilledet fra dokumentet, efter OCR har indsat indholdet."
+
+msgid "Document timeout (s)"
+msgstr "Dokument-timeout (s)"
+
+msgid ""
+"Stops Docling processing of one document after this many seconds. A PDF "
+"keeps the pages finished so far; an image gives no text. Model download and "
+"loading do not count. 0 turns the limit off."
+msgstr ""
+"Stopper Docling-behandling af et dokument efter dette antal sekunder. En PDF"
+" beholder de sider, der er færdiggjort indtil videre; et billede giver ingen"
+" tekst. Model-download og indlæsning tæller ikke med. 0 deaktiverer grænsen."

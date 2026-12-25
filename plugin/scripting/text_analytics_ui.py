@@ -1,0 +1,565 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Minimal modeless dialog for text analytics (a few buttons).
+
+The dialog extracts text on the UI thread, waits in run_in_background(..., dedicated=True),
+and applies with main.post. Closing the dialog does not kill the shared worker.
+Topics and sentiment honor Whole Document: selection is one string, whole document uses sections.
+Check Venv does not read the document. The install command comes from the worker payload.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from functools import partial
+import logging
+from typing import Any, Callable
+
+from plugin.chatbot.dialogs import (
+    ModelessWindowClosingListener,
+    close_modeless_dialog,
+    get_checkbox_state,
+    load_writeragent_dialog,
+    msgbox,
+    set_control_enabled,
+)
+from plugin.framework.doc_type import is_writer
+from plugin.framework.errors import DocumentDisposedError
+from plugin.framework.i18n import _
+from plugin.framework.queue_executor import main
+from plugin.framework.uno_context import get_active_document, get_runtime_uid
+from plugin.framework.uno_listeners import CallbackListener
+from plugin.framework.worker_pool import run_in_background
+from plugin.scripting.client import run_text_analytics
+from plugin.scripting.helper_registry import is_text_diagnostics
+from plugin.scripting.text_analytics import text_analytics_report_html
+from plugin.writer.text_analytics_egress import (
+    get_doc_language,
+    insert_text_analytics_result_into_doc,
+    resolve_text_analytics_document_inputs,
+)
+
+log = logging.getLogger(__name__)
+
+_COMPUTE_BUTTONS: tuple[tuple[str, str], ...] = (
+    ("BtnRead", "readability"),
+    ("BtnEntities", "entities"),
+    ("BtnPhrases", "key_phrases"),
+    ("BtnTopics", "topics"),
+    ("BtnSentiment", "sentiment"),
+    ("BtnCheck", "diagnostics"),
+)
+
+_BUSY_CONTROL_IDS: tuple[str, ...] = tuple(row[0] for row in _COMPUTE_BUTTONS) + ("BtnInsert",)
+
+_FAILED_TEXT = "Error: Text analytics failed."
+
+
+class TextAnalyticsDialog:
+    """Tiny floating modeless tool with a few direct high-quality buttons.
+
+    Buttons:
+      - Readability (doc) / (sel)   → textdescriptives readability + stats
+      - Entities                    → spaCy NER (multilingual)
+      - Key Phrases                 → noun chunks
+      - Topics                      → NMF topic model (uses sections for structure)
+      - Sentiment                   → multilingual transformers sentiment by section (whole doc)
+      - Check Venv                  → reports status of spacy, textdescriptives, transformers, torch, scikit-learn
+      - Insert report here          → appends a clean table after the caret/selection
+    """
+
+    _ctx: Any
+    _closed: bool
+    _busy: bool
+    _dlg: Any | None
+    _top_listener: Any | None
+    _last_result: dict[str, Any] | None
+    _source_uid: str
+
+    def __init__(self, ctx: Any) -> None:
+        self._ctx = ctx
+        self._dlg = None
+        self._closed = False
+        self._busy = False
+        self._top_listener = None
+        self._last_result = None
+        self._source_uid = ""
+        self._open()
+
+    def close(self, *, toolkit_teardown: bool = False) -> None:
+        """Hide or dispose the dialog.
+
+        Esc / title-bar X leaves a toolkit-created modeless dialog alive
+        (``vcl/source/window/dialog.cxx:Dialog::Close``). ``windowClosing``
+        only hides because disposing inside that callback crashes soffice;
+        the Close button hides and disposes once.
+        """
+        if self._closed:
+            return
+        self._closed = True
+        dlg = self._dlg
+        self._dlg = None
+        close_modeless_dialog(dlg, toolkit_teardown=toolkit_teardown, log_label="text analytics")
+
+    def _open(self) -> None:
+        ctx = self._ctx
+        try:
+            dlg = load_writeragent_dialog("TextAnalyticsDialog", ctx)
+            if dlg is None:
+                msgbox(ctx, _("Text Analytics"), _("Could not load the analytics dialog."))
+                self.close()
+                return
+            self._dlg = dlg
+
+            self._wire()
+
+            self._top_listener = ModelessWindowClosingListener(self)
+            dlg.addTopWindowListener(self._top_listener)
+            dlg.setVisible(True)
+
+        except Exception:
+            log.exception("TextAnalyticsDialog._open failed")
+            self.close()
+
+    def _wire(self) -> None:
+        assert self._dlg is not None
+        extra = (("BtnInsert", self._insert_report), ("BtnClose", self.close))
+        compute = (
+            (btn_id, partial(self._on_compute, helper))
+            for btn_id, helper in _COMPUTE_BUTTONS
+        )
+        buttons: tuple[tuple[str, Callable[[], None]], ...] = (*compute, *extra)
+        for control_id, handler in buttons:
+            self._dlg.getControl(control_id).addActionListener(CallbackListener(handler))
+
+    def _on_compute(self, helper: str) -> None:
+        dlg = self._dlg
+        if self._closed or dlg is None:
+            return
+        scope = "whole" if is_text_diagnostics(helper) else self._scope_from_dialog(dlg)
+        if scope is None:
+            return
+        self._compute(helper, scope)
+
+    def _scope_from_dialog(self, dlg: Any) -> str | None:
+        try:
+            # get_checkbox_state reads getState() then model.State, as the other dialogs do.
+            return "whole" if get_checkbox_state(dlg.getControl("ChkScope")) == 1 else "selection"
+        except Exception:
+            # Scope read failure shows an error and aborts the run instead of defaulting to whole-document analysis.
+            log.exception("text analytics: scope checkbox failed")
+            self._report_scope_read_failure(dlg)
+            return None
+
+    def _report_scope_read_failure(self, dlg: Any) -> None:
+        self._clear_result()
+        message = _("Could not read the scope checkbox.")
+        try:
+            dlg.getControl("ResultsEdit").getModel().Text = message
+            return
+        except Exception:
+            log.exception("text analytics: could not show scope error in ResultsEdit")
+        msgbox(self._ctx, _("Text Analytics"), message)
+
+    def _clear_result(self) -> None:
+        self._last_result = None
+        self._source_uid = ""
+
+    def _set_busy(self, busy: bool) -> None:
+        self._busy = busy
+        if self._closed or self._dlg is None:
+            return
+        for cid in _BUSY_CONTROL_IDS:
+            try:
+                ctrl = self._dlg.getControl(cid)
+            except Exception:
+                log.debug("text analytics: set busy control %s failed", cid, exc_info=True)
+                # Skip only this id: stopping the loop here would leave every later control
+                # disabled after the next re-enable.
+                continue
+            set_control_enabled(ctrl, not busy)
+
+    def _compute(self, helper: str, scope: str) -> None:
+        dlg = self._dlg
+        if self._busy or self._closed or dlg is None:
+            return
+
+        res_ctrl = dlg.getControl("ResultsEdit")
+
+        # Clear _last_result at compute start so Insert cannot apply a report from a prior successful run after a failed attempt.
+        self._clear_result()
+
+        ctx = self._ctx
+        doc = get_active_document(ctx)
+
+        is_diag = is_text_diagnostics(helper)
+        if is_diag:
+            text: str | list[str] | None = None
+            doc_lang = get_doc_language(doc) if doc else None
+            context: dict[str, Any] | None = {"lang": doc_lang} if doc_lang else None
+            res_ctrl.getModel().Text = _("Checking spaCy / textdescriptives / transformers installation...")
+        else:
+            if not doc or not is_writer(doc):
+                res_ctrl.getModel().Text = _("Open a Writer document to analyze.")
+                return
+
+            try:
+                text, context = resolve_text_analytics_document_inputs(doc, helper, scope=scope)
+            except DocumentDisposedError:
+                res_ctrl.getModel().Text = _("The document was closed.")
+                return
+
+            if isinstance(text, list):
+                # Mirror venv _as_sections: None and blank sections do not count.
+                total_len = sum(len(str(s).strip()) for s in text if s is not None)
+            else:
+                total_len = len(text.strip()) if isinstance(text, str) else 0
+            if total_len < 20:
+                res_ctrl.getModel().Text = (
+                    _("Nothing is selected.")
+                    if scope == "selection" and total_len == 0
+                    else _("Not enough text in the chosen scope.")
+                )
+                return
+
+            self._source_uid = get_runtime_uid(doc)
+            res_ctrl.getModel().Text = _("Analyzing...")
+
+        self._set_busy(True)
+
+        # run_text_analytics runs on a background thread; results return via main.post so the dialog stays responsive.
+        def _worker() -> None:
+            res: dict[str, Any] | None = None
+            err: Exception | None = None
+            try:
+                res = run_text_analytics(
+                    ctx,
+                    spec={"helper": helper},
+                    text=text,
+                    context=context,
+                )
+            except Exception as e:
+                log.exception("Text analytics worker call failed")
+                err = e
+
+            apply = partial(self._apply_compute_result, helper, res, err)
+            # main.call retries delivery when main.post fails so _busy clears and controls re-enable instead of staying frozen until the dialog closes.
+            try:
+                main.post(apply)
+                return
+            except Exception:
+                log.exception("Failed to post text analytics compute result to main thread")
+            try:
+                main.call(apply, timeout=5.0)
+            except Exception:
+                log.exception("text analytics: could not deliver result on the main thread")
+                self._busy = False
+
+        try:
+            run_in_background(_worker, name="text-analytics-dialog", dedicated=True)
+        except Exception as e:
+            log.exception("Failed to schedule text analytics background worker")
+            self._apply_compute_result(helper, None, e)
+
+    def _apply_compute_result(
+        self,
+        helper: str,
+        result: dict[str, Any] | None,
+        error: Exception | None,
+    ) -> None:
+        self._set_busy(False)
+        if self._closed or self._dlg is None:
+            return
+
+        res_ctrl = self._dlg.getControl("ResultsEdit")
+
+        if error is not None:
+            self._clear_result()
+            if is_text_diagnostics(helper):
+                text = _("Error from the Text Analytics worker:\n{err}").format(err=str(error))
+            else:
+                # The missing-package paragraph is only for failed imports. Every other failure
+                # (including "Python worker failed: timed out after …") shows only Error: plus the
+                # exception text.
+                if any(marker in str(error) for marker in ("No module named", "ModuleNotFoundError", "ImportError")):
+                    text = _(
+                        "Error: %s\n\nRequired packages may be missing in your configured venv (Settings → Python). "
+                        "Click Check Venv in this dialog or use the full Test in Settings → Python for details on "
+                        "spacy, textdescriptives, transformers, torch etc."
+                    ) % error
+                else:
+                    text = _("Error: %s") % error
+            # A raised ResultsEdit write is already logged by process_queue or the button listener.
+            res_ctrl.getModel().Text = text
+            return
+
+        if text_analytics_report_html(result):
+            self._last_result = result
+        else:
+            self._clear_result()
+
+        try:
+            display_text = format_text_analytics_result_for_display(helper, result)
+        except Exception:
+            log.exception("Text analytics: format failed")
+            display_text = _FAILED_TEXT
+
+        # A raised ResultsEdit write is already logged by process_queue or the button listener.
+        res_ctrl.getModel().Text = display_text
+
+    def _insert_report(self) -> None:
+        if self._busy or self._closed:
+            return
+        ctx = self._ctx
+        doc = get_active_document(ctx)
+        if not doc or not is_writer(doc):
+            msgbox(ctx, _("Text Analytics"), _("No Writer document to insert into."))
+            return
+
+        if not self._last_result:
+            msgbox(ctx, _("Text Analytics"), _("Nothing to insert. Run an analysis first."))
+            return
+
+        source = self._source_uid
+        active = get_runtime_uid(doc) or ""
+        # The source uid is taken on the UI thread before the worker starts, so a report computed
+        # from document A is not written into document B after the user switches windows. Both ids
+        # must be present before a mismatch refuses; a missing id inserts into the active document.
+        if source and active and source != active:
+            msgbox(ctx, _("Text Analytics"), _("Switch back to the document that was analyzed, or run the analysis again."))
+            return
+
+        try:
+            insert_text_analytics_result_into_doc(ctx, doc, self._last_result)
+        except Exception as e:
+            log.exception("Insert analytics report failed")
+            msgbox(ctx, _("Text Analytics"), _("Insert failed: %s") % e)
+            return
+
+        # Re-check after the insert so a dialog closed in the meantime is not written to.
+        if self._closed or self._dlg is None:
+            return
+        res_ctrl = self._dlg.getControl("ResultsEdit")
+        res_ctrl.getModel().Text = (res_ctrl.getModel().Text or "") + "\n\n" + _("Inserted after selection/caret.")
+
+
+def _text_analytics_error_line(result: dict[str, Any] | None) -> str:
+    """Format generic error line from result dict."""
+    if isinstance(result, dict):
+        msg = result.get("message")
+        if isinstance(msg, str) and msg.strip():
+            return f"Error: {msg.strip()}"
+    return _FAILED_TEXT
+
+
+def _format_metric_lines(mapping: dict[str, Any]) -> list[str]:
+    return [
+        f"  {k}: {v:.2f}" if isinstance(v, float) else f"  {k}: {v}"
+        for k, v in mapping.items()
+    ]
+
+
+def _capped_list(title: str, items: list[Any], fmt: Callable[[Any], str]) -> str:
+    lines = [f"{title} ({len(items)}):"]
+    lines.extend(fmt(item) for item in items[:30])
+    if len(items) > 30:
+        lines.append(f"  ... and {len(items) - 30} more")
+    return "\n".join(lines)
+
+
+def _install_suffix_parts(data: dict[str, Any]) -> list[str]:
+    parts: list[str] = []
+    hint = str(data.get("install_hint") or "").strip()
+    if hint:
+        parts.append(hint)
+    install = str(data.get("install") or "").strip()
+    if install:
+        parts.append(f"Suggested install: {install}")
+    return parts
+
+
+def _format_diagnostics(result: dict[str, Any], data: dict[str, Any]) -> str:
+    if result.get("status") == "error" and data.get("status") != "error":
+        return _text_analytics_error_line(result)
+
+    if data.get("status") == "error":
+        install = data.get("text_analytics_install", "")
+        py = data.get("python_used_by_worker", "unknown")
+        msg = f"Diagnostics Error (worker python: {py}):\n{data.get('message')}"
+        if install:
+            msg += f"\n\nFull requirements for Text Analytics features:\n  {install}"
+        return msg
+
+    lines = ["Text Analytics Diagnostics (inside the actual worker python):"]
+    py = data.get("python_used_by_worker", "unknown")
+    lines.append(f"  Python executable used: {py}")
+    lines.append(f"  spaCy version: {data.get('spacy_version', 'N/A')}")
+    lines.append(f"  textdescriptives: {'Installed' if data.get('has_textdescriptives') else 'Missing'}")
+
+    models = data.get("models") or []
+    if models:
+        lines.append(f"  Installed Models ({len(models)}):")
+        lines.extend(f"    - {m}" for m in models)
+    else:
+        lines.append("  No models detected/loaded.")
+
+    for label, flag, version_key in (
+        ("transformers", "has_transformers", "transformers_version"),
+        ("torch", "has_torch", "torch_version"),
+        ("scikit-learn", "has_sklearn", "sklearn_version"),
+    ):
+        installed = bool(data.get(flag))
+        lines.append(f"  {label}: {'Installed' if installed else 'Missing'}")
+        if installed:
+            lines.append(f"  {label} version: {data.get(version_key, 'N/A')}")
+
+    install = data.get("text_analytics_install")
+    if install:
+        lines.append("\nPackages needed for everything this dialog supports")
+        lines.append("(Readability with real scores, Entities, Key Phrases, Topics, Sentiment, etc.):")
+        lines.append(f"  {install}")
+
+    lines.append("\nInstall the packages listed above into the Python the worker is using.")
+    lines.append("Click Check Venv again after installing.")
+
+    return "\n".join(lines)
+
+
+def _format_readability(result: dict[str, Any], data: dict[str, Any]) -> str:
+    if result.get("status") != "ok":
+        return _text_analytics_error_line(result)
+
+    lines: list[str] = []
+    rd = data.get("readability") or {}
+    ds = data.get("descriptive_stats") or {}
+    if rd:
+        lines.append("Readability (via textdescriptives):")
+        lines.extend(_format_metric_lines(rd))
+    if ds:
+        lines.append("\nDescriptive stats:")
+        lines.extend(_format_metric_lines(ds))
+    meta = data.get("meta") or {}
+    if meta:
+        lines.append(f"\nModel: {meta.get('model')}  Lang: {meta.get('lang')}")
+    return "\n".join(lines) if lines else "No readability metrics returned."
+
+
+def _format_entities(result: dict[str, Any], data: dict[str, Any]) -> str:
+    if result.get("status") != "ok":
+        return _text_analytics_error_line(result)
+
+    ents = data.get("entities") or []
+    if not ents:
+        return "No entities found."
+    return _capped_list("Entities", ents, lambda e: f"  {e.get('text')} [{e.get('label')}]")
+
+
+def _format_key_phrases(result: dict[str, Any], data: dict[str, Any]) -> str:
+    if result.get("status") != "ok":
+        return _text_analytics_error_line(result)
+
+    kps = data.get("key_phrases") or []
+    if not kps:
+        return "No key phrases found."
+    return _capped_list("Key Phrases", kps, lambda kp: f"  {kp.get('text')} (lemma: {kp.get('lemma')})")
+
+
+def _format_topics(result: dict[str, Any], data: dict[str, Any]) -> str:
+    tops = data.get("topics") or []
+    if result.get("status") == "ok" and tops:
+        lines = [f"Topics ({len(tops)}):"]
+        for t in tops:
+            tid = t.get("id")
+            terms = ", ".join(t.get("terms", [])[:6])
+            lines.append(f"  Topic {tid}: {terms}")
+        assigns = data.get("assignments") or []
+        if assigns:
+            lines.append(f"\nSection assignments ({len(assigns)}):")
+            cnt = Counter(a.get("dominant_topic") for a in assigns)
+            for tid, c in sorted(cnt.items()):
+                lines.append(f"  Topic {tid}: {c} section(s)")
+        meta = data.get("meta") or {}
+        if meta:
+            lines.append(f"\nMeta: {meta}")
+        return "\n".join(lines)
+
+    # Format MISSING_PACKAGE from payload fields even when status is error so install hints appear in the results pane.
+    err = data.get("error") or data.get("note")
+    if err and "MISSING_PACKAGE" in str(err):
+        return "\n\n".join(["Topics: MISSING_PACKAGE", *_install_suffix_parts(data)])
+    if err:
+        return f"Topics: {err}"
+    if result.get("status") != "ok":
+        return _text_analytics_error_line(result)
+    return "No topics found."
+
+
+def _format_sentiment(result: dict[str, Any], data: dict[str, Any]) -> str:
+    # Check payload error before scores so missing packages and load failures show install guidance instead of neutral 0.0.
+    err = data.get("error")
+    if result.get("status") != "ok" or err is not None:
+        if err is None:
+            return _text_analytics_error_line(result)
+        err_str = str(err)
+        if "MISSING_PACKAGE" in err_str:
+            msg = "Sentiment: MISSING_PACKAGE (the transformers package or its dependencies could not be imported)"
+        elif "LOAD_FAILED" in err_str:
+            msg = "Sentiment: model load failed (package is present, but loading the model/tokenizer failed)"
+        else:
+            msg = f"Sentiment error: {err}"
+        parts = [msg, *_install_suffix_parts(data)]
+        detail = str(data.get("detail") or "").strip()
+        if detail:
+            parts.append(f"Real error details from the worker process:\n{detail}")
+        return "\n\n".join(parts)
+
+    sent = data.get("sentiment") or {}
+    if not sent or "score" not in sent:
+        return "No sentiment data."
+    lines = [f"Sentiment: {sent.get('label')} (score: {sent.get('score')})"]
+    per = data.get("per_section") or []
+    if per:
+        lines.append(f"\nBy section ({len(per)}):")
+        for p in per:
+            idx = p.get("section_index")
+            lines.append(f"  [{idx}] {p.get('label')} ({p.get('score')})")
+    return "\n".join(lines)
+
+
+# Each formatter decides what a non-ok status shows (topics and sentiment
+# check payload errors first so missing-package hints still surface).
+_DISPLAY_FORMATTERS: dict[str, Callable[[dict[str, Any], dict[str, Any]], str]] = {
+    "readability": _format_readability,
+    "entities": _format_entities,
+    "key_phrases": _format_key_phrases,
+    "topics": _format_topics,
+    "sentiment": _format_sentiment,
+}
+
+
+def format_text_analytics_result_for_display(helper: str, result: dict[str, Any] | None) -> str:
+    """Format a text analytics result dict for UI display in the analytics dialog."""
+    if not isinstance(result, dict):
+        return "No result."
+
+    raw_data = result.get("result")
+    data = raw_data if isinstance(raw_data, dict) else {}
+
+    if is_text_diagnostics(helper):
+        text = _format_diagnostics(result, data)
+    else:
+        text = _DISPLAY_FORMATTERS[helper](result, data)
+
+    trunc = data.get("truncated")
+    if isinstance(trunc, dict):
+        analyzed = trunc.get("analyzed_chars")
+        total = trunc.get("total_chars")
+        if analyzed is not None and total is not None:
+            notice = _("Note: Only the first {analyzed} of {total} characters were analyzed.").format(
+                analyzed=analyzed,
+                total=total,
+            )
+            return f"{text}\n\n{notice}"
+    return text

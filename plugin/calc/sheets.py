@@ -1,0 +1,476 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+# Copyright (c) 2026 LibreCalc AI Assistant (Calc integration features, originally MIT)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""Calc sheet management tools (list, switch, create, rename, delete, protect, copy, move, hide, summary)."""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Any
+
+from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE
+from plugin.framework.errors import ToolExecutionError, is_disposal, make_tool_ok
+from plugin.framework.prompts import SHEETS_CREATED_NOT_POPULATED_INSTRUCTION
+from plugin.framework.tool import ToolBase
+
+if TYPE_CHECKING:
+    from plugin.framework.tool import ToolContext
+
+from plugin.calc.base import ToolCalcSheetBase
+from plugin.calc.bridge import CalcBridge, filter_agent_sheet_names, is_agent_visible_sheet
+from plugin.calc.analyzer import SheetAnalyzer
+from plugin.calc.manipulator import confirm_or_refuse_delete, refs_to_sheet
+from plugin.calc.python.sheet_modify import migrate_sheet_rename
+
+log = logging.getLogger(__name__)
+
+_INVALID_SHEET_CHARS = set("[]*?:/\\")
+
+
+def _sheet_name_error(doc: Any, name: str, *, exclude: str | None = None) -> str | None:
+    """Validate sheet name for create or rename.
+
+    Returns an error message string if invalid, or None if valid.
+    Rejects empty/whitespace names, invalid characters ([]*?:/\\),
+    leading underscores (reserved for internal sheets), and case-insensitive
+    duplicates (ignoring `exclude`).
+    """
+    if not name.strip():
+        return "Sheet name cannot be empty."
+    for ch in name:
+        if ch in _INVALID_SHEET_CHARS:
+            return f"Sheet name cannot contain '{ch}'."
+    if name.startswith("_"):
+        return "Sheet names starting with '_' are reserved for internal sheets."
+    target_cf = name.casefold()
+    exclude_cf = exclude.casefold() if exclude is not None else None
+    for existing in doc.getSheets().getElementNames():
+        folded = existing.casefold()
+        if folded == target_cf and folded != exclude_cf:
+            return f"A sheet named '{existing}' already exists in the document."
+    return None
+
+
+def _user_sheet(doc: Any, name: str, verb: str) -> Any:
+    """Return sheet *name* for a sheet verb, refusing LibreOffice-internal tabs.
+
+    A missing name raises CalcBridge.get_sheet's UnoObjectError, which lists the
+    visible sheets. A leading-underscore tab (xlsx import leftovers such as
+    __Anonymous_Sheet_DB__0) exists but is hidden from the agent, so every verb
+    refuses it with the same sentence.
+    """
+    sheet = CalcBridge(doc).get_sheet(name)
+    if not is_agent_visible_sheet(name):
+        raise ToolExecutionError(f"Cannot {verb} internal sheet '{name}'.", code="INVALID_PARAM")
+    return sheet
+
+
+def _insert_position(sheets: Any, position: int | None) -> int:
+    """0-based index for a new tab. Omitted appends; 0..count is valid (count appends).
+
+    prepare_tool_call has already checked that *position* is an integer; only the
+    bound depends on the workbook.
+    """
+    count = sheets.getCount()
+    if position is None:
+        return count
+    if position < 0 or position > count:
+        raise ToolExecutionError(f"Position {position} is out of range (0..{count}).", code="INVALID_PARAM")
+    return position
+
+
+class ListSheets(ToolCalcSheetBase):
+    """List all sheet names in the workbook."""
+
+    name: str | None = "sheet_list"
+    description: str = (
+        "Lists user-visible sheets (omits leading-`_` internal tabs). "
+        "Each entry is {name, protected, visible}."
+    )
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}}
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        doc = ctx.doc
+        sheets = doc.getSheets()
+        entries: list[dict[str, Any]] = []
+        for name in filter_agent_sheet_names(sheets.getElementNames()):
+            sheet = sheets.getByName(name)
+            entries.append(
+                {
+                    "name": name,
+                    "protected": sheet.isProtected(),
+                    "visible": sheet.getPropertyValue("IsVisible"),
+                }
+            )
+        log.info("Sheets listed: %s", [entry["name"] for entry in entries])
+        return make_tool_ok(result=entries)
+
+
+class SwitchSheet(ToolCalcSheetBase):
+    """Switch to a specified sheet."""
+
+    name: str | None = "sheet_switch"
+    description: str = "Switches to the specified sheet (makes it active)."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"sheet": {"type": "string", "description": "Name of the sheet to switch to"}}, "required": ["sheet"]}
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        sheet_name = kwargs["sheet"]
+
+        doc = ctx.doc
+        sheet = _user_sheet(doc, sheet_name, "switch to")
+        controller = doc.getCurrentController()
+        controller.setActiveSheet(sheet)
+        log.info("Switched to sheet: %s", sheet_name)
+        return make_tool_ok(message=f"Switched to sheet '{sheet_name}'.")
+
+
+class CreateSheet(ToolCalcSheetBase):
+    """Create a new sheet."""
+
+    name: str | None = "sheet_create"
+    description: str = "Creates a new empty sheet (tab exists; no cells copied). sheet_create is not Sample/deliverable populate — after create, write_range with source to copy a block onto the new sheet."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"sheet": {"type": "string", "description": ("Exact new sheet title from the request; preserve spaces (do not snake_case or invent aliases).")}, "position": {"type": "integer", "description": "Sheet position (0-based). Appended to end if not specified."}},
+        "required": ["sheet"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        sheet_name = kwargs["sheet"]
+        position = kwargs.get("position")
+
+        doc = ctx.doc
+        err = _sheet_name_error(doc, sheet_name)
+        if err:
+            return self._tool_error(err, code="INVALID_PARAM")
+
+        sheets = doc.getSheets()
+        position = _insert_position(sheets, position)
+
+        sheets.insertNewByName(sheet_name, position)
+        log.info("New sheet created: %s (position: %d)", sheet_name, position)
+        return make_tool_ok(
+            sheet=sheet_name,
+            message=(
+                f"New sheet named '{sheet_name}' created; no cells copied. "
+                f"Not activated: qualify writes with the sheet name (e.g. '{sheet_name}'.A1)."
+            ),
+            instruction=SHEETS_CREATED_NOT_POPULATED_INSTRUCTION,
+        )
+
+
+class RenameSheet(ToolCalcSheetBase):
+    """Rename an existing sheet."""
+
+    name: str | None = "sheet_rename"
+    description: str = "Renames an existing sheet."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"old_name": {"type": "string", "description": "Current name of the sheet"}, "new_name": {"type": "string", "description": "New name for the sheet"}}, "required": ["old_name", "new_name"]}
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        old_name = kwargs["old_name"]
+        new_name = kwargs["new_name"]
+
+        doc = ctx.doc
+        sheet = _user_sheet(doc, old_name, "rename")
+        err = _sheet_name_error(doc, new_name, exclude=old_name)
+        if err:
+            return self._tool_error(err, code="INVALID_PARAM")
+        sheet.setName(new_name)
+        if sheet.getName() != new_name:
+            return self._tool_error(f"LibreOffice did not rename '{old_name}' (invalid name or read-only document).")
+        migrate_sheet_rename(doc, old_name, new_name)
+        log.info("Sheet renamed from '%s' to '%s'.", old_name, new_name)
+        return make_tool_ok(message=f"Sheet renamed to '{new_name}'.")
+
+
+class DeleteSheet(ToolCalcSheetBase):
+    """Delete an existing sheet."""
+
+    name: str | None = "sheet_delete"
+    description: str = (
+        "Deletes an existing sheet by name. Refused (nothing deleted) when deleting the only visible sheet, "
+        "or when formulas, named ranges, charts, or pivot tables on other sheets would break unless confirm=true."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "sheet": {"type": "string", "description": "Name of the sheet to delete"},
+            "confirm": {
+                "type": "boolean",
+                "default": False,
+                "description": (
+                    "Set true to delete even when formulas, named ranges, charts, or pivot tables would break "
+                    "(#REF!, #NAME?, or ranges silently retargeted to another sheet). "
+                    "When false, such a delete is refused and nothing changes."
+                ),
+            },
+        },
+        "required": ["sheet"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        sheet_name = kwargs["sheet"]
+        confirm = kwargs.get("confirm", False) is True
+
+        doc = ctx.doc
+        sheet = _user_sheet(doc, sheet_name, "delete")
+        # Calc looks sheets up case-insensitively; use the real tab name so the
+        # visibility check below cannot count this sheet as a second visible tab.
+        sheet_name = str(sheet.getName())
+        sheets = doc.getSheets()
+        agent_names = filter_agent_sheet_names(sheets.getElementNames())
+        if len(agent_names) <= 1:
+            return self._tool_error("Cannot delete the only sheet in the document.", code="INVALID_PARAM")
+        if sheet.getPropertyValue("IsVisible"):
+            other_visible = [
+                name for name in agent_names if name != sheet_name and sheets.getByName(name).getPropertyValue("IsVisible")
+            ]
+            if not other_visible:
+                hidden = [name for name in agent_names if name != sheet_name]
+                return self._tool_error(
+                    f"Cannot delete the only visible sheet in the document (hidden: {', '.join(hidden)}).",
+                    code="INVALID_PARAM",
+                )
+
+        target_idx = int(sheet.getRangeAddress().Sheet)
+        refs = refs_to_sheet(doc, target_idx, sheet_name)
+
+        def _mutate() -> dict[str, Any]:
+            sheets.removeByName(sheet_name)
+            log.info("Sheet deleted: %s", sheet_name)
+            return {"message": f"Sheet '{sheet_name}' deleted."}
+
+        def _would_break(what: str) -> str:
+            notes: list[str] = []
+            if refs.cells or refs.names:
+                notes.append("Formulas and named ranges would break.")
+            if refs.charts:
+                notes.append("LibreOffice moves these charts to another sheet's cells.")
+            if refs.pivots:
+                notes.append(
+                    "LibreOffice moves these pivot tables' sources to another sheet's cells on the next refresh."
+                )
+            return f"Deleting sheet '{sheet_name}' affects {what}. " + " ".join(notes)
+
+        def _now_broken(what: str) -> str:
+            notes: list[str] = []
+            if refs.cells or refs.names:
+                notes.append(
+                    "Formulas and named ranges are now broken; Ctrl+Z restores the deleted sheet, "
+                    "but formulas on other sheets may keep #REF!."
+                )
+            if refs.charts:
+                notes.append("These charts now show another sheet's cells; Ctrl+Z restores them.")
+            if refs.pivots:
+                notes.append(
+                    "These pivot tables keep their numbers until the next refresh, then read another "
+                    "sheet's cells; Ctrl+Z may not restore their source."
+                )
+            return f"{what}. " + " ".join(notes)
+
+        # ScUndoDeleteTab::Undo (sc/source/ui/undo/undotab.cxx:384) restores the
+        # deleted sheet, but formulas on other sheets keep #REF! when another sheet
+        # follows the deleted one, so references are pre-scanned before deletion.
+        result = confirm_or_refuse_delete(
+            tool_name="sheet_delete",
+            confirm=confirm,
+            mutate=_mutate,
+            refs=refs,
+            would_break_msg=_would_break,
+            now_broken_msg=_now_broken,
+            extra_details={"sheet": sheet_name},
+        )
+        return make_tool_ok(**result)
+
+
+class ProtectSheet(ToolCalcSheetBase):
+    """Protect or unprotect a sheet."""
+
+    name: str | None = "sheet_protect"
+    description: str = "Protects or unprotects a sheet. When protected, cells cannot be edited unless they are explicitly unlocked."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"sheet": {"type": "string", "description": "Sheet name (active sheet if empty)"}, "protect": {"type": "boolean", "default": True, "description": "True to protect, False to unprotect"}}, "required": []}
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        sheet_name = kwargs.get("sheet")
+        should_protect = kwargs["protect"]
+
+        doc = ctx.doc
+        bridge = CalcBridge(doc)
+        sheet = bridge.sheet_or_active(sheet_name)
+
+        actual_name = sheet.getName()
+        is_currently_protected = sheet.isProtected()
+        state = "protected" if should_protect else "unprotected"
+        if should_protect == is_currently_protected:
+            return make_tool_ok(message=f"Sheet '{actual_name}' is already {state}.")
+
+        try:
+            if should_protect:
+                sheet.protect("")
+            else:
+                sheet.unprotect("")
+        except Exception as e:
+            if is_disposal(e):
+                raise
+            if should_protect:
+                return self._tool_error(f"Could not protect sheet '{actual_name}': {e}")
+            return self._tool_error(f"Sheet '{actual_name}' is password-protected; unprotect it in LibreOffice.")
+
+        if sheet.isProtected() == is_currently_protected:
+            return self._tool_error(f"Failed to set sheet '{actual_name}' to {state}.")
+
+        msg = f"Sheet '{actual_name}' is now {state}."
+
+        log.info("%s", msg)
+        return make_tool_ok(message=msg)
+
+
+class SheetCopy(ToolCalcSheetBase):
+    """Copy a sheet to a new tab."""
+
+    name: str | None = "sheet_copy"
+    description: str = "Copies an existing sheet to a new tab (cells included; does not activate the copy)."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "source": {"type": "string", "description": "Name of the sheet to copy."},
+            "new_name": {"type": "string", "description": "Name for the new sheet tab."},
+            "position": {"type": "integer", "description": "0-based index for the copy (appended if omitted)."},
+        },
+        "required": ["source", "new_name"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        source = kwargs["source"]
+        new_name = kwargs["new_name"]
+        position = kwargs.get("position")
+
+        doc = ctx.doc
+        _user_sheet(doc, source, "copy")
+        err = _sheet_name_error(doc, new_name)
+        if err:
+            return self._tool_error(err, code="INVALID_PARAM")
+
+        sheets = doc.getSheets()
+        position = _insert_position(sheets, position)
+
+        sheets.copyByName(source, new_name, position)
+        log.info("Sheet copied from '%s' to '%s' at position %d.", source, new_name, position)
+        return make_tool_ok(message=f"Sheet '{source}' copied to '{new_name}'.")
+
+
+class SheetMove(ToolCalcSheetBase):
+    """Move a sheet to a new position."""
+
+    name: str | None = "sheet_move"
+    description: str = "Moves a sheet to a new 0-based index in the workbook."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "sheet": {"type": "string", "description": "Name of the sheet to move."},
+            "position": {"type": "integer", "description": "New 0-based index (0..sheet count minus 1)."},
+        },
+        "required": ["sheet", "position"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        sheet_name = kwargs["sheet"]
+        position = kwargs["position"]
+
+        doc = ctx.doc
+        _user_sheet(doc, sheet_name, "move")
+
+        sheets = doc.getSheets()
+        count = sheets.getCount()
+        # prepare_tool_call has already checked that position is an integer; only the bound depends on the workbook.
+        if position < 0 or position >= count:
+            return self._tool_error(f"Position {position} is out of range (0..{count - 1}).", code="INVALID_PARAM")
+
+        sheets.moveByName(sheet_name, position)
+        log.info("Sheet '%s' moved to position %d.", sheet_name, position)
+        return make_tool_ok(message=f"Sheet '{sheet_name}' moved to position {position}.")
+
+
+class SheetHide(ToolCalcSheetBase):
+    """Hide or show a sheet tab."""
+
+    name: str | None = "sheet_hide"
+    description: str = "Hides or shows a sheet tab (visible=false hides; default hides)."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "sheet": {"type": "string", "description": "Name of the sheet."},
+            "visible": {"type": "boolean", "default": False, "description": "True to show the tab; false to hide."},
+        },
+        "required": ["sheet"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        sheet_name = kwargs["sheet"]
+        visible = kwargs["visible"]
+
+        doc = ctx.doc
+        sheet = _user_sheet(doc, sheet_name, "hide")
+
+        if not visible:
+            sheets = doc.getSheets()
+            visible_count = sum(
+                1
+                for name in sheets.getElementNames()
+                if sheets.getByName(name).getPropertyValue("IsVisible")
+            )
+            if sheet.getPropertyValue("IsVisible") and visible_count <= 1:
+                return self._tool_error("Cannot hide the only visible sheet in the document.", code="INVALID_PARAM")
+
+        sheet.setPropertyValue("IsVisible", visible)
+        state = "visible" if visible else "hidden"
+        log.info("Sheet '%s' is now %s.", sheet_name, state)
+        return make_tool_ok(message=f"Sheet '{sheet_name}' is now {state}.")
+
+
+class GetSheetSummary(ToolBase):
+    """Return a summary of a sheet."""
+
+    name: str | None = "get_sheet_summary"
+    tier: str = "core"
+    description: str = "Returns a comprehensive summary of the active or specified sheet: used area, first_empty_col / first_empty_row (first column right of / row below the used area — a safe output spot), column headers, charts, merged cells, annotations, and shapes."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"sheet": {"type": "string", "description": "Sheet name (active sheet if empty)"}}, "required": []}
+    uno_services: list[str] | None = [CALC_DOCUMENT_SERVICE]
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        bridge = CalcBridge(ctx.doc)
+        analyzer = SheetAnalyzer(bridge)
+        sheet_name = kwargs.get("sheet")
+        # Leading '_' tabs are LO internals (xlsx→ods ``__Anonymous_Sheet_DB__*``).
+        # Omit from agent summaries; do not delete the sheet.
+        if sheet_name and not is_agent_visible_sheet(sheet_name):
+            return self._tool_error(f"No user-visible sheet named '{sheet_name}'.", code="INVALID_PARAM")
+
+        result = analyzer.get_sheet_summary(sheet_name=sheet_name)
+        if not is_agent_visible_sheet(result.get("sheet_name", "")):
+            return self._tool_error("Active sheet is a LibreOffice internal tab; specify a user-visible sheet.", code="INVALID_PARAM")
+        return make_tool_ok(result=result)

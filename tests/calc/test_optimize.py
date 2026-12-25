@@ -1,0 +1,123 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for Calc optimize_data threading."""
+
+from __future__ import annotations
+
+from unittest.mock import patch
+
+from plugin.calc.optimize import OptimizeDataTool
+
+
+@patch("plugin.calc.optimize.insert_optimize_result_into_calc")
+@patch("plugin.framework.queue_executor.main.call")
+@patch("plugin.calc.analysis.run_domain")
+def test_optimize_data_keeps_ipc_off_main_thread(mock_run_trusted, mock_main_thread, mock_insert, calc_ctx):
+    inside = {"flag": False}
+
+    def exec_main(fn, *args, **kwargs):
+        inside["flag"] = True
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            inside["flag"] = False
+
+    def run(*_args, **_kwargs):
+        assert not inside["flag"], "optimize IPC must not run inside main.call"
+        return {"status": "ok", "helper": "linear_programming"}
+
+    def write(*_args, **_kwargs):
+        assert inside["flag"], "sheet write must run on the main thread"
+
+    mock_main_thread.side_effect = exec_main
+    mock_run_trusted.side_effect = run
+    mock_insert.side_effect = write
+
+    tool = OptimizeDataTool()
+    result = tool.execute(
+        calc_ctx,
+        helper="linear_programming",
+        data_range="Sheet1.A1:D20",
+        output_range="Sheet1.F1",
+    )
+
+    assert result["status"] == "ok"
+    mock_run_trusted.assert_called_once()
+    mock_insert.assert_called_once()
+    assert mock_insert.call_args.kwargs["sheet_name"] == "Sheet1"
+    assert mock_insert.call_args.kwargs["start_col"] == 5
+    assert mock_insert.call_args.kwargs["start_row"] == 0
+    mock_main_thread.assert_called_once()
+
+@patch("plugin.calc.optimize.insert_optimize_result_into_calc")
+@patch("plugin.framework.queue_executor.main.call")
+@patch("plugin.calc.analysis.run_domain")
+def test_optimize_data_handles_complex_output_range(mock_run_trusted, mock_main_thread, mock_insert, calc_ctx):
+    mock_run_trusted.return_value = {"status": "ok", "helper": "linear_programming"}
+    mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
+
+    tool = OptimizeDataTool()
+
+    # Test quoted dotted sheet
+    result = tool.execute(
+        calc_ctx,
+        helper="linear_programming",
+        data_range="Sheet1.A1:D20",
+        output_range="'Q1.Sales'!B2",
+    )
+    assert result["status"] == "ok"
+    assert mock_insert.call_args.kwargs["sheet_name"] == "Q1.Sales"
+    assert mock_insert.call_args.kwargs["start_col"] == 1
+    assert mock_insert.call_args.kwargs["start_row"] == 1
+
+    # Test full range string
+    result = tool.execute(
+        calc_ctx,
+        helper="linear_programming",
+        data_range="Sheet1.A1:D20",
+        output_range="Sheet1.A1:Sheet1.C10",
+    )
+    assert result["status"] == "ok"
+    assert mock_insert.call_args.kwargs["sheet_name"] == "Sheet1"
+    assert mock_insert.call_args.kwargs["start_col"] == 0
+    assert mock_insert.call_args.kwargs["start_row"] == 0
+
+    # Test absolute address (no sheet: active sheet)
+    result = tool.execute(
+        calc_ctx,
+        helper="linear_programming",
+        data_range="Sheet1.A1:D20",
+        output_range="$A$1",
+    )
+    assert result["status"] == "ok"
+    assert mock_insert.call_args.kwargs["sheet_name"] is None
+    assert mock_insert.call_args.kwargs["start_col"] == 0
+    assert mock_insert.call_args.kwargs["start_row"] == 0
+
+
+@patch("plugin.calc.optimize.insert_optimize_result_into_calc", side_effect=RuntimeError("disk full"))
+@patch("plugin.framework.queue_executor.main.call")
+@patch("plugin.calc.analysis.run_domain")
+def test_optimize_sheet_write_failure_keeps_the_result(
+    mock_run_trusted, mock_main_thread, mock_insert, calc_ctx
+):
+    mock_run_trusted.return_value = {
+        "status": "ok",
+        "helper": "linear_programming",
+        "metrics": {"objective_value": 42.0},
+    }
+    mock_main_thread.side_effect = lambda fn, *args, **kwargs: fn(*args, **kwargs)
+
+    tool = OptimizeDataTool()
+    result = tool.execute(
+        calc_ctx,
+        helper="linear_programming",
+        data_range="Sheet1.A1:D20",
+        output_range="Sheet1.F1",
+    )
+
+    assert result["status"] == "ok"
+    assert result["sheet_write_error"] == "disk full"
+    assert result["metrics"] == {"objective_value": 42.0}

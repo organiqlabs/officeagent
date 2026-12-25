@@ -1,0 +1,103 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+
+"""Unit tests for RichTextControl append path in SendButtonListener."""
+
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+
+def _make_send_listener():
+    from tests.conftest import make_mock_send_button_listener
+    from plugin.chatbot.tool_loop_actions import begin_send_turn
+    from plugin.framework.queue_executor import MainThread, main
+
+    send = make_mock_send_button_listener()
+    send.rich_text_widget = MagicMock()
+    send.queue_executor = MagicMock()
+    send.queue_executor.is_current.side_effect = lambda: main.is_current()
+    send.queue_executor.post_or_run.side_effect = (
+        lambda fn, *a, **k: MainThread.post_or_run(send.queue_executor, fn, *a, **k)
+    )
+    send.session.messages = []
+    begin_send_turn(send)
+    return send
+
+
+class TestRichAppendResponse:
+    def test_chunk_updates_the_message_list_then_paints(self):
+        send = _make_send_listener()
+        with (
+            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
+        ):
+            send._append_response("<p>Report</p>", role="assistant")
+
+        assert send.session.messages[-1]["content"] == "Report"
+        assert send.session.messages[-1]["_open_transcript"] is True
+        send.rich_text_widget.stream_session.assert_called_once_with(send.session)
+
+    def test_second_chunk_grows_the_open_row(self):
+        send = _make_send_listener()
+        send.session.messages.append({"role": "assistant", "content": "Hello", "_open_transcript": True})
+        with (
+            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
+        ):
+            send._append_response(" world", role="assistant")
+
+        assert send.session.messages == [
+            {"role": "assistant", "content": "Hello world", "_open_transcript": True},
+        ]
+        send.rich_text_widget.stream_session.assert_called_once_with(send.session)
+
+    def test_bare_ai_chunk_reaches_the_session(self):
+        """A 250 ms batch of just " AI" is model text, not the legacy label."""
+        send = _make_send_listener()
+        send.session.messages.append({"role": "assistant", "content": "Ask the", "_open_transcript": True})
+        with (
+            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
+        ):
+            send._append_response(" AI", role="assistant")
+
+        assert send.session.messages[-1]["content"] == "Ask the AI"
+        send.rich_text_widget.stream_session.assert_called_once_with(send.session)
+
+    def test_main_thread_calls_widget_directly(self):
+        send = _make_send_listener()
+        with (
+            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+            patch("plugin.framework.thread_guard.get_background_task_name", return_value=None),
+        ):
+            send._append_response("search step", role="assistant")
+
+        send.queue_executor.post.assert_not_called()
+        send.rich_text_widget.stream_session.assert_called_once()
+
+    def test_worker_thread_posts_to_queue_executor(self):
+        send = _make_send_listener()
+        with patch("plugin.framework.queue_executor.main.is_current", return_value=False):
+            send._append_response("search step", role="assistant")
+
+        send.queue_executor.post.assert_called_once()
+        send.rich_text_widget.paint_session.assert_not_called()
+        assert send.session.messages == []
+
+    def test_background_task_name_posts_even_when_current(self):
+        send = _make_send_listener()
+        with (
+            patch("plugin.framework.queue_executor.main.is_current", return_value=True),
+            patch("plugin.framework.thread_guard.get_background_task_name", return_value="record-hold"),
+        ):
+            send._append_response("search step", role="assistant")
+
+        send.queue_executor.post.assert_called_once()
+        send.rich_text_widget.paint_session.assert_not_called()
+        assert send.session.messages == []

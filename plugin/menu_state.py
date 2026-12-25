@@ -1,0 +1,317 @@
+"""WriterAgent dynamic menu status listeners and toolbar/menu icons.
+
+Manages Uno FeatureStateEvent listeners for commands and dynamic image loading into
+ModuleUIConfigurationManagerSupplier image managers.
+"""
+
+from __future__ import annotations
+
+import threading
+from typing import Any, cast
+
+import uno
+
+from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
+from plugin.framework.doc_type import (
+    CALC_DOCUMENT_SERVICE,
+    DRAW_DOCUMENT_SERVICE,
+    IMPRESS_DOCUMENT_SERVICE,
+    TEXT_DOCUMENT_SERVICE,
+    WEB_DOCUMENT_SERVICE,
+)
+from plugin.framework.logging import log
+from plugin.framework.menu_icon_dpi import STOCK_ACTION_ICONS, load_menu_graphic
+from plugin.framework.queue_executor import Policy, main
+from plugin.framework.thread_guard import background
+from plugin.framework.uno_context import (
+    get_ctx,
+    get_service_manager,
+    uno_same,
+)
+
+_DISPATCH_PROTOCOL = f"{EXTENSION_ID_WRITERAGENT}:"
+
+# LO document modules whose menubars show WriterAgent commands (Addons.xcu Context); each has its own ImageManager.
+_IMAGE_MANAGER_MODULES = (
+    TEXT_DOCUMENT_SERVICE,
+    WEB_DOCUMENT_SERVICE,
+    "com.sun.star.text.GlobalDocument",
+    CALC_DOCUMENT_SERVICE,
+    IMPRESS_DOCUMENT_SERVICE,
+    DRAW_DOCUMENT_SERVICE,
+)
+
+
+def command_from_dispatch_url(url: Any) -> str:
+    """Extract command from a WriterAgent dispatch URL.
+
+    Debug sidebar record URL: ``org.extension.writeragent:chatbot.debug_sidebar?RECORD_CLICKED``.
+    LO may put the debug op in ``Query``, or in ``Path`` as ``chatbot.debug_sidebar?OP``.
+    """
+    from plugin.framework.url_utils import dispatch_command_from_url
+
+    command = dispatch_command_from_url(url)
+    query = getattr(url, "Query", None) or ""
+    if query and "?" not in command:
+        return "%s.%s" % (command, query)
+    return command
+
+
+class MenuStatusPublisher:
+    """Manages LibreOffice menu and toolbar status listeners for WriterAgent commands."""
+
+    listeners: list[tuple[Any, Any]]
+    _lock: threading.Lock
+    _icons: MenuIcons
+
+    def __init__(self, icons: MenuIcons) -> None:
+        self.listeners = []
+        self._lock = threading.Lock()
+        self._icons = icons
+
+    def add(self, control: Any, url: Any) -> None:
+        """Register a status listener, deduplicating existing entries for the same control and URL."""
+        with self._lock:
+            # Deduplicate status listeners by control and Complete URL before append.
+            self._drop_status_listeners([(control, url)])
+            self.listeners.append((control, url))
+        # Send current state immediately
+        looked_up = self._lookup_menu_text(url, "addStatusListener")
+        if looked_up is None:
+            return
+        command, text = looked_up
+
+        if text is not None:
+            try:
+                self._fire_status_event(control, url, text, command)
+            except Exception as e:  # UNO boundary: initial statusChanged callback
+                log.warning("addStatusListener: failed to fire initial status event for %s: %s", command, e)
+
+    def remove(self, control: Any, url: Any) -> None:
+        """Unregister a status listener."""
+        with self._lock:
+            self._drop_status_listeners([(control, url)])
+
+    def _drop_status_listeners(self, pairs: list[tuple[Any, Any]]) -> None:
+        # Caller holds self._lock.
+        # Match listeners with uno_same and Complete URL, not identity (is).
+        self.listeners[:] = [
+            (lstnr, u)
+            for lstnr, u in self.listeners
+            if not any(uno_same(lstnr, fl) and u.Complete == fu.Complete for fl, fu in pairs)
+        ]
+
+    def _prune_failed_status_listeners(self, failed: list[tuple[Any, Any]]) -> None:
+        with self._lock:
+            self._drop_status_listeners(failed)
+
+    def _lookup_menu_text(self, url: Any, where: str) -> tuple[str, str | None] | None:
+        try:
+            from plugin.app import get_menu_text
+
+            command = command_from_dispatch_url(url)
+            return command, get_menu_text(command)
+        except Exception:
+            log.exception("%s: menu text failed for %s", where, getattr(url, "Complete", ""))
+            return None
+
+    def _fire_status_event(self, listener: Any, url: Any, text: str | None, command: str) -> None:
+        """Send a FeatureStateEvent to one listener."""
+        from plugin.app import tests_bundled
+
+        ev = cast("Any", uno.createUnoStruct("com.sun.star.frame.FeatureStateEvent"))
+        ev.FeatureURL = url
+        ev.IsEnabled = True
+        if command in {"main.RunFormatTests", "main.RunCalcTests", "main.RunCalcIntegrationTests", "main.RunDrawTests"}:
+            ev.IsEnabled = tests_bundled()
+        ev.Requery = False
+        if text is not None:
+            ev.State = text
+        listener.statusChanged(ev)
+
+    @background
+    def publish(self) -> None:
+        """Push current menu text and icons to all registered status listeners.
+
+        Called by modules when state changes (e.g. server start/stop).
+        """
+        # Snapshot the listeners under the lock, then fire OUTSIDE it. _fire_status_event ->
+        # listener.statusChanged is a UNO call to a UI control that marshals to the main thread, so
+        # holding _lock across it deadlocks when the main thread rebinds a toolbar controller
+        # (addStatusListener) and waits for the same lock; addStatusListener already fires outside
+        # the lock.
+        with self._lock:
+            snapshot = list(self.listeners)
+        failed = []
+        for listener, url in snapshot:
+            # Lookup and statusChanged are separate; text lookup failure must not prune the listener.
+            looked_up = self._lookup_menu_text(url, "publish")
+            if looked_up is None:
+                continue
+            command, text = looked_up
+            try:
+                self._fire_status_event(listener, url, text, command)
+            except Exception as e:
+                # UNO boundary: listener.statusChanged callback
+                failed.append((listener, url))
+                log.warning(
+                    "publish: failed to fire status event for %s: %s",
+                    command,
+                    e,
+                )
+        if failed:
+            # Prune failed listeners on the main thread; uno_same is main-thread-only.
+            # bound_scope=None so Stop does not cancel UI maintenance.
+            try:
+                main.post(self._prune_failed_status_listeners, failed, bound_scope=None)
+            except Exception:
+                # UNO boundary: publish post to main thread
+                log.exception("publish: failed to post listener prune")
+        if main.policy is Policy.production:
+            from plugin.framework.worker_pool import run_in_background
+
+            run_in_background(self._icons.post_apply)
+
+
+class MenuIcons:
+    """Manages LibreOffice XImageManager icon updates for WriterAgent toolbar/menu actions."""
+
+    _icon_apply_stamp: tuple[tuple[tuple[str, str], ...], int] | None
+
+    def __init__(self) -> None:
+        self._icon_apply_stamp = None
+
+    @staticmethod
+    def _icon_apply_signature(
+        icon_cmds: dict[str, tuple[str, str]], px: int
+    ) -> tuple[tuple[tuple[str, str], ...], int]:
+        return (tuple(sorted((url, prefix) for url, (_mod, prefix) in icon_cmds.items())), px)
+
+    def _collect_icon_commands(self) -> dict[str, tuple[str, str]]:
+        """Collect command URLs and their icons: the stock icons in ``STOCK_ACTION_ICONS`` plus PNG prefixes declared in module manifests (a module may override its prefix through ``get_menu_icon``).
+
+        Returns ``{command_url: (module_name, icon)}``, where ``icon`` is a stock URL or a PNG prefix.
+        """
+        result: dict[str, tuple[str, str]] = {
+            f"{_DISPATCH_PROTOCOL}{action}": (action.split(".", 1)[0], icon)
+            for action, icon in STOCK_ACTION_ICONS.items()
+        }
+        try:
+            from plugin._manifest import MODULES
+        except ImportError:
+            return result
+
+        from plugin.app import get_menu_icon
+
+        for m in cast("list[dict[str, Any]]", MODULES):
+            mod_name = str(m["name"])
+            action_icons = cast("dict[str, str]", m.get("action_icons", {}))
+            for action_name, default_icon in action_icons.items():
+                cmd_url = "%s%s.%s" % (_DISPATCH_PROTOCOL, mod_name, action_name)
+                # Ask the module for dynamic icon (may override the default)
+                dynamic = get_menu_icon("%s.%s" % (mod_name, action_name))
+                result[cmd_url] = (mod_name, dynamic or default_icon)
+        return result
+
+    def apply(self) -> None:
+        """Push current-state icons into every module's ImageManager (UNO main thread)."""
+        try:
+            # A bootstrap-less uno.getComponentContext() is a different context
+            # (no VCL, wrong package). get_ctx() is the context bootstrap stored.
+            ctx = get_ctx()
+
+            icon_cmds = self._collect_icon_commands()
+            if not icon_cmds:
+                return
+
+            from plugin.framework.menu_icon_dpi import (
+                image_type_for_pixel_size,
+                menu_icon_filename,
+                resolve_menu_icon_pixel_size,
+            )
+
+            # One-shot DPI probe → pixel size (16 at 1×, 32 on HiDPI).
+            # A probe miss caches 32 until a real VCL DPI reading. Warm
+            # StyleSettings so startup does not stick on that weak reading.
+            from plugin.framework.appearance import get_style_window
+
+            get_style_window(ctx=ctx)
+            icon_px = resolve_menu_icon_pixel_size(ctx)
+            image_type = image_type_for_pixel_size(icon_px)
+
+            # Icon apply stamp skips PNG reload when command map and pixel size are unchanged.
+            if self._icon_apply_signature(icon_cmds, icon_px) == self._icon_apply_stamp:
+                return
+
+            # Group by (module, prefix) to avoid loading the same graphic twice
+            key_cmds: dict[tuple[str, str], list[str]] = {}  # (mod_name, prefix) -> [cmd_urls]
+            for cmd_url, (mod_name, prefix) in icon_cmds.items():
+                key_cmds.setdefault((mod_name, prefix), []).append(cmd_url)
+
+            # Load graphics
+            apply_failed = False
+            key_graphics = {}
+            for key in key_cmds:
+                mod_name, prefix = key
+                graphic = load_menu_graphic(ctx, menu_icon_filename(prefix, icon_px, ctx))
+                if graphic is not None:
+                    key_graphics[key] = graphic
+                else:
+                    apply_failed = True
+                    log.warning("Icon graphic is None for %s (module %s)", prefix, mod_name)
+
+            if not key_graphics:
+                return
+
+            smgr = get_service_manager(ctx)
+            supplier = cast("Any", smgr).createInstanceWithContext("com.sun.star.ui.ModuleUIConfigurationManagerSupplier", ctx)
+            for mod_id in _IMAGE_MANAGER_MODULES:
+                try:
+                    cfg_mgr = supplier.getUIConfigurationManager(mod_id)
+                    img_mgr = cfg_mgr.getImageManager()
+                    for key, cmds in key_cmds.items():
+                        graphic = key_graphics.get(key)
+                        if not graphic:
+                            continue
+                        # Menus usually fetch SIZE_DEFAULT; also stamp LARGE/32 when we
+                        # chose a bigger asset so HiDPI/toolbars can pick either.
+                        type_set = {0, int(image_type)}
+                        for cmd in cmds:
+                            for itype in sorted(type_set):
+                                try:
+                                    if img_mgr.hasImage(itype, cmd):
+                                        img_mgr.replaceImages(itype, (cmd,), (graphic,))
+                                    else:
+                                        img_mgr.insertImages(itype, (cmd,), (graphic,))
+                                except Exception as e:
+                                    # UNO boundary: XImageManager image insertion/replacement
+                                    apply_failed = True
+                                    log.warning(
+                                        "MenuIcons.apply: failed to insert/replace image for %s type=%s: %s",
+                                        cmd,
+                                        itype,
+                                        e,
+                                    )
+                except Exception as e:
+                    # UNO boundary: ModuleUIConfigurationManagerSupplier / getImageManager
+                    apply_failed = True
+                    log.warning("MenuIcons.apply: failed to process ImageManager for %s: %s", mod_id, e)
+
+            if not apply_failed:
+                self._icon_apply_stamp = self._icon_apply_signature(icon_cmds, icon_px)
+        except Exception:
+            # UNO boundary: outer ImageManager update
+            log.exception("MenuIcons.apply: outer exception")
+
+    @background
+    def post_apply(self) -> None:
+        """Background entrypoint: marshal UNO icon updates onto the main thread.
+
+        Use post (not blocking execute): at startup the UI thread may be inside
+        ``set_context`` / ``init_config``, and a blocking marshal can deadlock
+        with AsyncCallback lazy-init.
+        """
+        from plugin.framework.queue_executor import main
+
+        # Menu icon refresh posts with bound_scope=None so Stop does not cancel it.
+        main.post(self.apply, bound_scope=None)

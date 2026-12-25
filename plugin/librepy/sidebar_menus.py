@@ -1,0 +1,241 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""LibrePy-safe sidebar header buttons and hamburger popup.
+
+Must not import plugin.main, plugin.app, llm_client, embeddings, or MCP. WriterAgent
+chat hamburger keeps those extras in hamburger_menu.py.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Callable
+from com.sun.star.awt import Rectangle
+
+from plugin.framework.doc_type import is_calc, is_writer
+from plugin.framework.errors import best_effort
+from plugin.framework.i18n import _
+from plugin.framework.main_shared import get_action_handler, get_menu_label
+from plugin.framework.menu_icon_dpi import (
+    STOCK_ICON_MATH,
+    STOCK_ICON_SETTINGS,
+    load_menu_graphic,
+    menu_icon_asset_url,
+    menu_icon_filename,
+)
+from plugin.framework.thread_guard import main_thread_only
+from plugin.framework.uno_listeners import BaseActionListener
+
+log = logging.getLogger("writeragent.librepy.sidebar_menus")
+
+# Header icon row in PythonSidebarDialog.xdl (not stretched by layout).
+HEADER_BUTTON_IDS = ("btn_hdr_settings", "btn_python", "btn_latex", "btn_hamburger")
+
+
+def _librepy_hamburger_specs() -> tuple[tuple[str, str, str | None, str], ...]:
+    # Labels resolve from plugin._manifest at call time so gettext sees the current locale.
+    # Icon field is what load_menu_graphic loads: a DPI-picked asset name or a LibreOffice stock URL; None for no icon.
+    specs: tuple[tuple[str, str | None, str], ...] = (
+        ("scripting.run_python_dialog", menu_icon_filename("python"), "always"),
+        ("scripting.edit_python_cell", menu_icon_filename("python_cell"), "calc"),
+        ("calc.convert_spreadsheet_to_python", None, "calc"),
+        ("calc.convert_vba_functions", None, "calc"),
+        ("writer.insert_latex_dialog", STOCK_ICON_MATH, "writer"),
+        ("textanalytics.open_dialog", None, "writer"),
+        ("main.settings", STOCK_ICON_SETTINGS, "always"),
+        ("vision.open_settings", None, "always"),
+        ("scripting.reset_python_session", None, "always"),
+        ("notebook.run_all", None, "notebook"),
+        ("notebook.run_from_here", None, "notebook"),
+        ("notebook.stop", None, "notebook"),
+        ("main.report_bug", None, "always"),
+    )
+    return tuple((get_menu_label(action), action, icon, scope) for action, icon, scope in specs)
+
+
+def invoke_action_handler(handler: Callable[..., Any] | None, frame: Any = None, *, command: str) -> None:
+    """Call a registered action handler, always passing the sidebar frame."""
+    if handler is None:
+        return
+    try:
+        handler(frame)
+    except Exception as exc:
+        from plugin.framework.main_shared import report_action_failure
+
+        report_action_failure(command, exc)
+
+
+def document_has_notebook_registry(doc: Any) -> bool:
+    """True when *doc* has an imported notebook with at least one code cell.
+
+    Addons.xcu ``Context=TextDocument`` is every Writer file. These commands
+    must not appear there — only on an imported notebook. A registry with no
+    code cells (markdown-only import) has nothing for Run All to execute.
+    """
+    if doc is None:
+        return False
+    try:
+        from plugin.notebook.cell_registry import has_notebook_registry
+
+        return has_notebook_registry(doc)
+    except Exception:
+        log.warning("notebook registry check failed; hiding notebook actions", exc_info=True)
+        return False
+
+
+def librepy_hamburger_actions(*, is_calc_doc: bool, is_writer_doc: bool, doc: Any | None = None) -> list[tuple[str, str, str | None]]:
+    """Return (label, action, icon) rows that have a registered handler."""
+    out: list[tuple[str, str, str | None]] = []
+    for label, action, icon, when in _librepy_hamburger_specs():
+        if when == "calc" and not is_calc_doc:
+            continue
+        if when == "writer" and not is_writer_doc:
+            continue
+        if when == "notebook":
+            if not is_writer_doc or not document_has_notebook_registry(doc):
+                continue
+        if get_action_handler(action) is None:
+            log.warning("LibrePy hamburger action %s has no registered handler; skipping", action)
+            continue
+        out.append((label, action, icon))
+    return out
+
+
+def execute_popup_under_button(popup: Any, button_ctrl: Any) -> int:
+    peer = button_ctrl.getPeer()
+    if peer is None:
+        log.warning("execute_popup_under_button: button has no peer; not showing the popup")
+        return 0
+
+    ps = button_ctrl.getPosSize()
+    rect = Rectangle()
+    rect.X = int(ps.X)
+    rect.Y = int(ps.Y + ps.Height)
+    rect.Width = int(ps.Width)
+    rect.Height = 0
+
+    return int(popup.execute(peer, rect, 0))
+
+
+def show_python_sidebar_hamburger(ctx: Any, frame: Any, button_ctrl: Any) -> None:
+    """WriterAgent: same popup as chat. LibrePy: registered-actions subset only."""
+    from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
+    from plugin.framework.uno_context import resolve_package_extension_id
+
+    if resolve_package_extension_id(ctx) == EXTENSION_ID_WRITERAGENT:
+        try:
+            from plugin.chatbot.hamburger_menu import show_hamburger_menu
+
+            show_hamburger_menu(ctx, frame, button_ctrl)
+            return
+        except ImportError:
+            log.warning("chat hamburger unavailable; using the LibrePy menu", exc_info=True)
+    show_librepy_hamburger_menu(ctx, frame, button_ctrl)
+
+
+@main_thread_only
+def show_librepy_hamburger_menu(ctx: Any, frame: Any, button_ctrl: Any) -> None:
+    """Popup of LibrePy-registered actions beneath the hamburger button."""
+    if button_ctrl is None:
+        return
+    try:
+        model = None
+        if frame:
+            ctrl = frame.getController()
+            if ctrl:
+                model = ctrl.getModel()
+
+        smgr = ctx.getServiceManager()
+        popup = smgr.createInstanceWithContext("com.sun.star.awt.PopupMenu", ctx)
+        if popup is None:
+            return
+
+        from plugin.framework.uno_context import resolve_package_extension_id
+
+        prefix = resolve_package_extension_id(ctx) + ":"
+        item_actions: dict[int, str] = {}
+        for pos, (label, action, icon) in enumerate(
+            librepy_hamburger_actions(
+                is_calc_doc=is_calc(model),
+                is_writer_doc=is_writer(model),
+                doc=model,
+            )
+        ):
+            n_id = pos + 1
+            popup.insertItem(n_id, label, 0, pos)
+            item_actions[n_id] = action
+            popup.setCommand(n_id, prefix + action)
+            if icon:
+                graphic = load_menu_graphic(ctx, icon)
+                if graphic is not None:
+                    best_effort(lambda: popup.setItemImage(n_id, graphic, False), f"setItemImage failed for {icon}")
+
+        chosen_id = execute_popup_under_button(popup, button_ctrl)
+        if chosen_id in item_actions:
+            action_name = item_actions[chosen_id]
+            log.info("LibrePy hamburger selected: %s", action_name)
+            invoke_action_handler(get_action_handler(action_name), frame, command=action_name)
+    except Exception:
+        log.exception("show_librepy_hamburger_menu failed")
+
+
+class _DispatchActionListener(BaseActionListener):
+    _action: str
+    _frame: Any
+
+    def __init__(self, action: str, frame: Any = None) -> None:
+        self._action = action
+        self._frame = frame
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        invoke_action_handler(get_action_handler(self._action), self._frame, command=self._action)
+
+
+class _HamburgerListener(BaseActionListener):
+    ctx: Any
+    _frame: Any
+
+    def __init__(self, ctx: Any, frame: Any) -> None:
+        self.ctx = ctx
+        self._frame = frame
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        show_python_sidebar_hamburger(self.ctx, self._frame, rEvent.Source)
+
+
+def wire_sidebar_header_buttons(ctx: Any, frame: Any, controls: dict[str, Any], *, calc_doc: bool) -> None:
+    """Wire Settings / Python / cell-or-LaTeX / hamburger; no Search (embeddings)."""
+    from plugin.framework.uno_context import get_extension_url
+
+    ext_url = get_extension_url(ctx)
+
+    latex_btn: tuple[str, str, str | None, str | None, BaseActionListener]
+    if calc_doc:
+        latex_btn = ("btn_latex", get_menu_label("scripting.edit_python_cell"), menu_icon_filename("python_cell", ctx=ctx), "", _DispatchActionListener("scripting.edit_python_cell", frame))
+    else:
+        # Keep √x glyph (not an emoji asset); only PNG buttons use the DPI resolver.
+        latex_btn = ("btn_latex", get_menu_label("writer.insert_latex_dialog"), None, "√x", _DispatchActionListener("writer.insert_latex_dialog", frame))
+
+    specs: list[tuple[str, str, str | None, str | None, BaseActionListener]] = [
+        ("btn_hdr_settings", get_menu_label("main.settings"), STOCK_ICON_SETTINGS, "", _DispatchActionListener("main.settings", frame)),
+        ("btn_python", get_menu_label("scripting.run_python_dialog"), menu_icon_filename("python", ctx=ctx), "", _DispatchActionListener("scripting.run_python_dialog", frame)),
+        latex_btn,
+        ("btn_hamburger", _("More actions..."), None, None, _HamburgerListener(ctx, frame)),
+    ]
+    for btn_id, tooltip, icon, label_text, listener in specs:
+        btn_ctrl = controls.get(btn_id)
+        if not btn_ctrl:
+            continue
+        try:
+            btn_m = btn_ctrl.getModel()
+            if btn_m:
+                btn_m.HelpText = tooltip
+                if label_text is not None:
+                    btn_m.Label = label_text
+                if icon and ext_url:
+                    btn_m.ImageURL = menu_icon_asset_url(ext_url, icon)
+            btn_ctrl.addActionListener(listener)
+        except Exception:
+            log.exception("Header button %s wiring error", btn_id)

@@ -1,0 +1,875 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+"""Image insertion and gallery helpers for LibreOffice."""
+
+import base64
+import contextlib
+import hashlib
+import logging
+import os
+from pathlib import Path
+import shutil
+import tempfile
+from typing import Any
+import uno
+from com.sun.star.awt import Size
+from com.sun.star.beans import PropertyValue
+from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_FRAME
+from plugin.calc.calc_utils import anchor_shape_at_cell, selection_top_left_cell
+from plugin.doc import visual_helpers
+from plugin.doc.compound_undo import UndoLock, WriterCompoundUndo
+from plugin.doc.text_helpers import clone_text_range
+from plugin.framework.errors import ToolExecutionError, best_effort, uno_read
+from plugin.framework.i18n import _
+from plugin.framework.uno_context import execute_dispatch, get_ctx
+from plugin.writer.record_changes import insert_recorded_content, is_recording_changes, record_changes
+
+log = logging.getLogger(__name__)
+
+GALLERY_NAME = "writeragent_images"
+
+
+def image_cache_dir() -> str:
+    """Cache for downloaded images; under the temp dir, so should_link treats it as embed-only."""
+    return os.path.join(tempfile.gettempdir(), "writeragent_images")
+
+
+def _path_under_dir(path: str, directory: str) -> bool:
+    try:
+        return os.path.commonpath([os.path.realpath(path), os.path.realpath(directory)]) == os.path.realpath(directory)
+    except (ValueError, OSError):
+        return False
+
+
+def _should_link_image_path(img_path: str) -> bool:
+    """User file paths are linked; temp/cache/generated paths stay embedded."""
+    return bool(img_path) and os.path.isfile(img_path) and not _path_under_dir(os.path.abspath(img_path), tempfile.gettempdir())
+
+
+def _file_url_for_path(img_path: str) -> str:
+    return uno.systemPathToFileUrl(os.path.abspath(img_path))
+
+
+def _apply_graphic_properties(graphic: Any, *, width: int | None = None, height: int | None = None, title: str, description: str, anchor_type: Any = AS_CHARACTER) -> None:
+    # Never use hasattr(graphic, "PropName") — PyUNO raises UnknownPropertyException.
+    if anchor_type is not None:
+        visual_helpers.safe_set_property(graphic, "AnchorType", anchor_type)
+    if width is not None and height is not None:
+        size = Size(width, height)
+        if visual_helpers.has_uno_property(graphic, "Width") and visual_helpers.has_uno_property(graphic, "Height"):
+            visual_helpers.safe_set_property(graphic, "Width", width)
+            visual_helpers.safe_set_property(graphic, "Height", height)
+        elif not visual_helpers.safe_set_property(graphic, "Size", size):
+            if not visual_helpers.safe_try_method(graphic, "setSize", size):
+                log.debug("_apply_graphic_properties: could not set size %dx%d", width, height)
+    if title:
+        visual_helpers.safe_set_property(graphic, "Title", title)
+    if description:
+        visual_helpers.safe_set_property(graphic, "Description", description)
+
+
+def _graphic_from_provider(ctx: Any, file_url: str) -> Any | None:
+    try:
+        smgr = ctx.ServiceManager
+        gp = smgr.createInstanceWithContext("com.sun.star.graphic.GraphicProvider", ctx)
+        if gp is None:
+            return None
+        props = (PropertyValue(Name="URL", Value=file_url),)
+        return gp.queryGraphic(props)
+    except Exception as ex:
+        log.debug("_graphic_from_provider failed: %s", ex)
+        return None
+
+
+def graphic_from_bytes(ctx: Any, data: bytes) -> Any:
+    """Decode raw image bytes into an XGraphic via GraphicProvider."""
+    smgr = ctx.ServiceManager
+    stream = smgr.createInstanceWithArgumentsAndContext(
+        "com.sun.star.io.SequenceInputStream",
+        (uno.ByteSequence(data),),
+        ctx,
+    )
+    gp = smgr.createInstanceWithContext("com.sun.star.graphic.GraphicProvider", ctx)
+    graphic = gp.queryGraphic((PropertyValue(Name="InputStream", Value=stream),)) if gp is not None else None
+    if graphic is None:
+        raise ToolExecutionError(_("Could not decode the preview image."), code="VISION_ERROR")
+    return graphic
+
+
+def graphic_pixel_size_from_path(ctx: Any, image_path: str) -> tuple[int | None, int | None]:
+    # Probe reads pixel size (or vector fallback). The probed XGraphic is not reused
+    # for insertion because _create_embedded_graphic prefers GraphicURL and keeps Graphic
+    # only as a fallback.
+    try:
+        file_url = _file_url_for_path(image_path)
+        xgraphic = _graphic_from_provider(ctx, file_url)
+        if xgraphic is not None:
+            return visual_helpers.graphic_pixel_size(xgraphic)
+    except Exception as ex:
+        log.debug("graphic_pixel_size_from_path failed: %s", ex)
+    return None, None
+
+
+def _is_same_graphic(a: Any, b: Any) -> bool:
+    if a is None or b is None:
+        return False
+    if a is b or a == b:
+        return True
+    a_name = a.getName()
+    b_name = b.getName()
+    if a_name and a_name == b_name:
+        return True
+    return False
+
+
+# After .uno:InsertGraphic, verify the selection is a new graphic so a silent
+# dispatch failure cannot resize or replace an unrelated selected object.
+def _dispatch_insert_linked_graphic(ctx: Any, model: Any, file_url: str) -> Any | None:
+    """Insert a linked image via .uno:InsertGraphic (LO 6.1+).
+
+    Setting GraphicURL directly embeds bytes; AsLink keeps the ODT small.
+    """
+    try:
+        before = visual_helpers.selected_graphic_object(model)
+        props = (
+            PropertyValue(Name="FileName", Value=file_url),
+            PropertyValue(Name="AsLink", Value=True),
+        )
+        execute_dispatch(ctx, model.getCurrentController(), ".uno:InsertGraphic", props)
+        after = visual_helpers.selected_graphic_object(model)
+        if after is not None and not _is_same_graphic(before, after):
+            return after
+        log.debug("_dispatch_insert_linked_graphic: selection unchanged")
+        return None
+    except Exception:
+        log.debug("_dispatch_insert_linked_graphic failed", exc_info=True)
+        return None
+
+
+def _assign_graphic_source(graphic: Any, file_url: str, ctx: Any | None = None) -> bool:
+    if visual_helpers.safe_set_property(graphic, "GraphicURL", file_url):
+        return True
+    xgraphic = _graphic_from_provider(ctx, file_url)
+    if xgraphic is not None and visual_helpers.safe_set_property(graphic, "Graphic", xgraphic):
+        return True
+    return False
+
+
+def _create_embedded_graphic(model: Any, inside: str, file_url: str, ctx: Any | None = None) -> Any:
+    if visual_helpers.is_writer_like(inside):
+        graphic = model.createInstance(visual_helpers.WRITER_GRAPHIC_SERVICE)
+    else:
+        graphic = model.createInstance(visual_helpers.DRAW_GRAPHIC_SERVICE)
+    if graphic is None:
+        raise RuntimeError(f"Failed to create graphic instance for {inside}")
+    if _assign_graphic_source(graphic, file_url, ctx=ctx):
+        return graphic
+    raise RuntimeError("Could not assign GraphicURL or Graphic to embedded graphic")
+
+
+def _dispatch_insert_image(
+    ctx: Any,
+    model: Any,
+    img_path: str,
+    width_units: int,
+    height_units: int,
+    title: str = "",
+    description: str = "",
+    *,
+    text_cursor: Any = None,
+    add_frame: bool = False,
+    page_index: int | None = None,
+    x_mm: int | float | None = None,
+    y_mm: int | float | None = None,
+) -> Any:
+    inside = visual_helpers.get_visual_doc_type(model)
+    with WriterCompoundUndo(model, _("WriterAgent: Insert image")):
+        if visual_helpers.is_writer_like(inside):
+            if add_frame:
+                _insert_frame(
+                    ctx, model, img_path, width_units, height_units, title, description,
+                    text_cursor=text_cursor,
+                )
+                return None
+            return _insert_writer_graphic(
+                ctx,
+                model,
+                img_path,
+                width_units,
+                height_units,
+                title,
+                description,
+                text_cursor=text_cursor,
+            )
+        if add_frame:
+            log.debug("insert_image: add_frame is Writer/Web only; ignoring on %s", inside)
+        return _insert_image_to_drawpage(
+            ctx,
+            model,
+            inside,
+            img_path,
+            width_units,
+            height_units,
+            title,
+            description,
+            page_index=page_index,
+            x_mm=x_mm,
+            y_mm=y_mm,
+        )
+
+
+def insert_image(
+    ctx: Any,
+    model: Any,
+    img_path: str,
+    width_px: int,
+    height_px: int,
+    title: str = "",
+    description: str = "",
+    add_to_gallery: bool = True,
+    add_frame: bool = False,
+    *,
+    size_units: tuple[int, int] | None = None,
+    text_cursor: Any = None,
+) -> None:
+    """Inserts an image into the document.
+
+    width_px, height_px: Source/generate pixels, not on-page millimetres.
+    Display size is capped (``px_to_display_units``) so a 1024px generate
+    stays a ~135mm inset instead of filling the Writer page.
+    size_units overrides the pixel conversion when the frame size is already known.
+    add_frame is Writer/Web only.
+    """
+    if size_units is not None:
+        width_units, height_units = size_units
+    else:
+        width_units, height_units = visual_helpers.px_to_display_units(width_px, height_px)
+
+    # Gallery is filesystem-only; keep it outside the document undo group.
+    _dispatch_insert_image(
+        ctx,
+        model,
+        img_path,
+        width_units,
+        height_units,
+        title,
+        description,
+        text_cursor=text_cursor,
+        add_frame=add_frame,
+    )
+
+    if add_to_gallery:
+        add_image_to_gallery(ctx, img_path)
+
+
+def insert_embedded_image(
+    doc: Any,
+    img_path: str,
+    *,
+    width_units: int,
+    height_units: int,
+    title: str = "",
+    description: str = "",
+    ctx: Any | None = None,
+) -> Any:
+    """Create an AS_CHARACTER embedded graphic from a local file path."""
+    graphic = _create_embedded_graphic(doc, "writer", _file_url_for_path(img_path), ctx=ctx)
+    _apply_graphic_properties(
+        graphic,
+        width=width_units,
+        height=height_units,
+        title=title,
+        description=description,
+        anchor_type=AS_CHARACTER,
+    )
+    return graphic
+
+
+def insert_image_at_locator(ctx: Any, model: Any, img_path: str, width_mm: int | float = 80, height_mm: int | float = 80, title: str = "", description: str = "", text_cursor: Any = None, page_index: int | None = None, x_mm: int | float | None = None, y_mm: int | float | None = None) -> Any:
+    """Insert at an optional Writer text cursor, or current view cursor / draw page.
+
+    width_mm, height_mm: display size in millimetres.
+    For Draw/Impress, optional page_index (0-based) and x_mm/y_mm; omitted x/y centers on the page.
+    Returns the inserted graphic object. Insert failures raise.
+    """
+    width_units, height_units = visual_helpers.mm_to_units(width_mm, height_mm)
+    return _dispatch_insert_image(
+        ctx,
+        model,
+        img_path,
+        width_units,
+        height_units,
+        title,
+        description,
+        text_cursor=text_cursor,
+        page_index=page_index,
+        x_mm=x_mm,
+        y_mm=y_mm,
+    )
+
+
+def insert_image_into_header_footer(
+    model: Any,
+    img_path: str,
+    region: str,
+    *,
+    width_mm: int | float = 80,
+    height_mm: int | float = 80,
+    style_name: str = "Standard",
+    auto_height: bool = True,
+    title: str = "",
+    description: str = "",
+    ctx: Any | None = None,
+) -> dict[str, Any]:
+    """Insert an image into a Writer page header or footer.
+
+    Anchors ``AS_CHARACTER`` so the image contributes to line height. A
+    floating ``AT_CHARACTER`` image does not grow the region, so a logo
+    taller than the fixed header height overlaps the body text.
+
+    ``region`` is a ``REGION_PROPS`` key (``header``, ``footer``,
+    ``header_first``, ``footer_first``, and the left variants). A
+    different-first-page letterhead logo belongs in ``header_first`` /
+    ``footer_first`` after the header or footer is on and ``FirstIsShared=False``
+    are set together — those are separate ``XText`` objects; writing the shared
+    ``header`` never reaches them. Raises ``ToolExecutionError`` with code
+    ``INVALID_PARAM`` when a ``_first`` or ``_left`` region is off or shared.
+    """
+    # page.py is not in the LibrePy bundle (scripts/librepy_bundle_paths.py)
+    # but this module is; a top-level import would break LibrePy. Only the
+    # header/footer insert needs it.
+    from plugin.writer.page import (
+        REGION_PROPS,
+        header_footer_layout,
+        mirrored_region_message,
+        resolve_page_style,
+        set_header_footer_auto_height,
+        write_lands_in_shared,
+    )
+
+    if region not in REGION_PROPS:
+        raise ValueError("region must be one of: %s" % ", ".join(REGION_PROPS))
+
+    # Check before WriterCompoundUndo and before any page-style write: every
+    # page-style write empties the undo stack, and raising avoids counting a
+    # skipped result as a landed edit.
+    style = resolve_page_style(model, style_name)
+    if write_lands_in_shared(style, region):
+        raise ToolExecutionError(mirrored_region_message(region), code="INVALID_PARAM")
+
+    # Enable region + auto-height + embed are separate UNO steps; group them.
+    with WriterCompoundUndo(model, _("WriterAgent: Insert image in header/footer")):
+        before = header_footer_layout(style, region)
+        is_on_prop, text_prop = REGION_PROPS[region]
+        # Every page-style write empties the undo stack (set_header_footer_auto_height), so the
+        # writes happen only when needed and the result says when one did.
+        undo_cleared = not style.getPropertyValue(is_on_prop)
+        if undo_cleared:
+            style.setPropertyValue(is_on_prop, True)
+        if auto_height and set_header_footer_auto_height(style, region, True):
+            undo_cleared = True
+        after = header_footer_layout(style, region)
+
+        region_text = style.getPropertyValue(text_prop)
+        cursor = region_text.createTextCursorByRange(region_text.getEnd())
+        width_units, height_units = visual_helpers.mm_to_units(width_mm, height_mm)
+        graphic = _insert_embedded_at_writer_cursor(
+            model,
+            img_path,
+            width_units,
+            height_units,
+            title,
+            description,
+            text_cursor=cursor,
+            text_container=region_text,
+            ctx=ctx,
+        )
+        return {
+            "graphic": graphic,
+            "style_name": _page_style_name(style, style_name),
+            "region": region,
+            "auto_height": bool(auto_height),
+            "layout_changed": before != after,
+            "undo_cleared": undo_cleared,
+        }
+
+
+def _page_style_name(style: Any, requested: str) -> str:
+    """Programmatic name of the resolved page style (a display name like
+    "Default Page Style" resolves to "Standard"); *requested* if empty."""
+    return style.getName() or requested
+
+
+def cursor_for_writer_view(vc: Any) -> tuple[Any, Any]:
+    """Collapsed model cursor at the view cursor, on the host XText.
+
+    Why getStart() first: ``clone_text_range(ViewCursor)`` calls
+    ``host.createTextCursorByRange(vc)`` with the full SwXTextViewCursor.
+    That raises a bare ``RuntimeException`` (empty message) on a plain
+    Writer body; ``createTextCursorByRange(vc.getStart())`` works.
+
+    Why host XText, not ``model.getText()``: a table-cell or frame range
+    cannot be cloned through the body ("End of content node doesn't have
+    the proper start node"). ``clone_text_range`` stays as the nested
+    fallback when getStart() is rejected.
+    """
+    host = vc.getText()
+    try:
+        return host, host.createTextCursorByRange(vc.getStart())
+    except Exception as e:
+        log.debug("cursor_for_writer_view nested clone: %s", e)
+        return host, clone_text_range(vc)
+
+
+def _insert_embedded_at_writer_cursor(
+    model: Any,
+    img_path: str,
+    width: int,
+    height: int,
+    title: str,
+    description: str,
+    text_cursor: Any = None,
+    text_container: Any = None,
+    ctx: Any | None = None,
+) -> Any:
+    doc_text = (
+        text_container
+        if text_container is not None
+        else (text_cursor.getText() if text_cursor is not None else model.getText())
+    )
+    file_url = _file_url_for_path(img_path)
+    image = _create_embedded_graphic(model, "writer", file_url, ctx=ctx)
+    # Headers/footers need AS_CHARACTER so the image contributes to line height
+    # and HeaderIsDynamicHeight can grow the region (AT_CHARACTER floats and spills).
+    _apply_graphic_properties(
+        image,
+        width=width,
+        height=height,
+        title=title,
+        description=description,
+    )
+
+    if text_cursor is not None:
+        insert_recorded_content(model, doc_text, text_cursor, image)
+        return image
+
+    view_cursor = model.CurrentController.ViewCursor
+
+    def insert_at_view(vc: Any) -> None:
+        host, tc = cursor_for_writer_view(vc)
+        insert_recorded_content(model, host, tc, image)
+
+    try:
+        insert_at_view(view_cursor)
+    except Exception as e:
+        log.debug("_insert_embedded_at_writer_cursor fallback: %s", e)
+        view_cursor.jumpToStartOfPage()
+        insert_at_view(view_cursor)
+    return image
+
+
+# Linked insert falls back to embedding at text_cursor when the view cursor cannot
+# be placed on the target range, so dispatch does not drop the image at the user's
+# active caret.
+def _insert_writer_graphic(
+    ctx: Any,
+    model: Any,
+    img_path: str,
+    width: int,
+    height: int,
+    title: str,
+    description: str,
+    *,
+    text_cursor: Any = None,
+    text_container: Any = None,
+) -> Any:
+    linking = _should_link_image_path(img_path)
+    restore_view = None
+    if linking and text_cursor is not None:
+        restore_view = best_effort(
+            model.CurrentController.ViewCursor.getStart,
+            "_insert_writer_graphic: could not read view cursor",
+            default=None,
+        )
+
+        def _place() -> bool:
+            model.CurrentController.ViewCursor.gotoRange(text_cursor.getStart(), False)
+            return True
+
+        if not best_effort(_place, "_insert_writer_graphic: could not place view cursor", default=False):
+            linking = False
+
+    if linking:
+        try:
+            file_url = _file_url_for_path(img_path)
+            graphic = _dispatch_insert_linked_graphic(ctx, model, file_url)
+            if graphic is not None:
+                _apply_graphic_properties(
+                    graphic,
+                    width=width,
+                    height=height,
+                    title=title,
+                    description=description,
+                )
+                return graphic
+            log.debug("_insert_writer_graphic: linked dispatch failed, embedding")
+        finally:
+            if restore_view is not None:
+                # .uno:InsertGraphic leaves the new picture selected, and the view cursor refuses
+                # gotoRange then ("no text selection", SwXTextViewCursor::gotoRange in
+                # sw/source/uibase/uno/unotxvw.cxx). XSelectionSupplier.select of a text range
+                # leaves frame mode first (SwXTextView::select calls EnterStdMode).
+                best_effort(
+                    lambda: model.CurrentController.select(restore_view),
+                    "_insert_writer_graphic: could not restore view cursor",
+                    default=False,
+                )
+
+    return _insert_embedded_at_writer_cursor(
+        model,
+        img_path,
+        width,
+        height,
+        title,
+        description,
+        text_cursor=text_cursor,
+        text_container=text_container,
+        ctx=ctx,
+    )
+
+
+_FRAME_TITLE_HEIGHT_UNITS = 500
+
+
+# Frame height adds fixed title space, captions insert at frame_text.getEnd(), and
+# a failed image insert removes the empty frame because compound undo does not roll
+# back on exception.
+def _insert_frame(
+    ctx: Any,
+    model: Any,
+    img_path: str,
+    width: int,
+    height: int,
+    title: str,
+    description: str,
+    *,
+    text_cursor: Any = None,
+) -> None:
+    target = text_cursor if text_cursor is not None else model.CurrentController.ViewCursor
+    recording = is_recording_changes(model)
+    text_frame = model.createInstance("com.sun.star.text.TextFrame")
+    frame_size = Size()
+    frame_size.Width = width
+    frame_size.Height = height + (_FRAME_TITLE_HEIGHT_UNITS if title else 0)
+    text_frame.setSize(frame_size)
+    text_frame.setPropertyValue("AnchorType", AS_CHARACTER if recording else AT_FRAME)
+
+    host, insert_cursor = cursor_for_writer_view(target)
+    insert_recorded_content(model, host, insert_cursor, text_frame)
+
+    frame_text = text_frame.getText()
+    frame_cursor = frame_text.createTextCursor()
+    try:
+        # The frame's own character carries the Insert redline; a redline inside the
+        # frame would let Reject empty it.
+        with record_changes(model, False):
+            _insert_writer_graphic(
+                ctx,
+                model,
+                img_path,
+                width,
+                height,
+                title,
+                description,
+                text_cursor=frame_cursor,
+                text_container=frame_text,
+            )
+            if title:
+                end = frame_text.createTextCursorByRange(frame_text.getEnd())
+                frame_text.insertString(end, "\n" + title, False)
+    except Exception:
+        log.exception("_insert_frame: image insert failed; removing empty frame")
+        try:
+            host.removeTextContent(text_frame)
+        except Exception:
+            log.exception("_insert_frame: could not remove empty frame")
+        raise
+
+
+def _calc_insert_cell(model: Any, page_index: int | None) -> tuple[Any, Any]:
+    """Return ``(sheet, cell)`` for anchoring an inserted picture in Calc.
+
+    Uses the top-left cell of the current selection on the active sheet, or A1
+    when the selection is not a range (shape or multi-range). Another sheet has
+    no selection reachable through UNO, so the picture goes to its A1.
+    """
+    controller = model.getCurrentController()
+    active = controller.getActiveSheet()
+    if page_index is None or page_index == active.getRangeAddress().Sheet:
+        sheet = active
+        cell = selection_top_left_cell(controller, sheet)
+    else:
+        sheet = model.getSheets().getByIndex(page_index)
+        cell = None
+    if cell is None:
+        cell = sheet.getCellByPosition(0, 0)
+    return sheet, cell
+
+
+def _shape_names(shapes: Any) -> set[str]:
+    """Return the Names in *shapes* (a page or group), group members included.
+
+    ``plugin.draw.tree.page_shape_names`` is not used because LibrePy ships this module without ``plugin/draw``.
+    """
+    names: set[str] = set()
+    for i in range(shapes.getCount()):
+        shape = shapes.getByIndex(i)
+        names.add(shape.getName().strip())
+        if shape.supportsService("com.sun.star.drawing.GroupShape"):
+            names |= _shape_names(shape)
+    return names
+
+
+def _store_picture_names(model: Any, images: list[Any], *, lock_undo: bool) -> None:
+    """Store a document-unique ``Picture N`` name on each unnamed draw-page picture in *images*.
+
+    Draw/Impress leave ``GraphicObjectShape`` names empty for linked and embedded inserts
+    (``sd/source/ui/func/fuinsert.cxx:FuInsertGraphic::DoExecute``), and so do embedded Calc
+    inserts. Names of every shape on every page are reserved, group members included, because
+    shape tools address all of them by Name. ``SdrObject::SetName`` records an undo step
+    (``svx/source/svdraw/svdobj.cxx:753``); *lock_undo* keeps it off the stack.
+    """
+    unnamed = [image for image in images if not uno_read(lambda: image.getName().strip(), "")]
+    if not unnamed:
+        return
+    pages = model.getDrawPages()
+    used = {name for i in range(pages.getCount()) for name in _shape_names(pages.getByIndex(i))}
+    index = 1
+    with UndoLock(model) if lock_undo else contextlib.nullcontext():
+        for image in unnamed:
+            while f"Picture {index}" in used:
+                index += 1
+            image.setName(f"Picture {index}")
+            index += 1
+
+
+def name_listed_pictures(model: Any, images: list[Any]) -> None:
+    """Store names on the unnamed Draw/Impress pictures ``image_list`` is about to report.
+
+    A stored name keeps pointing at its picture when shapes or slides are later deleted,
+    grouped or reordered. The modified flag is put back so listing does not ask the user to save.
+    """
+    was_modified = model.isModified()
+    _store_picture_names(model, images, lock_undo=True)
+    if not was_modified:
+        model.setModified(False)
+
+
+def _insert_image_to_drawpage(
+    ctx: Any,
+    model: Any,
+    inside: str,
+    img_path: str,
+    width: int,
+    height: int,
+    title: str,
+    description: str,
+    page_index: int | None = None,
+    x_mm: int | float | None = None,
+    y_mm: int | float | None = None,
+) -> Any:
+    draw_page = visual_helpers.draw_page_for_insert(model, inside, page_index)
+    # Capture the Calc target cell before .uno:InsertGraphic runs, so even if a
+    # linked insert selects the new graphic, it anchors to the cell that was selected.
+    calc_target = _calc_insert_cell(model, page_index) if inside == "calc" else None
+
+    # When page_index is specified, do not dispatch .uno:InsertGraphic because
+    # dispatch inserts on the currently active view page, then setPosition would
+    # run against a different page's coordinates. Embed directly onto draw_page instead.
+    image = None
+    is_embedded = True
+    if page_index is None and _should_link_image_path(img_path):
+        file_url = _file_url_for_path(img_path)
+        count = draw_page.getCount()
+        image = _dispatch_insert_linked_graphic(ctx, model, file_url)
+        # Calc's API insert does not select the new picture (fuins1.cxx lcl_InsertGraphic,
+        # SdrInsertFlags::DONTMARK when bApi), so it is taken as the shape the dispatch appended.
+        if image is None and inside == "calc" and draw_page.getCount() == count + 1:
+            candidate = draw_page.getByIndex(count)
+            if candidate.supportsService(visual_helpers.DRAW_GRAPHIC_SERVICE):
+                image = candidate
+        if image is not None:
+            is_embedded = False
+        else:
+            log.debug("_insert_image_to_drawpage: linked dispatch failed, embedding fallback")
+
+    if image is None:
+        image = _create_embedded_graphic(model, inside, _file_url_for_path(img_path), ctx=ctx)
+
+    _apply_graphic_properties(image, width=width, height=height, title=title, description=description, anchor_type=None)
+    if is_embedded:
+        draw_page.add(image)
+    _store_picture_names(model, [image], lock_undo=is_embedded and inside in ("draw", "impress"))
+    if calc_target is not None:
+        sheet, cell = calc_target
+        anchor_shape_at_cell(sheet, image, cell)
+    else:
+        pos = visual_helpers.position_on_draw_page(draw_page, width, height, x_mm, y_mm)
+        if not visual_helpers.safe_try_method(image, "setPosition", pos):
+            log.debug(
+                "_insert_image_to_drawpage: setPosition failed on %s graphic",
+                "embedded" if is_embedded else "linked",
+            )
+    return image
+
+
+# Replacement sets GraphicURL on the existing TextGraphicObject so name, anchor, and
+# frame stay put; linked graphic insert is not used for in-place replace.
+def replace_graphic_source(
+    ctx: Any,
+    model: Any,
+    graphic: Any,
+    img_path: str,
+    width_units: int | None = None,
+    height_units: int | None = None,
+    title: str | None = None,
+    description: str | None = None,
+) -> bool:
+    """Replace an existing graphic's image source in place.
+
+    Image linking is insert-only; replacement always embeds the new image onto
+    the existing object, preserving its name, anchor, and frame.
+    Passing None or "" for title leaves the current title unchanged. Same for
+    description.
+    """
+    with WriterCompoundUndo(model, _("WriterAgent: Replace image")):
+        file_url = _file_url_for_path(img_path)
+        if not _assign_graphic_source(graphic, file_url, ctx=ctx):
+            return False
+
+        _apply_graphic_properties(
+            graphic,
+            width=width_units,
+            height=height_units,
+            title=title or "",
+            description=description or "",
+            anchor_type=None,
+        )
+
+        # Clear stale crop: old crop belongs to the old picture.
+        if visual_helpers.has_uno_property(graphic, "GraphicCrop"):
+            crop = visual_helpers.safe_get_property(graphic, "GraphicCrop")
+            if crop is not None and (crop.Top or crop.Bottom or crop.Left or crop.Right):
+                crop.Top = crop.Bottom = crop.Left = crop.Right = 0
+                visual_helpers.safe_set_property(graphic, "GraphicCrop", crop)
+
+        return True
+
+
+# export_graphic_object_to_bytes raises RuntimeError when the context, ServiceManager
+# or GraphicProvider is missing. The checks are explicit raises, not assert, because
+# python -O strips asserts and the failure would surface later as an unclear AttributeError.
+def export_graphic_object_to_bytes(ctx: Any, obj: Any) -> bytes | None:
+    """Export a graphic-bearing UNO object (GraphicObject or GraphicObjectShape) to PNG bytes."""
+    graphic = visual_helpers.graphic_from_object(obj)
+    if graphic is None:
+        return None
+    if ctx is None:
+        # Do not call uno.getComponentContext() here: it can return a different context
+        # from the extension's own. get_ctx() returns the extension's component context
+        # and is main-thread-only.
+        ctx = get_ctx()
+    if ctx is None:
+        raise RuntimeError("export_graphic_object_to_bytes: no component context")
+    sm = ctx.ServiceManager
+    if sm is None:
+        raise RuntimeError("export_graphic_object_to_bytes: ServiceManager is missing")
+    gp = sm.createInstanceWithContext("com.sun.star.graphic.GraphicProvider", ctx)
+    if gp is None:
+        raise RuntimeError("export_graphic_object_to_bytes: GraphicProvider is missing")
+    # Windows cannot reopen a still-open NamedTemporaryFile (sharing /
+    # DeleteOnClose). mkstemp + unlink matches image_utils / payload_codec.
+    fd, tmp_name = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
+    try:
+        tmp_url = uno.systemPathToFileUrl(tmp_name)
+        props = (PropertyValue(Name="URL", Value=tmp_url), PropertyValue(Name="MimeType", Value="image/png"))
+        gp.storeGraphic(graphic, props)
+        with open(tmp_name, "rb") as f:
+            return f.read()
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+
+
+def get_selected_image_base64(model: Any, ctx: Any = None) -> str | None:
+    """Returns the base64 encoded data of the currently selected image.
+
+    Works for GraphicObject (Writer) or GraphicObjectShape (Calc/Draw).
+    ctx: optional component context (e.g. from chat panel or MainJob). If None, uses get_ctx().
+    Use the panel/MainJob ctx for Calc so context-dependent logic works correctly.
+    """
+    # Use visual_helpers.selected_graphic_object which handles pyuno TextGraphicObject
+    # correctly via supportsService / GraphicURL checks.
+    obj = visual_helpers.selected_graphic_object(model)
+    if obj is None:
+        log.debug("get_selected_image_base64: no graphic in selection")
+        return None
+    png_bytes = export_graphic_object_to_bytes(ctx, obj)
+    if png_bytes is None:
+        return None
+    return base64.b64encode(png_bytes).decode("utf-8")
+
+
+# _gallery_dest hashes the source path into the filename when the gallery already
+# holds a different file with the same basename, so distinct images are not overwritten.
+def _gallery_dest(gallery_dir: Path, img_path: str) -> Path:
+    filename = os.path.basename(img_path)
+    if not filename or filename in (".", ".."):
+        raise ValueError("image path has no filename")
+    src_real = os.path.realpath(img_path)
+    primary = gallery_dir / filename
+    if not primary.exists() or os.path.realpath(str(primary)) == src_real:
+        return primary
+    stem, ext = os.path.splitext(filename)
+    digest = hashlib.sha256(src_real.encode("utf-8")).hexdigest()[:8]
+    return gallery_dir / f"{stem}-{digest}{ext}"
+
+
+def add_image_to_gallery(ctx: Any, img_path: str) -> None:
+    try:
+        psettings = ctx.getValueByName("/singletons/com.sun.star.util.thePathSettings")
+        gallery_dir = Path(uno.fileUrlToSystemPath(psettings.Storage_writable)) / GALLERY_NAME
+        os.makedirs(gallery_dir, exist_ok=True)
+
+        target_path = _gallery_dest(gallery_dir, img_path)
+        if os.path.realpath(img_path) != os.path.realpath(str(target_path)):
+            shutil.copy2(img_path, target_path)
+
+        themes_list = ctx.ServiceManager.createInstanceWithContext("com.sun.star.gallery.GalleryThemeProvider", ctx)
+
+        if themes_list.hasByName(GALLERY_NAME):
+            theme = themes_list.getByName(GALLERY_NAME)
+        else:
+            theme = themes_list.insertNewByName(GALLERY_NAME)
+
+        theme.insertURLByIndex(uno.systemPathToFileUrl(str(target_path)), -1)
+        theme.update()
+    except Exception:
+        log.exception("Failed to add to gallery")

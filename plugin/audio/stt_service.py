@@ -1,0 +1,453 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Speech-to-text provider dispatch.
+
+``endpoint`` (the default) keeps ``LlmClient.transcribe_audio``
+(POST ``/v1/audio/transcriptions``, or chat when that STT model takes audio).
+
+``local`` (aliases ``whisper`` and ``faster-whisper``) runs
+``whisper_transcribe.py`` in the Settings → Python venv. The package is
+user-installed (Settings → Python Test lists it with the other Audio
+optional packages). Record does not pip-install it. Model weights still
+download into the Hugging Face cache the first time a size is used — the
+same binary-fetch pattern as Kokoro and Piper voice files. The status line
+mentions that download only when those weights are not already cached.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import functools
+import json
+import logging
+import os
+import subprocess
+import time
+from typing import Any, Callable
+
+from plugin.audio.tts_status import notify_tts_status
+from plugin.framework.config import get_config
+from plugin.framework.errors import ConfigError, best_effort
+from plugin.framework.i18n import _
+from plugin.framework.managed_subprocess import ManagedSubprocess
+from plugin.framework.subprocess_env import scrub_subprocess_env
+from plugin.framework.worker_pool import run_in_background
+from plugin.scripting.sandbox import configured_venv_python, wrap_command_for_sandbox
+
+log = logging.getLogger(__name__)
+
+# Shown when the venv cannot ``import faster_whisper``. Record does not run it.
+FASTER_WHISPER_PIP_INSTALL = 'uv pip install faster-whisper "av<14"'
+
+STT_PROVIDER_ENDPOINT = "endpoint"
+STT_PROVIDER_LOCAL = "local"
+
+# faster-whisper size aliases. Each downloads Systran/faster-whisper-<size>
+# into the Hugging Face cache the first time that size is used.
+LOCAL_STT_MODELS = ("tiny", "base", "small", "medium")
+DEFAULT_STT_LOCAL_MODEL = "base"
+
+# First run may download weights (base is ~150 MB; medium is ~1.5 GB) and then
+# transcribe. The 900 s bound is a hung download or decode, not Stop. Stop during
+# transcription still does not kill the child.
+_TRANSCRIBE_TIMEOUT_SEC = 900.0
+# How often the host polls while the child is alive so the timeout bound can fire.
+_STT_POLL_SEC = 0.2
+
+_WHISPER_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "whisper_transcribe.py")
+_WHISPER_NO_TRANSCRIPT_CODE = "WHISPER_NO_TRANSCRIPT"
+
+
+@dataclass(frozen=True)
+class SttCommandResult:
+    returncode: int | None
+    stdout: str
+    stderr: str
+    timed_out: bool = False
+    spawn_failed: bool = False
+
+
+def normalize_stt_provider(raw: object) -> str:
+    """Map settings text and legacy aliases to ``endpoint`` or ``local``.
+
+    Missing and unknown values stay ``endpoint`` so an old config (no
+    ``audio.stt_provider``) keeps POST ``/v1/audio/transcriptions``.
+    """
+    text = str(raw or "").strip().lower()
+    if text == "local" or "whisper" in text:
+        return STT_PROVIDER_LOCAL
+    return STT_PROVIDER_ENDPOINT
+
+
+def normalize_stt_local_model(raw: object) -> str:
+    """Map a size label or id to a faster-whisper model name.
+
+    ``base (~150 MB)`` and ``SMALL`` become ``base`` / ``small``. A Hugging
+    Face id with no spaces (for example ``Systran/faster-whisper-base``) is
+    kept so a hand-edited config is not rewritten to the default.
+    """
+    text = str(raw or "").strip()
+    if not text:
+        return DEFAULT_STT_LOCAL_MODEL
+    low = text.lower()
+    for size in LOCAL_STT_MODELS:
+        if low == size or low.startswith(size + " ") or low.startswith(size + "("):
+            return size
+    if " " not in text and len(text) <= 200 and not text.startswith("{") and not text.startswith("-"):
+        return text
+    return DEFAULT_STT_LOCAL_MODEL
+
+
+def stt_controls_enabled(provider: str) -> tuple[bool, bool]:
+    """Return ``(endpoint Audio Model enabled, local model enabled)``.
+
+    Speech settings shows one of the two, matching TTS Model (only for the
+    endpoint provider).
+    """
+    local = normalize_stt_provider(provider) == STT_PROVIDER_LOCAL
+    return (not local, local)
+
+
+def get_stt_local_model() -> str:
+    """``audio.stt_local_model``, default ``base``."""
+    return normalize_stt_local_model(get_config("audio.stt_local_model"))
+
+
+def uses_local_stt() -> bool:
+    """True when Record should transcribe in the venv instead of over HTTP."""
+    return normalize_stt_provider(get_config("audio.stt_provider")) == STT_PROVIDER_LOCAL
+
+
+def _hf_hub_cache_dir() -> str:
+    """Hub cache ``snapshot_download`` uses when ``cache_dir`` is omitted.
+
+    Same order as ``huggingface_hub.constants``: ``HF_HUB_CACHE``, else
+    ``HUGGINGFACE_HUB_CACHE``, else ``$HF_HOME/hub``, else
+    ``$XDG_CACHE_HOME/huggingface/hub``, else ``~/.cache/huggingface/hub``.
+    faster-whisper ``download_model`` does not pass ``cache_dir``
+    (``faster_whisper/utils.py``).
+    """
+    default_home = os.path.join(os.path.expanduser("~"), ".cache")
+    hf_home = os.path.expandvars(
+        os.path.expanduser(
+            os.environ.get("HF_HOME")
+            or os.path.join(os.environ.get("XDG_CACHE_HOME") or default_home, "huggingface")
+        )
+    )
+    default_cache = os.path.join(hf_home, "hub")
+    legacy = os.environ.get("HUGGINGFACE_HUB_CACHE") or default_cache
+    return os.path.expandvars(os.path.expanduser(os.environ.get("HF_HUB_CACHE") or legacy))
+
+
+def _faster_whisper_repo_id(model_name: str) -> str | None:
+    """Repo id ``download_model`` would fetch, or None when it would not.
+
+    A value containing ``/`` is the repo id (``faster_whisper/utils.py``
+    ``re.match(r".*/.*")``). ``tiny`` / ``base`` / ``small`` / ``medium`` are
+    the ``_MODELS`` aliases ``Systran/faster-whisper-<size>``. Anything else
+    makes ``download_model`` raise rather than fetch.
+    """
+    if "/" in model_name:
+        return model_name
+    if model_name in LOCAL_STT_MODELS:
+        return "Systran/faster-whisper-" + model_name
+    return None
+
+
+def _snapshot_has_model_bin(snapshot_dir: str) -> bool:
+    """True when this snapshot's ``model.bin`` is a non-empty file.
+
+    ``model.bin`` is the weight file in ``download_model``'s ``allow_patterns``.
+    Hub snapshots symlink it at ``blobs/``; ``isfile`` follows that link and
+    rejects a dangling one left by an interrupted download.
+    """
+    weights = os.path.join(snapshot_dir, "model.bin")
+    try:
+        return os.path.isfile(weights) and os.path.getsize(weights) > 0
+    except OSError:
+        return False
+
+
+def _weights_cached_in_hub(repo_id: str) -> bool:
+    """True when ``repo_id`` already has a snapshot ``model.bin`` in the hub cache."""
+    # huggingface_hub folder: models--org--name (slash in the repo id becomes --).
+    folder = "models--" + repo_id.replace("/", "--")
+    snapshots = os.path.join(_hf_hub_cache_dir(), folder, "snapshots")
+    try:
+        entries = os.listdir(snapshots)
+    except OSError:
+        return False
+    for entry in entries:
+        if _snapshot_has_model_bin(os.path.join(snapshots, entry)):
+            return True
+    return False
+
+
+def _local_whisper_weights_cached(model_name: str) -> bool:
+    """True when this transcription will not download weights.
+
+    ``WhisperModel`` loads an existing directory in place and does not call
+    ``download_model`` (``faster_whisper/transcribe.py``). A size or HF id is
+    cached when its hub snapshot already contains ``model.bin``.
+    """
+    if os.path.isdir(model_name):
+        return True
+    repo_id = _faster_whisper_repo_id(model_name)
+    if repo_id is None:
+        return True
+    return _weights_cached_in_hub(repo_id)
+
+
+def _local_whisper_status(model_name: str) -> str:
+    """Sidebar line for local Whisper. Download wording only if weights are missing."""
+    if _local_whisper_weights_cached(model_name):
+        return _("Transcribing with local Whisper ({0})…").format(model_name)
+    return _("Transcribing with local Whisper ({0})… The first run downloads the model.").format(model_name)
+
+
+def status_for_transcription() -> str:
+    """Sidebar status before the blocking transcribe call."""
+    if uses_local_stt():
+        return _local_whisper_status(get_stt_local_model())
+    return _("Transcribing audio...")
+
+
+def terminate_stt_process(managed: ManagedSubprocess | None) -> None:
+    """Tree-kill a Whisper or probe child. A second call is a no-op.
+
+    Uses ``kill_tree`` (session group) so helpers such as ffmpeg die with Stop.
+    The caller reaps with ``wait``. Do not ``wait`` here: sidebar teardown runs
+    this on the UI thread via ``_stt_kill``.
+    """
+    if managed is None or not managed.is_alive():
+        return
+    best_effort(managed.kill_tree, "STT kill_tree failed")
+
+
+def _reap_stt_process(proc: subprocess.Popen[Any]) -> None:
+    best_effort(lambda: proc.wait(timeout=1.0), "STT reap failed")
+
+
+def _close_stt_pipe(stream: Any) -> None:
+    if stream is not None:
+        best_effort(stream.close, "STT pipe close failed")
+
+
+def _read_stt_pipe(stream: Any, sink: list[str]) -> None:
+    data = best_effort(stream.read, "STT pipe read failed", default="")
+    sink.append(data if isinstance(data, str) else "")
+
+
+def _run_cmd(
+    cmd: list[str],
+    timeout: float,
+    *,
+    on_spawn: Callable[[ManagedSubprocess], None] | None = None,
+) -> SttCommandResult:
+    """Run *cmd* and return when it exits or *timeout* elapses."""
+    scrubbed_env = scrub_subprocess_env(dict(os.environ))
+    managed = ManagedSubprocess(
+        cmd,
+        base_env=scrubbed_env,
+        command_wrapper=functools.partial(wrap_command_for_sandbox, watch_bus=True),
+        text=True,
+        stdin=subprocess.DEVNULL,
+        drain_stderr=False,
+        register=True,
+        log_start_failure=False,
+        label="stt-whisper",
+    )
+    try:
+        managed.start()
+    except OSError as exc:
+        log.warning("STT command failed (%s): %s", cmd[0], exc)
+        return SttCommandResult(None, "", str(exc), spawn_failed=True)
+
+    proc = managed.popen
+    assert proc is not None
+
+    if on_spawn is not None:
+        try:
+            on_spawn(managed)
+        except Exception:
+            log.exception("STT on_spawn failed")
+
+    # Drain both pipes. A full stdout pipe deadlocks the child while we wait.
+    out_parts: list[str] = []
+    err_parts: list[str] = []
+    handles: list[Any] = []
+    stdout_pipe = proc.stdout
+    stderr_pipe = proc.stderr
+    if stdout_pipe is not None:
+        handles.append(
+            run_in_background(lambda stream=stdout_pipe, sink=out_parts: _read_stt_pipe(stream, sink), name="stt-stdout", dedicated=True)
+        )
+    if stderr_pipe is not None:
+        handles.append(
+            run_in_background(lambda stream=stderr_pipe, sink=err_parts: _read_stt_pipe(stream, sink), name="stt-stderr", dedicated=True)
+        )
+
+    def _join_drains() -> None:
+        for handle in handles:
+            best_effort(lambda: handle.join(timeout=1.0), "STT pipe drain join failed")
+
+    timed_out = False
+    try:
+        deadline = time.monotonic() + timeout
+        while proc.poll() is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                log.warning("STT command timed out (%s)", cmd[0])
+                timed_out = True
+                terminate_stt_process(managed)
+                break
+            try:
+                proc.wait(timeout=min(_STT_POLL_SEC, remaining))
+            except subprocess.TimeoutExpired:
+                continue
+        # Join before reading the lists. ``return`` evaluates its expression
+        # before ``finally``, so a join only in ``finally`` would drop stdout.
+        _reap_stt_process(proc)
+        _join_drains()
+        out = "".join(out_parts)
+        err = "".join(err_parts)
+        return SttCommandResult(
+            proc.returncode,
+            out,
+            err,
+            timed_out=timed_out,
+            spawn_failed=False,
+        )
+    finally:
+        if proc.poll() is None:
+            terminate_stt_process(managed)
+            _reap_stt_process(proc)
+        _join_drains()
+        # A grandchild that inherited the write end keeps the dedicated drain
+        # thread blocked in read() after the 1 s join, and that thread holds the
+        # pipe so GC never closes it. Closing the read end unblocks the thread.
+        _close_stt_pipe(proc.stdout)
+        _close_stt_pipe(proc.stderr)
+        best_effort(managed.unregister, "STT unregister failed")
+        if managed.is_alive():
+            best_effort(managed.abandon, "STT abandon failed")
+
+
+def parse_whisper_stdout(stdout: str) -> str:
+    """Return the transcript from the child's JSON lines.
+
+    Non-JSON lines (download logs, if any) are ignored. The last ``error``
+    object wins when there is no ``ok``.
+    """
+    last_error = ""
+    for line in stdout.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("{"):
+            continue
+        try:
+            payload = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        status = payload.get("status")
+        if status == "ok":
+            text = payload.get("text")
+            return text if isinstance(text, str) else ""
+        if status == "error":
+            message = payload.get("message")
+            last_error = message if isinstance(message, str) and message.strip() else "Local Whisper failed"
+    if last_error:
+        raise ConfigError(_("Local Whisper failed: {0}").format(last_error))
+    raise ConfigError(_("Local Whisper did not return a transcript."), code=_WHISPER_NO_TRANSCRIPT_CODE)
+
+
+def _local_timeout_message(cached: bool) -> str:
+    if cached:
+        return _(
+            "Local Whisper timed out. "
+            "Try again, or pick a smaller Local Model in Settings → Speech."
+        )
+    return _(
+        "Local Whisper timed out. The first run downloads model weights; "
+        "try again, or pick a smaller Local Model in Settings → Speech."
+    )
+
+
+def _transcribe_local(
+    wav_path: str,
+    model_name: str,
+    on_status: Callable[[str], None] | None = None,
+    *,
+    on_spawn: Callable[[ManagedSubprocess], None] | None = None,
+) -> str:
+    py_exe = configured_venv_python()
+    if not py_exe:
+        raise ConfigError(
+            _(
+                "Local Whisper runs in the Settings → Python venv, not LibreOffice's Python. "
+                "Set the venv, then install with: {0}"
+            ).format(FASTER_WHISPER_PIP_INSTALL)
+        )
+    if not os.path.isfile(_WHISPER_SCRIPT):
+        raise ConfigError(_("Local Whisper script is missing from the extension."))
+
+    # Surface local Whisper weight download via on_status before transcription starts.
+    notify_tts_status(_local_whisper_status(model_name), on_status)
+    cmd = [py_exe, _WHISPER_SCRIPT, "--wav", wav_path, f"--model={model_name}"]
+    completed = _run_cmd(cmd, _TRANSCRIBE_TIMEOUT_SEC, on_spawn=on_spawn)
+    tail = completed.stderr.strip()[-500:]
+
+    if completed.spawn_failed:
+        raise ConfigError(_("Local Whisper could not start ({0}).").format(tail))
+    if completed.timed_out:
+        raise ConfigError(_local_timeout_message(_local_whisper_weights_cached(model_name)))
+
+    try:
+        return parse_whisper_stdout(completed.stdout)
+    except ConfigError as exc:
+        if completed.returncode not in (0, None) or tail:
+            log.warning("Local Whisper exited %s: %s", completed.returncode, tail)
+        msg = str(exc)
+        if "faster-whisper is not installed" in msg:
+            raise ConfigError(
+                _(
+                    "faster-whisper is not installed in the Settings → Python venv. "
+                    "Install with: {0}. Settings → Python Test lists it under Audio optional packages."
+                ).format(FASTER_WHISPER_PIP_INSTALL)
+            ) from exc
+        if exc.code == _WHISPER_NO_TRANSCRIPT_CODE:
+            detail = tail or _("no error output")
+            err_msg = _("Local Whisper exited {0}: {1}.").format(completed.returncode, detail)
+            if completed.returncode is not None and completed.returncode < 0:
+                err_msg += " " + _("The process was killed; try a smaller Local Model in Settings → Speech.")
+            raise ConfigError(err_msg) from exc
+        raise
+
+
+def transcribe(
+    wav_path: str,
+    *,
+    client: Any = None,
+    model: str | None = None,
+    on_status: Callable[[str], None] | None = None,
+    on_spawn: Callable[[ManagedSubprocess], None] | None = None,
+) -> str:
+    """Transcribe ``wav_path`` with the configured STT provider.
+
+    ``model`` is the endpoint STT id (``audio.stt_model``). Local Whisper
+    ignores it and uses ``audio.stt_local_model``. Endpoint calls
+    ``client.transcribe_audio`` and does not spawn the venv.
+    """
+    if uses_local_stt():
+        return _transcribe_local(
+            wav_path,
+            get_stt_local_model(),
+            on_status,
+            on_spawn=on_spawn,
+        )
+    if client is None:
+        raise ConfigError(_("No language-model client is available for endpoint speech-to-text."))
+    return client.transcribe_audio(wav_path, model=model, status_callback=on_status)

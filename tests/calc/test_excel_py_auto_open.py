@@ -1,0 +1,708 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for Excel PY auto-convert on open (no menu)."""
+
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from plugin.calc.excel_py_convert.apply_calc import apply_dag_formulas_to_calc_doc
+from plugin.calc.excel_py_convert.auto_open import (
+    _issue_summary,
+    has_excel_python_xlsx,
+    maybe_convert_excel_py_document,
+    maybe_export_excel_py_on_save,
+)
+from plugin.calc.excel_py_convert.models import ConvertedCell, ConversionReport
+from plugin.calc.excel_py_convert.uno_snapshot import convert_uno_doc_to_excel
+from plugin.calc.python.formula_edit import PyFormula
+from tests.testing_utils import CalcDocStub
+
+
+def _dag_cell(**kw) -> ConvertedCell:
+    cell = ConvertedCell(direction="dag", original_code="x", converted=True, **kw)
+    cell.dag_formula = PyFormula.compose(cell.converted_code, cell.data_args)
+    return cell
+
+
+def _minimal_xlsx(path: Path, *, with_scripts: bool = False, with_xlws: bool = False) -> None:
+    content_types = """<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+</Types>"""
+    wb = """<?xml version="1.0" encoding="UTF-8"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>
+</workbook>"""
+    formula = '_xlfn._xlws.PY(0,0,A1:B2)' if with_xlws else "SUM(A1)"
+    sheet = f"""<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData><row r="1"><c r="A1"><f>{formula}</f></c></row></sheetData>
+</worksheet>"""
+    rels = """<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+</Relationships>"""
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("[Content_Types].xml", content_types)
+        zf.writestr("xl/workbook.xml", wb)
+        zf.writestr("xl/worksheets/sheet1.xml", sheet)
+        zf.writestr("xl/_rels/workbook.xml.rels", rels)
+        if with_scripts:
+            zf.writestr(
+                "xl/pythonScripts.xml",
+                '<?xml version="1.0"?><pythonScripts><pythonScript><code>1+1</code></pythonScript></pythonScripts>',
+            )
+
+
+def test_has_excel_python_detects_scripts_and_xlws(tmp_path: Path):
+    plain = tmp_path / "plain.xlsx"
+    _minimal_xlsx(plain)
+    assert has_excel_python_xlsx(plain) is False
+
+    scripts = tmp_path / "scripts.xlsx"
+    _minimal_xlsx(scripts, with_scripts=True)
+    assert has_excel_python_xlsx(scripts) is True
+
+    xlws = tmp_path / "xlws.xlsx"
+    _minimal_xlsx(xlws, with_xlws=True)
+    assert has_excel_python_xlsx(xlws) is True
+
+    assert has_excel_python_xlsx(tmp_path / "missing.xlsx") is False
+    assert has_excel_python_xlsx(tmp_path / "notes.txt") is False
+
+
+def test_apply_dag_formulas_sets_calc_semicolon_formula():
+    """Short scripts stay inline; the workbook keeps one sheet."""
+    cell = _dag_cell(
+        sheet="Sheet1",
+        cell="C1",
+        converted_code="df = pd.DataFrame(data)",
+        data_args=["A1:B2"],
+        array_ref="C1:D2",
+    )
+    report = ConversionReport(direction="dag", cells=[cell])
+
+    doc = CalcDocStub()
+    # Pre-fill a spill cell so clearing is observable.
+    doc.getSheets().getByName("Sheet1").getCellRangeByName("D1").setFormula("=OLD")
+
+    errors = apply_dag_formulas_to_calc_doc(doc, report)
+    assert errors == []
+    assert doc.getSheets().getCount() == 1
+    sheet = doc.getSheets().getByName("Sheet1")
+    formula = sheet.getCellRangeByName("C1").getFormula()
+    assert formula.startswith('=PY("')
+    assert "df = pd.DataFrame(data)" in formula
+    assert ";A1:B2)" in formula or formula.endswith(";A1:B2)")
+    assert sheet.getCellRangeByName("D1").getFormula() == ""  # spill cells cleared
+
+
+def test_apply_dag_formulas_invalid_array_ref_fails_preflight():
+    cell = _dag_cell(
+        sheet="Sheet1",
+        cell="C1",
+        converted_code="df = pd.DataFrame(data)",
+        data_args=["A1:B2"],
+        array_ref="not-a-ref",
+    )
+    report = ConversionReport(direction="dag", cells=[cell])
+
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    sheet.getCellRangeByName("C1").setFormula("=ORIGINAL")
+
+    errors = apply_dag_formulas_to_calc_doc(doc, report)
+    assert any("invalid array_ref" in e for e in errors)
+    assert sheet.getCellRangeByName("C1").getFormula() == "=ORIGINAL"
+
+
+def test_apply_dag_formulas_writes_long_script_inline():
+    long_code = "x = data\n" + ("# pad\n" * 200)
+    assert len(long_code) > 1000
+    cell = _dag_cell(
+        sheet="Sheet1",
+        cell="C1",
+        converted_code=long_code,
+        data_args=["A1:B2"],
+    )
+    report = ConversionReport(direction="dag", cells=[cell])
+
+    doc = CalcDocStub()
+    errors = apply_dag_formulas_to_calc_doc(doc, report)
+    assert errors == []
+    assert doc.getSheets().getCount() == 1
+    formula = doc.getSheets().getByName("Sheet1").getCellRangeByName("C1").getFormula()
+    parsed = PyFormula.parse(formula)
+    assert parsed is not None
+    assert parsed.code == long_code
+    assert parsed.code_was_quoted
+    assert parsed.data_args() == ["A1:B2"]
+    assert '"&"' in formula
+
+
+def test_collect_safety_warnings_flags_non_binding_xl_and_blocked_imports():
+    from plugin.calc.excel_py_convert.convert import collect_safety_warnings
+
+    assert any("non-binding xl()" in w for w in collect_safety_warnings("y = xl(1)"))
+    assert any("non-binding xl()" in w for w in collect_safety_warnings('y = xl("A1")'))
+    assert collect_safety_warnings('y = xl("%P2%", headers=True)') == []
+    assert any("blocked" in w for w in collect_safety_warnings("import requests\nx=1"))
+
+
+def test_maybe_convert_skips_non_candidate(tmp_path: Path):
+    doc = CalcDocStub()
+    with patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=None):
+        assert maybe_convert_excel_py_document(doc) is False
+
+    plain = tmp_path / "plain.xlsx"
+    _minimal_xlsx(plain)
+    with patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(plain)):
+        assert maybe_convert_excel_py_document(doc) is False
+
+
+def test_maybe_convert_fail_closed_leaves_original(tmp_path: Path):
+    src = tmp_path / "bad.xlsx"
+    _minimal_xlsx(src, with_scripts=True)
+    doc = CalcDocStub()
+    # One cell converted so we pass the "any convertible" gate; overall report.ok is False.
+    bad = ConversionReport(
+        direction="dag",
+        cells=[
+            ConvertedCell(
+                sheet="S",
+                cell="A1",
+                direction="dag",
+                original_code="ok",
+                converted_code="ok",
+                converted=True,
+            ),
+            ConvertedCell(
+                sheet="S",
+                cell="B1",
+                direction="dag",
+                original_code="",
+                converted_code="",
+                converted=False,
+                issues=["unresolved xl()"],
+            ),
+        ],
+    )
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(src)),
+        patch("plugin.calc.excel_py_convert.convert.convert_to_dag", return_value=bad),
+        patch("plugin.calc.excel_py_convert.apply_calc.apply_dag_formulas_to_calc_doc") as apply_uno,
+    ):
+        assert maybe_convert_excel_py_document(doc) is False
+        apply_uno.assert_not_called()
+        assert doc._close_calls == []
+
+
+@pytest.mark.parametrize("modified_before", [False, True])
+def test_maybe_convert_uno_applies_dag_and_preserves_modified_flag(tmp_path: Path, modified_before: bool):
+    src = tmp_path / "py.xlsx"
+    _minimal_xlsx(src, with_scripts=True)
+    doc = CalcDocStub()
+    doc.setModified(modified_before)
+    ok_cell = ConvertedCell(
+        sheet="Sheet1",
+        cell="A1",
+        direction="dag",
+        original_code="1",
+        converted_code="1",
+        converted=True,
+        dag_formula='=PY("1")',
+    )
+    report = ConversionReport(direction="dag", cells=[ok_cell])
+
+    def _dirty_doc(target_doc, _report):
+        target_doc.setModified(True)
+        return []
+
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(src)),
+        patch("plugin.doc.udprops.get_document_property", return_value="1"),
+        patch("plugin.calc.excel_py_convert.uno_snapshot.set_document_property") as set_prop,
+        patch("plugin.calc.excel_py_convert.convert.convert_to_dag", return_value=report),
+        patch("plugin.calc.excel_py_convert.apply_calc.apply_dag_formulas_to_calc_doc", side_effect=_dirty_doc) as apply_uno,
+    ):
+        assert maybe_convert_excel_py_document(doc) is True
+        apply_uno.assert_called_once()
+        assert [c.args[1] for c in set_prop.call_args_list] == ["ExcelPyDagMeta"]
+        assert doc.isModified() is modified_before
+
+
+def test_maybe_convert_returns_false_when_nothing_converts(tmp_path: Path):
+    src = tmp_path / "py.xlsx"
+    _minimal_xlsx(src, with_scripts=True)
+    doc = CalcDocStub()
+    report = ConversionReport(direction="dag", cells=[], issues=["Sheet1!A1: _xlws.PY could not be parsed"])
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(src)),
+        patch("plugin.calc.excel_py_convert.convert.convert_to_dag", return_value=report),
+        patch("plugin.calc.excel_py_convert.apply_calc.apply_dag_formulas_to_calc_doc") as apply_uno,
+    ):
+        assert maybe_convert_excel_py_document(doc) is False
+        apply_uno.assert_not_called()
+
+
+def test_issue_summary_caps_long_issue_lists():
+    seven = ConversionReport(direction="dag", cells=[], issues=[f"issue {i}" for i in range(1, 8)])
+    summary = _issue_summary(seven)
+    assert "(+2 more)" in summary
+    assert "issue 6" not in summary
+
+    cell_only = ConversionReport(
+        direction="dag",
+        cells=[ConvertedCell(sheet="S", cell="A1", direction="dag", original_code="x", converted_code="", issues=["boom"])],
+        issues=[],
+    )
+    assert _issue_summary(cell_only) == "S!A1: boom"
+
+def test_maybe_export_skips_without_py_cells(tmp_path: Path):
+    path = tmp_path / "plain.xlsx"
+    _minimal_xlsx(path)
+    doc = CalcDocStub()
+    empty = ConversionReport(direction="excel", cells=[])
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(path)),
+        patch("plugin.calc.excel_py_convert.uno_snapshot.convert_uno_doc_to_excel", return_value=empty),
+        patch("plugin.calc.excel_py_convert.xlsx_write.write_excel_python_xlsx") as write_xlsx,
+    ):
+        assert maybe_export_excel_py_on_save(MagicMock(), doc) is False
+        write_xlsx.assert_not_called()
+
+
+def test_maybe_export_writes_native_package(tmp_path: Path):
+    path = tmp_path / "dag.xlsx"
+    _minimal_xlsx(path)
+    doc = CalcDocStub()
+    report = ConversionReport(
+        direction="excel",
+        cells=[
+            ConvertedCell(
+                sheet="Sheet1",
+                cell="A1",
+                direction="excel",
+                original_code="df = data.to_pandas()",
+                converted_code="df = xl(%P2%, headers=True)",
+                data_args=["B1:C2"],
+                converted=True,
+                script_index=0,
+                excel_formula="=_xlfn._xlws.PY(0,0,B1:C2)",
+            )
+        ],
+    )
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(path)),
+        patch("plugin.calc.excel_py_convert.uno_snapshot.convert_uno_doc_to_excel", return_value=report),
+        patch("plugin.calc.excel_py_convert.xlsx_write.write_excel_python_xlsx") as write_xlsx,
+        patch("plugin.calc.excel_py_convert.auto_open.has_excel_python_xlsx", return_value=True),
+    ):
+        assert maybe_export_excel_py_on_save(MagicMock(), doc) is True
+        write_xlsx.assert_called_once()
+
+
+def test_maybe_export_msgbox_on_failure(tmp_path: Path):
+    path = tmp_path / "dag.xlsx"
+    _minimal_xlsx(path)
+    doc = CalcDocStub()
+    report = ConversionReport(
+        direction="excel",
+        cells=[
+            ConvertedCell(
+                sheet="Sheet1",
+                cell="A1",
+                direction="excel",
+                original_code="x",
+                converted_code="xl(%P2%)",
+                data_args=["A1"],
+                converted=True,
+                script_index=0,
+            )
+        ],
+    )
+    ctx = MagicMock()
+    from plugin.framework.constants import EXTENSION_ID_LIBREPY
+    from plugin.framework.uno_context import set_package_extension_id
+
+    set_package_extension_id(EXTENSION_ID_LIBREPY)
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(path)),
+        patch("plugin.calc.excel_py_convert.uno_snapshot.convert_uno_doc_to_excel", return_value=report),
+        patch(
+            "plugin.calc.excel_py_convert.xlsx_write.write_excel_python_xlsx",
+            side_effect=ValueError("boom"),
+        ),
+        patch("plugin.chatbot.dialogs.msgbox") as box,
+    ):
+        assert maybe_export_excel_py_on_save(ctx, doc) is False
+        box.assert_called_once()
+        assert box.call_args[0][1] == "LibrePy"
+        assert "boom" in box.call_args[0][2]
+
+
+def test_convert_uno_doc_to_excel_snapshot():
+    from plugin.calc.excel_py_convert.uno_snapshot import convert_uno_doc_to_excel
+
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    sheet.getCellRangeByName("A1").setFormula('=PY("x = 1")')
+    report = convert_uno_doc_to_excel(doc)
+    assert report.direction == "excel"
+    assert len(report.cells) == 1
+    assert report.cells[0].cell == "A1"
+    assert report.cells[0].sheet == "Sheet1"
+
+
+def test_convert_uno_doc_to_excel_resolves_cross_sheet_code_cell():
+    from plugin.calc.excel_py_convert.uno_snapshot import convert_uno_doc_to_excel
+
+    doc = CalcDocStub()
+    sheets = doc.getSheets()
+    sheets.insertNewByName("Code", sheets.getCount())
+    code_sheet = sheets.getByName("Code")
+    code_sheet.getCellRangeByName("B2").setString("long_script_body = 42")
+    sheet = sheets.getByName("Sheet1")
+    sheet.getCellRangeByName("B2").setFormula("=PY(Code.B2)")
+    sheet.getCellRangeByName("C2").setFormula('=PY("Code.B2")')
+    report = convert_uno_doc_to_excel(doc)
+    assert report.ok, report.issues
+    assert report.direction == "excel"
+    by_cell = {cell.cell: cell for cell in report.cells}
+    assert set(by_cell) == {"B2", "C2"}
+    assert "long_script_body = 42" in by_cell["B2"].converted_code
+    assert by_cell["C2"].converted_code == "Code.B2"
+
+
+def test_convert_uno_doc_to_excel_empty_code_cell_reports_issue():
+    """Empty code cell or missing ref sheet records a report issue and skips export of that cell."""
+    from plugin.calc.excel_py_convert.uno_snapshot import convert_uno_doc_to_excel
+
+    doc = CalcDocStub()
+    sheets = doc.getSheets()
+    sheets.insertNewByName("Code", sheets.getCount())
+    code_sheet = sheets.getByName("Code")
+    code_sheet.getCellRangeByName("B2").setString("   ")
+    sheet = sheets.getByName("Sheet1")
+    sheet.getCellRangeByName("B2").setFormula("=PY(Code.B2)")
+    sheet.getCellRangeByName("C3").setFormula("=PY(Nope.A1)")
+    report = convert_uno_doc_to_excel(doc)
+    assert report.direction == "excel"
+    assert not report.ok
+    assert report.cells == []
+    assert any("B2" in issue and "Code.B2" in issue for issue in report.issues)
+    assert any("C3" in issue and "Nope.A1" in issue for issue in report.issues)
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected_arg"),
+    [
+        ("=PY(MyCode;A1)", "MyCode"),
+        ("=PY(CONCAT(A1,B1);A1)", "CONCAT(A1,B1)"),
+    ],
+    ids=["defined-name", "calc-expression"],
+)
+def test_convert_uno_doc_to_excel_unquoted_expression_reports_issue(formula: str, expected_arg: str):
+    """Unquoted non-reference code arguments stop native export instead of writing expression text as Python."""
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    sheet.getCellRangeByName("B2").setFormula(formula)
+    report = convert_uno_doc_to_excel(doc)
+    assert report.direction == "excel"
+    assert not report.ok
+    assert len(report.cells) == 1
+    cell = report.cells[0]
+    assert cell.sheet == "Sheet1"
+    assert cell.cell == "B2"
+    assert cell.converted is False
+    assert cell.converted_code == ""
+    assert any(expected_arg in issue for issue in cell.issues)
+
+
+def test_convert_uno_doc_to_excel_max_scan_refuses_export(tmp_path: Path):
+    """Exceeding formula scan cap marks report failed and refuses export."""
+    from plugin.calc.excel_py_convert import uno_snapshot
+    from plugin.calc.excel_py_convert.uno_snapshot import convert_uno_doc_to_excel
+
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    for r in range(1, 10):
+        sheet.getCellRangeByName(f"A{r}").setFormula("=1+1")
+
+    with patch.object(uno_snapshot, "FORMULA_SCAN_CAP", 5):
+        report = convert_uno_doc_to_excel(doc)
+        assert not report.ok
+        assert any("scan limit reached (5 formula cells); export aborted" in i for i in report.issues)
+
+    ctx = MagicMock()
+    path = tmp_path / "capped.xlsx"
+    path.touch()
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(path)),
+        patch("plugin.calc.excel_py_convert.uno_snapshot.convert_uno_doc_to_excel", return_value=report),
+        patch("plugin.calc.excel_py_convert.xlsx_write.write_excel_python_xlsx") as mock_write,
+        patch("plugin.chatbot.dialogs.msgbox") as box,
+    ):
+        assert maybe_export_excel_py_on_save(ctx, doc) is False
+        mock_write.assert_not_called()
+        box.assert_called_once()
+
+
+def test_convert_uno_doc_to_excel_large_range_chunked_exports_later_window():
+    """Formula range larger than 100k cells under the cap exports =PY in later window."""
+    from plugin.calc.excel_py_convert import uno_snapshot
+    from plugin.calc.excel_py_convert.uno_snapshot import convert_uno_doc_to_excel
+
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+
+    mock_ranges = MagicMock()
+    mock_ranges.getCount.return_value = 1
+    mock_range = MagicMock()
+    # 100_005 rows, 1 col = 100_005 cells (> 100_000)
+    mock_range.getRangeAddress.return_value = MagicMock(StartRow=0, StartColumn=0, EndRow=100_004, EndColumn=0)
+    mock_ranges.getByIndex.return_value = mock_range
+
+    def _get_range_by_pos(start_col: int, start_row: int, end_col: int, end_row: int):
+        sub = MagicMock(spec=["getFormulaArray"])
+        num_rows = end_row - start_row + 1
+        if start_row >= 100_000:
+            formulas = tuple(tuple(['=PY("x = 42")'] if r == 0 else ["=1"]) for r in range(num_rows))
+        else:
+            formulas = tuple(tuple(["=1"]) for _ in range(num_rows))
+        sub.getFormulaArray.return_value = formulas
+        return sub
+
+    with (
+        patch.object(sheet, "queryContentCells", return_value=mock_ranges),
+        patch.object(sheet, "getCellRangeByPosition", side_effect=_get_range_by_pos),
+        patch.object(uno_snapshot, "FORMULA_SCAN_CHUNK_ROWS", 50_000),
+    ):
+        report = convert_uno_doc_to_excel(doc)
+        assert report.ok
+        assert len(report.cells) == 1
+        assert report.cells[0].cell == "A100001"
+        assert "x = 42" in report.cells[0].converted_code
+
+
+def test_convert_uno_doc_to_excel_unparseable_py_formula():
+    """Unparseable =PY formula is skipped and blocks nothing."""
+    from plugin.calc.excel_py_convert.uno_snapshot import convert_uno_doc_to_excel
+
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    sheet.getCellRangeByName("B2").setFormula('=PY("x = 1" NOTANARG)')
+
+    report = convert_uno_doc_to_excel(doc)
+    assert report.ok
+    assert not report.issues
+    assert not report.cells
+
+
+def test_apply_dag_formulas_rollback_on_cell_failure(tmp_path: Path):
+    """When a cell write fails midway, previous formulas are restored."""
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    sheet.getCellRangeByName("A1").setFormula("=ORIGINAL_A1")
+    sheet.getCellRangeByName("B1").setFormula("=ORIGINAL_B1")
+
+    long_code = "x = " + "a" * 1200
+    c1 = _dag_cell(sheet="Sheet1", cell="A1", converted_code=long_code)
+    c2 = _dag_cell(sheet="Sheet1", cell="B1", converted_code="y = 2")
+    report = ConversionReport(direction="dag", cells=[c1, c2])
+
+    def _failing_set_formula(val: str):
+        raise RuntimeError("simulated setFormula failure on B1")
+
+    sheet.getCellRangeByName("B1").setFormula = _failing_set_formula
+
+    path = tmp_path / "test.xlsx"
+    path.touch()
+
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(path)),
+        patch("plugin.calc.excel_py_convert.auto_open.has_excel_python_xlsx", return_value=True),
+        patch("plugin.calc.excel_py_convert.convert.convert_to_dag", return_value=report),
+    ):
+        result = maybe_convert_excel_py_document(doc)
+        assert result is False
+        assert sheet.getCellRangeByName("A1").getFormula() == "=ORIGINAL_A1"
+
+
+def test_apply_dag_formulas_rollback_failure_is_reported():
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    a1_cell = sheet.getCellRangeByName("A1")
+    b1_cell = sheet.getCellRangeByName("B1")
+    a1_cell.setFormula("=ORIGINAL_A1")
+    b1_cell.setFormula("=ORIGINAL_B1")
+
+    c1 = _dag_cell(sheet="Sheet1", cell="A1", converted_code="x = 1")
+    c2 = _dag_cell(sheet="Sheet1", cell="B1", converted_code="y = 2")
+    report = ConversionReport(direction="dag", cells=[c1, c2])
+
+    orig_a1_set = a1_cell.setFormula
+
+    def _a1_set_formula(val: str):
+        if val == "=ORIGINAL_A1":
+            raise RuntimeError("simulated rollback failure on A1")
+        orig_a1_set(val)
+
+    def _b1_set_formula(val: str):
+        raise RuntimeError("simulated write failure on B1")
+
+    a1_cell.setFormula = _a1_set_formula
+    b1_cell.setFormula = _b1_set_formula
+
+    errors = apply_dag_formulas_to_calc_doc(doc, report)
+    assert any("rollback incomplete" in e and "A1" in e for e in errors)
+    assert doc.calculate_all_count == 1
+
+
+def test_apply_dag_formulas_preflight_failure_writes_nothing():
+    """Preflight failure (unknown sheet) leaves doc unchanged."""
+    doc_a = CalcDocStub()
+    sheet_a = doc_a.getSheets().getByName("Sheet1")
+    sheet_a.getCellRangeByName("A1").setFormula("=ORIGINAL")
+    c_unknown = _dag_cell(sheet="NoSuchSheet", cell="A1", converted_code="1")
+    report_a = ConversionReport(direction="dag", cells=[c_unknown])
+    errors_a = apply_dag_formulas_to_calc_doc(doc_a, report_a)
+    assert any("unmapped sheet" in err for err in errors_a)
+    assert sheet_a.getCellRangeByName("A1").getFormula() == "=ORIGINAL"
+    assert doc_a.getSheets().getCount() == 1
+
+
+def test_maybe_convert_excel_py_document_meta_store_failure_still_converts(tmp_path: Path):
+    """Successful apply still succeeds if ExcelPyDagMeta store fails."""
+
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    sheet.getCellRangeByName("A1").setFormula('=PY("x = 1")')
+
+    c = _dag_cell(
+        sheet="Sheet1",
+        cell="A1",
+        converted_code="x = 1",
+    )
+    report = ConversionReport(direction="dag", cells=[c])
+    path = tmp_path / "valid.xlsx"
+    path.touch()
+
+    with (
+        patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(path)),
+        patch("plugin.calc.excel_py_convert.auto_open.has_excel_python_xlsx", return_value=True),
+        patch("plugin.calc.excel_py_convert.convert.convert_to_dag", return_value=report),
+        patch("plugin.calc.excel_py_convert.uno_snapshot.store_dag_meta_on_doc", side_effect=RuntimeError("meta store failure")),
+    ):
+        result = maybe_convert_excel_py_document(doc)
+        assert result is True
+
+
+def test_collect_safety_warnings_nul_byte_does_not_raise(monkeypatch: pytest.MonkeyPatch):
+    from plugin.calc.excel_py_convert import convert
+
+    warns = convert.collect_safety_warnings("x = 1\x00")
+    assert any("not parseable" in w or "syntax error" in w for w in warns)
+
+    # On Python <=3.11, ast.parse raises ValueError on NUL bytes; verify that branch directly
+    def fake_parse(src: str):
+        raise ValueError("embedded null byte")
+
+    monkeypatch.setattr(convert.ast, "parse", fake_parse)
+    warns_val = convert.collect_safety_warnings("x = 1\x00")
+    assert any("not parseable" in w for w in warns_val)
+
+
+def test_add_safety_warnings_parses_each_script_once(monkeypatch: pytest.MonkeyPatch):
+    from plugin.calc.excel_py_convert import convert
+
+    calls: list[str] = []
+
+    def fake_collect(code: str) -> list[str]:
+        calls.append(code)
+        return ["warn"]
+
+    monkeypatch.setattr(convert, "collect_safety_warnings", fake_collect)
+
+    c1 = ConvertedCell(sheet="S1", cell="A1", direction="dag", original_code="c1", converted_code="code_a", converted=True)
+    c2 = ConvertedCell(sheet="S1", cell="A2", direction="dag", original_code="c2", converted_code="code_b", converted=True)
+    c3 = ConvertedCell(sheet="S1", cell="A3", direction="dag", original_code="c3", converted_code="code_a", converted=True)
+    c4 = ConvertedCell(sheet="S1", cell="A4", direction="dag", original_code="c4", converted_code="code_c", converted=False)
+    report = ConversionReport(direction="dag", cells=[c1, c2, c3, c4])
+
+    convert.add_safety_warnings(report)
+    assert len(calls) == 2
+    assert c1.issues == ["warn"]
+    assert c2.issues == ["warn"]
+    assert c3.issues == ["warn"]
+    assert c4.issues == []
+
+
+def test_apply_dag_formulas_writes_stored_dag_formula():
+    cell = ConvertedCell(
+        sheet="sheet1",
+        cell="C1",
+        direction="dag",
+        original_code="x = 1",
+        converted_code="x = 1",
+        dag_formula='=PY("stored")',
+        converted=True,
+    )
+    doc = CalcDocStub()
+    errors = apply_dag_formulas_to_calc_doc(doc, ConversionReport(direction="dag", cells=[cell]))
+    assert errors == []
+    assert doc.getSheets().getByName("Sheet1").getCellRangeByName("C1").getFormula() == '=PY("stored")'
+
+
+def test_apply_dag_formulas_missing_dag_formula_fails_preflight():
+    cell = ConvertedCell(
+        sheet="Sheet1",
+        cell="C1",
+        direction="dag",
+        original_code="x = 1",
+        converted_code="x = 1",
+        dag_formula="",
+        converted=True,
+    )
+    doc = CalcDocStub()
+    sheet = doc.getSheets().getByName("Sheet1")
+    sheet.getCellRangeByName("C1").setFormula("=ORIGINAL")
+    errors = apply_dag_formulas_to_calc_doc(doc, ConversionReport(direction="dag", cells=[cell]))
+    assert any("has no dag_formula" in e for e in errors)
+    assert sheet.getCellRangeByName("C1").getFormula() == "=ORIGINAL"
+
+
+def test_maybe_convert_excel_py_document_converts_despite_sandbox_advisory(tmp_path: Path):
+    xlsx = tmp_path / "advisory.xlsx"
+    _minimal_xlsx(xlsx, with_scripts=False, with_xlws=True)
+    with zipfile.ZipFile(xlsx, "a") as zf:
+        zf.writestr(
+            "xl/pythonScripts.xml",
+            '<?xml version="1.0"?><pythonScripts><pythonScript><code>import requests\nx = 1</code></pythonScript></pythonScripts>',
+        )
+    doc = CalcDocStub()
+    with patch("plugin.calc.excel_py_convert.auto_open.get_document_path", return_value=str(xlsx)):
+        assert maybe_convert_excel_py_document(doc) is True
+
+
+def test_busy_path_blocks_reentry_and_releases_on_exception():
+    from plugin.calc.excel_py_convert.auto_open import _busy_path
+
+    key = "/tmp/test_busy_path_reentry.xlsx"
+    with pytest.raises(RuntimeError, match="boom"):
+        with _busy_path(key) as acquired:
+            assert acquired is True
+            with _busy_path(key) as inner_acquired:
+                assert inner_acquired is False
+            raise RuntimeError("boom")
+
+    with _busy_path(key) as reacquired:
+        assert reacquired is True

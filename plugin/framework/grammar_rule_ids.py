@@ -1,0 +1,225 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Pure rule-id strings shared by the host ignore list and the venv LanguageTool checker, and shared BCP-47/language tag tables.
+
+Stdlib only; must not import plugin.writer.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+WA_G_RULE_PREFIX = "wa_g_rule||"
+HARPER_RULE_PREFIX = "harper||"
+LANGUAGETOOL_RULE_PREFIX = "languagetool||"
+VALE_RULE_PREFIX = "vale||"
+STABLE_RULE_PREFIXES = (HARPER_RULE_PREFIX, LANGUAGETOOL_RULE_PREFIX)
+
+
+def make_rule_identifier(prefix: str, rule_code: str) -> str:
+    """Build a prefixed grammar rule id for UNO ``aRuleIdentifier``."""
+    return f"{prefix}{rule_code}"
+
+
+def parse_prefixed_rule_identifier(rule_identifier: str, prefix: str) -> str | None:
+    """Return rule code suffix for a prefixed id, or ``None`` when prefix does not match."""
+    if not rule_identifier.startswith(prefix):
+        return None
+    code = rule_identifier[len(prefix) :].strip()
+    return code or None
+
+
+def grammar_match(
+    *,
+    wrong: str,
+    correct: str,
+    n_error_start: int,
+    n_error_length: int,
+    short_comment: str,
+    full_comment: str,
+    rule_identifier: str,
+    suggestions: list[str],
+    reason: str,
+    type: str,
+) -> dict[str, Any]:
+    return {
+        "wrong": wrong,
+        "correct": correct,
+        "n_error_start": n_error_start,
+        "n_error_length": n_error_length,
+        "short_comment": short_comment,
+        "full_comment": full_comment,
+        "rule_identifier": rule_identifier,
+        "suggestions": suggestions,
+        "reason": reason,
+        "type": type,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Shipped BCP-47 registry + UNO CharLocale bridging
+# ---------------------------------------------------------------------------
+
+# One canonical tag per folder under repo-root ``locales/`` (plus en-US, en-GB; English has no ``en`` dir).
+# Order: English first, then alphabetical by BCP-47. Must match ``LinguisticWriterAgentGrammar.xcu``.
+#
+# * ``pt`` → ``pt-BR`` (user docs may set ``pt-PT``; ``normalize_uno_locale_to_bcp47`` maps any ``pt`` to ``pt-BR``)
+#
+# English names for the LLM (short addendum; JSON schema part stays in English)
+GRAMMAR_REGISTRY_LOCALES: dict[str, str] = {
+    "en-US": "English (United States)",
+    "en-GB": "English (United Kingdom)",
+    "en-AU": "English (Australia)",
+    "en-CA": "English (Canada)",
+    "en-IN": "English (India)",
+    "bg-BG": "Bulgarian",
+    "bn-IN": "Bengali (India)",
+    "ca-ES": "Catalan",
+    "cs-CZ": "Czech",
+    "da-DK": "Danish",
+    "de-DE": "German",
+    "el-GR": "Greek",
+    "es-ES": "Spanish",
+    "et-EE": "Estonian",
+    "fi-FI": "Finnish",
+    "fr-FR": "French",
+    "hi-IN": "Hindi (India)",
+    "hr-HR": "Croatian",
+    "hu-HU": "Hungarian",
+    "id-ID": "Indonesian",
+    "it-IT": "Italian",
+    "ja-JP": "Japanese",
+    "ko-KR": "Korean",
+    "lt-LT": "Lithuanian",
+    "lv-LV": "Latvian",
+    "nb-NO": "Norwegian Bokmål",
+    "nl-NL": "Dutch",
+    "nn-NO": "Norwegian Nynorsk",
+    "pl-PL": "Polish",
+    "pt-BR": "Portuguese (Brazil)",
+    "ro-RO": "Romanian",
+    "ru-RU": "Russian",
+    "sk-SK": "Slovak",
+    "sv-SE": "Swedish",
+    "tr-TR": "Turkish",
+    "uk-UA": "Ukrainian",
+    "ur-PK": "Urdu (Pakistan)",
+    "zh-CN": "Chinese (Simplified, China)",
+    "zh-TW": "Chinese (Traditional, Taiwan)",
+}
+
+GRAMMAR_REGISTRY_LOCALE_TAGS: tuple[str, ...] = tuple(GRAMMAR_REGISTRY_LOCALES.keys())
+
+
+def bcp47_to_uno_lang_country(bcp47: str) -> tuple[str, str]:
+    """Return (Language, Country) for ``com.sun.star.lang.Locale`` (Variant empty for our tags)."""
+    parts = bcp47.split("-")
+    if not parts[0]:
+        return "", ""
+    return parts[0], parts[1] if len(parts) > 1 else ""
+
+
+# First shipped tag per language wins. ``no`` is not a registry tag; Norwegian
+# Bokmål is the canonical fallback.
+_CANON_BY_LANG_NO_REGION: dict[str, str] = {
+    tag.partition("-")[0]: tag for tag in reversed(GRAMMAR_REGISTRY_LOCALE_TAGS)
+}
+_CANON_BY_LANG_NO_REGION["no"] = "nb-NO"
+
+# Special country/dialect overrides for multi-region or alias languages.
+# Checked after the exact registry tag and before the language canon, so
+# en/UK and zh/HK, zh/MO are not collapsed to en-US / zh-CN.
+_LANGUAGE_DIALECT_OVERRIDES: dict[tuple[str, str], str] = {
+    ("en", "UK"): "en-GB",
+    ("zh", "HK"): "zh-TW",
+    ("zh", "MO"): "zh-TW",
+}
+
+
+def _normalize_lang_country(lang: str, country: str = "") -> str | None:
+    """Cascade: exact registry tag -> dialect override -> canonical language."""
+    lang_l = lang.strip().lower()
+    if not lang_l:
+        return None
+    country_u = country.strip().upper()
+    tag = f"{lang_l}-{country_u}"
+    if tag in GRAMMAR_REGISTRY_LOCALES:
+        return tag
+    key = (lang_l, country_u)
+    if key in _LANGUAGE_DIALECT_OVERRIDES:
+        return _LANGUAGE_DIALECT_OVERRIDES[key]
+    return _CANON_BY_LANG_NO_REGION.get(lang_l)
+
+
+def normalize_uno_locale_to_bcp47(a_locale: Any) -> str | None:
+    """Map a document ``Locale`` to our canonical BCP-47, or None if the language is not supported.
+
+    Regional variants (e.g. ``de-AT``) map to the same canonical tag as ``de-DE`` for cache/LLM.
+    """
+    lang = getattr(a_locale, "Language", None) or ""
+    country = getattr(a_locale, "Country", None) or ""
+    return _normalize_lang_country(str(lang), str(country))
+
+
+def normalize_detected_bcp47(tag: str | None) -> str | None:
+    """Map an LLM-detected BCP-47 tag onto a supported registry tag (same rules as UNO locales)."""
+    if not tag or not tag.strip():
+        return None
+    raw = tag.strip().replace("_", "-")
+    lang, country = bcp47_to_uno_lang_country(raw)
+    return _normalize_lang_country(lang, country)
+
+
+def grammar_bcp47_tags_match(a: str | None, b: str | None) -> bool:
+    """True when two tags denote the same supported grammar locale (e.g. ``ja`` vs ``ja-JP``)."""
+    if not a or not b:
+        return False
+    na = normalize_detected_bcp47(a) or a
+    nb = normalize_detected_bcp47(b) or b
+    return na == nb
+
+
+def grammar_english_name_for_bcp47(bcp47: str) -> str:
+    return GRAMMAR_REGISTRY_LOCALES.get(bcp47, bcp47)
+
+
+# ---------------------------------------------------------------------------
+# Snowball / ISO language mappings
+# ---------------------------------------------------------------------------
+
+_SNOWBALL_SPECS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("arabic", ("ar",)),
+    ("armenian", ("hy",)),
+    ("basque", ("eu",)),
+    ("catalan", ("ca",)),
+    ("danish", ("da",)),
+    ("dutch", ("nl",)),
+    ("english", ("en",)),
+    ("esperanto", ("eo",)),
+    ("estonian", ("et",)),
+    ("finnish", ("fi",)),
+    ("french", ("fr",)),
+    ("german", ("de",)),
+    ("greek", ("el",)),
+    ("hindi", ("hi",)),
+    ("hungarian", ("hu",)),
+    ("indonesian", ("id",)),
+    ("irish", ("ga",)),
+    ("italian", ("it",)),
+    ("lithuanian", ("lt",)),
+    ("nepali", ("ne",)),
+    ("norwegian", ("no", "nb", "nn")),
+    ("portuguese", ("pt",)),
+    ("romanian", ("ro",)),
+    ("russian", ("ru",)),
+    ("serbian", ("sr",)),
+    ("spanish", ("es",)),
+    ("swedish", ("sv",)),
+    ("tamil", ("ta",)),
+    ("turkish", ("tr",)),
+    ("yiddish", ("yi",)),
+)
+
+ISO_TO_SNOWBALL: dict[str, str] = {iso: snow for snow, keys in _SNOWBALL_SPECS for iso in keys}

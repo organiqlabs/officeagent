@@ -1,0 +1,123 @@
+# WriterAgent - Scripting Dialogs
+# Copyright (c) 2024 John Balis
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Scripting dialogs: new script / save script template dialog."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from plugin.chatbot.dialogs import (
+    DismissDialogListener,
+    get_checkbox_state,
+    get_control_text,
+    load_writeragent_dialog,
+    msgbox,
+    set_checkbox_state,
+    set_control_enabled,
+    set_control_text,
+    show_text_input_dialog,
+)
+from plugin.framework.i18n import _
+from plugin.framework.uno_listeners import BaseActionListener
+from plugin.scripting.document_scripts import (
+    is_document_readonly_for_scripts,
+    new_script_name_error,
+)
+from plugin.scripting.editor_ui_strings import attach_unavailable_label
+
+log = logging.getLogger(__name__)
+
+
+def show_new_script_dialog(
+    ctx: Any,
+    doc: Any | None = None,
+    default_name: str = "",
+    title: str = "",
+    default_attach: bool = True,
+) -> tuple[str, bool] | None:
+    """Modal dialog for creating or saving a Python script with name and attach checkbox.
+
+    Returns ``(script_name, attach_to_document)`` on OK, or ``None`` on Cancel.
+    """
+    try:
+        can_attach = doc is not None and not is_document_readonly_for_scripts(doc)
+        dialog_title = title or _("New Python Script")
+
+        dlg = load_writeragent_dialog("NewScriptDialog", ctx)
+        if dlg is None:
+            name = show_text_input_dialog(ctx, _("Script name:"), dialog_title, default_name)
+            if not name:
+                return None
+            # No checkbox was shown. Do not honor default_attach: that would
+            # write a document script the user did not confirm. INIT is allowed
+            # because this path stores a My Scripts name.
+            message = new_script_name_error(name, attach=False)
+            if message is not None:
+                msgbox(ctx, _("Error"), message)
+                return None
+            return (name, False)
+
+        try:
+            dlg.getModel().Title = dialog_title
+
+            edit = dlg.getControl("NameEdit")
+            set_control_text(edit, default_name)
+
+            chk = dlg.getControl("ChkAttach")
+            if not can_attach:
+                reason = attach_unavailable_label(no_document=doc is None)
+                set_control_text(chk, reason)
+                chk.getModel().HelpText = reason
+            set_checkbox_state(chk, 1 if default_attach and can_attach else 0)
+            set_control_enabled(chk, can_attach)
+
+            outcome: tuple[str, bool] | None = None
+
+            class _OkListener(BaseActionListener):
+                def on_action_performed(self, rEvent: Any) -> None:
+                    nonlocal outcome
+                    ec = dlg.getControl("NameEdit")
+                    t = get_control_text(ec).strip()
+                    cc = dlg.getControl("ChkAttach")
+                    # A disabled box can still report State 1. can_attach is the
+                    # same predicate that disabled it.
+                    attach = can_attach and get_checkbox_state(cc) == 1
+                    # new_script_name_error blocks reserved init names before attach, matching save_document_script rejection for INIT/Init.
+                    message = new_script_name_error(t, attach=attach)
+                    if message is not None:
+                        peer = None
+                        try:
+                            peer = dlg.getPeer()
+                        except Exception:
+                            log.debug(
+                                "show_new_script_dialog: dialog peer unavailable",
+                                exc_info=True,
+                            )
+                        # parent_window is the modal dialog peer so the error box stacks above execute(), not under the document frame.
+                        msgbox(ctx, _("Error"), message, parent_window=peer)
+                        return
+                    outcome = (t, attach)
+                    dlg.endDialog(1)
+
+            dlg.getControl("BtnOK").addActionListener(_OkListener())
+            dlg.getControl("BtnCancel").addActionListener(DismissDialogListener(dlg, 0))
+
+            try:
+                edit.setFocus()
+            except Exception:
+                # setFocus failure is logged only; execute() and dispose still run so the dialog is not leaked.
+                log.debug("show_new_script_dialog: setFocus failed", exc_info=True)
+            dlg.execute()
+            return outcome
+        finally:
+            try:
+                dlg.dispose()
+            except Exception:
+                log.debug("show_new_script_dialog: dispose failed", exc_info=True)
+    except Exception:
+        log.exception("show_new_script_dialog failed")
+        return None

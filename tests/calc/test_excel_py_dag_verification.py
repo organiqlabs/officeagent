@@ -1,0 +1,201 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Formal verification (Hypothesis + Deal) for Excel/Calc PY formula DAG translation."""
+
+from __future__ import annotations
+
+import pytest
+from hypothesis import given, strategies as st
+
+import deal
+from plugin.calc.excel_py_convert.models import ExcelPyCell, ExcelWorkbookModel, SheetInfo
+from plugin.calc.excel_py_convert.to_dag import (
+    _find_xl_calls,
+    _normalize_bindings,
+    normalize_excel_placeholders,
+    _placeholder_to_data_index,
+    _skip_string,
+    _xl_binding_expr,
+    convert_cell_to_dag,
+    convert_model_to_dag,
+)
+from plugin.calc.spreadsheet_import.preprocess import normalize_lo_formula_for_parse
+from plugin.framework.deal_shim import DEAL_MAX_CMD_ARGS, DEAL_MAX_PLACEHOLDER_INDEX, DEAL_MAX_SOURCE, DEAL_MAX_XL_EXPR
+from tests.harness.strip_bundle import deal_pre_present
+
+
+@given(st.integers(min_value=2, max_value=2 + DEAL_MAX_PLACEHOLDER_INDEX))
+def test_placeholder_to_data_index_invariant(p_num: int) -> None:
+    idx = _placeholder_to_data_index(p_num)
+    assert idx >= 0
+    assert idx == p_num - 2
+
+
+@given(st.integers(min_value=0, max_value=DEAL_MAX_PLACEHOLDER_INDEX), st.sampled_from(["true", "false", "omit"]))
+def test_xl_binding_expr_invariants(idx: int, header_mode: str) -> None:
+    expr = _xl_binding_expr(idx, header_mode)
+    assert expr.startswith("xl(")
+    assert expr.endswith(")")
+    p_str = f'"%P{idx + 2}%"'
+    assert p_str in expr
+    if header_mode == "true":
+        assert "headers=True" in expr
+    elif header_mode == "false":
+        assert "headers=False" in expr
+    assert len(expr) <= DEAL_MAX_XL_EXPR
+
+
+@given(st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepoint=127), max_size=64))
+def test_normalize_excel_placeholders_length_invariant(src: str) -> None:
+    normalized = normalize_excel_placeholders(src)
+    assert len(normalized) == len(src)
+    # Check bare %P2% outside quotes gets replaced by _P2_
+    if "%P2%" in src and '"' not in src and "'" not in src and "#" not in src:
+        assert "%P2%" not in normalized
+        assert "_P2_" in normalized
+
+
+@given(st.text(max_size=64))
+def test_normalize_lo_formula_for_parse_invariants(formula: str) -> None:
+    result = normalize_lo_formula_for_parse(formula)
+    assert isinstance(result, str)
+    # Curly quotes should always be normalized away
+    assert "\u201c" not in result
+    assert "\u201d" not in result
+
+
+def test_placeholder_index_overflow_pre_fails_closed() -> None:
+    if not deal_pre_present(_placeholder_to_data_index):
+        pytest.skip("@deal.pre stripped in release bundle")
+    with pytest.raises(deal.PreContractError):
+        _placeholder_to_data_index(2 + DEAL_MAX_PLACEHOLDER_INDEX + 1)
+    with pytest.raises(deal.PreContractError):
+        _xl_binding_expr(DEAL_MAX_PLACEHOLDER_INDEX + 1, "omit")
+    assert _placeholder_to_data_index(2 + DEAL_MAX_PLACEHOLDER_INDEX) == DEAL_MAX_PLACEHOLDER_INDEX
+    assert '"%P' in _xl_binding_expr(DEAL_MAX_PLACEHOLDER_INDEX, "omit")
+
+
+def test_dag_wrapper_overflow_pre_fails_closed() -> None:
+    """Callee bounds do not stop CrossHair covering wrappers; wrappers must pre themselves."""
+    if not deal_pre_present(_find_xl_calls):
+        pytest.skip("@deal.pre stripped in release bundle")
+    too_long = "x" * (DEAL_MAX_SOURCE + 1)
+    with pytest.raises(deal.PreContractError):
+        _find_xl_calls(too_long)
+    with pytest.raises(deal.PreContractError):
+        _skip_string("ab", -1)
+    with pytest.raises(deal.PreContractError):
+        _skip_string("ab", 2)
+    with pytest.raises(deal.PreContractError):
+        convert_model_to_dag(
+            ExcelWorkbookModel(scripts=["x"] * (DEAL_MAX_CMD_ARGS + 1), cells=[])
+        )
+    with pytest.raises(deal.PreContractError):
+        convert_model_to_dag(
+            ExcelWorkbookModel(
+                scripts=[],
+                cells=[
+                    ExcelPyCell(
+                        sheet="",
+                        cell="",
+                        script_index=0,
+                        return_type=0,
+                        deps=["x"] * (DEAL_MAX_CMD_ARGS + 1),
+                    )
+                ],
+            )
+        )
+
+
+def test_convert_model_to_dag_underscore_dep_no_pattern_error() -> None:
+    """Underscore dep does not cause a PatternError.
+
+    CPython ``resolve_dep('_')`` is unresolved; convert must not raise
+    ``re.error`` / ``PatternError`` (unterminated character set) even with
+    ``best_effort=True``, empty script, and NUL ``source_path``.
+    """
+    model = ExcelWorkbookModel(
+        scripts=[""],
+        cells=[
+            ExcelPyCell(
+                "",
+                "",
+                0,
+                0,
+                deps=["_"],
+                formula_raw="",
+                array_ref="",
+                row=0,
+                col=0,
+            )
+        ],
+        sheets=[],
+        tables={},
+        anchor_snapshots={"": ""},
+        source_path="\x00",
+    )
+    report = convert_model_to_dag(model, best_effort=True)
+    assert report.cells
+    cell = report.cells[0]
+    assert any("unrecognized dep" in i or "unresolved" in i for i in (cell.issues or []))
+    # best_effort still emits; the contract is "no PatternError", not fail-closed.
+    assert isinstance(cell.dag_formula, str)
+
+
+def test_convert_model_to_dag_single_letter_dep_no_nested_note_pre_fail() -> None:
+    """Single letter non-A1 dep does not fail nested precondition in _normalize_bindings.
+
+    ``resolve_dep('M')`` is unresolved with note ``unrecognized dep 'M'`` (len >1).
+    Pytest allows ``M``; convert must not raise ``PreconditionFailed``.
+    """
+    model = ExcelWorkbookModel(
+        scripts=[""],
+        cells=[
+            ExcelPyCell(
+                "",
+                "",
+                0,
+                0,
+                deps=["M"],
+                formula_raw="\x00",
+                array_ref="",
+                row=2,
+                col=0,
+            )
+        ],
+        sheets=[SheetInfo("\x01", 0, "")],
+        tables={},
+        anchor_snapshots={"": ""},
+        source_path="",
+    )
+    report = convert_model_to_dag(model, best_effort=False)
+    assert report.cells
+    cell = report.cells[0]
+    assert any("unrecognized dep" in i or "unresolved" in i for i in (cell.issues or []))
+
+
+def test_convert_cell_to_dag_script_index_oor_fail_closed() -> None:
+    """Pre must not require in-range script_index; body returns unconverted cell."""
+    model = ExcelWorkbookModel(scripts=["df = 1"], cells=[])
+    cell = ExcelPyCell(sheet="S", cell="A1", script_index=9, return_type=0, deps=[])
+    converted = convert_cell_to_dag(model, cell)
+    assert converted.converted is False
+    assert "out of range" in (converted.issues or [""])[0]
+    cell_neg = ExcelPyCell(sheet="S", cell="A1", script_index=-1, return_type=0, deps=[])
+    converted_neg = convert_cell_to_dag(model, cell_neg)
+    assert converted_neg.converted is False
+    assert "out of range" in (converted_neg.issues or [""])[0]
+
+
+def test_normalize_bindings_blank_original_falls_back_to_a1_key() -> None:
+    """A blank/whitespace original must not become an empty Excel dep token."""
+    from plugin.calc.excel_py_convert.resolve_refs import ResolvedDep
+
+    resolved = [
+        ResolvedDep(original="", a1="B2", kind="cell", note=""),
+        ResolvedDep(original="  ", a1="C3", kind="cell", note=""),
+    ]
+    _bindings, _idx, excel_deps, _issues = _normalize_bindings(resolved, {})
+    assert excel_deps == ["B2", "C3"]

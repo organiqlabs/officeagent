@@ -1,0 +1,78 @@
+# WriterAgent - Calc PY/PYTHON add-in metadata tests
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Unit tests for =PY() / =PYTHON() add-in name registration (no LibreOffice)."""
+
+from __future__ import annotations
+
+from unittest.mock import MagicMock
+import pytest
+
+from plugin.calc.addin_common import (
+    ADDIN_SERVICE,
+    CalcAddInBase,
+    CalcFunctionSpec,
+)
+
+_PY_SPEC = CalcFunctionSpec(
+    display_name="PY",
+    programmatic_name="py",
+    description="Executes Python code in the configured venv and returns the result.",
+    arg_descriptions=("code desc", "data desc"),
+)
+_PYTHON_SPEC = CalcFunctionSpec(
+    display_name="PYTHON",
+    programmatic_name="python",
+    description="Executes Python code in the configured venv and returns the result.",
+    arg_descriptions=("code desc", "data desc"),
+)
+
+
+class _DualPythonAddIn(CalcAddInBase):
+    pass
+
+
+class _SinglePythonAddIn(CalcAddInBase):
+    pass
+
+
+def test_python_addin_metadata_both_names():
+    addin = _DualPythonAddIn(MagicMock(), (_PY_SPEC, _PYTHON_SPEC))
+    assert addin.getProgrammaticFunctionName("PY") == "py"
+    assert addin.getProgrammaticFunctionName("PYTHON") == "python"
+    assert addin.getDisplayFunctionName("py") == "PY"
+    assert addin.getDisplayFunctionName("python") == "PYTHON"
+    assert addin.getProgrammaticCategoryName("python") == "Add-In"
+    assert addin.getDisplayCategoryName("python") == "Add-In"
+    assert addin.supportsService(ADDIN_SERVICE) is True
+    assert addin.supportsService("com.sun.star.sheet.OtherService") is False
+    assert addin.getSupportedServiceNames() == (ADDIN_SERVICE,)
+
+
+def test_single_spec_constructor():
+    addin = _SinglePythonAddIn(MagicMock(), (_PY_SPEC,))
+    assert addin.getProgrammaticFunctionName("PY") == "py"
+    assert addin.getDisplayFunctionName("py") == "PY"
+
+
+def test_accessors_unknown_name():
+    addin = _DualPythonAddIn(MagicMock(), (_PY_SPEC, _PYTHON_SPEC))
+    assert addin.getProgrammaticFunctionName("UNKNOWN") == ""
+    assert addin.getDisplayFunctionName("unknown") == ""
+    assert addin.getFunctionDescription("unknown") == ""
+    assert addin.getArgumentDescription("unknown", 0) == ""
+    assert addin.getProgrammaticCategoryName("unknown") == ""
+    assert addin.getDisplayCategoryName("unknown") == ""
+
+
+@pytest.mark.parametrize("index,expected_desc", [
+    (-1, ""),
+    (0, "code desc"),
+    (1, "data desc"),
+    (2, ""),
+    (10, ""),
+])
+def test_argument_bounds(index: int, expected_desc: str):
+    addin = _DualPythonAddIn(MagicMock(), (_PY_SPEC, _PYTHON_SPEC))
+    assert addin.getArgumentDescription("python", index) == expected_desc

@@ -1,0 +1,289 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Native UNO tests for Draw/Impress TableShape operations."""
+
+from __future__ import annotations
+
+import gc
+import inspect
+import json
+import types
+from typing import Any
+
+from plugin.draw.tables import insert_draw_table, iter_table_shapes
+from plugin.framework.blocking_wait import automatic_gc_suspended
+from plugin.framework.tool import ToolContext
+from plugin.testing_runner import native_test
+from plugin.tests.testing_utils import with_native_doc
+from tests.draw.draw_tool_helpers import exec_tool_json, settled_shape
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_insert_and_read(ctx: Any, doc: Any) -> None:
+    res = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_insert",
+            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
+            doc_type="draw",
+        )
+    )
+    assert res.get("status") == "ok", res
+    assert res.get("cells_written") == 4, res
+
+    res_list = json.loads(exec_tool_json(doc, ctx, "table_list", {}, doc_type="draw"))
+    assert res_list.get("status") == "ok", res_list
+    tables = res_list.get("tables", [])
+    assert len(tables) == 1, res_list
+    assert tables[0].get("rows") == 2
+    assert tables[0].get("cols") == 2
+
+    res_cells = json.loads(exec_tool_json(doc, ctx, "table_get_cells", {}, doc_type="draw"))
+    assert res_cells.get("status") == "ok", res_cells
+    assert res_cells.get("matrix") == [["A", "B"], ["C", "D"]]
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_cell_get_string_available(ctx: Any, doc: Any) -> None:
+    res = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_insert",
+            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
+            doc_type="draw",
+        )
+    )
+    assert res.get("status") == "ok", res
+
+    shapes = iter_table_shapes(doc)
+    assert len(shapes) > 0, "No table shape found"
+    entry = shapes[0]
+    cell = entry["model"].getCellByPosition(0, 0)
+    assert callable(getattr(cell, "getString", None))
+    assert cell.getString() == "A"
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_rejects_oversized_data(ctx: Any, doc: Any) -> None:
+    page = doc.getCurrentController().getCurrentPage()
+    if page is None:
+        page = doc.getDrawPages().getByIndex(0)
+    shape_count_before = page.getCount()
+    undo_mgr = doc.getUndoManager()
+    undo_count_before = len(undo_mgr.getAllUndoActionTitles())
+
+    res = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_insert",
+            {"rows": 1, "columns": 1, "data": [["A", "B"]]},
+            doc_type="draw",
+        )
+    )
+    assert res.get("status") == "error", res
+    assert "data row 0 has 2 columns" in res.get("message", "")
+    assert page.getCount() == shape_count_before
+    assert len(undo_mgr.getAllUndoActionTitles()) == undo_count_before
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_grows_to_20x10(ctx: Any, doc: Any) -> None:
+    page = doc.getDrawPages().getByIndex(0)
+    res = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_insert",
+            {"rows": 20, "columns": 10, "data": [["corner"]]},
+            doc_type="draw",
+        )
+    )
+    assert res.get("status") == "ok", res
+    # Hold one TableShape wrapper across table_list and table_get_cells so repeated
+    # page.getByIndex lookups reuse it instead of racing async ~SvxShape releases.
+    table = settled_shape(page, res["index"])
+    assert table.Name == res.get("name", ""), res
+
+    res_list = json.loads(exec_tool_json(doc, ctx, "table_list", {}, doc_type="draw"))
+    assert res_list.get("status") == "ok", res_list
+    tables = res_list.get("tables", [])
+    assert len(tables) == 1, res_list
+    assert tables[0].get("rows") == 20
+    assert tables[0].get("cols") == 10
+
+    res_cells = json.loads(exec_tool_json(doc, ctx, "table_get_cells", {}, doc_type="draw"))
+    assert res_cells.get("status") == "ok", res_cells
+    matrix = res_cells.get("matrix", [])
+    assert len(matrix) == 20
+    assert all(len(row) == 10 for row in matrix)
+    assert matrix[0][0] == "corner"
+
+
+@native_test
+@with_native_doc("impress")
+def test_impress_table_insert_shares_size_evenly(ctx: Any, doc: Any) -> None:
+    res = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_insert",
+            {"rows": 6, "columns": 5, "x": 1400, "y": 4000, "width": 25200, "height": 8500},
+            doc_type="impress",
+        )
+    )
+    assert res.get("status") == "ok", res
+    table = settled_shape(doc.getDrawPages().getByIndex(0), res["index"])
+    columns = table.Model.getColumns()
+    rows = table.Model.getRows()
+    widths = [columns.getByIndex(i).Width for i in range(columns.getCount())]
+    heights = [rows.getByIndex(i).Height for i in range(rows.getCount())]
+
+    # LibreOffice gives the integer-division remainder to the last column or row.
+    assert len(widths) == 5 and max(widths) - min(widths) < 5, widths
+    assert len(heights) == 6 and max(heights) - min(heights) < 6, heights
+    assert sum(widths) == 25200, widths
+    assert sum(heights) == 8500, heights
+    assert table.getSize().Width == 25200, table.getSize()
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_structure_row_column_and_delete(ctx: Any, doc: Any) -> None:
+    res = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_insert",
+            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
+            doc_type="draw",
+        )
+    )
+    assert res.get("status") == "ok", res
+
+    res_row = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_manage_structure",
+            {"action": "insert", "axis": "row", "index": 0},
+            doc_type="draw",
+        )
+    )
+    assert res_row.get("status") == "ok", res_row
+    assert res_row.get("rows") == 3
+    assert res_row.get("cols") == 2
+
+    res_col = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_manage_structure",
+            {"action": "insert", "axis": "column", "index": 0},
+            doc_type="draw",
+        )
+    )
+    assert res_col.get("status") == "ok", res_col
+    assert res_col.get("rows") == 3
+    assert res_col.get("cols") == 3
+
+    res_del_col = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_manage_structure",
+            {"action": "delete", "axis": "column", "index": 0},
+            doc_type="draw",
+        )
+    )
+    assert res_del_col.get("status") == "ok", res_del_col
+    assert res_del_col.get("rows") == 3
+    assert res_del_col.get("cols") == 2
+
+    res_del_row = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_manage_structure",
+            {"action": "delete", "axis": "row", "index": 0},
+            doc_type="draw",
+        )
+    )
+    assert res_del_row.get("status") == "ok", res_del_row
+    assert res_del_row.get("rows") == 2
+    assert res_del_row.get("cols") == 2
+
+    res_del = json.loads(exec_tool_json(doc, ctx, "table_delete", {}, doc_type="draw"))
+    assert res_del.get("status") == "ok", res_del
+
+    res_list = json.loads(exec_tool_json(doc, ctx, "table_list", {}, doc_type="draw"))
+    assert res_list.get("status") == "ok", res_list
+    assert res_list.get("tables") == []
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_insert_is_one_undo_step(ctx: Any, doc: Any) -> None:
+    undo_mgr = doc.getUndoManager()
+    titles_before = list(undo_mgr.getAllUndoActionTitles())
+
+    res = json.loads(
+        exec_tool_json(
+            doc,
+            ctx,
+            "table_insert",
+            {"rows": 2, "columns": 2, "data": [["A", "B"], ["C", "D"]]},
+            doc_type="draw",
+        )
+    )
+    assert res.get("status") == "ok", res
+
+    titles_after = list(undo_mgr.getAllUndoActionTitles())
+    assert len(titles_after) == len(titles_before) + 1, (titles_before, titles_after)
+
+    newest = titles_after[0]
+    label = getattr(newest, "Title", newest)
+    assert "WriterAgent: Insert table" in str(label), titles_after
+    # SvxDrawPage::add records no undo action, so Ctrl+Z reverts the table edits but not the shape.
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_insert_names_shape(ctx: Any, doc: Any) -> None:
+    page = doc.getDrawPages().getByIndex(0)
+    res1 = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 2, "columns": 2}, doc_type="draw"))
+    assert res1.get("status") == "ok", f"insert first table: {res1!r}"
+    # Keep table1 alive across the second insert (ensure_shape_name scans the page).
+    table1 = settled_shape(page, res1["index"])
+    res2 = json.loads(exec_tool_json(doc, ctx, "table_insert", {"rows": 2, "columns": 2}, doc_type="draw"))
+    assert res2.get("status") == "ok", f"insert second table: {res2!r}"
+    table2 = settled_shape(page, res2["index"])
+    name1 = res1.get("name", "")
+    name2 = res2.get("name", "")
+    assert name1 and name2 and name1 != name2, f"table names: res1={res1!r} res2={res2!r}"
+    assert table1.Name == name1, f"table1 name mismatch: actual={table1.Name!r} expected={name1!r}"
+    assert table2.Name == name2, f"table2 name mismatch: actual={table2.Name!r} expected={name2!r}"
+
+
+@native_test
+@with_native_doc("draw")
+def test_draw_table_insert_frees_its_frame_without_gc(ctx: Any, doc: Any) -> None:
+    tctx = ToolContext(doc, ctx, "draw", {}, "test")
+    with automatic_gc_suspended():
+        res = insert_draw_table(tctx, rows=1, columns=1)
+        cur = inspect.currentframe()
+        leaked = [
+            r.f_code.co_name
+            for r in gc.get_referrers(tctx)
+            if isinstance(r, types.FrameType) and r is not cur
+        ]
+    assert res.get("status") == "ok", res
+    assert leaked == [], leaked

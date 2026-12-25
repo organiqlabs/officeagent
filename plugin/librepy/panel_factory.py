@@ -1,0 +1,228 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""LibrePy Python sidebar panel (Calc + Writer) — UNO factory + XDL shell.
+
+Follows the ChatPanel pattern: XUIElement creates the panel in getRealInterface()
+via ContainerWindowProvider + XDL, on the VCL thread. Deck close cleans up
+through the root window listener, not XUIElement.dispose. No chat imports.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+from typing import TYPE_CHECKING, Any, cast
+
+# Minimal stdlib-only bootstrap before any ``plugin.*`` import — unopkg
+# writeRegistryInfo loads this file before the OXT root is on sys.path.
+_this = os.path.abspath(__file__)
+for __ in range(3):  # librepy → plugin → OXT root
+    _this = os.path.dirname(_this)
+if _this not in sys.path:
+    sys.path.insert(0, _this)
+
+import uno
+import unohelper
+
+from com.sun.star.container import NoSuchElementException
+from com.sun.star.lang import IllegalArgumentException
+from com.sun.star.ui import XSidebarPanel, XToolPanel, XUIElement, XUIElementFactory
+
+from plugin.framework.uno_bootstrap import ensure_plugin_on_path
+
+ensure_plugin_on_path(__file__, levels_up=3, also_add_contrib=True)
+
+from plugin.framework.errors import UnoObjectError, suppress_disposed
+from plugin.framework.logging import init_logging
+from plugin.framework.menu_icon_dpi import apply_deck_icons
+from plugin.framework.queue_executor import main
+from plugin.framework.uno_context import get_extension_path, get_extension_url, property_arg
+
+if TYPE_CHECKING:
+    from com.sun.star.uno import XInterface
+
+try:
+    from com.sun.star.ui.UIElementType import TOOLPANEL  # type: ignore
+except ImportError:
+    TOOLPANEL = 3
+
+# Explicit name: LibreOffice loads this file as a UNO component, so __name__
+# is not under plugin.* and records would miss the debug log handler.
+log = logging.getLogger("plugin.librepy.panel_factory")
+
+XDL_PATH = "Dialogs/PythonSidebarDialog.xdl"
+_PRE_NEGOTIATION_PANEL_WIDTH = 220
+_IMPL_NAME = "org.extension.librepy.PythonPanelFactory"
+
+
+def _ensure_paths(ctx: Any) -> None:
+    try:
+        ext_path = get_extension_path(ctx)
+        if ext_path and ext_path not in sys.path:
+            sys.path.insert(0, ext_path)
+        init_logging(ctx)
+    except Exception:
+        log.debug("LibrePy sidebar path init failed", exc_info=True)
+
+
+class PythonToolPanel(unohelper.Base, XToolPanel, XSidebarPanel):
+    """Holds the panel window; implements XToolPanel and XSidebarPanel."""
+
+    Window: Any
+    parent_window: Any
+    resize_listener: Any
+
+    def __init__(self, panel_window: Any, parent_window: Any) -> None:
+        self.Window = panel_window
+        self.parent_window = parent_window
+        self.resize_listener = None
+
+    def getWindow(self) -> Any:
+        return self.Window
+
+    def createAccessible(self, ParentAccessible: Any) -> Any:
+        return self.Window
+
+    def getHeightForWidth(self, nWidth: int) -> Any:  # pyright: ignore[reportIncompatibleMethodOverride]
+        if nWidth <= 0:
+            return uno.createUnoStruct("com.sun.star.ui.LayoutSize", 100, -1, 400)
+        from plugin.framework.sidebar_column import apply_sidebar_height_for_width
+
+        (eff_w, _current_h), layout = apply_sidebar_height_for_width(
+            self.Window,
+            self.parent_window,
+            nWidth,
+            min_w=self.getMinimalWidth(),
+        )
+        log.debug("[LIBREPY LAYOUT] getHeightForWidth deck_hint=%s eff_w=%s", nWidth, eff_w)
+        rl = self.resize_listener
+        if rl is not None:
+            with suppress_disposed("getHeightForWidth relayout_now", logger=log):
+                rl.relayout_now(self.Window)
+        return layout
+
+    def getMinimalWidth(self) -> int:
+        return _PRE_NEGOTIATION_PANEL_WIDTH
+
+
+class PythonPanelElement(unohelper.Base, XUIElement):
+    """XUIElement wrapper; creates panel window in getRealInterface() via ContainerWindowProvider."""
+
+    ctx: Any
+    xParentWindow: Any
+
+    def __init__(self, ctx: Any, frame: Any, parent_window: Any, resource_url: str) -> None:
+        self.ctx = ctx
+        self.xParentWindow = parent_window
+        # XUIElement exposes these as properties; assignment annotations avoid
+        # reportIncompatibleMethodOverride from a class-body instance attr.
+        self.ResourceURL: str = resource_url
+        self.Frame: Any = frame
+        self.Type: Any = TOOLPANEL
+        self.toolpanel: Any = None
+        self.controller: Any = None
+
+    def getRealInterface(self) -> XInterface:  # pyright: ignore[reportIncompatibleMethodOverride]
+        if not self.toolpanel:
+            try:
+                # URP calls getRealInterface off the main thread. Path init and
+                # window creation (get_extension_url is @main_thread_only) hop
+                # to the VCL thread. Off-main AWT creation is a UNO thread
+                # violation and leaves black menus.
+                def _create_panel() -> None:
+                    if self.toolpanel is not None:
+                        return
+                    _ensure_paths(self.ctx)
+                    apply_deck_icons(self.ctx)
+                    root_window = self._getOrCreatePanelRootWindow()
+                    panel = PythonToolPanel(root_window, self.xParentWindow)
+                    from plugin.librepy.python_sidebar import PythonSidebarController
+
+                    def _on_torn_down() -> None:
+                        self.toolpanel = None
+                        self.controller = None
+
+                    controller = PythonSidebarController(
+                        self.ctx,
+                        root_window,
+                        self.Frame,
+                        on_torn_down=_on_torn_down,
+                    )
+                    panel.resize_listener = controller.resize_listener
+                    log.debug("[LIBREPY FIRST LAYOUT] (initial size on app start / sidebar show)")
+                    self.controller = controller
+                    self.toolpanel = panel
+
+                main.run(_create_panel)
+            except Exception as e:
+                # Publish toolpanel only after the controller finishes. A
+                # failure before that leaves nothing latched, so the next
+                # getRealInterface retries instead of returning a half-built panel.
+                log.exception("PythonPanel getRealInterface failed")
+                raise UnoObjectError("Failed to create LibrePy Python sidebar panel", details={"resource": self.ResourceURL}) from e
+        # Panel is a Python UNO component; stubs do not overlap XInterface.
+        return cast("XInterface", cast("object", self.toolpanel))
+
+    def _getOrCreatePanelRootWindow(self) -> Any:
+        if self.ctx is None:
+            raise UnoObjectError("LibrePy panel creation requires valid ctx", details={"resource": self.ResourceURL})
+        base_url = get_extension_url(self.ctx)
+        dialog_url = base_url + "/" + XDL_PATH
+        provider = self.ctx.getServiceManager().createInstanceWithContext("com.sun.star.awt.ContainerWindowProvider", self.ctx)
+        panel_root_window = provider.createContainerWindow(dialog_url, "", self.xParentWindow, None)
+        if not panel_root_window:
+            # ContainerWindowProvider returns null when the XDL URL cannot be
+            # loaded. Raise before anything is published so the next
+            # getRealInterface can retry; latching null treats a missing
+            # window as a panel.
+            log.error("LibrePy createContainerWindow returned no window url=%s", dialog_url)
+            raise UnoObjectError(
+                "LibrePy createContainerWindow returned no window",
+                details={"dialog_url": dialog_url},
+            )
+        with suppress_disposed("setVisible", logger=log):
+            panel_root_window.setVisible(True)
+        with suppress_disposed("constrain panel", logger=log):
+            parent_rect = self.xParentWindow.getPosSize()
+            panel_root_window.setPosSize(0, 0, _PRE_NEGOTIATION_PANEL_WIDTH, parent_rect.Height if parent_rect.Height > 0 else 400, 15)
+        return panel_root_window
+
+    def disposing(self, Source: Any = None) -> None:
+        # LibreOffice does not call this. PythonPanelElement is XUIElement
+        # only, not XComponent, so the sidebar dispose query fails. Deck
+        # close runs PythonSidebarController.disposing from the root window
+        # listener. This remains the explicit teardown of that same controller.
+        try:
+            if self.controller is not None:
+                self.controller.disposing(from_window=False)
+        except Exception:
+            log.debug("LibrePy sidebar element dispose failed", exc_info=True)
+        self.controller = None
+        self.toolpanel = None
+
+
+class PythonPanelFactory(unohelper.Base, XUIElementFactory):
+    """Factory that creates PythonPanelElement instances for the LibrePy sidebar."""
+
+    ctx: Any
+
+    def __init__(self, ctx: Any) -> None:
+        self.ctx = ctx
+
+    def createUIElement(self, ResourceURL: str, Args: Any) -> PythonPanelElement:
+        # pyuno refuses a partial positional initialiser (pyuno_module.cxx fillStruct) and raises RuntimeException instead, so pass every member.
+        if "PythonPanel" not in ResourceURL:
+            raise NoSuchElementException("Unknown resource: " + ResourceURL, self)
+        frame = property_arg(Args, "Frame")
+        parent_window = property_arg(Args, "ParentWindow")
+        if not parent_window:
+            # The last argument is the zero-based position of Args.
+            raise IllegalArgumentException("ParentWindow is required", self, 1)
+        return PythonPanelElement(self.ctx, frame, parent_window, ResourceURL)
+
+
+g_ImplementationHelper = unohelper.ImplementationHelper()
+g_ImplementationHelper.addImplementation(PythonPanelFactory, _IMPL_NAME, ("com.sun.star.ui.UIElementFactory",))

@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu (modifications and relicensing)
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Dedicated venv subprocess entry for sidebar microphone recording.
+
+Line-delimited JSON on stdout; host sends ``stop`` on stdin to finalize the WAV.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import sys
+import threading
+
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_PROJECT_ROOT = os.path.abspath(os.path.join(_SCRIPT_DIR, "..", "..", ".."))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
+from plugin.audio.silence_detector import (
+    DEFAULT_SILENCE_STOP_MS,
+    RECORDER_COMMAND_STOP,
+    RECORDER_STATUS_ERROR,
+    RECORDER_STATUS_OK,
+    RECORDER_STATUS_READY,
+    SilenceDetectorConfig,
+)
+from plugin.audio.venv.capture import record_to_wav
+from plugin.framework.ipc import claim_ipc_channel, get_child_ipc_stream, write_json_line
+
+_emit_lock = threading.Lock()
+
+
+def _emit(payload: dict[str, object]) -> None:
+    # Write only on the private dup'd IPC channel. Library prints and ALSA
+    # logs on raw stdout break line-delimited JSON framing.
+    with _emit_lock:
+        write_json_line(get_child_ipc_stream(), payload)
+
+
+def _is_stop_command(line: str) -> bool:
+    stripped = line.strip()
+    try:
+        payload = json.loads(stripped)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(payload, dict) and payload.get("command") == RECORDER_COMMAND_STOP
+
+
+def _stdin_stop_reader(stop_event: threading.Event) -> None:
+    """Read stdin commands until stop, EOF, or read error.
+
+    The finally block always sets stop_event so record_to_wav cannot sit until
+    MAX_RECORDING_DURATION_SEC when stdin read fails; the exception still propagates for stderr
+    diagnostics.
+    """
+    try:
+        for line in sys.stdin:
+            if _is_stop_command(line):
+                return
+    finally:
+        stop_event.set()
+
+
+
+def main(argv: list[str] | None = None) -> int:
+    claim_ipc_channel()
+    if _SCRIPT_DIR in sys.path:
+        sys.path.remove(_SCRIPT_DIR)
+
+    parser = argparse.ArgumentParser(description="WriterAgent venv audio recorder")
+    parser.add_argument("--output", required=True, help="Path to write the WAV file")
+    parser.add_argument("--silence-stop-ms", type=int, default=DEFAULT_SILENCE_STOP_MS)
+    args = parser.parse_args(argv)
+    output_path = os.path.abspath(args.output)
+    silence_config = SilenceDetectorConfig(silence_stop_ms=max(0, args.silence_stop_ms))
+
+    stop_event = threading.Event()
+    if os.name != "nt":
+        signal.signal(signal.SIGTERM, lambda *_unused: stop_event.set())
+    reader = threading.Thread(target=_stdin_stop_reader, args=(stop_event,), daemon=True)
+    reader.start()
+
+    try:
+        auto_stopped = record_to_wav(
+            output_path,
+            stop_event,
+            on_stream_started=lambda: _emit({"status": RECORDER_STATUS_READY}),
+            silence_config=silence_config,
+            on_ipc_emit=_emit,
+        )
+        _emit({"status": RECORDER_STATUS_OK, "path": output_path, "auto_stopped": auto_stopped})
+        return 0
+    except Exception as exc:
+        message = str(exc) if isinstance(exc, RuntimeError) else f"Audio recording failed: {exc}"
+        _emit({"status": RECORDER_STATUS_ERROR, "message": message})
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

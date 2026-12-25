@@ -1,0 +1,179 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for Harper proofreader locale and behavior."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from plugin.writer.locale.harper import normalize_harper_locale_to_bcp47
+
+
+def test_libreharper_config_always_uses_harper_and_ignores_json() -> None:
+    from unittest.mock import patch
+    from plugin.writer.locale.grammar_settings import checker_identity, is_grammar_enabled, provider
+    from plugin.framework.constants import EXTENSION_ID_LIBREHARPER
+    from plugin.framework.uno_context import set_package_extension_id
+
+    set_package_extension_id(EXTENSION_ID_LIBREHARPER)
+    with patch("plugin.framework.config.get_config", return_value="off"):
+        assert is_grammar_enabled() is True
+        assert provider() == "harper"
+        assert checker_identity() == "harper"
+
+    with patch("plugin.framework.config.get_config", return_value="llm"):
+        assert is_grammar_enabled() is True
+        assert provider() == "harper"
+        assert checker_identity() == "harper"
+
+
+def test_harper_proofreader_identity_and_locale_check(monkeypatch) -> None:
+    from unittest.mock import MagicMock, patch
+    from plugin.writer.locale import ai_grammar_proofreader
+    from plugin.writer.locale.harper_proofreader import HarperProofreader
+
+    ctx = MagicMock()
+    # __init__ calls maybe_start_harper_async when user_config_dir is set.
+    # The autouse config fixture supplies a real temp dir, so without this
+    # patch a unit test downloads/starts harper-ls and Windows xdist hangs.
+    with (
+        patch("plugin.chatbot.extension_update_check.schedule_extension_update_check_once"),
+        patch("plugin.writer.locale.harper_proofreader.maybe_start_harper_async"),
+    ):
+        proofreader = HarperProofreader(ctx)
+    from plugin.writer.locale.grammar_settings import GrammarProfile
+
+    assert proofreader._profile == GrammarProfile("harper", "harper", True)
+
+    locale_en = SimpleNamespace(Language="en", Country="US", Variant="")
+    assert proofreader._check_enabled_and_locale("doc1", "Some text.", locale_en, 0, 10, proofreader._resolved_profile()) == "en-US"
+
+    locale_de = SimpleNamespace(Language="de", Country="DE", Variant="")
+    assert proofreader._check_enabled_and_locale("doc1", "Some text.", locale_de, 0, 10, proofreader._resolved_profile()) is None
+
+    monkeypatch.setattr(ai_grammar_proofreader, "_GRAMMAR_DISABLED_NOTICE_EMITTED", True)
+    with patch("plugin.writer.locale.grammar_settings.is_grammar_enabled", return_value=False):
+        assert proofreader._check_enabled_and_locale("doc1", "Some text.", locale_en, 0, 10, proofreader._resolved_profile()) == "en-US"
+        assert ai_grammar_proofreader._GRAMMAR_DISABLED_NOTICE_EMITTED is True
+
+
+def test_harper_proofreader_initialization_starts_harper_warmup() -> None:
+    from unittest.mock import MagicMock, patch
+    from plugin.writer.locale.harper_proofreader import HarperProofreader
+
+    ctx = MagicMock()
+    with (
+        patch("plugin.writer.locale.harper_proofreader.init_config"),
+        patch("plugin.writer.locale.harper_proofreader.user_config_dir", return_value="/tmp/lo-user"),
+        patch("plugin.writer.locale.harper_proofreader.maybe_start_harper_async") as mock_start,
+    ):
+        HarperProofreader(ctx)
+        mock_start.assert_called_once_with("/tmp/lo-user")
+
+
+def test_harper_proofreader_skips_register_side_effects_on_no_vcl() -> None:
+    """uno.bin register/enable must not warmup harper-ls or schedule update check (#768)."""
+    from unittest.mock import MagicMock, patch
+    from plugin.writer.locale.harper_proofreader import HarperProofreader
+
+    ctx = MagicMock()
+    with (
+        patch("plugin.framework.uno_context.desktop_create_is_unsafe", return_value=True),
+        patch("plugin.chatbot.extension_update_check.schedule_extension_update_check_once") as mock_update,
+        patch("plugin.writer.locale.harper_proofreader.maybe_start_harper_async") as mock_start,
+    ):
+        HarperProofreader(ctx)
+    mock_update.assert_not_called()
+    mock_start.assert_not_called()
+    ctx.ServiceManager.createInstanceWithContext.assert_not_called()
+
+
+def test_harper_proofreader_skips_warmup_without_config_dir() -> None:
+    from unittest.mock import MagicMock, patch
+    from plugin.writer.locale.harper_proofreader import HarperProofreader
+
+    ctx = MagicMock()
+    with (
+        patch("plugin.writer.locale.harper_proofreader.init_config"),
+        patch("plugin.writer.locale.harper_proofreader.user_config_dir", return_value=""),
+        patch("plugin.writer.locale.harper_proofreader.maybe_start_harper_async") as mock_start,
+    ):
+        HarperProofreader(ctx)
+        mock_start.assert_not_called()
+
+
+def test_harper_locale_normalization_matrix() -> None:
+    matrix = (
+        ("en", "", "en-US"),
+        ("en", "US", "en-US"),
+        ("en", "GB", "en-GB"),
+        ("en", "UK", "en-GB"),
+        ("en", "CA", "en-CA"),
+        ("en", "IN", "en-IN"),
+        ("en", "NZ", "en-US"),
+        ("en", "AU", "en-AU"),
+        ("en-AU", "", "en-AU"),
+        ("en-NZ", "", "en-US"),
+        ("en_GB", "", "en-GB"),
+        ("en-GB", "GB", "en-GB"),
+        ("en-Latn-US", "", "en-US"),
+        ("de", "DE", None),
+    )
+    for lang, country, expected in matrix:
+        locale = SimpleNamespace(Language=lang, Country=country, Variant="")
+        assert normalize_harper_locale_to_bcp47(locale) == expected
+    assert normalize_harper_locale_to_bcp47(None) is None
+
+
+def test_locale_construction_failure_registers_degraded_and_retries() -> None:
+    from unittest.mock import MagicMock, patch
+
+    from plugin.writer.locale.harper_proofreader import HarperProofreader
+
+    calls = {"n": 0}
+
+    def flaky(*_args: object) -> tuple[object, ...]:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("uno struct failed")
+        return ("locale-obj",)
+
+    with (
+        patch("plugin.chatbot.extension_update_check.schedule_extension_update_check_once"),
+        patch("plugin.writer.locale.harper_proofreader.uno_locales_for_tags", side_effect=flaky),
+        patch("plugin.writer.locale.harper_proofreader.maybe_start_harper_async"),
+    ):
+        proofreader = HarperProofreader(MagicMock())
+        assert proofreader._locales == ()
+        assert proofreader._locales_degraded is True
+
+        locale = SimpleNamespace(Language="en", Country="US", Variant="")
+        with patch.object(proofreader, "_normalize_locale", return_value="en-US"):
+            assert proofreader.hasLocale(locale) is True
+        assert proofreader._locales_degraded is False
+        assert proofreader.getLocales() == ("locale-obj",)
+        assert calls["n"] == 2
+
+
+def test_locale_retry_failure_is_logged_once() -> None:
+    from unittest.mock import MagicMock, patch
+
+    from plugin.writer.locale.harper_proofreader import HarperProofreader
+
+    def boom(*_args: object) -> tuple[object, ...]:
+        raise RuntimeError("still broken")
+
+    with (
+        patch("plugin.chatbot.extension_update_check.schedule_extension_update_check_once"),
+        patch("plugin.writer.locale.harper_proofreader.uno_locales_for_tags", side_effect=boom),
+        patch("plugin.writer.locale.harper_proofreader.maybe_start_harper_async"),
+        patch("plugin.writer.locale.harper_proofreader.log") as mock_log,
+    ):
+        proofreader = HarperProofreader(MagicMock())
+        locale = SimpleNamespace(Language="en", Country="US", Variant="")
+        assert proofreader.hasLocale(locale) is False
+        assert proofreader.hasLocale(locale) is False
+        assert proofreader.getLocales() == ()
+    assert mock_log.warning.call_count == 1
