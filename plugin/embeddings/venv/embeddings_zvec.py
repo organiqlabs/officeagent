@@ -306,12 +306,14 @@ def zvec_hybrid_search(collection_path: str, query_text: str, k: int, *, model_n
     reranker = None
     try:
         reranker = zvec.extension.RrfReRanker(rank_constant=60)  # type: ignore[attr-defined]
-    except Exception:
+    except Exception as e:
+        log.warning("zvec reranker construction failed, searching without reranker: %s", e)
         reranker = None
 
     try:
         docs = coll.query(queries=qs, topk=int(k or 10), filter=flt, include_vector=False, output_fields=out_fields, reranker=reranker)
-    except Exception:
+    except Exception as e:
+        log.warning("zvec reranked query failed, retrying without reranker: %s", e)
         # Retry without reranker if the installed zvec build has limitations on this query mix.
         docs = coll.query(queries=qs, topk=int(k or 10), filter=flt, include_vector=False, output_fields=out_fields)
 

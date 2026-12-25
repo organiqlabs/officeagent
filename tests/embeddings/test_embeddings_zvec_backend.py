@@ -105,6 +105,37 @@ def test_get_or_create_collection_existing_path_open_failure_logs_and_reraises(t
     assert "failed to open" in caplog.text
 
 
+def test_hybrid_search_logs_reranker_and_query_failures(monkeypatch, caplog):
+    """Reranker/query failures are logged before the unreranked retry."""
+    import logging
+    from unittest.mock import MagicMock
+
+    fake_zvec = MagicMock()
+    fake_zvec.extension.RrfReRanker.side_effect = RuntimeError("no reranker ext")
+    _patch_fake_zvec(monkeypatch, fake_zvec)
+    monkeypatch.setattr(zv, "_embed_query", lambda model, text: [0.1, 0.2])
+
+    class _FakeDoc:
+        score = 0.5
+
+        def field(self, k):
+            return {"doc_url": "file:///x.odt", "body": "snippet", "para_index": 0}.get(k)
+
+    fake_coll = MagicMock()
+    fake_coll.query.side_effect = [RuntimeError("query mix boom"), [_FakeDoc()]]
+    monkeypatch.setattr(zv, "_open_for_search", lambda path: fake_coll)
+
+    with caplog.at_level(logging.WARNING, logger=zv.__name__):
+        result = zv.zvec_hybrid_search("coll", "hello", 5, model_name="m")
+
+    assert len(result["hits"]) == 1
+    assert fake_coll.query.call_count == 2
+    assert "reranker construction failed" in caplog.text
+    assert "no reranker ext" in caplog.text
+    assert "reranked query failed" in caplog.text
+    assert "query mix boom" in caplog.text
+
+
 def test_get_or_create_collection_missing_path_creates_fresh(tmp_path, monkeypatch):
     """First run (no collection on disk) still creates a fresh one."""
     from unittest.mock import MagicMock
