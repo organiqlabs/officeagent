@@ -116,3 +116,15 @@ def test_script_manager_group_wraps_at_narrow_widths():
     css = STYLE.read_text(encoding="utf-8")
     block = _block(css, "#script-manager-container")
     assert "flex-wrap: wrap" in block
+
+
+def test_status_field_has_visible_focus_indicator():
+    # #status removes the outline and border; keyboard focus needs a ring
+    # that clears 3:1 against the toolbar surface in both themes.
+    css = STYLE.read_text(encoding="utf-8")
+    light = _block(css, "#status:focus-visible")
+    assert "box-shadow" in light
+    assert contrast_ratio("#0969da", "#f3f3f3") >= 3.0
+    dark = _block(css, "body.dark #status:focus-visible")
+    assert "box-shadow" in dark
+    assert contrast_ratio("#4a9eff", "#252526") >= 3.0

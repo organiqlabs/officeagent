@@ -101,6 +101,11 @@ body {
   -webkit-user-select: text;
 }
 
+#status:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.3);
+}
+
 #status.status-ok {
   color: #1a7f37;
   font-weight: 500;
@@ -240,6 +245,10 @@ body.dark #status.status-ok {
 
 body.dark #status.status-error {
   color: #f85149;
+}
+
+body.dark #status:focus-visible {
+  box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.35);
 }
 
 body.dark .data-binding-label {
