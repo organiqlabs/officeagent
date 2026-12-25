@@ -764,6 +764,8 @@ def render_html(
         "td.failure { background: #fcc; }\n"
         "td.cancelled { background: #eee; }\n"
         "td.in_progress { background: #ffc; }\n"
+        "td.in-progress { background: #ffc; }\n"
+        "td.no-run { background: #f6f8fa; }\n"
         "</style>\n"
         "</head>\n"
         "<body>\n"

@@ -1084,3 +1084,16 @@ def test_conclusion_style_light_text_meets_aa_contrast() -> None:
 
     for conclusion, (_css, bg, ink) in _CONCLUSION_STYLE.items():
         assert _wcag_contrast_ratio(ink, bg) >= 4.5, f"{conclusion}: {ink} on {bg}"
+
+
+def test_render_html_styles_no_run_and_in_progress_cells() -> None:
+    """HTML cells tint no-run/in-progress like the SVG (same status model, both outputs)."""
+    rows = [
+        StatusRow("Suite", "ubuntu-latest", "no run", "abc1234", "2026-09-03T00:00:00Z", ""),
+        StatusRow("Suite", "ubuntu-latest", "in-progress", "def5678", "2026-09-03T00:00:00Z", ""),
+    ]
+    html = render_html(rows, repo="KeithCu/writeragent", generated_at="2026-09-03T00:00:00Z")
+    assert 'class="no-run"' in html
+    assert 'class="in-progress"' in html
+    assert "td.no-run { background: #f6f8fa; }" in html
+    assert "td.in-progress { background: #ffc; }" in html
