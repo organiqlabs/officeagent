@@ -119,8 +119,13 @@ def _get_or_create_collection(coll_path: str, dim: int) -> Any:
         # For v1 we let the query path use whatever dim the collection has; embedder must match.
         _COLL_CACHE[coll_path] = coll
         return coll
-    except Exception:
-        # Does not exist or failed to open (e.g. first run) — create fresh.
+    except Exception as e:
+        if p.exists():
+            # An existing collection that fails to open may be corrupt or
+            # locked; recreating it at the same path would mask the cause.
+            log.warning("zvec collection at %s failed to open: %s", p, e)
+            raise
+        # Does not exist (first run) — create fresh.
         coll = zvec.create_and_open(str(p), schema=schema)  # type: ignore[attr-defined]
         _COLL_CACHE[coll_path] = coll
         return coll

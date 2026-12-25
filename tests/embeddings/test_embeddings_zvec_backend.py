@@ -81,6 +81,46 @@ def test_maintain_zvec_cold_proceeds(tmp_path):
         assert "Zvec backend selected but the 'zvec' package is not importable" in str(e)
 
 
+def _patch_fake_zvec(monkeypatch, fake):
+    monkeypatch.setattr(zv, "HAS_ZVEC", True)
+    monkeypatch.setattr(zv, "zvec", fake)
+    monkeypatch.setattr(zv, "_zvec", fake)
+
+
+def test_get_or_create_collection_existing_path_open_failure_logs_and_reraises(tmp_path, monkeypatch, caplog):
+    """A corrupt existing collection must not be silently recreated over."""
+    import logging
+    from unittest.mock import MagicMock
+
+    fake = MagicMock()
+    fake.open.side_effect = RuntimeError("corrupt collection")
+    _patch_fake_zvec(monkeypatch, fake)
+
+    coll_path = str(tmp_path / "coll")
+    (tmp_path / "coll").mkdir()
+    _COLL_CACHE.pop(coll_path, None)
+    with caplog.at_level(logging.WARNING, logger=zv.__name__), pytest.raises(RuntimeError, match="corrupt collection"):
+        zv._get_or_create_collection(coll_path, 3)  # type: ignore[attr-defined]
+    fake.create_and_open.assert_not_called()
+    assert "failed to open" in caplog.text
+
+
+def test_get_or_create_collection_missing_path_creates_fresh(tmp_path, monkeypatch):
+    """First run (no collection on disk) still creates a fresh one."""
+    from unittest.mock import MagicMock
+
+    fake = MagicMock()
+    fake.open.side_effect = RuntimeError("does not exist")
+    fake.create_and_open.return_value = "fresh-coll"
+    _patch_fake_zvec(monkeypatch, fake)
+
+    coll_path = str(tmp_path / "coll")
+    _COLL_CACHE.pop(coll_path, None)
+    assert zv._get_or_create_collection(coll_path, 3) == "fresh-coll"  # type: ignore[attr-defined]
+    fake.create_and_open.assert_called_once()
+    assert _COLL_CACHE[coll_path] == "fresh-coll"
+
+
 def test_zvec_clear_cache_invalidates():
     """Verify zvec_clear_cache pops an item from _COLL_CACHE."""
     test_path = "/tmp/fake_collection"
