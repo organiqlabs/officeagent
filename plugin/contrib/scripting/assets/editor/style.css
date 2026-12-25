@@ -165,7 +165,7 @@ body {
   font-weight: 500;
   color: #24292f;
   background-color: #f6f8fa;
-  border: 1px solid rgba(27, 31, 36, 0.15);
+  border: 1px solid #6e7781;
   border-radius: 6px;
   box-shadow: 0 1px 0 rgba(27, 31, 36, 0.04);
   cursor: pointer;
@@ -174,7 +174,7 @@ body {
 
 #btn-save-as:hover {
   background-color: #f3f4f6;
-  border-color: rgba(27, 31, 36, 0.15);
+  border-color: #6e7781;
 }
 
 #btn-save-as:active {
@@ -187,7 +187,7 @@ body {
   font-weight: 500;
   color: #cf222e;
   background-color: #f6f8fa;
-  border: 1px solid rgba(27, 31, 36, 0.15);
+  border: 1px solid #6e7781;
   border-radius: 6px;
   cursor: pointer;
   transition: 80ms cubic-bezier(0.33, 1, 0.68, 1);
@@ -279,12 +279,12 @@ body.dark #script-select:focus {
 body.dark #btn-save-as {
   color: #d4d4d4;
   background-color: #2d2d2d;
-  border-color: #3c3c3c;
+  border-color: #8b949e;
 }
 
 body.dark #btn-save-as:hover {
   background-color: #3c3c3c;
-  border-color: #4a4a4a;
+  border-color: #8b949e;
 }
 
 body.dark #btn-save-as:active {
@@ -294,7 +294,7 @@ body.dark #btn-save-as:active {
 body.dark #btn-delete-script {
   color: #ff7b72;
   background-color: #2d2d2d;
-  border-color: #3c3c3c;
+  border-color: #8b949e;
 }
 
 body.dark #btn-delete-script:hover {

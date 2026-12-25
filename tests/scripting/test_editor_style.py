@@ -90,3 +90,20 @@ def test_input_and_select_borders_meet_nontext_contrast():
         border = _border_hex(_block(css, selector))
         for surface in adjacent:
             assert contrast_ratio(border, surface) >= 3.0, (selector, border, surface)
+
+
+def test_save_as_and_delete_button_borders_meet_nontext_contrast():
+    # Button boundaries must reach 3:1 against the toolbar and the button's own fill.
+    css = STYLE.read_text(encoding="utf-8")
+    cases = [
+        ("#btn-save-as", ["#f3f3f3", "#f6f8fa"]),
+        ("#btn-delete-script", ["#f3f3f3", "#f6f8fa"]),
+        ("#btn-save-as:hover", ["#f3f3f3", "#f3f4f6"]),
+        ("body.dark #btn-save-as", ["#252526", "#2d2d2d"]),
+        ("body.dark #btn-delete-script", ["#252526", "#2d2d2d"]),
+        ("body.dark #btn-save-as:hover", ["#252526", "#3c3c3c"]),
+    ]
+    for selector, adjacent in cases:
+        border = _border_hex(_block(css, selector))
+        for surface in adjacent:
+            assert contrast_ratio(border, surface) >= 3.0, (selector, border, surface)
