@@ -107,3 +107,12 @@ def test_save_as_and_delete_button_borders_meet_nontext_contrast():
         border = _border_hex(_block(css, selector))
         for surface in adjacent:
             assert contrast_ratio(border, surface) >= 3.0, (selector, border, surface)
+
+
+def test_script_manager_group_wraps_at_narrow_widths():
+    # The group sits inside the wrapping toolbar; without its own wrap its
+    # min-content (select + four buttons) overflows a 320px viewport instead
+    # of reflowing, even though the parent toolbar wraps.
+    css = STYLE.read_text(encoding="utf-8")
+    block = _block(css, "#script-manager-container")
+    assert "flex-wrap: wrap" in block
