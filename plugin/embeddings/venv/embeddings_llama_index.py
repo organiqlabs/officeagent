@@ -515,8 +515,9 @@ def llama_index_ingest(
         dim = meta.dim if (meta.is_valid and meta.dim > 0) else None
         ensure_schema(conn, dim=dim, with_fts=build_fts, with_vec=build_vectors and dim is not None)
 
+        deleted = 0
         if delete_keys:
-            delete_paragraph_keys(conn, delete_keys, with_fts=build_fts, with_vec=build_vectors)
+            deleted = delete_paragraph_keys(conn, delete_keys, with_fts=build_fts, with_vec=build_vectors)
 
         for row in rows:
             delete_by_chunk_locator(
@@ -534,7 +535,7 @@ def llama_index_ingest(
 
     if not rows:
         _write_meta(db_path, meta_path, model_name, dim or 0)
-        return {"indexed": 0, "dim": dim or 0, "storage_backend": "llama_index"}
+        return {"indexed": 0, "deleted": deleted, "dim": dim or 0, "storage_backend": "llama_index"}
 
     nodes = []
     for row in rows:
@@ -578,7 +579,7 @@ def llama_index_ingest(
     final_dim = len(nodes[0].embedding) if nodes and nodes[0].embedding else (dim or 0)
     _write_meta(db_path, meta_path, model_name, final_dim)
 
-    return {"indexed": len(nodes), "dim": final_dim, "storage_backend": "llama_index"}
+    return {"indexed": len(nodes), "deleted": deleted, "dim": final_dim, "storage_backend": "llama_index"}
 
 
 def llama_index_knn_search(

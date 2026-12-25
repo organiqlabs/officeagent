@@ -57,6 +57,8 @@ class SearchState(TypedDict):
     query: str
     k: int
     doc_url_filter: NotRequired[str | None]
+    use_mmr: NotRequired[bool]
+    rerank_model: NotRequired[str | None]
     query_vec: NotRequired[list[float]]
     candidates: NotRequired[list[dict[str, Any]]]
     hits: NotRequired[list[dict[str, Any]]]
@@ -151,8 +153,21 @@ def rerank(state: SearchState) -> dict[str, Any]:
     candidates = list(state.get("candidates") or [])
     candidates = expand_candidates_to_parent_paragraphs(str(state["db_path"]), candidates)
     k = state["k"]
+    if not candidates:
+        return {"hits": []}
+    # Same rerank contract as hybrid_corpus_search: a rerank model cross-encodes,
+    # use_mmr alone MMR-reranks, and neither keeps retrieval order untouched.
+    rerank_model = str(state.get("rerank_model") or "").strip()
+    use_mmr = state.get("use_mmr", True)
+    if use_mmr and rerank_model and k > 1 and len(candidates) > 1:
+        from plugin.embeddings.venv.embeddings_cross_encoder_rerank import cross_encoder_rerank_candidates
+
+        reranked = cross_encoder_rerank_candidates(str(state.get("query") or ""), candidates, model=rerank_model, top_n=k)
+        return {"hits": [public_hit_from_candidate(cand) for cand in reranked]}
+    if not use_mmr:
+        return {"hits": [public_hit_from_candidate(cand) for cand in candidates[:k]]}
     query_vec = state.get("query_vec") or []
-    if not candidates or not query_vec:
+    if not query_vec:
         return {"hits": candidates[:k]}
 
     with_embeddings = [c for c in candidates if c.get("embedding") is not None]
@@ -210,6 +225,8 @@ def search_embeddings_graph(
     *,
     model_name: str,
     doc_url_filter: str | None = None,
+    use_mmr: bool = True,
+    rerank_model: str | None = None,
 ) -> dict[str, Any]:
     """Run the LangGraph search pipeline; returns tool-compatible hit dicts."""
     model = (model_name or "").strip()
@@ -225,6 +242,8 @@ def search_embeddings_graph(
         "query": query,
         "k": max(1, min(int(k or 5), 50)),
         "doc_url_filter": doc_url_filter,
+        "use_mmr": use_mmr,
+        "rerank_model": rerank_model,
     }
     final = _get_search_graph().invoke(initial)
     return {"hits": list(final.get("hits") or [])}

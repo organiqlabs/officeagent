@@ -324,6 +324,8 @@ Ingest batches: **`EMBEDDINGS_INGEST_BATCH_SIZE`** (64) chunks per embed window 
 | [`embeddings_service.py`](../plugin/embeddings/embeddings_service.py)                      | Host RPC: `maintain_folder_index` and `hybrid_search`                          |
 | [`embedding_client.py`](../plugin/embeddings/embedding_client.py)                          | Host `embed_texts()` RPC (provider call used by the index service)             |
 
+The venv facades in `embeddings_index.py` (`index_paragraphs`, `delete_paragraphs`, `knn_search`, `hybrid_search`, `collection_stats`) keep their RPC-facing `db_path`/`search_mode` signatures, but internally resolve the mode to a backend once (`_backend_name_for_mode`: `llama_index`/`zvec`/`lancedb`, everything else sqlite) and pass an explicit `StoreRef` (backend + path + meta path) to that backend's `StorageBackend` adapter. `collection_stats` additionally accepts `search_mode` so its storage label need not be inferred from the path shape (the inference remains only as a no-mode fallback). Every backend's delete returns the actual deleted count, and the sqlite knn graph honors `use_mmr`/`rerank_model` like the other backends (MMR by default, cross-encoder when a rerank model is given, retrieval order when `use_mmr` is false).
+
 ---
 
 ## Index and storage {#corpus-storage}

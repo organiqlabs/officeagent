@@ -148,6 +148,71 @@ def test_hybrid_search_filters_garbage():
     assert result["hits"][0]["doc_url"] == "file:///a.odt"
 
 
+def test_backend_name_resolution_separates_strategy_from_backend():
+    # Strategy names (hybrid/embeddings/fts) run on the sqlite backend; only
+    # the three named backends select their own adapter.
+    assert embeddings_index._backend_name_for_mode("llama_index") == "llama_index"
+    assert embeddings_index._backend_name_for_mode("zvec") == "zvec"
+    assert embeddings_index._backend_name_for_mode("lancedb") == "lancedb"
+    for strategy in ("hybrid", "embeddings", "fts", ""):
+        assert embeddings_index._backend_name_for_mode(strategy) == "sqlite_vec"
+
+
+def test_knn_search_sqlite_forwards_mmr_and_rerank_model():
+    captured = {}
+
+    def fake_search(db_path, query_text, k, *, model_name, doc_url_filter=None, use_mmr=True, rerank_model=None):
+        captured.update(db_path=db_path, use_mmr=use_mmr, rerank_model=rerank_model)
+        return {"hits": [{"doc_url": "file:///a.odt", "snippet": "valid result"}]}
+
+    with patch("plugin.embeddings.venv.embeddings_search_graph.search_embeddings_graph", fake_search):
+        embeddings_index.knn_search(
+            "/tmp/corpus.db", "query", 5, model_name="m", use_mmr=False, rerank_model="rerank-model"
+        )
+    assert captured == {"db_path": "/tmp/corpus.db", "use_mmr": False, "rerank_model": "rerank-model"}
+
+
+def test_llama_delete_returns_actual_deleted_count():
+    with patch(
+        "plugin.embeddings.venv.embeddings_llama_index.llama_index_ingest",
+        return_value={"indexed": 0, "deleted": 1},
+    ) as ingest:
+        result = embeddings_index.delete_paragraphs(
+            "/tmp/corpus.db",
+            "/tmp/meta.json",
+            [{"doc_url": "file:///a.odt"}, {"doc_url": "file:///missing.odt"}],
+            search_mode="llama_index",
+        )
+    assert result == {"deleted": 1}
+    assert ingest.call_args.kwargs["delete_keys"] is not None
+
+
+def test_zvec_knn_dispatches_through_store_path():
+    captured = {}
+
+    def fake_knn(path, query_text, k, *, model_name, doc_url_filter=None, use_mmr=True, rerank_model=None):
+        captured.update(path=path, use_mmr=use_mmr, rerank_model=rerank_model)
+        return {"hits": [{"doc_url": "file:///a.odt", "snippet": "valid result"}]}
+
+    with patch("plugin.embeddings.venv.embeddings_zvec.zvec_knn_search", fake_knn):
+        result = embeddings_index.knn_search(
+            "/tmp/zvec-store", "query", 5, model_name="m", use_mmr=False, search_mode="zvec"
+        )
+    assert captured == {"path": "/tmp/zvec-store", "use_mmr": False, "rerank_model": None}
+    assert len(result["hits"]) == 1
+
+
+def test_collection_stats_explicit_mode_beats_path_inference(tmp_path):
+    meta_path = tmp_path / "corpus_meta.json"
+    meta_path.write_text("{}", encoding="utf-8")
+    store_dir = tmp_path / "lancedb-store"
+    store_dir.mkdir()
+    inferred = embeddings_index.collection_stats(str(store_dir), str(meta_path))
+    assert inferred["storage_backend"] == "lancedb"
+    explicit = embeddings_index.collection_stats(str(store_dir), str(meta_path), search_mode="zvec")
+    assert explicit["storage_backend"] == "zvec"
+
+
 def test_load_sentence_transformers_model_uses_offline_first() -> None:
     offline_model = MagicMock(name="offline_model")
     loader = MagicMock(return_value=offline_model)

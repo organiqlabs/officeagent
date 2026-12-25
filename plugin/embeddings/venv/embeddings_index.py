@@ -15,8 +15,9 @@ from __future__ import annotations
 
 import importlib
 import logging
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from plugin.embeddings.venv.embeddings_sqlite import DEFAULT_NEAR_SLOP
 from plugin.embeddings.venv.langdetect_rpc import LANGDETECT_VERSION
@@ -130,70 +131,186 @@ def embed_texts(model_name: str, texts: list[str], *, normalize: bool = True, en
     return {"model": model, "dim": dim, "vectors": vectors, "indices": indices}
 
 
-def index_paragraphs(db_path: str, meta_path: str, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool = False, build_vectors: bool = True, search_mode: str = "hybrid", heartbeat_fn: Any | None = None) -> dict[str, Any]:
-    """Batch-embed *rows* and persist into the configured backend (sqlite-vec, LlamaIndex, zvec, or LanceDB)."""
-    if search_mode == "llama_index":
+@dataclass(frozen=True)
+class StoreRef:
+    """Explicit storage target: a backend plus the path that backend owns.
+
+    ``path`` is the corpus.db file for sqlite_vec/llama_index and the
+    collection/table directory for zvec/lancedb; naming the backend here is
+    what stops callers from handing a collection path to the sqlite backend
+    (or the reverse) through an untyped ``db_path``.
+    """
+
+    backend: str
+    path: str
+    meta_path: str = ""
+
+
+class StorageBackend(Protocol):
+    """One embeddings storage backend behind the facades below."""
+
+    name: str
+
+    def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]: ...
+    def delete(self, store: StoreRef, keys: list[dict[str, Any]], *, model_name: str, build_fts: bool, build_vectors: bool) -> dict[str, Any]: ...
+    def knn_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]: ...
+    def hybrid_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, near_slop: int, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]: ...
+
+    def storage_label(self, store: StoreRef) -> str:
+        return self.name
+
+
+class _SqliteVecBackend(StorageBackend):
+    name = "sqlite_vec"
+
+    def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_ingest_graph import ingest_paragraphs
+
+        return ingest_paragraphs(store.path, store.meta_path, model_name, rows, delete_keys=[], build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
+
+    def delete(self, store: StoreRef, keys: list[dict[str, Any]], *, model_name: str, build_fts: bool, build_vectors: bool) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, corpus_chunk_count, delete_paragraph_keys, ensure_schema
+
+        if not keys:
+            return {"deleted": 0}
+        conn = connect_corpus_db(store.path)
+        try:
+            ensure_schema(conn, with_fts=build_fts, with_vec=build_vectors)
+            deleted = delete_paragraph_keys(conn, keys, with_fts=build_fts, with_vec=build_vectors)
+            conn.commit()
+            count = corpus_chunk_count(conn)
+        finally:
+            conn.close()
+        meta_file = Path(store.meta_path)
+        from plugin.embeddings.embeddings_cache import CorpusMeta
+
+        CorpusMeta.load(meta_file).update(chunk_count=count).save(meta_file)
+        return {"deleted": deleted}
+
+    def knn_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_search_graph import search_embeddings_graph
+
+        return search_embeddings_graph(store.path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+    def hybrid_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, near_slop: int, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_hybrid_search import hybrid_corpus_search
+
+        return hybrid_corpus_search(store.path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+
+class _LlamaIndexBackend(StorageBackend):
+    name = "llama_index"
+
+    def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
         from plugin.embeddings.venv.embeddings_llama_index import llama_index_ingest
 
-        return llama_index_ingest(db_path, meta_path, model_name, rows, delete_keys=[], build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
+        return llama_index_ingest(store.path, store.meta_path, model_name, rows, delete_keys=[], build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
 
-    if search_mode == "zvec":
+    def delete(self, store: StoreRef, keys: list[dict[str, Any]], *, model_name: str, build_fts: bool, build_vectors: bool) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_llama_index import llama_index_ingest
+
+        result = llama_index_ingest(store.path, store.meta_path, model_name, [], delete_keys=keys, build_fts=build_fts, build_vectors=build_vectors)
+        return {"deleted": int(result.get("deleted", len(keys)))}
+
+    def knn_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_llama_index import llama_index_knn_search
+
+        return llama_index_knn_search(store.path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+    def hybrid_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, near_slop: int, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_llama_index import llama_index_hybrid_search
+
+        return llama_index_hybrid_search(store.path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+
+class _ZvecBackend(StorageBackend):
+    name = "zvec"
+
+    def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
         from plugin.embeddings.venv.embeddings_zvec import zvec_ingest_rows
 
-        # For zvec the 'db_path' param from caller is actually the collection path when mode=zvec
-        return zvec_ingest_rows(db_path, meta_path, model_name, rows, build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
+        return zvec_ingest_rows(store.path, store.meta_path, model_name, rows, build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
 
-    if search_mode == "lancedb":
+    def delete(self, store: StoreRef, keys: list[dict[str, Any]], *, model_name: str, build_fts: bool, build_vectors: bool) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_zvec import zvec_delete_keys
+
+        return {"deleted": zvec_delete_keys(store.path, keys)}
+
+    def knn_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_zvec import zvec_knn_search
+
+        return zvec_knn_search(store.path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+    def hybrid_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, near_slop: int, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_zvec import zvec_hybrid_search
+
+        return zvec_hybrid_search(store.path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+
+class _LanceDbBackend(StorageBackend):
+    name = "lancedb"
+
+    def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
         from plugin.embeddings.venv.embeddings_lancedb import lancedb_ingest_rows
 
-        return lancedb_ingest_rows(db_path, meta_path, model_name, rows, build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
+        return lancedb_ingest_rows(store.path, store.meta_path, model_name, rows, build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
 
-    from plugin.embeddings.venv.embeddings_ingest_graph import ingest_paragraphs
+    def delete(self, store: StoreRef, keys: list[dict[str, Any]], *, model_name: str, build_fts: bool, build_vectors: bool) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_lancedb import lancedb_delete_keys
 
-    return ingest_paragraphs(db_path, meta_path, model_name, rows, delete_keys=[], build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
+        return {"deleted": lancedb_delete_keys(store.path, keys)}
+
+    def knn_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_lancedb import lancedb_knn_search
+
+        return lancedb_knn_search(store.path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+    def hybrid_search(self, store: StoreRef, query_text: str, k: int, *, model_name: str, near_slop: int, doc_url_filter: str | None, use_mmr: bool, rerank_model: str | None) -> dict[str, Any]:
+        from plugin.embeddings.venv.embeddings_lancedb import lancedb_hybrid_search
+
+        return lancedb_hybrid_search(store.path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+
+
+_BACKEND_CLASSES: dict[str, type[StorageBackend]] = {
+    "sqlite_vec": _SqliteVecBackend,
+    "llama_index": _LlamaIndexBackend,
+    "zvec": _ZvecBackend,
+    "lancedb": _LanceDbBackend,
+}
+_BACKEND_INSTANCES: dict[str, StorageBackend] = {}
+
+
+def _backend_name_for_mode(search_mode: str) -> str:
+    """Backend for a legacy search_mode string; strategy names mean sqlite_vec."""
+    return {
+        "llama_index": "llama_index",
+        "zvec": "zvec",
+        "lancedb": "lancedb",
+    }.get(search_mode, "sqlite_vec")
+
+
+def _get_backend(name: str) -> StorageBackend:
+    backend = _BACKEND_INSTANCES.get(name)
+    if backend is None:
+        backend = _BACKEND_CLASSES[name]()
+        _BACKEND_INSTANCES[name] = backend
+    return backend
+
+
+def _store_for(db_path: str, search_mode: str, meta_path: str = "") -> StoreRef:
+    return StoreRef(backend=_backend_name_for_mode(search_mode), path=str(db_path), meta_path=str(meta_path))
+
+
+def index_paragraphs(db_path: str, meta_path: str, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool = False, build_vectors: bool = True, search_mode: str = "hybrid", heartbeat_fn: Any | None = None) -> dict[str, Any]:
+    """Batch-embed *rows* and persist into the configured backend (sqlite-vec, LlamaIndex, zvec, or LanceDB)."""
+    store = _store_for(db_path, search_mode, meta_path)
+    return _get_backend(store.backend).ingest(store, model_name, rows, build_fts=build_fts, build_vectors=build_vectors, heartbeat_fn=heartbeat_fn)
 
 
 def delete_paragraphs(db_path: str, meta_path: str, keys: list[dict[str, Any]], *, model_name: str = "", build_fts: bool = False, build_vectors: bool = True, search_mode: str = "hybrid") -> dict[str, Any]:
-    """Remove paragraph rows from corpus.db."""
-    if search_mode == "llama_index":
-        from plugin.embeddings.venv.embeddings_llama_index import llama_index_ingest
-
-        # In llama_index_ingest, we pass keys to delete_keys
-        llama_index_ingest(db_path, meta_path, model_name, [], delete_keys=keys, build_fts=build_fts, build_vectors=build_vectors)
-        return {"deleted": len(keys)}
-
-    if search_mode == "zvec":
-        from plugin.embeddings.venv.embeddings_zvec import zvec_delete_keys
-
-        # db_path here is the zvec collection path in zvec mode
-        n = zvec_delete_keys(db_path, keys)
-        return {"deleted": n}
-
-    if search_mode == "lancedb":
-        from plugin.embeddings.venv.embeddings_lancedb import lancedb_delete_keys
-
-        n = lancedb_delete_keys(db_path, keys)
-        return {"deleted": n}
-
-    from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, corpus_chunk_count, delete_paragraph_keys, ensure_schema
-
-    if not keys:
-        return {"deleted": 0}
-
-    conn = connect_corpus_db(str(db_path))
-    try:
-        ensure_schema(conn, with_fts=build_fts, with_vec=build_vectors)
-        deleted = delete_paragraph_keys(conn, keys, with_fts=build_fts, with_vec=build_vectors)
-        conn.commit()
-        count = corpus_chunk_count(conn)
-    finally:
-        conn.close()
-
-    meta_file = Path(str(meta_path))
-    from plugin.embeddings.embeddings_cache import CorpusMeta
-
-    CorpusMeta.load(meta_file).update(chunk_count=count).save(meta_file)
-    return {"deleted": deleted}
+    """Remove paragraph rows from the configured backend; returns the actual deleted count."""
+    store = _store_for(db_path, search_mode, meta_path)
+    return _get_backend(store.backend).delete(store, keys, model_name=model_name, build_fts=build_fts, build_vectors=build_vectors)
 
 
 def _is_garbage_hit(hit: dict[str, Any]) -> bool:
@@ -208,23 +325,8 @@ def _is_garbage_hit(hit: dict[str, Any]) -> bool:
 
 def knn_search(db_path: str, query_text: str, k: int, *, model_name: str, doc_url_filter: str | None = None, use_mmr: bool = True, rerank_model: str | None = None, search_mode: str = "embeddings") -> dict[str, Any]:
     """Semantic search via the configured backend (sqlite-vec, LlamaIndex, zvec, or LanceDB)."""
-    if search_mode == "llama_index":
-        from plugin.embeddings.venv.embeddings_llama_index import llama_index_knn_search
-
-        res = llama_index_knn_search(db_path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
-    elif search_mode == "zvec":
-        from plugin.embeddings.venv.embeddings_zvec import zvec_knn_search
-
-        # db_path is the zvec collection path when called in zvec mode
-        res = zvec_knn_search(db_path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
-    elif search_mode == "lancedb":
-        from plugin.embeddings.venv.embeddings_lancedb import lancedb_knn_search
-
-        res = lancedb_knn_search(db_path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
-    else:
-        from plugin.embeddings.venv.embeddings_search_graph import search_embeddings_graph
-
-        res = search_embeddings_graph(db_path, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter)
+    store = _store_for(db_path, search_mode)
+    res = _get_backend(store.backend).knn_search(store, query_text, k, model_name=model_name, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
 
     res["hits"] = [h for h in res["hits"] if not _is_garbage_hit(h)]
     return res
@@ -232,29 +334,20 @@ def knn_search(db_path: str, query_text: str, k: int, *, model_name: str, doc_ur
 
 def hybrid_search(db_path: str, query_text: str, k: int, *, model_name: str, near_slop: int = DEFAULT_NEAR_SLOP, doc_url_filter: str | None = None, use_mmr: bool = True, rerank_model: str | None = None, search_mode: str = "hybrid") -> dict[str, Any]:
     """Hybrid FTS + vector search with reciprocal rank fusion."""
-    if search_mode == "llama_index":
-        from plugin.embeddings.venv.embeddings_llama_index import llama_index_hybrid_search
-
-        res = llama_index_hybrid_search(db_path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
-    elif search_mode == "zvec":
-        from plugin.embeddings.venv.embeddings_zvec import zvec_hybrid_search
-
-        res = zvec_hybrid_search(db_path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
-    elif search_mode == "lancedb":
-        from plugin.embeddings.venv.embeddings_lancedb import lancedb_hybrid_search
-
-        res = lancedb_hybrid_search(db_path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
-    else:
-        from plugin.embeddings.venv.embeddings_hybrid_search import hybrid_corpus_search
-
-        res = hybrid_corpus_search(db_path, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
+    store = _store_for(db_path, search_mode)
+    res = _get_backend(store.backend).hybrid_search(store, query_text, k, model_name=model_name, near_slop=near_slop, doc_url_filter=doc_url_filter, use_mmr=use_mmr, rerank_model=rerank_model)
 
     res["hits"] = [h for h in res["hits"] if not _is_garbage_hit(h)]
     return res
 
 
-def collection_stats(db_path: str, meta_path: str, *, model_name: str = "") -> dict[str, Any]:
-    """Return chunk count and corpus metadata for host empty/stale checks."""
+def collection_stats(db_path: str, meta_path: str, *, model_name: str = "", search_mode: str = "") -> dict[str, Any]:
+    """Return chunk count and corpus metadata for host empty/stale checks.
+
+    The storage label comes from meta when recorded, else from an explicit
+    *search_mode*, else from the legacy path-shape inference (directory
+    stores are zvec/lancedb, files are sqlite_vec/llama_index).
+    """
     from plugin.embeddings.embeddings_cache import CorpusMeta
     from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, corpus_chunk_count
 
@@ -277,16 +370,16 @@ def collection_stats(db_path: str, meta_path: str, *, model_name: str = "") -> d
 
     storage = meta.get("storage_backend", "")
     if not storage:
-        # If we were given a dir that exists, guess zvec/lancedb; else sqlite_vec default in meta write
-        if db.is_dir():
-            if "lancedb" in db.name.lower():
-                storage = "lancedb"
-            else:
-                storage = "zvec"
+        if search_mode:
+            backend_name = _backend_name_for_mode(search_mode)
+        elif db.is_dir():
+            backend_name = "lancedb" if "lancedb" in db.name.lower() else "zvec"
         else:
-            storage = "sqlite_vec"
+            backend_name = "sqlite_vec"
+        store = StoreRef(backend=backend_name, path=str(db_path), meta_path=str(meta_path))
+        storage = _get_backend(backend_name).storage_label(store)
 
     return {"chunk_count": count, "schema_version": meta.get("schema_version", ""), "embedding_model": meta.get("embedding_model", ""), "storage_backend": storage, "dim": int(meta.get("dim", "0") or 0)}
 
 
-__all__ = ["collection_stats", "delete_paragraphs", "embed_texts", "hybrid_search", "index_paragraphs", "knn_search"]
+__all__ = ["StorageBackend", "StoreRef", "collection_stats", "delete_paragraphs", "embed_texts", "hybrid_search", "index_paragraphs", "knn_search"]

@@ -71,6 +71,51 @@ def test_public_hit_omits_char_offsets():
     assert "char_end" not in hit
 
 
+def _rerank_state(tmp_path, **overrides):
+    from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, ensure_schema
+
+    db_path = tmp_path / "corpus.db"
+    conn = connect_corpus_db(db_path)
+    try:
+        ensure_schema(conn)
+    finally:
+        conn.close()
+    state = {
+        "db_path": str(db_path),
+        "model": "m",
+        "query": "q",
+        "k": 2,
+        "query_vec": [1.0, 0.0],
+        "candidates": [
+            {"chunk_id": "a", "doc_url": "file:///a.odt", "para_index": 1, "snippet": "first hit", "score": 0.99, "embedding": [0.8, 0.6]},
+            {"chunk_id": "b", "doc_url": "file:///a.odt", "para_index": 2, "snippet": "near duplicate", "score": 0.98, "embedding": [0.79, 0.61]},
+            {"chunk_id": "c", "doc_url": "file:///b.odt", "para_index": 1, "snippet": "diverse hit", "score": 0.5, "embedding": [0.75, -0.66]},
+        ],
+    }
+    state.update(overrides)
+    return state
+
+
+def test_rerank_without_mmr_keeps_retrieval_order(tmp_path):
+    # MMR would skip the near-duplicate "b" for diverse "c"; use_mmr=False must not.
+    out = embeddings_search_graph.rerank(_rerank_state(tmp_path, use_mmr=False))
+    assert [hit["chunk_id"] for hit in out["hits"]] == ["a", "b"]
+
+
+def test_rerank_model_cross_encodes_candidates(tmp_path):
+    from unittest.mock import patch
+
+    state = _rerank_state(tmp_path, use_mmr=True, rerank_model="rerank-model")
+    reordered = [state["candidates"][2], state["candidates"][0]]
+    with patch(
+        "plugin.embeddings.venv.embeddings_cross_encoder_rerank.cross_encoder_rerank_candidates",
+        return_value=reordered,
+    ) as cross:
+        out = embeddings_search_graph.rerank(state)
+    assert [hit["chunk_id"] for hit in out["hits"]] == ["c", "a"]
+    assert cross.call_args.kwargs == {"model": "rerank-model", "top_n": 2}
+
+
 def test_rerank_returns_snippet_hits(tmp_path):
     from plugin.embeddings.venv.embeddings_sqlite import connect_corpus_db, ensure_schema
 
