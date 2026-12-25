@@ -141,12 +141,14 @@ class WebResearchToolCallingAgent(ToolCallingAgent):
             # Prepend to last user-equivalent message to avoid consecutive USER roles after conversion
             last_msg = messages[-1]
             # Content must be a list of parts: get_clean_message_list (plugin/contrib/smolagents/models.py) asserts that when it merges two same-role messages.
-            if isinstance(last_msg.content, str):
-                last_msg.content = [{"type": "text", "text": last_msg.content}]
-            elif last_msg.content is None:
-                last_msg.content = []
-
-            last_msg.content.insert(0, {"type": "text", "text": budget_msg})
+            content = last_msg.content
+            if isinstance(content, str):
+                content = [{"type": "text", "text": content}]
+            elif content is None:
+                content = []
+            # Copy the message with a fresh content list: the caller's history
+            # holds this ChatMessage and must not gain the budget line.
+            messages[-1] = replace(last_msg, content=[{"type": "text", "text": budget_msg}, *content])
         else:
             # Use list-of-dicts format to satisfy smolagents' merge-assertion
             messages.append(ChatMessage(role=MessageRole.USER, content=[{"type": "text", "text": budget_msg}]))
