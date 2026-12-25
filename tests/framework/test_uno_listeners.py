@@ -535,6 +535,36 @@ def test_install_view_doc_listener_ignores_unload_without_callback() -> None:
     source.getCurrentController.assert_not_called()
 
 
+def test_new_doc_listener_unload_falls_back_to_source_when_get_model_raises() -> None:
+    """A dead view controller must not lose the unload model: Event.Source is the fallback."""
+    from plugin.framework.uno_listeners import _NewDocListener
+
+    unloaded: list[Any] = []
+    listener = _NewDocListener(lambda c: None, unloaded.append)
+    model = MagicMock()
+    view_controller = MagicMock()
+    view_controller.getModel.side_effect = RuntimeError("controller gone")
+    evt = MagicMock(spec=["EventName", "ViewController", "Source"])
+    evt.EventName = "OnUnload"
+    evt.ViewController = view_controller
+    evt.Source = model
+    listener.on_document_event(evt)
+    assert unloaded == [model]
+
+
+def test_install_view_doc_listener_reuses_module_level_listener_class() -> None:
+    """Each install registers a fresh instance of the one module-level listener class."""
+    from plugin.framework.uno_listeners import _NewDocListener
+
+    ctx = MagicMock()
+    ctx.getServiceManager.return_value.createInstanceWithContext.return_value = MagicMock()
+    first = install_view_doc_listener(ctx, lambda c: None, "test_one")
+    second = install_view_doc_listener(ctx, lambda c: None, "test_two")
+    assert type(first) is _NewDocListener
+    assert type(second) is _NewDocListener
+    assert first is not second
+
+
 def test_base_modify_listener():
     """Verify modify listener invokes the correct subclass callback and catches exceptions."""
     class MyModifyListener(BaseModifyListener):

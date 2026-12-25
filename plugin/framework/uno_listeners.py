@@ -650,6 +650,48 @@ def controller_alive(controller: Any) -> bool:
         return False
 
 
+class _NewDocListener(BaseDocumentEventListener):
+    """Global document-event listener dispatching to the installer's callbacks."""
+
+    def __init__(
+        self,
+        register_controller: Callable[[Any], None],
+        on_unload: Callable[[Any], None] | None = None,
+    ) -> None:
+        self._register_controller = register_controller
+        self._on_unload = on_unload
+
+    def on_document_event(self, Event: Any) -> None:  # noqa: N803 -- UNO signature
+        if Event.EventName == "OnUnload":
+            self._on_unload_event(Event)
+        elif Event.EventName in ("OnViewCreated", "OnLoadFinished", "OnLoad", "OnNew"):
+            self._on_view_or_load_event(Event)
+
+    def _on_unload_event(self, Event: Any) -> None:
+        if self._on_unload is None:
+            return
+        controller = Event.ViewController
+        model = None
+        if controller is not None:
+            try:
+                model = controller.getModel()
+            except Exception:
+                model = None
+        self._on_unload(model if model is not None else Event.Source)
+
+    def _on_view_or_load_event(self, Event: Any) -> None:
+        # Prefer the event's own controller: it is guaranteed attached to the view
+        # shell (OnViewCreated is broadcast after attach), while getCurrentController
+        # can race and yield a controller whose registration is a silent no-op.
+        controller = Event.ViewController
+        if controller is not None:
+            self._register_controller(controller)
+            return
+        source = Event.Source
+        if source is not None:
+            self._register_controller(source.getCurrentController())
+
+
 def install_view_doc_listener(
     ctx: Any,
     register_controller: Callable[[Any], None],
@@ -662,39 +704,9 @@ def install_view_doc_listener(
     When on_unload is provided, OnUnload events pass the document model to that callback.
     """
     try:
-        class _NewDocListener(BaseDocumentEventListener):
-            def on_document_event(self, Event: Any) -> None:  # noqa: N803 -- UNO signature
-                name = Event.EventName
-                if name == "OnUnload":
-                    if on_unload is None:
-                        return
-                    controller = Event.ViewController
-                    model = None
-                    if controller is not None:
-                        try:
-                            model = controller.getModel()
-                        except Exception:
-                            model = None
-                    if model is None:
-                        model = Event.Source
-                    on_unload(model)
-                    return
-                if name not in ("OnViewCreated", "OnLoadFinished", "OnLoad", "OnNew"):
-                    return
-                # Prefer the event's own controller: it is guaranteed attached to the view
-                # shell (OnViewCreated is broadcast after attach), while getCurrentController
-                # can race and yield a controller whose registration is a silent no-op.
-                controller = Event.ViewController
-                if controller is not None:
-                    register_controller(controller)
-                    return
-                source = Event.Source
-                if source is not None:
-                    register_controller(source.getCurrentController())
-
         smgr = ctx.getServiceManager()
         broadcaster = smgr.createInstanceWithContext("com.sun.star.frame.GlobalEventBroadcaster", ctx)
-        listener = _NewDocListener()
+        listener = _NewDocListener(register_controller, on_unload)
         broadcaster.addDocumentEventListener(listener)
         log.debug("%s: global doc-event listener attached", log_label)
         return listener
