@@ -108,6 +108,17 @@ class _CommitResult(NamedTuple):
     py_warning: str
 
 
+class _WritePlan(NamedTuple):
+    data_array: list[list[Any]]
+    formula_cells: list[tuple[int, int, str]]
+    forced_text_cells: list[tuple[int, int, str]]
+    s29_snapshots: list[tuple[int, int, int]]
+    dest_categories: dict[tuple[int, int], str | None]
+    categories: NumberFormatCategories
+    cols_needing: dict[int, str]
+    changed_cells: list[tuple[int, int, int, int]]
+
+
 class MergeOutcome(NamedTuple):
     merged: bool
     hidden_count: int
@@ -2229,7 +2240,7 @@ class CellManipulator:
         ranges.addRangeAddresses(addrs, False)
         ranges.clearContents(CELL_CONTENT_FLAGS)
 
-    def commit(
+    def _plan_commit_write(
         self,
         sheet: Any,
         start: tuple[int, int],
@@ -2238,16 +2249,8 @@ class CellManipulator:
         formats: Any,
         *,
         data_text: bool = False,
-    ) -> _CommitResult:
-        """Commit changed data, formulas, and text writes to the sheet and restore number format snapshots.
-
-        Unchanged cells (``kind == "keep"``) are skipped so comments, links, rich text, and
-        sub-display precision stay intact; comment-free unchanged plain numbers and blanks may
-        still be bridged inside a coalesced ``setDataArray`` rectangle to avoid scattered UNO
-        calls (``lcl_PutDataArray`` writes nothing for ``""``, ``cellsuno.cxx:1119``). The format
-        snapshot is one native format-group read of the box, taken only when the write has changed
-        text or temporal cells; the restore is one NumberFormat write per distinct prior key.
-        """
+    ) -> _WritePlan:
+        """Walk the range once, building the data array and every per-cell write decision."""
         data_array: list[list[Any]] = []
         formula_cells: list[tuple[int, int, str]] = []  # (col, row, formula)
         forced_text_cells: list[tuple[int, int, str]] = []
@@ -2298,9 +2301,70 @@ class CellManipulator:
                         if dest_cat is None and col not in cols_needing:
                             cols_needing[col] = cell_write.input_category or ""
             data_array.append(data_row)
+        return _WritePlan(data_array, formula_cells, forced_text_cells, s29_snapshots, dest_categories, categories, cols_needing, changed_cells)
+
+    def _write_commit_formulas(
+        self,
+        sheet: Any,
+        formula_cells: list[tuple[int, int, str]],
+        forced_text_cells: list[tuple[int, int, str]],
+    ) -> str:
+        """Set each planned formula, collecting the first =PY()/#SPILL! warning; then forced text."""
+        # Non-=PY formula errors are scanned post-write in _write_report so forward references evaluate first.
+        # =PY() errors and #SPILL! still compare diagnostics before and after setFormula here.
+        py_warning = ""
+        for col, row, formula in formula_cells:
+            cell = sheet.getCellByPosition(col, row)
+            parts = py_formula_or_none(formula) if not py_warning else None
+            prior = _latest_py_diagnostic(self.bridge.doc, parts) if parts is not None else None
+            cell.setFormula(formula)
+            if parts is not None and not py_warning:
+                err = int(cell.Error)
+                if err != 0:
+                    detail = _py_run_detail(self.bridge.doc, parts, prior)
+                    py_warning = f"; warning: formula gives Err:{err}{detail}"
+                else:
+                    shown = cell.getString()
+                    if shown == "#SPILL!":
+                        detail = _py_run_detail(self.bridge.doc, parts, prior)
+                        py_warning = f"; warning: {format_address(col, row)} shows #SPILL!{detail}"
+                    elif is_failed_run_text(shown):
+                        py_warning = f"; warning: {format_address(col, row)} shows an error message instead of a result: {_squeeze_clip(shown)}"
+
+        for col, row, text_value in forced_text_cells:
+            sheet.getCellByPosition(col, row).setString(text_value)
+
+        return py_warning
+
+    def commit(
+        self,
+        sheet: Any,
+        start: tuple[int, int],
+        end: tuple[int, int],
+        cell_metas: list[_CellWrite],
+        formats: Any,
+        *,
+        data_text: bool = False,
+    ) -> _CommitResult:
+        """Commit changed data, formulas, and text writes to the sheet and restore number format snapshots.
+
+        Unchanged cells (``kind == "keep"``) are skipped so comments, links, rich text, and
+        sub-display precision stay intact; comment-free unchanged plain numbers and blanks may
+        still be bridged inside a coalesced ``setDataArray`` rectangle to avoid scattered UNO
+        calls (``lcl_PutDataArray`` writes nothing for ``""``, ``cellsuno.cxx:1119``). The format
+        snapshot is one native format-group read of the box, taken only when the write has changed
+        text or temporal cells; the restore is one NumberFormat write per distinct prior key.
+        """
+        plan = self._plan_commit_write(sheet, start, end, cell_metas, formats, data_text=data_text)
+        data_array = plan.data_array
+        s29_snapshots = plan.s29_snapshots
+        changed_cells = plan.changed_cells
+        num_cols = end[0] - start[0] + 1
+        num_rows = end[1] - start[1] + 1
 
         if not changed_cells:
-            return _CommitResult(data_array, dest_categories, categories, cols_needing, "")
+            return _CommitResult(data_array, plan.dest_categories, plan.categories, plan.cols_needing, "")
+
 
         cell_range = sheet.getCellRangeByPosition(start[0], start[1], end[0], end[1])
         # One getFormulaArray read locates both existing array formulas ({=...) and blank cells ("").
@@ -2353,31 +2417,8 @@ class CellManipulator:
 
         self._restore_number_formats(sheet, s29_snapshots)
 
-        # Non-=PY formula errors are scanned post-write in _write_report so forward references evaluate first.
-        # =PY() errors and #SPILL! still compare diagnostics before and after setFormula here.
-        py_warning = ""
-        for col, row, formula in formula_cells:
-            cell = sheet.getCellByPosition(col, row)
-            parts = py_formula_or_none(formula) if not py_warning else None
-            prior = _latest_py_diagnostic(self.bridge.doc, parts) if parts is not None else None
-            cell.setFormula(formula)
-            if parts is not None and not py_warning:
-                err = int(cell.Error)
-                if err != 0:
-                    detail = _py_run_detail(self.bridge.doc, parts, prior)
-                    py_warning = f"; warning: formula gives Err:{err}{detail}"
-                else:
-                    shown = cell.getString()
-                    if shown == "#SPILL!":
-                        detail = _py_run_detail(self.bridge.doc, parts, prior)
-                        py_warning = f"; warning: {format_address(col, row)} shows #SPILL!{detail}"
-                    elif is_failed_run_text(shown):
-                        py_warning = f"; warning: {format_address(col, row)} shows an error message instead of a result: {_squeeze_clip(shown)}"
-
-        for col, row, text_value in forced_text_cells:
-            sheet.getCellByPosition(col, row).setString(text_value)
-
-        return _CommitResult(data_array, dest_categories, categories, cols_needing, py_warning)
+        py_warning = self._write_commit_formulas(sheet, plan.formula_cells, plan.forced_text_cells)
+        return _CommitResult(data_array, plan.dest_categories, plan.categories, plan.cols_needing, py_warning)
 
     def apply_temporal_formats(
         self,
