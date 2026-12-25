@@ -44,8 +44,35 @@ def contrast_ratio(fg: str, bg: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
+def _border_hex(block: str) -> str:
+    match = re.search(r"border(?:-color)?\s*:[^;]*?(#[0-9a-fA-F]{3,8})\b", block)
+    assert match is not None, block
+    value = match.group(1).lower()
+    if len(value) == 4:  # #rgb
+        value = "#" + "".join(ch * 2 for ch in value[1:])
+    return value[:7]
+
+
 def test_dark_delete_script_button_text_meets_aa_contrast():
     css = STYLE.read_text(encoding="utf-8")
     block = _block(css, "body.dark #btn-delete-script")
     # 12px/500 text is normal text, so WCAG AA requires 4.5:1.
     assert contrast_ratio(_hex(block, "color"), _hex(block, "background-color")) >= 4.5
+
+
+def test_input_and_select_borders_meet_nontext_contrast():
+    # Control boundaries must reach 3:1 against every adjacent surface:
+    # the surrounding toolbar/card and the control's own fill.
+    css = STYLE.read_text(encoding="utf-8")
+    cases = [
+        ("#data-binding-input", ["#f3f3f3", "#ffffff"]),
+        ("#script-select", ["#f3f3f3", "#ffffff", "#f6f8fa"]),
+        ("#new-script-name-input", ["#ffffff"]),
+        ("body.dark #data-binding-input", ["#252526", "#2d2d2d"]),
+        ("body.dark #script-select", ["#252526", "#2d2d2d"]),
+        ("body.dark #new-script-name-input", ["#252526", "#3c3c3c"]),
+    ]
+    for selector, adjacent in cases:
+        border = _border_hex(_block(css, selector))
+        for surface in adjacent:
+            assert contrast_ratio(border, surface) >= 3.0, (selector, border, surface)
