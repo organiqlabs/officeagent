@@ -3,11 +3,11 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""N-document overlap proof for one headless LOBackend.
+"""N-document overlap proof for one headless backend.
 
 Two or more agent threads share one ``LOBackend`` / one soffice. Each thread
-owns one Writer document (``_lo_docs`` is keyed by the caller id stashed in
-``LOBackend.call``). UNO runs only inside ``call``, on ``_lo_thread``. The
+owns one Writer document (``backend.docs`` is keyed by the caller id stashed in
+``backend.call``). UNO runs only inside ``call``, on the backend worker thread. The
 sleep that stands in for an LLM wait stays on the agent thread, outside
 ``call``, so those waits can overlap while UNO stays serial.
 
@@ -42,8 +42,7 @@ if str(REPO_ROOT) not in sys.path:
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-import tools_lo
-from tools_lo import LOBackend, _caller_tid, _lo_docs
+from tools_lo import default_backend as backend
 
 # Stands in for request_with_tools. Long enough that a late sleeper still
 # overlaps the others after the post-write barrier, short enough to stay a proof.
@@ -111,13 +110,13 @@ def sleep_overlap_failures(spans: list[Span]) -> list[str]:
 
 
 def uno_serial_failures(spans: list[Span], lo_ident: int) -> list[str]:
-    """Fail if queued UNO bodies overlap or run off ``_lo_thread``."""
+    """Fail if queued UNO bodies overlap or run off the backend worker thread."""
     if not spans:
         return ["no UNO enter/exit spans were logged"]
     failures: list[str] = []
     for span in spans:
         if span.thread_id != lo_ident:
-            failures.append(f"UNO section {span.label} ran on thread {span.thread_id}, not _lo_thread {lo_ident}")
+            failures.append(f"UNO section {span.label} ran on thread {span.thread_id}, not the backend worker thread {lo_ident}")
         if span.end < span.start:
             failures.append(f"UNO section {span.label} ended before it started")
     ordered = sorted(spans, key=lambda span: (span.start, span.end, span.label))
@@ -154,12 +153,12 @@ def document_isolation_failures(results: list[WorkerResult]) -> list[str]:
 
 
 def doc_map_failures(n_docs: int, keys: tuple[int, ...], worker_ids: set[int], n: int) -> list[str]:
-    """After every first write, ``_lo_docs`` holds one live slot per agent thread."""
+    """After every first write, the document map holds one live slot per agent thread."""
     failures: list[str] = []
     if n_docs != n:
-        failures.append(f"len(_lo_docs)={n_docs}, expected {n}")
+        failures.append(f"len(documents)={n_docs}, expected {n}")
     if set(keys) != set(worker_ids) or len(keys) != n:
-        failures.append(f"_lo_docs keys {list(keys)} != worker thread ids {sorted(worker_ids)}")
+        failures.append(f"document keys {list(keys)} != worker thread ids {sorted(worker_ids)}")
     return failures
 
 
@@ -168,7 +167,7 @@ def sleep_off_lo_thread_failures(spans: list[Span], lo_ident: int) -> list[str]:
     failures: list[str] = []
     for span in spans:
         if span.thread_id == lo_ident:
-            failures.append(f"sleep {span.label} ran on _lo_thread; it must stay outside LOBackend.call")
+            failures.append(f"sleep {span.label} ran on the backend worker thread; it must stay outside backend.call")
         if span.end - span.start < SLEEP_SECONDS * 0.5:
             failures.append(f"sleep {span.label} was shorter than expected ({span.end - span.start:.3f}s)")
     return failures
@@ -195,16 +194,16 @@ _T = TypeVar("_T")
 
 
 def _lo_section(state: _Run, label: str, func: Callable[[], _T]) -> _T:
-    """Run ``func`` on ``_lo_thread`` and log enter/exit around that body.
+    """Run ``func`` on the backend worker thread and log enter/exit around that body.
 
     Timestamps are taken inside the queued closure. Logging around the
-    ``LOBackend.call`` return on the agent would include queue wait, and those
+    ``backend.call`` return on the agent would include queue wait, and those
     waits overlap even when the UNO bodies do not.
     """
 
     def _body():
         ident = threading.get_ident()
-        caller = _caller_tid()
+        caller = backend.caller_tid()
         start = time.perf_counter()
         _log(f"UNO enter {label} lo_thread={ident} caller_tid={caller}")
         try:
@@ -215,20 +214,20 @@ def _lo_section(state: _Run, label: str, func: Callable[[], _T]) -> _T:
             with state.lock:
                 state.uno.append(Span(label, start, end, ident))
 
-    return LOBackend.call(_body)
+    return backend.call(_body)
 
 
 def _snapshot_doc_map(state: _Run, n: int) -> None:
     """Barrier action: both (all) first writes have returned; nobody is in UNO."""
 
     def _read():
-        keys = tuple(sorted(_lo_docs))
-        return len(_lo_docs), keys
+        docs = backend.documents()
+        return len(docs), tuple(sorted(docs))
 
     count, keys = _lo_section(state, "doc-map", _read)
     state.doc_count = count
     state.doc_keys = keys
-    _log(f"doc-map len(_lo_docs)={count} keys={list(keys)} (expect {n})")
+    _log(f"doc-map len(documents)={count} keys={list(keys)} (expect {n})")
 
 
 def _worker(state: _Run, slot: int, n: int, phase1: threading.Barrier) -> None:
@@ -239,14 +238,14 @@ def _worker(state: _Run, slot: int, n: int, phase1: threading.Barrier) -> None:
     passed_barrier = False
     try:
         def _write_first() -> None:
-            doc = LOBackend.acquire_document("writer")
+            doc = backend.acquire_document("writer")
             doc.getText().setString(token_a)
 
         _lo_section(state, f"w{slot}-write1", _write_first)
         phase1.wait(timeout=120)
         passed_barrier = True
 
-        # Outside LOBackend.call on purpose: this is the overlapped non-UNO wait.
+        # Outside backend.call on purpose: this is the overlapped non-UNO wait.
         start = time.perf_counter()
         _log(f"SLEEP enter w{slot} thread={ident} seconds={SLEEP_SECONDS}")
         time.sleep(SLEEP_SECONDS)
@@ -256,7 +255,7 @@ def _worker(state: _Run, slot: int, n: int, phase1: threading.Barrier) -> None:
             state.sleeps.append(Span(f"w{slot}-sleep", start, end, ident))
 
         def _write_second() -> str:
-            doc = LOBackend.acquire_document("writer")
+            doc = backend.acquire_document("writer")
             current = _writer_get_string(doc)
             if current != token_a:
                 raise RuntimeError(f"w{slot} doc changed during sleep: {current!r}")
@@ -266,7 +265,7 @@ def _worker(state: _Run, slot: int, n: int, phase1: threading.Barrier) -> None:
         written = _lo_section(state, f"w{slot}-write2", _write_second)
 
         def _read_back() -> str:
-            doc = LOBackend.acquire_document("writer")
+            doc = backend.acquire_document("writer")
             return _writer_get_string(doc)
 
         readback = _lo_section(state, f"w{slot}-readback", _read_back)
@@ -286,16 +285,16 @@ def _worker(state: _Run, slot: int, n: int, phase1: threading.Barrier) -> None:
 
 def _evaluate(state: _Run, n: int) -> list[str]:
     failures = list(state.failures)
-    lo_thread = tools_lo._lo_thread
+    lo_thread = backend.thread
     lo_ident = getattr(lo_thread, "ident", None)
     if not isinstance(lo_ident, int):
-        failures.append("_lo_thread is not running")
+        failures.append("backend worker thread is not running")
         return failures
     failures.extend(sleep_overlap_failures(state.sleeps))
     failures.extend(sleep_off_lo_thread_failures(state.sleeps, lo_ident))
     failures.extend(uno_serial_failures(state.uno, lo_ident))
     if state.doc_count is None:
-        failures.append("len(_lo_docs) was not read after the first writes")
+        failures.append("document map was not read after the first writes")
     else:
         failures.extend(doc_map_failures(state.doc_count, state.doc_keys, set(state.worker_ids.values()), n))
     failures.extend(document_isolation_failures(state.results))
@@ -342,13 +341,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     _log(f"start n={args.n} sleep={SLEEP_SECONDS}s one LOBackend, no API")
-    LOBackend.start()
+    backend.start()
     try:
-        lo_thread = tools_lo._lo_thread
-        _log(f"LOBackend up _lo_thread={getattr(lo_thread, 'ident', None)}")
+        lo_thread = backend.thread
+        _log(f"LOBackend up thread={getattr(lo_thread, 'ident', None)}")
         failures = run_proof(args.n)
     finally:
-        LOBackend.stop()
+        backend.stop()
         _log("LOBackend stopped")
 
     if failures:
@@ -360,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
                 _log(f"FAIL {msg}")
         _log(f"FAIL {len(seen)} criterion(s) n={args.n}")
         return 1
-    _log(f"PASS n={args.n} sleeps overlapped, documents isolated, UNO serial on _lo_thread")
+    _log(f"PASS n={args.n} sleeps overlapped, documents isolated, UNO serial on the backend worker thread")
     return 0
 
 

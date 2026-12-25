@@ -35,8 +35,8 @@ def test_execute_impl_uses_execute_unguarded(monkeypatch: pytest.MonkeyPatch) ->
     mock_tools = MagicMock()
     mock_tools.execute_unguarded.return_value = {"status": "ok", "tree": []}
     monkeypatch.setattr("plugin.app.get_tools", lambda: mock_tools)
-    monkeypatch.setattr(tl.LOBackend, "acquire_document", classmethod(lambda cls, kind=None: object()))
-    monkeypatch.setattr(tl.LOBackend, "current_kind", classmethod(lambda cls: "draw"))
+    monkeypatch.setattr(tl.default_backend, "acquire_document", lambda kind=None: object())
+    monkeypatch.setattr(tl.default_backend, "current_kind", lambda: "draw")
     monkeypatch.setattr(tl, "_tool_ctx", lambda doc, kind: object())
 
     out = tl._execute_lo_tool_impl(
@@ -64,8 +64,8 @@ def test_lo_lane_rejects_names_and_args_live_rejects(monkeypatch: pytest.MonkeyP
     from plugin.framework.tool import ToolContext
 
     monkeypatch.setattr("plugin.app.get_tools", eval_catalog.headless_registry)
-    monkeypatch.setattr(tl.LOBackend, "acquire_document", classmethod(lambda cls, kind=None: object()))
-    monkeypatch.setattr(tl.LOBackend, "current_kind", classmethod(lambda cls: "calc"))
+    monkeypatch.setattr(tl.default_backend, "acquire_document", lambda kind=None: object())
+    monkeypatch.setattr(tl.default_backend, "current_kind", lambda: "calc")
     monkeypatch.setattr(
         tl,
         "_tool_ctx",

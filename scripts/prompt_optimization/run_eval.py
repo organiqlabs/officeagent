@@ -167,7 +167,7 @@ def main(argv: list[str] | None = None):
     if needs_lo:
         from eval_scheduler import LoLane
 
-        tools_lo.LOBackend.start()
+        tools_lo.default_backend.start()
         lo_lane = LoLane(workers=args.lo_workers)
     try:
         results = run_eval_on_examples_llm(
@@ -211,7 +211,7 @@ def main(argv: list[str] | None = None):
         if lo_lane is not None:
             lo_lane.close()
         if needs_lo:
-            tools_lo.LOBackend.stop()
+            tools_lo.default_backend.stop()
 
 
 if __name__ == "__main__":

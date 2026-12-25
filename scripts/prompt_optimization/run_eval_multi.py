@@ -806,7 +806,7 @@ def main(argv: list[str] | None = None) -> int:
         details: list[dict[str, Any]] = []
         needs_lo_gold = pack_needs_lo(examples, args.backend)
         if needs_lo_gold:
-            _tools_lo.LOBackend.start()
+            _tools_lo.default_backend.start()
         try:
             for i, ex in enumerate(examples):
                 tid = getattr(ex, "task_id", f"example_{i}")
@@ -847,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
         finally:
             if needs_lo_gold:
-                _tools_lo.LOBackend.stop()
+                _tools_lo.default_backend.stop()
 
         out_p = SCRIPT_DIR / "gold_standards.json"
         merged: dict[str, str] = {}
@@ -898,7 +898,7 @@ def main(argv: list[str] | None = None) -> int:
     if needs_lo:
         from eval_scheduler import LoLane
 
-        _tools_lo.LOBackend.start()
+        _tools_lo.default_backend.start()
         lo_lane = LoLane(workers=args.lo_workers)
         worker_kw["lo_lane"] = lo_lane
     try:
@@ -998,7 +998,7 @@ def main(argv: list[str] | None = None) -> int:
         if lo_lane is not None:
             lo_lane.close()
         if needs_lo:
-            _tools_lo.LOBackend.stop()
+            _tools_lo.default_backend.stop()
 
     if not model_summaries:
         print("No models were evaluated.")

@@ -415,10 +415,10 @@ def test_auto_scripted_cli_skips_flag(
 
     monkeypatch.setattr(run_eval, "select_pack", select_pack_without_lo_bootstrap)
 
-    def _boom(cls: object) -> None:
+    def _boom() -> None:
         raise AssertionError("LOBackend.start must not run in unit auto+scripted smoke")
 
-    monkeypatch.setattr(tools_lo.LOBackend, "start", classmethod(_boom))
+    monkeypatch.setattr(tools_lo.default_backend, "start", _boom)
 
     code = run_eval.main(
         ["--backend", "auto", "--student", "scripted", "--no-bust-cache"]

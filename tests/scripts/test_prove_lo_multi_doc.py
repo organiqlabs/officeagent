@@ -58,7 +58,7 @@ def test_uno_sections_must_be_serial_on_the_lo_thread() -> None:
         Span("write-a", 0.0, 1.0, 3),
         Span("write-b", 1.0, 1.4, 3),
     ]
-    assert any("_lo_thread" in msg for msg in uno_serial_failures(off_thread, lo_ident))
+    assert any("backend worker thread" in msg for msg in uno_serial_failures(off_thread, lo_ident))
 
 
 def test_documents_keep_only_their_own_tokens() -> None:
@@ -88,14 +88,14 @@ def test_sleep_must_stay_off_the_lo_thread() -> None:
     ok = [Span("w0-sleep", 0.0, 0.5, 1), Span("w1-sleep", 0.0, 0.5, 2)]
     assert sleep_off_lo_thread_failures(ok, lo_ident) == []
     on_lo = [Span("w0-sleep", 0.0, 0.5, lo_ident), Span("w1-sleep", 0.0, 0.5, 2)]
-    assert any("outside LOBackend.call" in msg for msg in sleep_off_lo_thread_failures(on_lo, lo_ident))
+    assert any("outside backend.call" in msg for msg in sleep_off_lo_thread_failures(on_lo, lo_ident))
 
 
 def test_main_rejects_bad_n_and_testing_mode_without_starting_soffice(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom() -> None:
         raise AssertionError("LOBackend.start must not run")
 
-    monkeypatch.setattr("prove_lo_multi_doc.LOBackend.start", boom)
+    monkeypatch.setattr("prove_lo_multi_doc.backend.start", boom)
     assert main(["--n", "1"]) == 1
     assert main(["--n", "6"]) == 1
     monkeypatch.setenv("WRITERAGENT_TESTING", "1")

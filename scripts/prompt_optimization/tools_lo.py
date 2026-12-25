@@ -5,16 +5,16 @@
 """
 Headless LibreOffice backend for prompt_optimization eval.
 
-One soffice process; all UNO runs on ``_lo_thread`` via ``LOBackend.call``
+One soffice process; all UNO runs on the backend worker thread via ``LOBackend.call``
 (``-j`` is ThreadPoolExecutor in this process — do not ProcessPool one soffice).
-Eval tools use ``bypass_thread_guard=True`` because ``_lo_thread`` is not
-``threading.main_thread()``. Do not route through ``main.call``
+Eval tools use ``bypass_thread_guard=True`` because the backend worker
+thread is not ``threading.main_thread()``. Do not route through ``main.call``
 (no VCL pump here → deadlock, same family as issue #402). Do not set
 ``WRITERAGENT_TESTING=1`` (MainThread would go inline on the wrong thread).
 
 ``get_ctx()`` is pinned to the remote office context for the life of the
 backend (``set_fallback_ctx``). Each queued ``call`` activates that caller's
-document on ``_lo_desktop`` so ``host_rpc`` / ``get_active_document`` see it.
+document on the backend desktop so ``host_rpc`` / ``get_active_document`` see it.
 The warm-child pipe lock (``WarmChild._io_lock``) still serializes a whole script.
 """
 from __future__ import annotations
@@ -35,24 +35,8 @@ from typing import Any
 
 from oracles import LO_ALT_RENDERING
 
-_lo_queue: queue.Queue[Any] = queue.Queue()
-_lo_thread = None
-_lo_ctx = None
-_lo_desktop = None
-# Keyed by caller thread id (set in task from LOBackend.call) so parallel model
-# threads do not share a document. Each example still close+recreates.
-_lo_docs: dict[int, Any] = {}
-_lo_kinds: dict[int, str] = {}
-_lo_proc = None  # headless soffice process, for cleanup
-_lo_log_path: str | None = None
-_lo_retained_log = False
-_lo_user_dir: str | None = None
-# Thread-local on the LO worker: current caller's thread id for acquire_document().
-_caller_tid_ctx = threading.local()
-# Previous ``uno_context._fallback_ctx`` so ``stop`` can put ``get_ctx()`` back.
-# ``None`` is a real previous value (no fallback); the sentinel means "not installed".
+# Sentinel for "no fallback installed yet" (``None`` is a real previous value).
 _FALLBACK_UNSET: Any = object()
-_lo_saved_fallback: Any = _FALLBACK_UNSET
 
 FACTORY_URLS = {
     "writer": "private:factory/swriter",
@@ -98,138 +82,6 @@ def _rebind_config_schema_if_empty() -> None:
     config_schema.set_manifest_modules(manifest.MODULES)
 
 
-def _caller_tid() -> int:
-    if _lo_thread is not None and threading.get_ident() == _lo_thread.ident:
-        return getattr(_caller_tid_ctx, "tid", None) or threading.get_ident()
-    return threading.get_ident()
-
-
-def _install_eval_fallback_ctx(ctx: Any) -> None:
-    """Point ``get_ctx()`` at the remote office context.
-
-    What was wrong: ``plugin.app.bootstrap`` stores the pipe context on the
-    service registry and on ``QueueExecutor``, but it does not call
-    ``set_fallback_ctx``. ``get_ctx()`` then returns
-    ``uno.getComponentContext()``, the local pyuno context. ``host_rpc``
-    shape calls use that context, so they miss the headless desktop (and can
-    hit the no-VCL Desktop crash, issue #768).
-
-    Why this fixes it: the same ``set_fallback_ctx`` used by ``main_core`` and
-    ``testing_runner`` now holds ``_lo_ctx`` until ``stop`` restores whatever
-    was there before, so a later test in this process is not stuck on a dead pipe.
-    """
-    global _lo_saved_fallback
-    from plugin.framework import uno_context
-    from plugin.framework.uno_context import set_fallback_ctx
-
-    if _lo_saved_fallback is _FALLBACK_UNSET:
-        _lo_saved_fallback = uno_context._fallback_ctx
-    set_fallback_ctx(ctx)
-
-
-def _restore_eval_fallback_ctx() -> None:
-    """Undo ``_install_eval_fallback_ctx`` if this backend installed one."""
-    global _lo_saved_fallback
-    if _lo_saved_fallback is _FALLBACK_UNSET:
-        return
-    from plugin.framework.uno_context import set_fallback_ctx
-
-    saved = _lo_saved_fallback
-    _lo_saved_fallback = _FALLBACK_UNSET
-    set_fallback_ctx(saved)
-
-
-def _pin_caller_current_component() -> None:
-    """Make ``Desktop.getCurrentComponent()`` this caller's document.
-
-    What was wrong: ``host_rpc.execute_tool`` with no session id ignores
-    the eval ``ToolContext`` and calls ``get_active_document(get_ctx())``.
-    That is the desktop's current component. The last
-    ``loadComponentFromURL`` becomes current, including another agent's
-    hidden factory doc, so a direct shape RPC is written into the wrong
-    document. Chat ``python_run_script`` pins ``ctx.doc`` for the
-    script. This desktop pin still covers direct ``execute_tool`` and any
-    RPC that has no session id.
-
-    Why this fixes it: ``_lo_queue`` has one consumer. Activating
-    ``_lo_docs[caller_tid]`` before the callable runs keeps that component
-    stable until the task returns, including a nested host RPC on this
-    thread. Hidden docs often have no container window; ``setActiveFrame``
-    is what updates the current component (same call as the UNO harness keeper).
-    """
-    if _lo_desktop is None:
-        return
-    doc = _lo_docs.get(_caller_tid())
-    if doc is None:
-        return
-    controller = doc.getCurrentController()
-    frame = controller.getFrame() if controller is not None else None
-    if frame is None:
-        raise RuntimeError("caller document has no frame; cannot pin Desktop current component")
-    _lo_desktop.setActiveFrame(frame)
-
-
-def _bootstrap_headless():
-    """Start LibreOffice in headless mode and return the component context."""
-    global _lo_proc, _lo_user_dir, _lo_log_path, _lo_retained_log
-    _lo_retained_log = False
-    base = os.environ.get("UNO_PATH", "")
-    soffice = os.path.join(base, "soffice")
-    if sys.platform.startswith("win"):
-        soffice += ".exe"
-    if not os.path.isabs(soffice) and not soffice.startswith(os.sep):
-        soffice = shutil.which("soffice") or shutil.which("soffice.exe") or soffice
-    random.seed()
-    pipe_name = "uno" + str(random.random())[2:]
-    accept = f"--accept=pipe,name={pipe_name};urp;"
-    _lo_user_dir = tempfile.mkdtemp(prefix="wa-eval-lo-")
-    # file:// URL for a private profile so we do not lock the interactive user profile.
-    user_url = "file://" + _lo_user_dir.replace(os.sep, "/")
-    log_file = tempfile.NamedTemporaryFile(prefix="wa-eval-soffice-", suffix=".log", mode="wb", delete=False)
-    _lo_log_path = log_file.name
-    try:
-        proc = subprocess.Popen(
-            [
-                soffice,
-                "--headless",
-                "--nologo",
-                "--nodefault",
-                "--norestore",
-                "--nolockcheck",
-                "--nofirststartwizard",
-                f"-env:UserInstallation={user_url}",
-                accept,
-            ],
-            stdout=log_file,
-            stderr=log_file,
-        )
-    finally:
-        log_file.close()
-    print(f"headless soffice log: {_lo_log_path}", flush=True)
-    _lo_proc = proc
-    try:
-        import uno
-        from com.sun.star.connection import NoConnectException
-
-        local_ctx = uno.getComponentContext()
-        resolver = local_ctx.ServiceManager.createInstanceWithContext(
-            "com.sun.star.bridge.UnoUrlResolver", local_ctx
-        )
-        url = f"uno:pipe,name={pipe_name};urp;StarOffice.ComponentContext"
-        deadline = time.time() + 20
-        while time.time() < deadline:
-            try:
-                return resolver.resolve(url)
-            except NoConnectException:
-                time.sleep(0.5)
-        raise RuntimeError("Cannot connect to soffice server (headless).")
-    except Exception:
-        try:
-            proc.terminate()
-        except Exception:
-            pass
-        raise
-
 
 def _ensure_lo_python_path() -> None:
     lo_paths = [
@@ -243,11 +95,154 @@ def _ensure_lo_python_path() -> None:
             sys.path.append(p)
 
 
+
 class LOBackend:
-    @classmethod
-    def start(cls):
-        global _lo_thread, _lo_ctx, _lo_desktop
-        if _lo_thread is not None:
+    """One headless soffice, its worker thread, and per-caller documents.
+
+    All state lives on the instance, so tests can drive a fake backend
+    without touching module globals. ``default_backend`` below is the shared
+    instance the module-level eval helpers use; scripts that need isolation
+    can construct their own ``LOBackend()``.
+    """
+
+    def __init__(self) -> None:
+        self.queue: queue.Queue[Any] = queue.Queue()
+        self.thread: threading.Thread | None = None
+        self.ctx: Any = None
+        self.desktop: Any = None
+        # Keyed by caller thread id (stashed in ``call``) so parallel model
+        # threads do not share a document. Each example still close+recreates.
+        self.docs: dict[int, Any] = {}
+        self.kinds: dict[int, str] = {}
+        self.proc = None  # headless soffice process, for cleanup
+        self.log_path: str | None = None
+        self.retained_log = False
+        self.user_dir: str | None = None
+        # Thread-local on the LO worker: current caller's thread id.
+        self._caller_tid_ctx = threading.local()
+        # Previous fallback ctx so ``stop`` can put ``get_ctx()`` back.
+        self.saved_fallback: Any = _FALLBACK_UNSET
+
+    def caller_tid(self) -> int:
+        if self.thread is not None and threading.get_ident() == self.thread.ident:
+            return getattr(self._caller_tid_ctx, "tid", None) or threading.get_ident()
+        return threading.get_ident()
+
+    def documents(self) -> dict[int, Any]:
+        """Snapshot of caller-thread-id -> document for this backend."""
+        return dict(self.docs)
+
+    def _install_fallback(self, ctx: Any) -> None:
+        """Point ``get_ctx()`` at the remote office context until ``stop``.
+
+        ``plugin.app.bootstrap`` stores the pipe context on the service
+        registry and on ``QueueExecutor`` but does not call
+        ``set_fallback_ctx``; without this, ``get_ctx()`` returns the local
+        pyuno context and shape calls miss the headless desktop. The first
+        install captures the previous fallback via ``set_fallback_ctx``'s
+        return value so ``stop`` can restore it.
+        """
+        from plugin.framework.uno_context import set_fallback_ctx
+
+        if self.saved_fallback is _FALLBACK_UNSET:
+            self.saved_fallback = set_fallback_ctx(ctx)
+        else:
+            set_fallback_ctx(ctx)
+
+    def _restore_fallback(self) -> None:
+        """Undo ``_install_fallback`` if this backend installed a fallback."""
+        if self.saved_fallback is _FALLBACK_UNSET:
+            return
+        from plugin.framework.uno_context import set_fallback_ctx
+
+        saved = self.saved_fallback
+        self.saved_fallback = _FALLBACK_UNSET
+        set_fallback_ctx(saved)
+
+    def _pin_caller_component(self) -> None:
+        """Make ``Desktop.getCurrentComponent()`` this caller's document.
+
+        ``host_rpc.execute_tool`` with no session id ignores the eval
+        ``ToolContext`` and calls ``get_active_document(get_ctx())`` — the
+        desktop's current component. The queue has one consumer, so
+        activating ``docs[caller_tid]`` before the callable runs keeps that
+        component stable until the task returns, including a nested host
+        RPC on this thread. Hidden docs often have no container window;
+        ``setActiveFrame`` is what updates the current component.
+        """
+        if self.desktop is None:
+            return
+        doc = self.docs.get(self.caller_tid())
+        if doc is None:
+            return
+        controller = doc.getCurrentController()
+        frame = controller.getFrame() if controller is not None else None
+        if frame is None:
+            raise RuntimeError("caller document has no frame; cannot pin Desktop current component")
+        self.desktop.setActiveFrame(frame)
+
+    def _bootstrap_headless(self):
+        """Start LibreOffice in headless mode and return the component context."""
+        self.retained_log = False
+        base = os.environ.get("UNO_PATH", "")
+        soffice = os.path.join(base, "soffice")
+        if sys.platform.startswith("win"):
+            soffice += ".exe"
+        if not os.path.isabs(soffice) and not soffice.startswith(os.sep):
+            soffice = shutil.which("soffice") or shutil.which("soffice.exe") or soffice
+        random.seed()
+        pipe_name = "uno" + str(random.random())[2:]
+        accept = f"--accept=pipe,name={pipe_name};urp;"
+        self.user_dir = tempfile.mkdtemp(prefix="wa-eval-lo-")
+        # file:// URL for a private profile so we do not lock the interactive user profile.
+        user_url = "file://" + self.user_dir.replace(os.sep, "/")
+        log_file = tempfile.NamedTemporaryFile(prefix="wa-eval-soffice-", suffix=".log", mode="wb", delete=False)
+        self.log_path = log_file.name
+        try:
+            proc = subprocess.Popen(
+                [
+                    soffice,
+                    "--headless",
+                    "--nologo",
+                    "--nodefault",
+                    "--norestore",
+                    "--nolockcheck",
+                    "--nofirststartwizard",
+                    f"-env:UserInstallation={user_url}",
+                    accept,
+                ],
+                stdout=log_file,
+                stderr=log_file,
+            )
+        finally:
+            log_file.close()
+        print(f"headless soffice log: {self.log_path}", flush=True)
+        self.proc = proc
+        try:
+            import uno
+            from com.sun.star.connection import NoConnectException
+
+            local_ctx = uno.getComponentContext()
+            resolver = local_ctx.ServiceManager.createInstanceWithContext(
+                "com.sun.star.bridge.UnoUrlResolver", local_ctx
+            )
+            url = f"uno:pipe,name={pipe_name};urp;StarOffice.ComponentContext"
+            deadline = time.time() + 20
+            while time.time() < deadline:
+                try:
+                    return resolver.resolve(url)
+                except NoConnectException:
+                    time.sleep(0.5)
+            raise RuntimeError("Cannot connect to soffice server (headless).")
+        except Exception:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+            raise
+
+    def start(self):
+        if self.thread is not None:
             return
 
         _ensure_lo_python_path()
@@ -270,200 +265,192 @@ class LOBackend:
         ensure_plugin_manifest(root)
         _rebind_config_schema_if_empty()
 
-        _lo_ctx = _bootstrap_headless()
-        smgr = _lo_ctx.getServiceManager()
-        _lo_desktop = smgr.createInstanceWithContext("com.sun.star.frame.Desktop", _lo_ctx)
+        self.ctx = self._bootstrap_headless()
+        smgr = self.ctx.getServiceManager()
+        self.desktop = smgr.createInstanceWithContext("com.sun.star.frame.Desktop", self.ctx)
         # After the remote context exists, before plugin bootstrap, so any
         # get_ctx() during startup is the office context rather than local pyuno.
-        _install_eval_fallback_ctx(_lo_ctx)
+        self._install_fallback(self.ctx)
 
         try:
             from plugin.main import bind
             from plugin.app import bootstrap
 
             bind()
-            bootstrap(_lo_ctx)
+            bootstrap(self.ctx)
         except Exception:
             # Bootstrap can fail after soffice is already up.
             try:
-                cls._cleanup()
+                self._cleanup()
             finally:
-                _restore_eval_fallback_ctx()
+                self._restore_fallback()
             raise
 
-        _lo_thread = threading.Thread(target=cls._worker_loop, daemon=True)
-        _lo_thread.start()
-        # Eval UNO lives on _lo_thread, not threading.main_thread(). Designate it
+        self.thread = threading.Thread(target=self._worker_loop, daemon=True)
+        self.thread.start()
+        # Eval UNO lives on this thread, not threading.main_thread(). Designate it
         # so the thread guard and MainThread treat it as the UNO home thread
         # (inline on this thread — not main.call / VCL, not TESTING=1).
         from plugin.framework.queue_executor import Policy, main
 
-        main.install(Policy.eval_harness, designated=_lo_thread)
+        main.install(Policy.eval_harness, designated=self.thread)
 
-    @classmethod
-    def stop(cls):
-        global _lo_thread, _lo_user_dir, _lo_log_path, _lo_retained_log
-        if _lo_thread is None:
+    def stop(self):
+        if self.thread is None:
             return
-        cls.call(cls._cleanup)
-        _lo_queue.put(None)
-        _lo_thread.join()
-        _lo_thread = None
+        self.call(self._cleanup, skip_office_check=True)
+        self.queue.put(None)
+        self.thread.join()
+        self.thread = None
         from plugin.framework.queue_executor import Policy, main
 
         main.install(Policy.production, designated=None)
         # Remote context is gone with the pipe. Put get_ctx() back.
-        _restore_eval_fallback_ctx()
-        if _lo_user_dir:
+        self._restore_fallback()
+        if self.user_dir:
             try:
-                shutil.rmtree(_lo_user_dir, ignore_errors=True)
+                shutil.rmtree(self.user_dir, ignore_errors=True)
             except Exception:
                 pass
-            _lo_user_dir = None
-        if _lo_log_path:
-            if not _lo_retained_log:
+            self.user_dir = None
+        if self.log_path:
+            if not self.retained_log:
                 try:
-                    os.remove(_lo_log_path)
+                    os.remove(self.log_path)
                 except OSError:
                     pass
-            _lo_log_path = None
+            self.log_path = None
 
-    @classmethod
-    def call(cls, func, *args, **kwargs):
+    def call(self, func, *args, skip_office_check: bool = False, **kwargs):
         # Shared bridge across model workers: if soffice already exited, every
         # sibling would see "Binary URP bridge already disposed". Fail clearly.
-        # ``stop`` still queues ``_cleanup`` so the worker can join.
-        cleanup_fn = cls.__dict__.get("_cleanup")
+        # ``stop`` passes skip_office_check so ``_cleanup`` still queues and joins.
         if (
-            _lo_proc is not None
-            and _lo_proc.poll() is not None
-            and getattr(func, "__func__", func) is not cleanup_fn
+            not skip_office_check
+            and self.proc is not None
+            and self.proc.poll() is not None
         ):
-            global _lo_retained_log
-            _lo_retained_log = True
+            self.retained_log = True
             log_detail = ""
-            if _lo_log_path:
+            if self.log_path:
                 tail = ""
                 try:
-                    with open(_lo_log_path, "r", encoding="utf-8", errors="replace") as f:
+                    with open(self.log_path, "r", encoding="utf-8", errors="replace") as f:
                         tail_lines = f.readlines()[-20:]
                         if tail_lines:
                             tail = "\n--- log tail ---\n" + "".join(tail_lines)
                 except OSError:
                     pass
-                log_detail = f" (log: {_lo_log_path}){tail}"
+                log_detail = f" (log: {self.log_path}){tail}"
             raise RuntimeError(
-                f"headless soffice exited (code={_lo_proc.returncode}){log_detail}; "
+                f"headless soffice exited (code={self.proc.returncode}){log_detail}; "
                 "URP bridge is gone — stop the multi-model run or restart LOBackend"
             )
-        if _lo_thread is not None and threading.get_ident() == _lo_thread.ident:
+        if self.thread is not None and threading.get_ident() == self.thread.ident:
             return func(*args, **kwargs)
         caller_tid = threading.get_ident()
         evt = threading.Event()
         result_box = []
 
         def _task():
-            _caller_tid_ctx.tid = caller_tid
+            self._caller_tid_ctx.tid = caller_tid
             try:
                 # After the caller id is stashed, before the callable, so nested
                 # host_rpc on this thread still sees this document.
-                _pin_caller_current_component()
+                self._pin_caller_component()
                 result_box.append((True, func(*args, **kwargs)))
             except Exception as e:
                 result_box.append((False, e))
             finally:
-                _caller_tid_ctx.tid = None
+                self._caller_tid_ctx.tid = None
             evt.set()
 
-        _lo_queue.put(_task)
+        self.queue.put(_task)
         evt.wait()
         success, res = result_box[0]
         if not success:
             raise res
         return res
 
-    @classmethod
-    def _worker_loop(cls):
+    def _worker_loop(self):
         while True:
-            task = _lo_queue.get()
+            task = self.queue.get()
             if task is None:
                 break
             task()
 
-    @classmethod
-    def _cleanup(cls):
-        global _lo_proc
-        for doc in list(_lo_docs.values()):
+    def _cleanup(self):
+        for doc in list(self.docs.values()):
             try:
                 doc.close(True)
             except Exception:
                 pass
-        _lo_docs.clear()
-        _lo_kinds.clear()
+        self.docs.clear()
+        self.kinds.clear()
         try:
-            _lo_desktop.terminate()
+            self.desktop.terminate()
         except Exception:
             pass
-        if _lo_proc is not None:
+        if self.proc is not None:
             try:
-                _lo_proc.terminate()
-                _lo_proc.wait(timeout=5)
+                self.proc.terminate()
+                self.proc.wait(timeout=5)
             except Exception:
                 pass
-            _lo_proc = None
+            self.proc = None
 
-    @classmethod
-    def current_kind(cls) -> str:
-        return _lo_kinds.get(_caller_tid(), "writer")
+    def current_kind(self) -> str:
+        return self.kinds.get(self.caller_tid(), "writer")
 
-    @classmethod
-    def _create_factory(cls, kind: str):
+    def _create_factory(self, kind: str):
         from com.sun.star.beans import PropertyValue
 
         url = FACTORY_URLS.get(kind) or FACTORY_URLS["writer"]
         hidden = PropertyValue()
         hidden.Name = "Hidden"
         hidden.Value = True
-        return _lo_desktop.loadComponentFromURL(url, "_blank", 0, (hidden,))
+        return self.desktop.loadComponentFromURL(url, "_blank", 0, (hidden,))
 
-    @classmethod
-    def reset_document(cls, kind: str = "writer"):
+    def reset_document(self, kind: str = "writer"):
         """Close the caller's doc and open a fresh factory document of ``kind``.
 
         Always private:factory — never reuse a dirty leftover or the interactive
-        current document. Must run on ``_lo_thread`` (via ``call``).
+        current document. Must run on the worker thread (via ``call``).
         """
-        if _lo_thread is not None and threading.get_ident() != _lo_thread.ident:
-            return cls.call(cls.reset_document, kind)
-        tid = _caller_tid()
-        old = _lo_docs.pop(tid, None)
+        if self.thread is not None and threading.get_ident() != self.thread.ident:
+            return self.call(self.reset_document, kind)
+        tid = self.caller_tid()
+        old = self.docs.pop(tid, None)
         if old is not None:
             try:
                 old.close(True)
             except Exception:
                 pass
-        doc = cls._create_factory(kind)
-        _lo_docs[tid] = doc
-        _lo_kinds[tid] = kind
+        doc = self._create_factory(kind)
+        self.docs[tid] = doc
+        self.kinds[tid] = kind
         return doc
 
-    @classmethod
-    def acquire_document(cls, kind: str | None = None):
-        if _lo_thread is not None and threading.get_ident() != _lo_thread.ident:
-            return cls.call(cls.acquire_document, kind)
-        tid = _caller_tid()
-        have = _lo_docs.get(tid)
-        have_kind = _lo_kinds.get(tid)
+    def acquire_document(self, kind: str | None = None):
+        if self.thread is not None and threading.get_ident() != self.thread.ident:
+            return self.call(self.acquire_document, kind)
+        tid = self.caller_tid()
+        have = self.docs.get(tid)
+        have_kind = self.kinds.get(tid)
         if have is not None and (kind is None or have_kind == kind):
             return have
-        return cls.reset_document(kind or "writer")
+        return self.reset_document(kind or "writer")
+
+
+# Shared backend for the module-level eval helpers below and eval scripts.
+default_backend = LOBackend()
 
 
 def _tool_ctx(doc, doc_type: str = "writer"):
     from plugin.framework.tool import ToolContext
     from plugin.app import get_services
 
-    return ToolContext(doc, _lo_ctx, doc_type, get_services(), "eval")
+    return ToolContext(doc, default_backend.ctx, doc_type, get_services(), "eval")
 
 
 def _coerce_calc_cell(raw: str) -> Any:
@@ -495,13 +482,13 @@ def _parse_tsv_grid(text: str) -> list[list[Any]]:
 
 
 def _set_writer_text(content: str) -> None:
-    doc = LOBackend.acquire_document("writer")
+    doc = default_backend.acquire_document("writer")
     text = doc.getText()
     text.setString(content or "")
 
 
 def _set_calc_tsv(content: str) -> None:
-    doc = LOBackend.acquire_document("calc")
+    doc = default_backend.acquire_document("calc")
     grid = _parse_tsv_grid(content)
     if not grid:
         return
@@ -517,10 +504,10 @@ def _build_fixture(fixture: str) -> None:
 
     if fixture == TOC_FIXTURE_ID:
         def _do():
-            doc = LOBackend.acquire_document("writer")
+            doc = default_backend.acquire_document("writer")
             build_toc_fixture(doc, lambda name, args: _execute_lo_tool_impl(name, args))
 
-        LOBackend.call(_do)
+        default_backend.call(_do)
     else:
         raise ValueError(f"Unknown fixture id: {fixture!r}")
 
@@ -529,7 +516,7 @@ def prepare_example(kind: str, initial_content: str, fixture: str = "") -> None:
     """Close leftover doc and create a fresh factory document for this example."""
 
     def _do():
-        LOBackend.reset_document(kind)
+        default_backend.reset_document(kind)
         if kind == "writer":
             _set_writer_text(initial_content)
         elif kind == "calc":
@@ -538,7 +525,7 @@ def prepare_example(kind: str, initial_content: str, fixture: str = "") -> None:
         if fixture:
             _build_fixture(fixture)
 
-    LOBackend.call(_do)
+    default_backend.call(_do)
 
 
 def _compact_writer_html(html: str) -> str:
@@ -570,7 +557,7 @@ def get_content_as_html() -> str:
 
     def _do():
         try:
-            doc = LOBackend.acquire_document()
+            doc = default_backend.acquire_document()
             from plugin.app import get_tools
 
             ctx = _tool_ctx(doc, "writer")
@@ -585,7 +572,7 @@ def get_content_as_html() -> str:
         except Exception:
             return ""
 
-    return LOBackend.call(_do)
+    return default_backend.call(_do)
 
 
 def _read_sheet_cells(doc) -> tuple[list[list[Any]], dict[str, str]]:
@@ -634,8 +621,8 @@ def _execute_lo_tool_impl(
     """
     from plugin.app import get_tools
 
-    kind = LOBackend.current_kind()
-    doc = LOBackend.acquire_document()
+    kind = default_backend.current_kind()
+    doc = default_backend.acquire_document()
     ctx = _tool_ctx(doc, kind)
     if python_tool_domain:
         ctx.python_tool_domain = python_tool_domain
@@ -654,7 +641,7 @@ def execute_lo_tool(
 ) -> str:
     if verbose:
         print(f"  [Tool] {name} {args}", flush=True)
-    out = LOBackend.call(_execute_lo_tool_impl, name, args, python_tool_domain)
+    out = default_backend.call(_execute_lo_tool_impl, name, args, python_tool_domain)
     if verbose:
         print(f"  [Tool->] {out[:500]!r}{'...' if len(out) > 500 else ''}", flush=True)
     return out
@@ -664,12 +651,12 @@ def get_draw_export() -> str:
     def _do():
         from plugin.app import get_tools
 
-        doc = LOBackend.acquire_document()
+        doc = default_backend.acquire_document()
         ctx = _tool_ctx(doc, "draw")
         res = get_tools().execute_unguarded("shape_get_tree", ctx)
         return json.dumps(res, ensure_ascii=False, indent=2)
 
-    return LOBackend.call(_do)
+    return default_backend.call(_do)
 
 
 def get_calc_export() -> str:
@@ -678,7 +665,7 @@ def get_calc_export() -> str:
     def _do():
         from plugin.app import get_tools
 
-        doc = LOBackend.acquire_document()
+        doc = default_backend.acquire_document()
         ctx = _tool_ctx(doc, "calc")
         summary = get_tools().execute_unguarded("get_sheet_summary", ctx)
         grid, formulas = _read_sheet_cells(doc)
@@ -696,7 +683,7 @@ def get_calc_export() -> str:
         }
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
-    return LOBackend.call(_do)
+    return default_backend.call(_do)
 
 
 def export_writer_odt() -> str:
@@ -710,7 +697,7 @@ def export_writer_odt() -> str:
         import uno
         from com.sun.star.beans import PropertyValue
 
-        doc = LOBackend.acquire_document("writer")
+        doc = default_backend.acquire_document("writer")
         fd, path = tempfile.mkstemp(suffix=".odt", prefix="wa-eval-flag-")
         os.close(fd)
         url = uno.systemPathToFileUrl(os.path.abspath(path))
@@ -720,7 +707,7 @@ def export_writer_odt() -> str:
         doc.storeToURL(url, (filt,))
         return path
 
-    return LOBackend.call(_do)
+    return default_backend.call(_do)
 
 
 def get_eval_export(kind: str) -> str:

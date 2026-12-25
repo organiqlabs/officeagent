@@ -81,6 +81,6 @@ def test_main_rejects_testing_mode_without_starting_soffice(monkeypatch: pytest.
     def boom() -> None:
         raise AssertionError("LOBackend.start must not run")
 
-    monkeypatch.setattr("prove_lo_flag_pin.LOBackend.start", boom)
+    monkeypatch.setattr("prove_lo_flag_pin.backend.start", boom)
     monkeypatch.setenv("WRITERAGENT_TESTING", "1")
     assert main() == 1

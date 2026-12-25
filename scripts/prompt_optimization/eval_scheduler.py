@@ -13,7 +13,7 @@ From the moment work is submitted:
 - LO examples run on ``LoLane``: a pool of agent threads (default 4,
   hard cap 5). Each thread runs one example body, including
   ``LlmClient.request_with_tools``, so those HTTP waits overlap.
-- UNO stays serial on ``tools_lo._lo_thread`` via ``LOBackend.call``.
+- UNO stays serial on the backend worker thread via ``LOBackend.call``.
   This pool does not start a second soffice, a second URP bridge, or a
   process pool.
 - LO jobs are submitted before the string pool waits, so LO work is in
@@ -24,7 +24,7 @@ From the moment work is submitted:
   own backend is ``lo`` waits for a free pool worker.
 
 ``workers=1`` is the old single-thread FIFO for example bodies.
-``_lo_docs`` is keyed by caller thread id, so each in-flight worker
+the backend document map is keyed by caller thread id, so each in-flight worker
 owns a document slot. Flag-path ``get_ctx()`` / current-component /
 venv locking is a separate pin.
 """
@@ -181,7 +181,7 @@ class LoLane:
 
     Up to ``workers`` example bodies run at once (HTTP included). UNO is
     not parallel here: tools still enter ``LOBackend.call``, which queues
-    on the single ``_lo_thread``. Width is clamped to 1..5.
+    on the single backend worker thread. Width is clamped to 1..5.
     """
 
     def __init__(self, workers: int = LO_WORKERS_DEFAULT) -> None:
@@ -189,7 +189,7 @@ class LoLane:
         self._queue: queue.Queue[tuple[Callable[[], Any], Future[Any]] | None] = queue.Queue()
         self._lock = threading.Lock()
         self._closed = False
-        # One thread per in-flight example so ``_lo_docs`` (keyed by caller
+        # One thread per in-flight example so the document map (keyed by caller
         # thread id) gets a distinct slot. Names stay ``eval-lo-lane-*``.
         self._threads = [
             threading.Thread(target=self._loop, name=f"eval-lo-lane-{index}", daemon=True)

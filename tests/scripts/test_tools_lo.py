@@ -28,13 +28,13 @@ from plugin.framework.uno_context import get_ctx, set_fallback_ctx  # noqa: E402
 
 def _boot(monkeypatch: pytest.MonkeyPatch) -> tuple[MagicMock, MagicMock]:
     """Start LOBackend against a fake pipe. Returns (remote ctx, desktop)."""
-    if tl._lo_thread is not None:
-        tl._lo_docs.clear()
-        tl.LOBackend.stop()
+    if tl.default_backend.thread is not None:
+        tl.default_backend.docs.clear()
+        tl.default_backend.stop()
     mock_ctx = MagicMock(name="remote_ctx")
     mock_desktop = MagicMock(name="desktop")
     mock_ctx.getServiceManager.return_value.createInstanceWithContext.return_value = mock_desktop
-    monkeypatch.setattr(tl, "_bootstrap_headless", lambda: mock_ctx)
+    monkeypatch.setattr(tl.default_backend, "_bootstrap_headless", lambda: mock_ctx)
     monkeypatch.setattr(
         "plugin.framework.queue_executor.MainThread.on_python_main_thread",
         lambda: True,
@@ -63,15 +63,15 @@ def _boot(monkeypatch: pytest.MonkeyPatch) -> tuple[MagicMock, MagicMock]:
             raise
 
     monkeypatch.setattr("plugin.bootstrap.bootstrap_extension", _stub_bootstrap_extension)
-    tl.LOBackend.start()
+    tl.default_backend.start()
     return mock_ctx, mock_desktop
 
 
 def _shutdown(prev_designated: threading.Thread | None, prev_harness: str | None, prev_policy: Any) -> None:
-    tl._lo_docs.clear()
-    tl._lo_kinds.clear()
-    if tl._lo_thread is not None:
-        tl.LOBackend.stop()
+    tl.default_backend.docs.clear()
+    tl.default_backend.kinds.clear()
+    if tl.default_backend.thread is not None:
+        tl.default_backend.stop()
     main.designated = prev_designated
     MainThread.install(prev_policy, designated=prev_designated)
     if prev_harness is None:
@@ -92,7 +92,7 @@ def lo_env():
         _shutdown(prev_designated, prev_harness, prev_policy)
         # stop() restores the fallback captured at start. If start never ran,
         # put back whatever this test found.
-        if tl._lo_saved_fallback is tl._FALLBACK_UNSET and uno_context._fallback_ctx is not prev_fallback:
+        if tl.default_backend.saved_fallback is tl._FALLBACK_UNSET and uno_context._fallback_ctx is not prev_fallback:
             set_fallback_ctx(prev_fallback)
 
 
@@ -103,26 +103,26 @@ def test_start_sets_fallback_ctx_and_stop_restores_it(monkeypatch: pytest.Monkey
     mock_ctx, _desktop = _boot(monkeypatch)
     try:
         assert uno_context._fallback_ctx is mock_ctx
-        assert tl.LOBackend.call(get_ctx) is mock_ctx
+        assert tl.default_backend.call(get_ctx) is mock_ctx
     finally:
-        tl._lo_docs.clear()
-        tl.LOBackend.stop()
+        tl.default_backend.docs.clear()
+        tl.default_backend.stop()
     assert uno_context._fallback_ctx is sentinel
 
     set_fallback_ctx(None)
-    tl.LOBackend.start()
+    tl.default_backend.start()
     try:
         assert uno_context._fallback_ctx is mock_ctx
     finally:
-        tl._lo_docs.clear()
-        tl.LOBackend.stop()
+        tl.default_backend.docs.clear()
+        tl.default_backend.stop()
     assert uno_context._fallback_ctx is None
 
 
 def test_call_skips_pin_when_caller_has_no_document(monkeypatch: pytest.MonkeyPatch, lo_env: None) -> None:
     del lo_env
     _mock_ctx, desktop = _boot(monkeypatch)
-    assert tl.LOBackend.call(lambda: "ok") == "ok"
+    assert tl.default_backend.call(lambda: "ok") == "ok"
     desktop.setActiveFrame.assert_not_called()
 
 
@@ -134,13 +134,13 @@ def test_call_activates_caller_document_before_the_body(monkeypatch: pytest.Monk
     doc = MagicMock(name="doc")
     doc.getCurrentController.return_value.getFrame.return_value = frame
     desktop.setActiveFrame.side_effect = lambda active: events.append(("pin", active))
-    tl._lo_docs[threading.get_ident()] = doc
+    tl.default_backend.docs[threading.get_ident()] = doc
 
     def _body() -> str:
         events.append(("body",))
         return "ran"
 
-    assert tl.LOBackend.call(_body) == "ran"
+    assert tl.default_backend.call(_body) == "ran"
     assert events == [("pin", frame), ("body",)]
 
 
@@ -154,15 +154,15 @@ def test_each_caller_pins_its_own_document(monkeypatch: pytest.MonkeyPatch, lo_e
         frame = MagicMock(name="frame")
         doc = MagicMock(name="doc")
         doc.getCurrentController.return_value.getFrame.return_value = frame
-        tl._lo_docs[threading.get_ident()] = doc
+        tl.default_backend.docs[threading.get_ident()] = doc
 
         def _body() -> None:
-            pinned = tl._lo_desktop.setActiveFrame.call_args[0][0]
+            pinned = tl.default_backend.desktop.setActiveFrame.call_args[0][0]
             with lock:
                 seen.append(pinned)
             assert pinned is frame
 
-        tl.LOBackend.call(_body)
+        tl.default_backend.call(_body)
 
     threads = [threading.Thread(target=_worker), threading.Thread(target=_worker)]
     for thread in threads:
@@ -180,13 +180,13 @@ def test_call_fails_fast_when_soffice_already_exited(monkeypatch: pytest.MonkeyP
     dead = MagicMock(name="dead_proc")
     dead.poll.return_value = 1
     dead.returncode = 1
-    monkeypatch.setattr(tl, "_lo_proc", dead)
+    monkeypatch.setattr(tl.default_backend, "proc", dead)
     try:
         with pytest.raises(RuntimeError, match="headless soffice exited"):
-            tl.LOBackend.call(lambda: "nope")
+            tl.default_backend.call(lambda: "nope")
     finally:
         # Let stop()/teardown join the worker without tripping the dead-proc gate.
-        monkeypatch.setattr(tl, "_lo_proc", None)
+        monkeypatch.setattr(tl.default_backend, "proc", None)
 
 
 def test_stop_unlinks_log_file_on_clean_exit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lo_env: None) -> None:
@@ -194,9 +194,9 @@ def test_stop_unlinks_log_file_on_clean_exit(tmp_path: Path, monkeypatch: pytest
     _boot(monkeypatch)
     log_file = tmp_path / "fake-soffice.log"
     log_file.write_text("clean exit\n")
-    monkeypatch.setattr(tl, "_lo_log_path", str(log_file))
-    monkeypatch.setattr(tl, "_lo_retained_log", False)
-    tl.LOBackend.stop()
+    monkeypatch.setattr(tl.default_backend, "log_path", str(log_file))
+    monkeypatch.setattr(tl.default_backend, "retained_log", False)
+    tl.default_backend.stop()
     assert not log_file.exists()
 
 
@@ -205,21 +205,36 @@ def test_call_retains_log_file_on_crash(tmp_path: Path, monkeypatch: pytest.Monk
     _boot(monkeypatch)
     log_file = tmp_path / "fake-soffice.log"
     log_file.write_text("crash line\n")
-    monkeypatch.setattr(tl, "_lo_log_path", str(log_file))
+    monkeypatch.setattr(tl.default_backend, "log_path", str(log_file))
     dead = MagicMock(name="dead_proc")
     dead.poll.return_value = 1
     dead.returncode = 1
-    monkeypatch.setattr(tl, "_lo_proc", dead)
+    monkeypatch.setattr(tl.default_backend, "proc", dead)
     try:
         with pytest.raises(RuntimeError, match="headless soffice exited") as exc_info:
-            tl.LOBackend.call(lambda: "nope")
+            tl.default_backend.call(lambda: "nope")
         assert "crash line" in str(exc_info.value)
         assert str(log_file) in str(exc_info.value)
-        assert tl._lo_retained_log is True
+        assert tl.default_backend.retained_log is True
     finally:
-        monkeypatch.setattr(tl, "_lo_proc", None)
-    tl.LOBackend.stop()
+        monkeypatch.setattr(tl.default_backend, "proc", None)
+    tl.default_backend.stop()
     assert log_file.exists()
+
+
+def test_stop_still_cleans_up_after_soffice_exited(monkeypatch: pytest.MonkeyPatch, lo_env: None) -> None:
+    del lo_env
+    _boot(monkeypatch)
+    dead = MagicMock(name="dead_proc")
+    dead.poll.return_value = 1
+    dead.returncode = 1
+    monkeypatch.setattr(tl.default_backend, "proc", dead)
+    with pytest.raises(RuntimeError, match="headless soffice exited"):
+        tl.default_backend.call(lambda: "nope")
+    # stop() must still queue _cleanup and join the worker, not re-raise the gate.
+    tl.default_backend.stop()
+    assert tl.default_backend.thread is None
+    assert tl.default_backend.proc is None
 
 
 def test_read_sheet_cells_anchors_at_a1_and_reads_formulas() -> None:

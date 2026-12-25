@@ -6,7 +6,7 @@
 """N=2 flag-shaped sketch for the headless current-component pin.
 
 One ``LOBackend``, two Writer documents, no OpenRouter, no second soffice.
-Thread A, inside ``LOBackend.call``, inserts one named shape through
+Thread A, inside ``backend.call``, inserts one named shape through
 ``host_rpc.execute_tool`` — the ``get_active_document(get_ctx())``
 lookup a venv ``wa.shape`` RPC uses when the script did not pin a
 document. Chat ``python_run_script`` pins ``ctx.doc`` instead.
@@ -45,14 +45,13 @@ if str(REPO_ROOT) not in sys.path:
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-import tools_lo
 from prove_lo_multi_doc import Span, uno_serial_failures
-from tools_lo import LOBackend, export_writer_odt
+from tools_lo import default_backend as backend, export_writer_odt
 
 # A stays asleep long enough for B's setString to land inside that window.
 SLEEP_A_SECONDS = 0.8
 # After A has entered the sleep, B waits this long so the write cannot
-# start before A's span, then calls LOBackend.
+# start before A's span, then calls backend.
 SLEEP_B_AFTER_A_SECONDS = 0.05
 TOKEN_A = "WAPROOF-FLAG-A"
 TOKEN_B = "WAPROOF-FLAG-B"
@@ -155,10 +154,10 @@ def _insert_named_shape() -> None:
     from plugin.scripting.host_rpc import execute_tool
 
     uno_ctx = get_ctx()
-    if unwrap_uno(uno_ctx) is not tools_lo._lo_ctx:
+    if unwrap_uno(uno_ctx) is not backend.ctx:
         raise RuntimeError("get_ctx() is not the remote LOBackend context")
     active = get_active_document(uno_ctx)
-    own = LOBackend.acquire_document("writer")
+    own = backend.acquire_document("writer")
     if active is None or not _same_document(active, own):
         raise RuntimeError("get_active_document(get_ctx()) is not the caller Writer document")
     result = execute_tool(
@@ -199,7 +198,7 @@ _T = TypeVar("_T")
 
 
 def _lo_section(state: _Run, label: str, func: Callable[[], _T]) -> _T:
-    """Run ``func`` on ``_lo_thread`` and time the body, not the queue wait."""
+    """Run ``func`` on the backend worker thread and time the body, not the queue wait."""
 
     def _body() -> _T:
         ident = threading.get_ident()
@@ -213,12 +212,12 @@ def _lo_section(state: _Run, label: str, func: Callable[[], _T]) -> _T:
             with state.lock:
                 state.uno.append(Span(label, start, end, ident))
 
-    return LOBackend.call(_body)
+    return backend.call(_body)
 
 
 def _worker_a(state: _Run, docs_ready: threading.Barrier, a_asleep: threading.Event) -> None:
     def _open() -> None:
-        doc = LOBackend.acquire_document("writer")
+        doc = backend.acquire_document("writer")
         doc.getText().setString(TOKEN_A)
 
     _lo_section(state, "A-open", _open)
@@ -235,7 +234,7 @@ def _worker_a(state: _Run, docs_ready: threading.Barrier, a_asleep: threading.Ev
     _lo_section(state, "A-shape", _insert_named_shape)
 
     def _read() -> str:
-        return _writer_get_string(LOBackend.acquire_document("writer"))
+        return _writer_get_string(backend.acquire_document("writer"))
 
     state.a_text = _lo_section(state, "A-read", _read)
     state.a_odt = export_writer_odt()
@@ -244,7 +243,7 @@ def _worker_a(state: _Run, docs_ready: threading.Barrier, a_asleep: threading.Ev
 
 def _worker_b(state: _Run, docs_ready: threading.Barrier, a_asleep: threading.Event) -> None:
     def _open() -> None:
-        LOBackend.acquire_document("writer")
+        backend.acquire_document("writer")
 
     _lo_section(state, "B-open", _open)
     docs_ready.wait(timeout=120)
@@ -254,7 +253,7 @@ def _worker_b(state: _Run, docs_ready: threading.Barrier, a_asleep: threading.Ev
     time.sleep(SLEEP_B_AFTER_A_SECONDS)
 
     def _write() -> str:
-        doc = LOBackend.acquire_document("writer")
+        doc = backend.acquire_document("writer")
         doc.getText().setString(TOKEN_B)
         return _writer_get_string(doc)
 
@@ -272,7 +271,7 @@ def _worker_b(state: _Run, docs_ready: threading.Barrier, a_asleep: threading.Ev
                 state.uno.append(span)
                 state.b_write = span
 
-    written = LOBackend.call(_timed_write)
+    written = backend.call(_timed_write)
     if _text_lines(written) != [TOKEN_B]:
         state.fail(f"B setString read-back {written!r} != {TOKEN_B!r}")
     state.b_text = written
@@ -282,7 +281,7 @@ def _reread_b(state: _Run) -> None:
     """B's string after A's shape task has returned. Must run on B's thread."""
 
     def _read() -> str:
-        return _writer_get_string(LOBackend.acquire_document("writer"))
+        return _writer_get_string(backend.acquire_document("writer"))
 
     state.b_text = _lo_section(state, "B-reread", _read)
 
@@ -350,13 +349,13 @@ def _run_workers() -> _Run:
 
 def evaluate_sketch(state: _Run) -> list[str]:
     failures = list(state.failures)
-    lo_thread = tools_lo._lo_thread
+    lo_thread = backend.thread
     lo_ident = getattr(lo_thread, "ident", None)
     if not isinstance(lo_ident, int):
-        failures.append("_lo_thread is not running")
+        failures.append("backend worker thread is not running")
         return failures
     if state.a_sleep is not None and state.a_sleep.thread_id == lo_ident:
-        failures.append("A sleep ran on _lo_thread; it must stay outside LOBackend.call")
+        failures.append("A sleep ran on the backend worker thread; it must stay outside backend.call")
     failures.extend(b_write_during_a_sleep_failures(state.a_sleep, state.b_write))
     failures.extend(uno_serial_failures(state.uno, lo_ident))
     a_has = False
@@ -397,18 +396,18 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     _log("start n=2 flag sketch one LOBackend, no API")
-    LOBackend.start()
+    backend.start()
     state: _Run | None = None
     failures: list[str] = []
     try:
-        lo_thread = tools_lo._lo_thread
-        _log(f"LOBackend up _lo_thread={getattr(lo_thread, 'ident', None)}")
+        lo_thread = backend.thread
+        _log(f"LOBackend up thread={getattr(lo_thread, 'ident', None)}")
         state = _run_workers()
         failures = evaluate_sketch(state)
     finally:
         if state is not None:
             _delete_odts(state)
-        LOBackend.stop()
+        backend.stop()
         _log("LOBackend stopped")
 
     if failures:
