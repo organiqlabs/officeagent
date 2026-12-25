@@ -143,7 +143,7 @@ def _teardown_mock():
             except Exception:
                 pass
         try:
-            from plugin.chatbot.sidebar_test_hooks import clear_fake_tts
+            from plugin.chatbot.debug_hooks.fake_tts import clear_fake_tts
 
             clear_fake_tts()
         except Exception:
@@ -2881,19 +2881,19 @@ class _OVision:
         self.mode = mode
 
     def __enter__(self) -> "_OVision":
-        from plugin.chatbot.sidebar_test_hooks import set_fake_vision
+        from plugin.chatbot.debug_hooks.fake_vision import set_fake_vision
 
         set_fake_vision(self.mode)
         return self
 
     def __exit__(self, *exc: Any) -> None:
-        from plugin.chatbot.sidebar_test_hooks import set_fake_vision
+        from plugin.chatbot.debug_hooks.fake_vision import set_fake_vision
 
         set_fake_vision("off")
 
 
 def _o_calls() -> list[dict[str, Any]]:
-    from plugin.chatbot.sidebar_test_hooks import read_fake_vision_state
+    from plugin.chatbot.debug_hooks.fake_vision import read_fake_vision_state
 
     return list(read_fake_vision_state().get("calls") or [])
 
@@ -2904,7 +2904,8 @@ def _o_text(ctx) -> str:
 
 @native_test
 def test_o1_ocr_embedded_image(ctx):
-    from plugin.chatbot.sidebar_test_hooks import current_component, fake_ocr_text
+    from plugin.chatbot.debug_hooks.fake_vision import fake_ocr_text
+    from plugin.chatbot.sidebar_test_hooks import current_component
 
     _reset_mock_runtime()
     _set_writer_body(ctx, WELCOME_BODY)
@@ -2944,7 +2945,7 @@ def test_o2_ocr_calc_graphic(ctx):
 
 
 def _o_failed_cleanly(case: str, ctx, needle: str) -> None:
-    from plugin.chatbot.sidebar_test_hooks import fake_ocr_text
+    from plugin.chatbot.debug_hooks.fake_vision import fake_ocr_text
 
     assert fake_ocr_text("") not in _o_text(ctx), f"{case} OCR text was inserted: {_o_text(ctx)!r}"
     tail = _transcript()[-800:]
@@ -2984,7 +2985,8 @@ def test_o4_ocr_timeout(ctx):
 
 @native_test
 def test_o5_stop_during_ocr(ctx):
-    from plugin.chatbot.sidebar_test_hooks import current_component, fake_ocr_text
+    from plugin.chatbot.debug_hooks.fake_vision import fake_ocr_text
+    from plugin.chatbot.sidebar_test_hooks import current_component
 
     _reset_mock_runtime()
     _set_writer_body(ctx, WELCOME_BODY)
@@ -3018,7 +3020,8 @@ def test_o6_ocr_export_fail(ctx):
 
 @native_test
 def test_o7_two_ocr_back_to_back(ctx):
-    from plugin.chatbot.sidebar_test_hooks import current_component, fake_ocr_text
+    from plugin.chatbot.debug_hooks.fake_vision import fake_ocr_text
+    from plugin.chatbot.sidebar_test_hooks import current_component
 
     _reset_mock_runtime()
     _set_writer_body(ctx, WELCOME_BODY)
@@ -3041,7 +3044,8 @@ def test_o7_two_ocr_back_to_back(ctx):
 @native_test
 def test_o8_multi_image_selection_ocr(ctx):
     """3 images with text between, one range selection, one OCR send; image 2 fails."""
-    from plugin.chatbot.sidebar_test_hooks import current_component, fake_ocr_text
+    from plugin.chatbot.debug_hooks.fake_vision import fake_ocr_text
+    from plugin.chatbot.sidebar_test_hooks import current_component
 
     _reset_mock_runtime()
     _set_writer_body(ctx, "Between1 ")
@@ -3729,19 +3733,19 @@ _T_FORBIDDEN_BASENAMES = {
 
 
 def _t_state() -> dict[str, Any]:
-    from plugin.chatbot.sidebar_test_hooks import read_fake_tts_state
+    from plugin.chatbot.debug_hooks.fake_tts import read_fake_tts_state
 
     return read_fake_tts_state()
 
 
 def _t_install(mode: str) -> None:
-    from plugin.chatbot.sidebar_test_hooks import install_fake_tts
+    from plugin.chatbot.debug_hooks.fake_tts import install_fake_tts
 
     install_fake_tts(mode)
 
 
 def _t_clear() -> None:
-    from plugin.chatbot.sidebar_test_hooks import clear_fake_tts
+    from plugin.chatbot.debug_hooks.fake_tts import clear_fake_tts
 
     clear_fake_tts()
     _reset_mock_runtime()

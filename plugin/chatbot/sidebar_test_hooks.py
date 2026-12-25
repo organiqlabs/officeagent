@@ -15,15 +15,10 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-import errno
-import json
 import logging
 import os
 import signal
-import subprocess
 import sys
-import tempfile
-import threading
 import time
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -44,10 +39,21 @@ from plugin.doc.live_panels import open_writeragent_deck
 from plugin.doc.text_helpers import held_redlines, redline_endpoints
 from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
 from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE
-from plugin.framework.errors import best_effort, uno_read, user_stopped_payload
+from plugin.framework.errors import best_effort, uno_read
 from plugin.framework.uno_context import get_runtime_uid
 from plugin.framework.vcl_pumping import process_events_to_idle
 from plugin.framework.worker_pool import run_in_background
+from plugin.chatbot.debug_hooks import fake_stt as _fake_stt_hooks
+from plugin.chatbot.debug_hooks import fake_tts as _fake_tts_hooks
+from plugin.chatbot.debug_hooks import fake_vision as _fake_vision_hooks  # noqa: F401  # registers FAKE_VISION ops
+from plugin.chatbot.debug_hooks.common import (
+    _tmp_state_path,
+    _read_json_dict,
+    write_json_state,
+    _remove_quiet,
+    _restore_saved_config,
+)
+from plugin.chatbot.debug_hooks.registry import dispatch_debug_op, register_op_handler
 
 if TYPE_CHECKING:
     from plugin.framework.send_cancellation import SendCancellation
@@ -90,10 +96,6 @@ def iter_live_chat_panels() -> list[Any]:
 def _require_debug() -> None:
     if not debug_env_active():
         raise RuntimeError(_HOOKS_UNAVAILABLE)
-
-
-def _tmp_state_path(name: str) -> str:
-    return os.path.join(tempfile.gettempdir(), name)
 
 
 def debug_sidebar_snapshot_path() -> str:
@@ -195,7 +197,7 @@ def _tts_snapshot_fields() -> dict[str, Any]:
         if hasattr(chk, "getState"):
             chk_state = int(chk.getState())
             break
-    fake_st = read_fake_tts_state()
+    fake_st = _fake_tts_hooks.read_fake_tts_state()
     import plugin.audio.tts_service as tts_service
 
     is_speaking = bool(tts_service.is_speaking())
@@ -208,28 +210,8 @@ def _tts_snapshot_fields() -> dict[str, Any]:
         "tts_fake_spawn_count": int(fake_st.get("spawn_count", 0) or 0),
         "tts_fake_alive": list(fake_st.get("alive", []) or []),
         "tts_speaking": is_speaking,
-        "stt_delay": _FAKE_STT_DELAY,
+        "stt_delay": _fake_stt_hooks.read_fake_stt_delay(),
     }
-
-
-_FAKE_TTS_NAME = "writeragent_fake_tts.json"
-_FAKE_TTS_LOCK = threading.Lock()
-_FAKE_TTS_MODE = "off"
-_FAKE_TTS_SAVED: dict[str, Any] | None = None
-_FAKE_TTS_ORIG: dict[str, Any] | None = None
-_FAKE_TTS_PROCS: dict[int, subprocess.Popen[Any]] = {}
-_FAKE_TTS_STATE: dict[str, Any] = {}
-
-
-
-_FAKE_STT_NAME = "writeragent_fake_stt.json"
-_FAKE_STT_LOCK = threading.Lock()
-_FAKE_STT_MODE = "off"
-_FAKE_STT_SAVED: dict[str, Any] | None = None
-_FAKE_STT_ORIG: dict[str, Any] | None = None
-_FAKE_STT_PROCS: dict[int, subprocess.Popen[Any]] = {}
-_FAKE_STT_STATE: dict[str, Any] = {}
-_FAKE_STT_DELAY = 0.0
 
 
 def _popen_requested_cmd(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[str] | None:
@@ -243,46 +225,6 @@ def _popen_requested_cmd(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[
 
 def _is_recorder_cmd(requested_cmd: list[str]) -> bool:
     return "record_main.py" in str(requested_cmd)
-
-
-def _read_json_dict(path: str, *, retry: bool = False) -> dict[str, Any]:
-    attempts = 2 if retry else 1
-    for attempt in range(attempts):
-        if not os.path.isfile(path):
-            return {}
-        try:
-            with open(path, "r", encoding="utf-8") as handle:
-                data = json.load(handle)
-            if isinstance(data, dict):
-                return data
-            return {}
-        except (ValueError, OSError):
-            if retry and attempt == 0:
-                time.sleep(0.01)
-                continue
-            return {}
-    return {}
-
-
-def write_json_state(path: str, data: Any) -> None:
-    """Atomically write JSON data to *path* via temp file."""
-    tmp_path = path + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as handle:
-        json.dump(data, handle)
-        handle.flush()
-    for attempt in range(20):
-        try:
-            os.replace(tmp_path, path)
-            return
-        except PermissionError:
-            if attempt == 19:
-                raise
-            time.sleep(0.01)
-
-
-def _remove_quiet(path: str) -> None:
-    with contextlib.suppress(OSError):
-        os.remove(path)
 
 
 def stub_recorder_control_path() -> str:
@@ -420,76 +362,6 @@ def get_stub_start_count(recorder: Any) -> int:
     return int(flags.get("start_count", 0)) if flags else 0
 
 
-def _fake_child_python() -> str:
-    """Python that the fake recorder / TTS children run under.
-
-    Tip: inside LibreOffice on macOS, sys.executable is soffice, not Python, so
-    "soffice -c script" just exits 1. Use the office's real bundled Python.
-    """
-    from plugin.scripting.sandbox import resolve_libreoffice_python
-
-    return resolve_libreoffice_python() or sys.executable
-
-
-def _fresh_or_update_fake_state(
-    state: dict[str, Any], mode: str, saved: dict[str, Any] | None, **extra: Any
-) -> dict[str, Any]:
-    saved_copy = dict(saved) if saved is not None else None
-    if not state or state.get("mode") != mode:
-        new_state: dict[str, Any] = {
-            "mode": mode,
-            "interpreter": _fake_child_python(),
-            "spawn_count": 0,
-            "pids": [],
-            "alive": [],
-            "returncodes": {},
-            "overlap_spawns": 0,
-            "max_alive": 0,
-            "argv0s": [],
-            "requested_basenames": [],
-            "saved": saved_copy,
-        }
-        new_state.update(extra)
-        return new_state
-    state["saved"] = saved_copy
-    return state
-
-
-def read_fake_stt_state() -> dict[str, Any]:
-    return _read_json_dict(_tmp_state_path(_FAKE_STT_NAME), retry=True)
-
-
-def _fake_stt_note_spawn_locked(cmd: list[str], proc: subprocess.Popen[Any]) -> None:
-    _FAKE_STT_STATE["spawn_count"] = _FAKE_STT_STATE.get("spawn_count", 0) + 1
-    _FAKE_STT_PROCS[proc.pid] = proc
-    _FAKE_STT_STATE["pids"] = list(_FAKE_STT_PROCS.keys())
-    _FAKE_STT_STATE["argv0s"] = _FAKE_STT_STATE.get("argv0s", []) + [cmd[0]]
-    _FAKE_STT_STATE["requested_basenames"] = _FAKE_STT_STATE.get("requested_basenames", []) + [os.path.basename(cmd[0])]
-    _FAKE_STT_STATE["alive"] = [p for p, pr in _FAKE_STT_PROCS.items() if pr.poll() is None]
-
-    current_alive = len(_FAKE_STT_STATE["alive"])
-    if current_alive > 1:
-        _FAKE_STT_STATE["overlap_spawns"] = _FAKE_STT_STATE.get("overlap_spawns", 0) + 1
-    if current_alive > _FAKE_STT_STATE.get("max_alive", 0):
-        _FAKE_STT_STATE["max_alive"] = current_alive
-
-    write_json_state(_tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
-
-    # The URP test process polls this file for reaping (S5/S6), so publish
-    # the exit when the child goes, not only on the next spawn.
-    run_in_background(_fake_stt_watch_exit, proc, name="fake-stt-exit-watch", dedicated=True)
-
-
-def _fake_stt_watch_exit(proc: subprocess.Popen[Any]) -> None:
-    returncode = proc.wait()
-    with _FAKE_STT_LOCK:
-        if _FAKE_STT_PROCS.get(proc.pid) is not proc:
-            return
-        _FAKE_STT_STATE["alive"] = [p for p, pr in _FAKE_STT_PROCS.items() if pr.poll() is None]
-        _FAKE_STT_STATE.setdefault("returncodes", {})[str(proc.pid)] = returncode
-        write_json_state(_tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
-
-
 def _local_or_op(op: str, local: Callable[[], Any]) -> None:
     sl = send_listener()
     if sl is None:
@@ -502,229 +374,9 @@ def set_late_transcript_delay(delay: float) -> None:
     _require_debug()
 
     def _apply() -> None:
-        global _FAKE_STT_DELAY
-        with _FAKE_STT_LOCK:
-            _FAKE_STT_DELAY = delay
+        _fake_stt_hooks.set_fake_stt_delay(delay)
 
     _local_or_op("FAKE_STT_DELAY_" + str(delay), _apply)
-
-
-def _restore_saved_config(saved: dict[str, Any]) -> None:
-    from plugin.framework.config import save
-
-    if saved:
-        save(saved)
-
-
-def _clear_fake_stt_in_process() -> None:
-    global _FAKE_STT_MODE, _FAKE_STT_SAVED, _FAKE_STT_ORIG, _FAKE_STT_PROCS, _FAKE_STT_STATE
-
-    with _FAKE_STT_LOCK:
-        if _FAKE_STT_ORIG is None and _FAKE_STT_SAVED is None:
-            return
-
-        import plugin.audio.stt_service as stt_service
-
-        for proc in _FAKE_STT_PROCS.values():
-            if proc.poll() is None:
-                proc.kill()
-
-        if _FAKE_STT_ORIG is not None:
-            setattr(subprocess, "Popen", _FAKE_STT_ORIG["Popen"])
-            setattr(stt_service, "_run_cmd", _FAKE_STT_ORIG["_run_cmd"])
-            import plugin.chatbot.audio_recorder as audio_recorder
-
-            setattr(audio_recorder, "resolve_recording_python", _FAKE_STT_ORIG["resolve_recording_python"])
-            setattr(stt_service, "transcribe", _FAKE_STT_ORIG["transcribe"])
-            _FAKE_STT_ORIG = None
-
-        if _FAKE_STT_SAVED is not None:
-            _restore_saved_config(_FAKE_STT_SAVED)
-            _FAKE_STT_SAVED = None
-
-        _remove_quiet(_tmp_state_path(_FAKE_STT_NAME))
-
-        _FAKE_STT_MODE = "off"
-        _FAKE_STT_PROCS = {}
-        _FAKE_STT_STATE = {}
-
-
-_FAKE_RECORDER_SCRIPT = """
-import json, sys, threading, wave
-
-mode, out = sys.argv[1], sys.argv[2]
-
-
-def emit(payload):
-    sys.stdout.write(json.dumps(payload) + "\\n")
-    sys.stdout.flush()
-
-
-def write_wav():
-    # One second of 16 kHz mono: zeros for silence, a loud square wave otherwise.
-    frames = bytearray()
-    for i in range(16000):
-        value = 0 if mode == "silence" else (12000 if (i // 40) % 2 else -12000)
-        frames += int(value).to_bytes(2, "little", signed=True)
-    with wave.open(out, "wb") as handle:
-        handle.setnchannels(1)
-        handle.setsampwidth(2)
-        handle.setframerate(16000)
-        handle.writeframes(bytes(frames))
-
-
-stopped = threading.Event()
-
-
-def read_stdin():
-    for line in sys.stdin:
-        if "stop" in line:
-            break
-    stopped.set()
-
-
-threading.Thread(target=read_stdin, daemon=True).start()
-emit({"status": "ready"})
-auto = mode in ("silence", "noisy") and not stopped.wait(0.5)
-if not auto:
-    stopped.wait(120)
-write_wav()
-if auto:
-    emit({"status": "auto_stopped", "path": out})
-emit({"status": "ok", "path": out, "auto_stopped": auto})
-"""
-
-
-def _fake_recorder_output(cmd: list[Any]) -> str:
-    """The ``--output`` WAV path the plugin passed to record_main.py."""
-    args = [str(part) for part in cmd]
-    if "--output" in args and args.index("--output") + 1 < len(args):
-        return args[args.index("--output") + 1]
-    return os.path.join(tempfile.gettempdir(), "writeragent_fake_recorder.wav")
-
-
-def _fake_recorder_script(mode: str, output_path: str) -> str:
-    """Child source that speaks the record_main.py stdout/stdin protocol."""
-    return "import sys; sys.argv = %r\n%s" % (["fake_recorder", mode, output_path], _FAKE_RECORDER_SCRIPT)
-
-
-def _apply_fake_stt(mode: str) -> None:
-    _require_debug()
-    if mode == "off":
-        _clear_fake_stt_in_process()
-        return
-
-    from plugin.framework.config import get_config
-    import plugin.audio.stt_service as stt_service
-    import plugin.chatbot.audio_recorder as audio_recorder
-
-    global _FAKE_STT_MODE, _FAKE_STT_SAVED, _FAKE_STT_ORIG, _FAKE_STT_STATE
-
-    # The fake hooks the real recorder spawn. A Packet G stub (control file
-    # skip=True, or the flags stub_recorder_child / inject_wav set on the live
-    # recorder) never spawns, and the flags outlive the file, so drop both.
-    clear_stub_recorder_control()
-    rec = _live_audio_recorder()
-    if rec is not None:
-        _STUB_RECORDER_FLAGS.pop(rec, None)
-
-    with _FAKE_STT_LOCK:
-        if _FAKE_STT_SAVED is None:
-            _FAKE_STT_SAVED = {
-                "audio.stt_provider": get_config("audio.stt_provider"),
-            }
-
-        # Keep existing config for STT provider to allow testing both local and endpoint.
-
-        _FAKE_STT_MODE = mode
-        _FAKE_STT_STATE = _fresh_or_update_fake_state(_FAKE_STT_STATE, mode, _FAKE_STT_SAVED)
-
-        if _FAKE_STT_ORIG is None:
-            _FAKE_STT_ORIG = {
-                "Popen": subprocess.Popen,
-                "_run_cmd": stt_service._run_cmd,
-                "resolve_recording_python": audio_recorder.resolve_recording_python,
-                "transcribe": stt_service.transcribe,
-            }
-
-        orig_popen = _FAKE_STT_ORIG["Popen"]
-        orig_run_cmd = _FAKE_STT_ORIG["_run_cmd"]
-
-        if not getattr(subprocess.Popen, "_writeragent_fake_stt", False):
-
-            def fake_popen(*args: Any, **kwargs: Any) -> subprocess.Popen[Any]:
-                requested_cmd = _popen_requested_cmd(args, kwargs)
-                if requested_cmd is None or not _is_recorder_cmd(requested_cmd):
-                    return orig_popen(*args, **kwargs)
-
-                if _FAKE_STT_MODE == "missing":
-                    raise FileNotFoundError(errno.ENOENT, "No such file or directory", "recorder")
-
-                script = "import time; time.sleep(120)"
-                if _FAKE_STT_MODE == "crash":
-                    script = "import sys; sys.exit(2)"
-                elif _FAKE_STT_MODE in ("silence", "noisy", "hold"):
-                    script = _fake_recorder_script(_FAKE_STT_MODE, _fake_recorder_output(requested_cmd))
-
-                new_cmd = [_fake_child_python(), "-c", script]
-                new_args = list(args)
-                if new_args:
-                    new_args[0] = new_cmd
-                else:
-                    kwargs["args"] = new_cmd
-
-                # Provide a pipe to the fake recorder so it doesn't block
-                kwargs["stdin"] = subprocess.PIPE
-                kwargs["stdout"] = subprocess.PIPE
-                kwargs["stderr"] = subprocess.PIPE
-
-                proc = orig_popen(*new_args, **kwargs)
-                with _FAKE_STT_LOCK:
-                    _fake_stt_note_spawn_locked(requested_cmd, proc)
-                return proc
-
-            setattr(fake_popen, "_writeragent_fake_stt", True)
-
-            def fake_run_cmd(*args: Any, **kwargs: Any) -> stt_service.SttCommandResult:
-                cmd = args[0]
-                if "whisper_transcribe.py" in str(cmd):
-                    if _FAKE_STT_DELAY > 0:
-                        time.sleep(_FAKE_STT_DELAY)
-                    if _FAKE_STT_MODE == "silence":
-                        return stt_service.SttCommandResult(0, '{"status": "ok", "text": ""}\n', "")
-                    return stt_service.SttCommandResult(0, '{"status": "ok", "text": "Fake STT transcript."}\n', "")
-                return orig_run_cmd(*args, **kwargs)
-
-            setattr(subprocess, "Popen", fake_popen)
-            setattr(stt_service, "_run_cmd", fake_run_cmd)
-
-            # Record only spawns the venv recorder when a venv python resolves.
-            # The fake replaces the child command anyway, so hand back the
-            # interpreter the fake children run under.
-            def fake_resolve_recording_python() -> tuple[str | None, str]:
-                return _fake_child_python(), ""
-
-            setattr(audio_recorder, "resolve_recording_python", fake_resolve_recording_python)
-
-            orig_transcribe = _FAKE_STT_ORIG["transcribe"]
-
-            # Late-transcript cases (S9/S10/R10) also hold the endpoint STT
-            # call; fake_run_cmd only covers local Whisper.
-            def fake_transcribe(*args: Any, **kwargs: Any) -> str:
-                if _FAKE_STT_DELAY > 0 and not stt_service.uses_local_stt():
-                    time.sleep(_FAKE_STT_DELAY)
-                return orig_transcribe(*args, **kwargs)
-
-            setattr(stt_service, "transcribe", fake_transcribe)
-
-        write_json_state(_tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
-
-
-def install_fake_stt(mode: str) -> None:
-    _require_debug()
-    if mode not in ("hold", "crash", "missing", "silence", "noisy"):
-        raise ValueError(f"Invalid fake STT mode: {mode}")
-    _local_or_op("FAKE_STT_" + mode.upper(), lambda: _apply_fake_stt(mode))
 
 
 def _clear_fake_out_of_process(op: str, read_state: Callable[[], dict[str, Any]], path: str) -> None:
@@ -755,271 +407,6 @@ def _clear_fake(
         _clear_fake_out_of_process(op, read_state, path)
     else:
         apply("off")
-
-
-def clear_fake_stt() -> None:
-    _require_debug()
-    _clear_fake("FAKE_STT_OFF", _apply_fake_stt, read_fake_stt_state, _tmp_state_path(_FAKE_STT_NAME))
-
-
-def fake_tts_state_path() -> str:
-    return _tmp_state_path(_FAKE_TTS_NAME)
-
-
-def read_fake_tts_state() -> dict[str, Any]:
-    return _read_json_dict(fake_tts_state_path(), retry=True)
-
-
-def _fake_tts_refresh_locked() -> None:
-    alive: list[int] = []
-    rcs = _FAKE_TTS_STATE.setdefault("returncodes", {})
-    for pid, proc in list(_FAKE_TTS_PROCS.items()):
-        rc = proc.poll()
-        if rc is None:
-            alive.append(pid)
-        else:
-            rcs[str(pid)] = rc
-    _FAKE_TTS_STATE["alive"] = alive
-    _FAKE_TTS_STATE["mode"] = _FAKE_TTS_MODE
-    _FAKE_TTS_STATE["interpreter"] = _fake_child_python()
-    _FAKE_TTS_STATE.setdefault("spawn_count", 0)
-    _FAKE_TTS_STATE.setdefault("pids", [])
-    _FAKE_TTS_STATE.setdefault("overlap_spawns", 0)
-    _FAKE_TTS_STATE.setdefault("max_alive", 0)
-    _FAKE_TTS_STATE.setdefault("argv0s", [])
-    _FAKE_TTS_STATE.setdefault("requested_basenames", [])
-    _FAKE_TTS_STATE.setdefault("speak_calls", 0)
-    _FAKE_TTS_STATE["saved"] = dict(_FAKE_TTS_SAVED) if _FAKE_TTS_SAVED is not None else None
-    import plugin.audio.tts_service as tts_service
-
-    _FAKE_TTS_STATE["speaking"] = bool(tts_service.is_speaking())
-
-    write_json_state(fake_tts_state_path(), _FAKE_TTS_STATE)
-
-
-def _fake_tts_note_spawn_locked(requested: list[str], proc: subprocess.Popen[Any]) -> None:
-    earlier_alive = any(p.poll() is None for p in _FAKE_TTS_PROCS.values())
-    if earlier_alive:
-        _FAKE_TTS_STATE["overlap_spawns"] = _FAKE_TTS_STATE.get("overlap_spawns", 0) + 1
-
-    current_alive = sum(1 for p in _FAKE_TTS_PROCS.values() if p.poll() is None) + 1
-    _FAKE_TTS_STATE["max_alive"] = max(_FAKE_TTS_STATE.get("max_alive", 0), current_alive)
-
-    pid = proc.pid
-    _FAKE_TTS_PROCS[pid] = proc
-    _FAKE_TTS_STATE.setdefault("pids", []).append(pid)
-    _FAKE_TTS_STATE["spawn_count"] = _FAKE_TTS_STATE.get("spawn_count", 0) + 1
-    _FAKE_TTS_STATE.setdefault("argv0s", []).append(_fake_child_python())
-    base = os.path.basename(requested[0]) if requested else ""
-    _FAKE_TTS_STATE.setdefault("requested_basenames", []).append(base)
-    _fake_tts_refresh_locked()
-
-
-def _clear_fake_tts_in_process() -> None:
-    global _FAKE_TTS_MODE, _FAKE_TTS_SAVED, _FAKE_TTS_ORIG, _FAKE_TTS_PROCS, _FAKE_TTS_STATE
-    with _FAKE_TTS_LOCK:
-        if _FAKE_TTS_ORIG is None and _FAKE_TTS_SAVED is None:
-            return
-
-        def _stop() -> None:
-            if _FAKE_TTS_ORIG is not None:
-                _FAKE_TTS_ORIG["stop_speech"]()
-            else:
-                import plugin.audio.tts_service as tts_service
-
-                tts_service.stop_speech()
-
-        best_effort(_stop, "clear_fake_tts: stop_speech failed")
-
-        for proc in _FAKE_TTS_PROCS.values():
-            if proc.poll() is None:
-                proc.kill()
-
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline:
-            if all(p.poll() is not None for p in _FAKE_TTS_PROCS.values()):
-                break
-            time.sleep(0.02)
-
-        if _FAKE_TTS_ORIG is not None:
-            import plugin.audio.tts_service as tts_service
-
-            setattr(tts_service, "_popen_for_speech", _FAKE_TTS_ORIG["popen_for_speech"])
-            setattr(tts_service.shutil, "which", _FAKE_TTS_ORIG["which"])
-            setattr(tts_service, "stop_speech", _FAKE_TTS_ORIG["stop_speech"])
-            setattr(tts_service, "_speak_system", _FAKE_TTS_ORIG["speak_system"])
-            setattr(tts_service, "_end_utterance", _FAKE_TTS_ORIG["end_utterance"])
-            _FAKE_TTS_ORIG = None
-
-        if _FAKE_TTS_SAVED is not None:
-            _restore_saved_config(_FAKE_TTS_SAVED)
-            _FAKE_TTS_SAVED = None
-
-        _remove_quiet(fake_tts_state_path())
-
-        _FAKE_TTS_MODE = "off"
-        _FAKE_TTS_PROCS = {}
-        _FAKE_TTS_STATE = {}
-
-
-def _apply_fake_tts(mode: str) -> None:
-    """Apply fake TTS backend.
-
-    The child is a real process so stop_speech's kill is the production kill,
-    the argv is rewritten so no player binary and no audio device is opened,
-    and the state file exists because a URP SNAPSHOT loop hangs the pipe.
-    """
-    _require_debug()
-    if mode == "off":
-        _clear_fake_tts_in_process()
-        return
-
-    from plugin.framework.config import get_config, save
-    import plugin.audio.tts_service as tts_service
-
-    global _FAKE_TTS_MODE, _FAKE_TTS_SAVED, _FAKE_TTS_ORIG, _FAKE_TTS_STATE
-
-    with _FAKE_TTS_LOCK:
-        if _FAKE_TTS_SAVED is None:
-            _FAKE_TTS_SAVED = {
-                "audio.tts_enabled": get_config("audio.tts_enabled"),
-                "audio.tts_provider": get_config("audio.tts_provider"),
-                "audio.tts_sentence_mode": get_config("audio.tts_sentence_mode"),
-            }
-
-        save({
-            "audio.tts_enabled": True,
-            "audio.tts_provider": "system",
-            "audio.tts_sentence_mode": False,
-        })
-
-        _FAKE_TTS_MODE = mode
-        _FAKE_TTS_STATE = _fresh_or_update_fake_state(
-            _FAKE_TTS_STATE, mode, _FAKE_TTS_SAVED, speak_calls=0, speaking=False
-        )
-
-        if _FAKE_TTS_ORIG is None:
-            _FAKE_TTS_ORIG = {
-                "popen_for_speech": tts_service._popen_for_speech,
-                "which": tts_service.shutil.which,
-                "stop_speech": tts_service.stop_speech,
-                "speak_system": tts_service._speak_system,
-                "end_utterance": tts_service._end_utterance,
-            }
-
-        orig_popen_for_speech = _FAKE_TTS_ORIG["popen_for_speech"]
-        orig_which = _FAKE_TTS_ORIG["which"]
-        orig_stop_speech = _FAKE_TTS_ORIG["stop_speech"]
-        orig_speak_system = _FAKE_TTS_ORIG["speak_system"]
-        orig_end_utterance = _FAKE_TTS_ORIG["end_utterance"]
-
-        if not getattr(tts_service._popen_for_speech, "_writeragent_fake_tts", False):
-            def fake_which(cmd: str, *args: Any, **kwargs: Any) -> str | None:
-                if _FAKE_TTS_MODE == "missing":
-                    return None
-                if _FAKE_TTS_MODE in ("hold", "crash"):
-                    if os.path.basename(cmd) == "espeak":
-                        return _fake_child_python()
-                return orig_which(cmd, *args, **kwargs)
-
-            setattr(fake_which, "_writeragent_fake_tts", True)
-
-            def fake_popen_for_speech(
-                cmd: list[str], cancel: Any, **kwargs: Any
-            ) -> subprocess.Popen[Any] | None:
-                if _FAKE_TTS_MODE == "missing":
-                    target_name = str(cmd[0]) if cmd else "tts"
-                    raise FileNotFoundError(errno.ENOENT, "No such file or directory", target_name)
-
-                if _FAKE_TTS_MODE == "hold":
-                    script = "import time; time.sleep(120)"
-                elif _FAKE_TTS_MODE == "crash":
-                    script = "import sys; sys.exit(2)"
-                else:
-                    return orig_popen_for_speech(cmd, cancel, **kwargs)
-
-                new_cmd = [_fake_child_python(), "-c", script]
-                proc = orig_popen_for_speech(new_cmd, cancel, **kwargs)
-                if proc is not None:
-                    with _FAKE_TTS_LOCK:
-                        _fake_tts_note_spawn_locked(list(cmd), proc)
-                return proc
-
-            setattr(fake_popen_for_speech, "_writeragent_fake_tts", True)
-
-            def fake_end_utterance(utt: Any) -> bool:
-                # Paired with fake_stop_speech: the check must not run until the scope restore is published.
-                with _FAKE_TTS_LOCK:
-                    return orig_end_utterance(utt)
-
-            setattr(fake_end_utterance, "_writeragent_fake_tts", True)
-
-            def fake_stop_speech(*args: Any, **kwargs: Any) -> None:
-                # Restore Utterance.scope under _FAKE_TTS_LOCK before stop returns so fake_end_utterance
-                # still calls on_complete after SIGKILL/cancel.
-                with _FAKE_TTS_LOCK:
-                    try:
-                        cur_utt = getattr(tts_service, "_current", None)
-                        orig_stop_speech(*args, **kwargs)
-                        if cur_utt is not None:
-                            tts_service._current = cur_utt
-                    finally:
-                        for p in _FAKE_TTS_PROCS.values():
-                            if p.poll() is None:
-                                p.kill()
-                        for _unused in range(50):
-                            if all(p.poll() is not None for p in _FAKE_TTS_PROCS.values()):
-                                break
-                            time.sleep(0.01)
-                        _fake_tts_refresh_locked()
-
-            setattr(fake_stop_speech, "_writeragent_fake_tts", True)
-
-            def fake_speak_system(*args: Any, **kwargs: Any) -> None:
-                with _FAKE_TTS_LOCK:
-                    _FAKE_TTS_STATE["speak_calls"] = _FAKE_TTS_STATE.get("speak_calls", 0) + 1
-                    _fake_tts_refresh_locked()
-                try:
-                    orig_speak_system(*args, **kwargs)
-                finally:
-                    with _FAKE_TTS_LOCK:
-                        _fake_tts_refresh_locked()
-
-                    def _poll_idle() -> None:
-                        for _unused in range(100):
-                            time.sleep(0.02)
-                            with _FAKE_TTS_LOCK:
-                                if _FAKE_TTS_MODE == "off":
-                                    break
-                            if not tts_service.is_speaking():
-                                with _FAKE_TTS_LOCK:
-                                    if _FAKE_TTS_MODE != "off":
-                                        _fake_tts_refresh_locked()
-                                break
-
-                    run_in_background(_poll_idle)
-
-            setattr(fake_speak_system, "_writeragent_fake_tts", True)
-
-            setattr(tts_service.shutil, "which", fake_which)
-            setattr(tts_service, "_popen_for_speech", fake_popen_for_speech)
-            setattr(tts_service, "stop_speech", fake_stop_speech)
-            setattr(tts_service, "_speak_system", fake_speak_system)
-            setattr(tts_service, "_end_utterance", fake_end_utterance)
-
-        _fake_tts_refresh_locked()
-
-
-def install_fake_tts(mode: str) -> None:
-    _require_debug()
-    if mode not in ("hold", "crash", "missing"):
-        raise ValueError(f"Invalid fake TTS mode: {mode}")
-    _local_or_op("FAKE_TTS_" + mode.upper(), lambda: _apply_fake_tts(mode))
-
-
-def clear_fake_tts() -> None:
-    _require_debug()
-    _clear_fake("FAKE_TTS_OFF", _apply_fake_tts, read_fake_tts_state, fake_tts_state_path())
 
 
 def _write_debug_snapshot(sl: Any) -> dict[str, Any]:
@@ -1102,6 +489,249 @@ _KEY_RETURN = 1280
 _KEY_ESCAPE = 1281
 
 
+# ── Debug op registry ──────────────────────────────────────────────
+# One table for every debug_sidebar op: handlers return True when handled.
+# Fake-subsystem ops (FAKE_TTS_*/FAKE_STT_*/FAKE_VISION_*) register from
+# plugin.chatbot.debug_hooks submodules; the rest register here in the
+# order the old if-chain ran them.
+
+
+@register_op_handler
+def _op_snapshot(sl: Any, op: str) -> bool:
+    if op != "SNAPSHOT":
+        return False
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_inflate_history(sl: Any, op: str) -> bool:
+    if op != "INFLATE_HISTORY":
+        return False
+    # Packet K: mutate ChatSession in soffice (URP cannot touch .messages).
+    if sl is None:
+        _warn_missing_listener(op)
+        return True
+    _inflate_session_history(getattr(sl, "session", None))
+    ms = getattr(sl, "model_selector", None)
+    if ms is not None:
+        from plugin.chatbot.dialogs import set_control_text
+        from plugin.framework.client.model_fetcher import set_text_model
+
+        set_control_text(ms, "writeragent-mock")
+        set_text_model("writeragent-mock", update_lru=False)
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_calc_lifecycle(sl: Any, op: str) -> bool:
+    # Factory scalc over URP after a Writer deck never returns (Dummy-thread
+    # load vs VCL). Post the load onto soffice VCL; the URP client polls.
+    if op == "OPEN_CALC":
+        log.info("debug_sidebar OPEN_CALC posting factory/scalc to VCL sl=%s", sl is not None)
+        _post_to_soffice_vcl(_load_visible_calc_factory, sl=sl)
+    elif op == "CLOSE_CALC":
+        _post_to_soffice_vcl(_close_visible_calc, sl=sl)
+    else:
+        return False
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_kick_peers(sl: Any, op: str) -> bool:
+    if op != "KICK_PEERS":
+        return False
+    # Packet P URP: queues live in soffice; the test-process kick is a no-op.
+    # Post to VCL via _post_to_soffice_vcl so peer sends drain on the
+    # main UI thread. handle_debug_sidebar_command runs on a URP bridge
+    # thread; calling kick_pending_peer_starts() there runs
+    # start_extracted_peer_send and the stream drain without a working
+    # VCL event pump and deadlocks URP.
+    from plugin.doc.peer_message import kick_pending_peer_starts
+
+    _post_to_soffice_vcl(kick_pending_peer_starts, sl=sl)
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_request_timeout(sl: Any, op: str) -> bool:
+    # Packet I5: a short request_timeout read by the soffice sidebar (URP save is
+    # not seen there); RESTORE puts back the value SHORT replaced.
+    if op not in ("REQUEST_TIMEOUT_SHORT", "REQUEST_TIMEOUT_RESTORE"):
+        return False
+    global _SAVED_REQUEST_TIMEOUT
+    from plugin.framework.config import get_config, save
+
+    if op == "REQUEST_TIMEOUT_SHORT":
+        if _SAVED_REQUEST_TIMEOUT is None:
+            _SAVED_REQUEST_TIMEOUT = get_config("request_timeout")
+        save({"request_timeout": 5})
+    elif _SAVED_REQUEST_TIMEOUT is not None:
+        save({"request_timeout": _SAVED_REQUEST_TIMEOUT})
+        _SAVED_REQUEST_TIMEOUT = None
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_research_group_cap(sl: Any, op: str) -> bool:
+    # Packet E25: the mock server binds 127.0.0.1, which research_group_cap caps at 1.
+    # Patch soffice-side research_group_cap so the URP overlap test can run two researches at once.
+    if op not in ("RESEARCH_GROUP_CAP_2", "RESEARCH_GROUP_CAP_RESTORE"):
+        return False
+    global _SAVED_RESEARCH_GROUP_CAP
+    if op == "RESEARCH_GROUP_CAP_2":
+        if _SAVED_RESEARCH_GROUP_CAP is None:
+            _SAVED_RESEARCH_GROUP_CAP = _tool_loop.research_group_cap
+
+        def _cap_two(endpoint: str) -> int:
+            return 2
+
+        setattr(_tool_loop, "research_group_cap", _cap_two)
+    elif _SAVED_RESEARCH_GROUP_CAP is not None:
+        setattr(_tool_loop, "research_group_cap", _SAVED_RESEARCH_GROUP_CAP)
+        _SAVED_RESEARCH_GROUP_CAP = None
+    _write_debug_snapshot(sl)
+    return True
+
+
+_DEBUG_CONFIG_OPS: dict[str, tuple[str, Any]] = {
+    "AGENT_REVIEW_RECORD": ("doc.agent_edit_review_mode", "record"),
+    "AGENT_REVIEW_OFF": ("doc.agent_edit_review_mode", "off"),
+    "WEB_RESEARCH_PROMPT_ON": ("chatbot.prompt_for_web_research", True),
+    "WEB_RESEARCH_PROMPT_OFF": ("chatbot.prompt_for_web_research", False),
+}
+
+
+@register_op_handler
+def _op_config_ops(sl: Any, op: str) -> bool:
+    if op not in _DEBUG_CONFIG_OPS:
+        return False
+    from plugin.framework.config import save
+
+    key, val = _DEBUG_CONFIG_OPS[op]
+    save({key: val})
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_kill_venv_worker(sl: Any, op: str) -> bool:
+    # Packet E24: SIGKILL the live venv worker the way an OOM kill or crash would.
+    # Only the child dies; the host side has to notice on its own.
+    if op != "KILL_VENV_WORKER":
+        return False
+    global _VENV_WORKER_KILLS
+    from plugin.scripting import venv_worker
+
+    with venv_worker._registry_lock:
+        managers = list(venv_worker._instances.values())
+    for mgr in managers:
+        warm = mgr._warm
+        if warm is not None and warm.is_alive():
+            warm.kill()
+            _VENV_WORKER_KILLS += 1
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_simulate_termination(sl: Any, op: str) -> bool:
+    # Packet M8: run the real XTerminateListener.notifyTermination that File > Exit
+    # triggers, without quitting soffice (that would end the whole test run).
+    if op != "SIMULATE_TERMINATION":
+        return False
+    import plugin.app as app
+
+    listener = app.terminate_listener()
+    if listener is None:
+        log.warning("debug_sidebar SIMULATE_TERMINATION: no terminate listener installed")
+    else:
+        listener.notifyTermination(None)
+    _write_debug_snapshot(sl)
+    return True
+
+
+@register_op_handler
+def _op_slash(sl: Any, op: str) -> bool:
+    # Slash ops only touch the Ask ListBox. Run inline like SNAPSHOT —
+    # queue_executor.post is not drained on this URP path (no AsyncCallback).
+    if op not in ("SLASH_REFRESH", "SLASH_ENTER", "SLASH_ESC"):
+        return False
+    from plugin.chatbot.slash_commands import enable_mock_slash_commands
+
+    enable_mock_slash_commands()  # harness-only [mock] rows
+    if sl is None:
+        _warn_missing_listener(op)
+        return True
+    if op == "SLASH_REFRESH":
+        _slash_refresh_in_soffice(sl)
+    elif op == "SLASH_ENTER":
+        _slash_key_in_soffice(sl, _KEY_RETURN, 0)
+    else:
+        _slash_key_in_soffice(sl, _KEY_ESCAPE, 0)
+    _write_debug_snapshot(sl)
+    return True
+
+
+def _apply_panel_op(sl: Any, op: str) -> None:
+    if op in ("RECORD_CLICKED", "STOP_REC_CLICKED", "SEND_CLICKED", "STOP_CLICKED"):
+        sl.dispatch(SendEvent(SendEventKind[op]))
+    elif op == "STOP_ACTION":
+        # The Stop button's own ActionEvent path. During a take it steps
+        # the take down (cancel a one-shot take) instead of STOP_CLICKED,
+        # which the FSM ignores while not busy.
+        StopButtonListener(sl).on_action_performed(None)
+    elif op == "SET_AUDIO_0":
+        set_audio_supported(False, listener=sl)
+    elif op == "SET_AUDIO_1":
+        set_audio_supported(True, listener=sl)
+    elif op == "SET_TEXT_EMPTY":
+        from plugin.chatbot.dialogs import set_control_text
+
+        query = getattr(sl, "query_control", None)
+        if query is not None:
+            set_control_text(query, "")
+        ss = sl.sidebar_state
+        send = dataclasses.replace(ss.send, has_audio=False, has_text=False)
+        sl.sidebar_state = dataclasses.replace(ss, send=send)
+        sl.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=False))
+    elif op == "SET_TEXT_NONEMPTY":
+        sl.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
+    elif op == "SET_CHAT_MODE":
+        from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_CHAT
+
+        sl.apply_sidebar_mode(CHAT_MODE_CHAT)
+    else:
+        log.warning("debug_sidebar unknown op %s", op)
+    _write_debug_snapshot(sl)
+
+
+@register_op_handler
+def _op_panel_ops(sl: Any, op: str) -> bool:
+    # Last in the table: every op no earlier handler claimed lands here, so a
+    # missing listener warns exactly as the old fallthrough did.
+    if sl is None:
+        _warn_missing_listener(op)
+        return True
+    if getattr(sl, "queue_executor", None) is None:
+        _apply_panel_op(sl, op)
+        return True
+    # Post, do not execute(): URP executeDispatch + blocking VCL wait deadlocks
+    # (office sits idle, tests wait forever). AsyncCallback runs the apply on VCL.
+    # _post_to_soffice_vcl initializes AsyncCallback before the post.
+    # Force-marshal straight to the listener's executor skips that init, so
+    # on a fresh panel the poke is a no-op and the op sits queued. Packet P's
+    # opening STOP_CLICKED then runs seconds later, when KICK_PEERS first
+    # pokes that executor, and cancels Calc's peer turn mid-flight (P1 never
+    # sees write_range).
+    _post_to_soffice_vcl(lambda: _apply_panel_op(sl, op), sl=sl)
+    return True
+
+
 def handle_debug_sidebar_command(command: str) -> None:
     """Run inside soffice (protocol handler). Packet G URP FSM ops + OPEN_CALC.
 
@@ -1124,206 +754,7 @@ def handle_debug_sidebar_command(command: str) -> None:
             if op == "INFLATE_HISTORY"
             else _listener_with_slash_popup(send_listener())
         )
-    if op == "SNAPSHOT":
-        _write_debug_snapshot(sl)
-        return
-    # Packet K: mutate ChatSession in soffice (URP cannot touch .messages).
-    if op == "INFLATE_HISTORY":
-        if sl is None:
-            _warn_missing_listener(op)
-            return
-        _inflate_session_history(getattr(sl, "session", None))
-        ms = getattr(sl, "model_selector", None)
-        if ms is not None:
-            from plugin.chatbot.dialogs import set_control_text
-            from plugin.framework.client.model_fetcher import set_text_model
-
-            set_control_text(ms, "writeragent-mock")
-            set_text_model("writeragent-mock", update_lru=False)
-        _write_debug_snapshot(sl)
-        return
-    # Factory scalc over URP after a Writer deck never returns (Dummy-thread
-    # load vs VCL). Post the load onto soffice VCL; the URP client polls.
-    if op == "OPEN_CALC":
-        log.info("debug_sidebar OPEN_CALC posting factory/scalc to VCL sl=%s", sl is not None)
-        _post_to_soffice_vcl(_load_visible_calc_factory, sl=sl)
-        _write_debug_snapshot(sl)
-        return
-    if op == "CLOSE_CALC":
-        _post_to_soffice_vcl(_close_visible_calc, sl=sl)
-        _write_debug_snapshot(sl)
-        return
-    # Packet O: fake vision backend inside soffice (the OCR venv is not installed in CI).
-    if op.startswith("FAKE_VISION_"):
-        _apply_fake_vision(op[len("FAKE_VISION_"):].lower())
-        _write_debug_snapshot(sl)
-        return
-    if op == "KICK_PEERS":
-        # Packet P URP: queues live in soffice; the test-process kick is a no-op.
-        # Post to VCL via _post_to_soffice_vcl so peer sends drain on the
-        # main UI thread. handle_debug_sidebar_command runs on a URP bridge
-        # thread; calling kick_pending_peer_starts() there runs
-        # start_extracted_peer_send and the stream drain without a working
-        # VCL event pump and deadlocks URP.
-        from plugin.doc.peer_message import kick_pending_peer_starts
-
-        _post_to_soffice_vcl(kick_pending_peer_starts, sl=sl)
-        _write_debug_snapshot(sl)
-        return
-    # Packet I5: a short request_timeout read by the soffice sidebar (URP save is
-    # not seen there); RESTORE puts back the value SHORT replaced.
-    if op in ("REQUEST_TIMEOUT_SHORT", "REQUEST_TIMEOUT_RESTORE"):
-        global _SAVED_REQUEST_TIMEOUT
-        from plugin.framework.config import get_config, save
-
-        if op == "REQUEST_TIMEOUT_SHORT":
-            if _SAVED_REQUEST_TIMEOUT is None:
-                _SAVED_REQUEST_TIMEOUT = get_config("request_timeout")
-            save({"request_timeout": 5})
-        elif _SAVED_REQUEST_TIMEOUT is not None:
-            save({"request_timeout": _SAVED_REQUEST_TIMEOUT})
-            _SAVED_REQUEST_TIMEOUT = None
-        _write_debug_snapshot(sl)
-        return
-    # Packet E25: the mock server binds 127.0.0.1, which research_group_cap caps at 1.
-    # Patch soffice-side research_group_cap so the URP overlap test can run two researches at once.
-    if op in ("RESEARCH_GROUP_CAP_2", "RESEARCH_GROUP_CAP_RESTORE"):
-        global _SAVED_RESEARCH_GROUP_CAP
-        if op == "RESEARCH_GROUP_CAP_2":
-            if _SAVED_RESEARCH_GROUP_CAP is None:
-                _SAVED_RESEARCH_GROUP_CAP = _tool_loop.research_group_cap
-
-            def _cap_two(endpoint: str) -> int:
-                return 2
-
-            setattr(_tool_loop, "research_group_cap", _cap_two)
-        elif _SAVED_RESEARCH_GROUP_CAP is not None:
-            setattr(_tool_loop, "research_group_cap", _SAVED_RESEARCH_GROUP_CAP)
-            _SAVED_RESEARCH_GROUP_CAP = None
-        _write_debug_snapshot(sl)
-        return
-    config_ops: dict[str, tuple[str, Any]] = {
-        "AGENT_REVIEW_RECORD": ("doc.agent_edit_review_mode", "record"),
-        "AGENT_REVIEW_OFF": ("doc.agent_edit_review_mode", "off"),
-        "WEB_RESEARCH_PROMPT_ON": ("chatbot.prompt_for_web_research", True),
-        "WEB_RESEARCH_PROMPT_OFF": ("chatbot.prompt_for_web_research", False),
-    }
-    if op in config_ops:
-        from plugin.framework.config import save
-
-        key, val = config_ops[op]
-        save({key: val})
-        _write_debug_snapshot(sl)
-        return
-    if op.startswith("FAKE_STT_DELAY_"):
-        global _FAKE_STT_DELAY
-        _FAKE_STT_DELAY = float(op.removeprefix("FAKE_STT_DELAY_"))
-        _write_debug_snapshot(sl)
-        return
-    if op.startswith("FAKE_TTS_"):
-        mode = op.removeprefix("FAKE_TTS_").lower()
-        if mode in ("hold", "crash", "missing", "off"):
-            _apply_fake_tts(mode)
-            _write_debug_snapshot(sl)
-            return
-    if op.startswith("FAKE_STT_"):
-        mode = op.removeprefix("FAKE_STT_").lower()
-        if mode in ("hold", "crash", "missing", "silence", "noisy", "off"):
-            _apply_fake_stt(mode)
-            _write_debug_snapshot(sl)
-            return
-    # Packet E24: SIGKILL the live venv worker the way an OOM kill or crash would.
-    # Only the child dies; the host side has to notice on its own.
-    if op == "KILL_VENV_WORKER":
-        global _VENV_WORKER_KILLS
-        from plugin.scripting import venv_worker
-
-        with venv_worker._registry_lock:
-            managers = list(venv_worker._instances.values())
-        for mgr in managers:
-            warm = mgr._warm
-            if warm is not None and warm.is_alive():
-                warm.kill()
-                _VENV_WORKER_KILLS += 1
-        _write_debug_snapshot(sl)
-        return
-    # Packet M8: run the real XTerminateListener.notifyTermination that File > Exit
-    # triggers, without quitting soffice (that would end the whole test run).
-    if op == "SIMULATE_TERMINATION":
-        import plugin.app as app
-
-        listener = app.terminate_listener()
-        if listener is None:
-            log.warning("debug_sidebar SIMULATE_TERMINATION: no terminate listener installed")
-        else:
-            listener.notifyTermination(None)
-        _write_debug_snapshot(sl)
-        return
-    # Slash ops only touch the Ask ListBox. Run inline like SNAPSHOT —
-    # queue_executor.post is not drained on this URP path (no AsyncCallback).
-    if op in ("SLASH_REFRESH", "SLASH_ENTER", "SLASH_ESC"):
-        from plugin.chatbot.slash_commands import enable_mock_slash_commands
-
-        enable_mock_slash_commands()  # harness-only [mock] rows
-        if sl is None:
-            _warn_missing_listener(op)
-            return
-        if op == "SLASH_REFRESH":
-            _slash_refresh_in_soffice(sl)
-        elif op == "SLASH_ENTER":
-            _slash_key_in_soffice(sl, _KEY_RETURN, 0)
-        else:
-            _slash_key_in_soffice(sl, _KEY_ESCAPE, 0)
-        _write_debug_snapshot(sl)
-        return
-    if sl is None:
-        _warn_missing_listener(op)
-        return
-
-    def _apply() -> None:
-        if op in ("RECORD_CLICKED", "STOP_REC_CLICKED", "SEND_CLICKED", "STOP_CLICKED"):
-            sl.dispatch(SendEvent(SendEventKind[op]))
-        elif op == "STOP_ACTION":
-            # The Stop button's own ActionEvent path. During a take it steps
-            # the take down (cancel a one-shot take) instead of STOP_CLICKED,
-            # which the FSM ignores while not busy.
-            StopButtonListener(sl).on_action_performed(None)
-        elif op == "SET_AUDIO_0":
-            set_audio_supported(False, listener=sl)
-        elif op == "SET_AUDIO_1":
-            set_audio_supported(True, listener=sl)
-        elif op == "SET_TEXT_EMPTY":
-            from plugin.chatbot.dialogs import set_control_text
-
-            query = getattr(sl, "query_control", None)
-            if query is not None:
-                set_control_text(query, "")
-            ss = sl.sidebar_state
-            send = dataclasses.replace(ss.send, has_audio=False, has_text=False)
-            sl.sidebar_state = dataclasses.replace(ss, send=send)
-            sl.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=False))
-        elif op == "SET_TEXT_NONEMPTY":
-            sl.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
-        elif op == "SET_CHAT_MODE":
-            from plugin.chatbot.chat_sidebar_mode import CHAT_MODE_CHAT
-
-            sl.apply_sidebar_mode(CHAT_MODE_CHAT)
-        else:
-            log.warning("debug_sidebar unknown op %s", op)
-        _write_debug_snapshot(sl)
-
-    if getattr(sl, "queue_executor", None) is None:
-        _apply()
-        return
-    # Post, do not execute(): URP executeDispatch + blocking VCL wait deadlocks
-    # (office sits idle, tests wait forever). AsyncCallback runs _apply on VCL.
-    # _post_to_soffice_vcl initializes AsyncCallback before the post.
-    # Force-marshal straight to the listener's executor skips that init, so
-    # on a fresh panel the poke is a no-op and the op sits queued. Packet P's
-    # opening STOP_CLICKED then runs seconds later, when KICK_PEERS first
-    # pokes that executor, and cancels Calc's peer turn mid-flight (P1 never
-    # sees write_range).
-    _post_to_soffice_vcl(_apply, sl=sl)
+    dispatch_debug_op(sl, op)
 
 
 def _debug_sidebar_query(op: str, uid: str = "") -> str:
@@ -1526,10 +957,10 @@ def _send_event_or_urp(kind: SendEventKind, *, listener: Any = None) -> None:
     took = False
     if kind == SendEventKind.RECORD_CLICKED:
         _wait_for(1.5, lambda: "record" in _send_label_lower() and "stop rec" not in _send_label_lower())
-        spawns_before = read_fake_stt_state().get("spawn_count", 0)
+        spawns_before = _fake_stt_hooks.read_fake_stt_state().get("spawn_count", 0)
         took = _try_click_send_for_kind(kind) and _wait_for(
             2.0,
-            lambda: _urp_record_click_took() or read_fake_stt_state().get("spawn_count", 0) > spawns_before,
+            lambda: _urp_record_click_took() or _fake_stt_hooks.read_fake_stt_state().get("spawn_count", 0) > spawns_before,
         )
     elif kind == SendEventKind.STOP_REC_CLICKED:
         _wait_for(2.0, lambda: "stop rec" in _send_label_lower())
@@ -2341,7 +1772,7 @@ def wait_controls_send_finished(
             saw_busy = True
         body = transcript_fn() if transcript_fn is not None else ""
         suffix = body[len(before) :] if before and body.startswith(before) else body
-        fake_st = read_fake_tts_state()
+        fake_st = _fake_tts_hooks.read_fake_tts_state()
         speech_busy = bool(fake_st.get("speaking") or fake_st.get("alive"))
         if wait_for:
             found = _needle(suffix, strict=True)
@@ -3171,115 +2602,6 @@ def next_hello_ok(*, listener: Any = None, timeout: float = 60.0) -> bool:
         return True
     log.warning("next_hello_ok: idle but transcript did not look like a hello reply")
     return False
-
-
-# --- Packet O: fake vision OCR backend (runs inside soffice) -----------------
-#
-# The trusted OCR venv (Docling / PaddleOCR) is not installed in CI. These modes
-# replace only the venv boundary -- ``vision_runner.run_vision`` and the venv
-# gate ``vision_availability.vision_venv_configured`` -- so the sidebar,
-# delegate gateway, per-image discovery, export and insert all run for real.
-# Every fake call is logged to a JSON state file the URP test process reads.
-
-_FAKE_VISION_NAME = "writeragent_fake_vision.json"
-_FAKE_VISION_LOCK = threading.Lock()
-_FAKE_VISION_MODE = "off"
-_FAKE_VISION_ORIG: dict[tuple[Any, str], Any] = {}
-_FAKE_VISION_STATE: dict[str, Any] = {}
-FAKE_VISION_MODES = ("ok", "fail_second", "timeout", "slow", "export_fail", "unavailable", "off")
-
-
-def read_fake_vision_state() -> dict[str, Any]:
-    """URP side: ``{"mode", "calls": [{"image_name", "status"}...]}`` or ``{}``."""
-    return _read_json_dict(_tmp_state_path(_FAKE_VISION_NAME))
-
-
-def _write_fake_vision_state() -> None:
-    write_json_state(_tmp_state_path(_FAKE_VISION_NAME), _FAKE_VISION_STATE)
-
-
-def fake_ocr_text(image_name: str) -> str:
-    """The text the fake backend 'reads' from *image_name*."""
-    return f"OCR_TEXT_{image_name}"
-
-
-def _apply_fake_vision(mode: str) -> None:
-    _require_debug()
-    if mode not in FAKE_VISION_MODES:
-        raise ValueError(f"unknown fake vision mode {mode!r}")
-    global _FAKE_VISION_MODE
-    _FAKE_VISION_MODE = mode
-    import plugin.vision.vision_availability as availability
-    import plugin.vision.vision_runner as runner
-    import plugin.writer.images.image_tools as image_tools
-
-    with _FAKE_VISION_LOCK:
-        for (module, attr), orig in list(_FAKE_VISION_ORIG.items()):
-            setattr(module, attr, orig)
-        _FAKE_VISION_ORIG.clear()
-        _FAKE_VISION_STATE.clear()
-        if mode == "off":
-            _remove_quiet(_tmp_state_path(_FAKE_VISION_NAME))
-            return
-        _FAKE_VISION_STATE.update({"mode": mode, "calls": []})
-        _write_fake_vision_state()
-
-        def _patch(module: Any, attr: str, value: Any) -> None:
-            _FAKE_VISION_ORIG[(module, attr)] = getattr(module, attr)
-            setattr(module, attr, value)
-
-        _patch(availability, "vision_venv_configured", lambda: mode != "unavailable")
-        if mode == "export_fail":
-            # Fail inside the real resolve_vision_image so its own error surfaces.
-            def _no_export(*_a: Any, **_k: Any) -> Any:
-                raise RuntimeError("fake export failure")
-
-            _patch(runner, "export_graphic_object_to_bytes", _no_export)
-            _patch(image_tools, "export_graphic_object_to_bytes", _no_export)
-
-        def _fake_run_vision(ctx: Any, spec: Any, image: Any = None, *, context: dict[str, Any] | None = None,
-                             cancel: Any = None) -> dict[str, Any]:
-            from plugin.framework.send_cancellation import is_cancelled
-
-            name = str((context or {}).get("image_name") or "")
-            with _FAKE_VISION_LOCK:
-                index = len(_FAKE_VISION_STATE["calls"])
-                result: dict[str, Any]
-                if mode == "timeout":
-                    result = {"status": "error", "code": "VISION_ERROR", "message": "Vision timed out after 120s"}
-                elif mode == "fail_second" and index == 1:
-                    result = {"status": "error", "code": "VISION_ERROR", "message": f"fake OCR crash on {name}"}
-                else:
-                    result = {"status": "ok"}
-            if mode == "slow":
-                deadline = time.monotonic() + 6.0
-                while time.monotonic() < deadline:
-                    if is_cancelled(cancel):
-                        result = user_stopped_payload("Cancelled by user.")
-                        break
-                    time.sleep(0.05)
-            if result["status"] == "ok":
-                text = fake_ocr_text(name)
-                result = {"status": "ok", "helper": "extract_structure", "full_text": text, "html": f"<p>{text}</p>"}
-            with _FAKE_VISION_LOCK:
-                _FAKE_VISION_STATE["calls"].append({"image_name": name, "status": result["status"],
-                                                    "bytes": len(image or b"")})
-                _write_fake_vision_state()
-            return result
-
-        _patch(runner, "run_vision", _fake_run_vision)
-
-
-def set_fake_vision(mode: str, *, ctx: Any = None) -> dict[str, Any]:
-    """URP client: switch the soffice fake vision backend (``FAKE_VISION_MODES``)."""
-    _require_debug()
-    if mode not in FAKE_VISION_MODES:
-        raise ValueError(f"unknown fake vision mode {mode!r}")
-    execute_debug_sidebar_op("FAKE_VISION_" + mode.upper(), ctx=ctx)
-    state = read_fake_vision_state()
-    if mode != "off" and state.get("mode") != mode:
-        raise AssertionError(f"fake vision {mode!r} not installed in soffice: {state}")
-    return state
 
 
 def get_writer_graphics_count(*, ctx: Any = None) -> int:

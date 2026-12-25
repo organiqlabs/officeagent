@@ -17,6 +17,7 @@ from unittest.mock import patch
 import pytest
 
 import plugin.chatbot.sidebar_test_hooks as sidebar_test_hooks
+from plugin.chatbot.debug_hooks import fake_stt, fake_tts
 
 pytest.importorskip("plugin.chatbot.sidebar_test_hooks")
 
@@ -1529,7 +1530,7 @@ def test_fake_tts_hold_only_intercepts_tts_commands(monkeypatch, _fake_hook_env)
     monkeypatch.setattr(subprocess, "Popen", _orig_popen)
     monkeypatch.setattr(tts_service, "_popen_for_speech", _orig_popen_for_speech)
     try:
-        sidebar_test_hooks._apply_fake_tts("hold")
+        fake_tts._apply_fake_tts("hold")
         subprocess.Popen(["firefox", "https://example.com"])
         subprocess.Popen(["/venv/bin/python", "/app/record_main.py", "--output", "a.wav"])
         tts_service._popen_for_speech(["espeak", "-s", "160", "--stdin"], None)  # type: ignore[arg-type]
@@ -1540,7 +1541,7 @@ def test_fake_tts_hold_only_intercepts_tts_commands(monkeypatch, _fake_hook_env)
         ]
         assert seen_tts[0][1:3] == ["-c", "import time; time.sleep(120)"]
     finally:
-        sidebar_test_hooks._clear_fake_tts_in_process()
+        fake_tts._clear_fake_tts_in_process()
 
 
 def test_fake_stt_missing_only_raises_for_recorder(monkeypatch, _fake_hook_env) -> None:
@@ -1555,14 +1556,14 @@ def test_fake_stt_missing_only_raises_for_recorder(monkeypatch, _fake_hook_env) 
 
     monkeypatch.setattr(subprocess, "Popen", _orig_popen)
     try:
-        sidebar_test_hooks._apply_fake_stt("missing")
+        fake_stt._apply_fake_stt("missing")
         subprocess.Popen(["/venv/bin/python", "-c", "print('ok')"])
         assert seen == [["/venv/bin/python", "-c", "print('ok')"]]
 
         with pytest.raises(FileNotFoundError):
             subprocess.Popen(["/venv/bin/python", "/app/record_main.py", "--output", "a.wav"])
     finally:
-        sidebar_test_hooks._clear_fake_stt_in_process()
+        fake_stt._clear_fake_stt_in_process()
 
 
 def test_fake_stt_and_tts_preserve_orig_popen_and_compose(monkeypatch, _fake_hook_env) -> None:
@@ -1584,13 +1585,13 @@ def test_fake_stt_and_tts_preserve_orig_popen_and_compose(monkeypatch, _fake_hoo
     monkeypatch.setattr(subprocess, "Popen", _orig_popen)
     monkeypatch.setattr(tts_service, "_popen_for_speech", _orig_popen_for_speech)
     try:
-        sidebar_test_hooks._apply_fake_tts("hold")
-        sidebar_test_hooks._apply_fake_stt("missing")
+        fake_tts._apply_fake_tts("hold")
+        fake_stt._apply_fake_stt("missing")
 
-        assert sidebar_test_hooks._FAKE_TTS_ORIG is not None
-        assert sidebar_test_hooks._FAKE_STT_ORIG is not None
-        assert sidebar_test_hooks._FAKE_TTS_ORIG["popen_for_speech"] is _orig_popen_for_speech
-        assert sidebar_test_hooks._FAKE_STT_ORIG["Popen"] is _orig_popen
+        assert fake_tts._FAKE_TTS_ORIG is not None
+        assert fake_stt._FAKE_STT_ORIG is not None
+        assert fake_tts._FAKE_TTS_ORIG["popen_for_speech"] is _orig_popen_for_speech
+        assert fake_stt._FAKE_STT_ORIG["Popen"] is _orig_popen
 
         subprocess.Popen(["/venv/bin/python", "-c", "print('ok')"])
         assert seen_popen[-1] == ["/venv/bin/python", "-c", "print('ok')"]
@@ -1602,13 +1603,13 @@ def test_fake_stt_and_tts_preserve_orig_popen_and_compose(monkeypatch, _fake_hoo
             subprocess.Popen(["/venv/bin/python", "/app/record_main.py"])
 
         # Clearing TTS leaves STT active; clearing STT restores _orig_popen.
-        sidebar_test_hooks._clear_fake_tts_in_process()
+        fake_tts._clear_fake_tts_in_process()
         assert tts_service._popen_for_speech is _orig_popen_for_speech
         with pytest.raises(FileNotFoundError):
             subprocess.Popen(["/venv/bin/python", "/app/record_main.py"])
 
-        sidebar_test_hooks._clear_fake_stt_in_process()
+        fake_stt._clear_fake_stt_in_process()
         assert subprocess.Popen is _orig_popen
     finally:
-        sidebar_test_hooks._clear_fake_tts_in_process()
-        sidebar_test_hooks._clear_fake_stt_in_process()
+        fake_tts._clear_fake_tts_in_process()
+        fake_stt._clear_fake_stt_in_process()

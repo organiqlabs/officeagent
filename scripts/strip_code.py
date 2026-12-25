@@ -745,6 +745,12 @@ def replace_thread_guard_implementation(bundle_path: str, dry_run: bool = False)
 
 DEBUG_ONLY_PLUGIN_MODULES = (
     "plugin/chatbot/sidebar_test_hooks.py",
+    "plugin/chatbot/debug_hooks/__init__.py",
+    "plugin/chatbot/debug_hooks/common.py",
+    "plugin/chatbot/debug_hooks/fake_stt.py",
+    "plugin/chatbot/debug_hooks/fake_tts.py",
+    "plugin/chatbot/debug_hooks/fake_vision.py",
+    "plugin/chatbot/debug_hooks/registry.py",
     "plugin/framework/eval_config_overrides.py",
 )
 
