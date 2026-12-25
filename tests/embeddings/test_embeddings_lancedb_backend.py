@@ -141,3 +141,48 @@ def test_lancedb_dimension_read_list_size():
     assert res == tbl_mock
     # create_table should not be called
     db_mock.create_table.assert_not_called()
+
+
+def _run_maintain_with_fake_purge(tmp_path, monkeypatch, delete_side_effect=None):
+    """Run maintain on an empty folder with one stale indexed URL; return index removals."""
+    import json
+    from unittest.mock import MagicMock
+
+    import plugin.embeddings.venv.embeddings_sqlite as sqlite_mod
+
+    meta_dir = tmp_path / "writeragent_embeddings"
+    meta_dir.mkdir()
+    (meta_dir / "corpus_meta.json").write_text(json.dumps({"schema_version": "v3", "chunk_count": 1, "embedding_model": "m"}))
+
+    fake_tbl = MagicMock()
+    if delete_side_effect is not None:
+        fake_tbl.delete.side_effect = delete_side_effect
+    removed: list[str] = []
+    fake_conn = MagicMock()
+
+    monkeypatch.setattr(ld, "HAS_LANCEDB", True)
+    monkeypatch.setattr(ld, "lancedb", MagicMock())
+    monkeypatch.setattr(ld, "_open_for_search", lambda path: fake_tbl)
+    monkeypatch.setattr(sqlite_mod, "connect_corpus_db", lambda path: fake_conn)
+    monkeypatch.setattr(sqlite_mod, "ensure_schema", lambda conn, **kwargs: None)
+    monkeypatch.setattr(sqlite_mod, "get_all_indexed_urls_in_db", lambda conn: ["file:///stale.odt"])
+    monkeypatch.setattr(sqlite_mod, "remove_file_from_index_in_db", lambda conn, url: removed.append(url))
+
+    ld.maintain_folder_lancedb(str(tmp_path), "m", mode="cold")
+    return removed, fake_tbl
+
+
+def test_stale_purge_keeps_index_row_when_delete_fails(tmp_path, monkeypatch, caplog):
+    """A failed vector-row delete must not mark the SQLite index row purged."""
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger=ld.__name__):
+        removed, _tbl = _run_maintain_with_fake_purge(tmp_path, monkeypatch, delete_side_effect=RuntimeError("delete failed"))
+    assert removed == []
+    assert "stale delete failed for file:///stale.odt" in caplog.text
+
+
+def test_stale_purge_removes_index_row_after_delete_succeeds(tmp_path, monkeypatch):
+    removed, fake_tbl = _run_maintain_with_fake_purge(tmp_path, monkeypatch)
+    assert removed == ["file:///stale.odt"]
+    fake_tbl.delete.assert_called_once_with("doc_url = 'file:///stale.odt'")

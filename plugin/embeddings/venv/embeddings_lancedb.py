@@ -300,17 +300,20 @@ def maintain_folder_lancedb(listing_root: str, embedding_model: str, *, mode: st
         tbl = None
         try:
             tbl = _open_for_search(coll_path)
-        except Exception:
-            pass
+        except Exception as e:
+            log.warning("lancedb open for stale purge failed, keeping index rows: %s", e)
 
         for url in indexed_urls:
             if url in current_urls:
                 continue
-            if tbl is not None:
-                try:
-                    tbl.delete(f"doc_url = '{url}'")
-                except Exception:
-                    pass
+            if tbl is None:
+                # Keep the index row: a later maintain retries the purge.
+                continue
+            try:
+                tbl.delete(f"doc_url = '{url}'")
+            except Exception as e:
+                log.warning("lancedb stale delete failed for %s: %s", url, e)
+                continue
             remove_file_from_index_in_db(conn, url)
     finally:
         conn.close()
