@@ -92,7 +92,11 @@ class _Reader:
             return Cell(name, (), is_range=True)
         if (inner := _member(node, *_VALUE)) is not None:
             found = self.read(inner)
-            return inner if variable_key(inner) in self.cells else replace(found, is_range=False) if isinstance(found, Cell) else None
+            if variable_key(inner) in self.cells:
+                return inner
+            if isinstance(found, Cell):
+                return replace(found, is_range=False)
+            return None
         if isinstance(node, Call) and (name := self.whole(node.target) or self.whole(_member(node.target, "item"))) is not None:
             return Cell(name, tuple(self.rewritten(argument) for argument in node.args))
         if (inner := _member(node, "count")) is not None:
@@ -118,7 +122,12 @@ class _Reader:
             return cast("N", replace(node, target=Cell(name, ())))
         if isinstance(node, Variable) and key(node.name) in self.cells and node.type in RANGE_TYPES:
             return cast("N", replace(node, type=None))
-        return cast("N", replace(cast("Any", node), **{f.name: self.changed(getattr(node, f.name)) for f in fields(cast("Any", node))}))
+        return self._with_fields_rewritten(node)
+
+    def _with_fields_rewritten(self, node: N) -> N:
+        """A copy of *node* with every dataclass field rewritten by ``changed``."""
+        changes = {f.name: self.changed(getattr(node, f.name)) for f in fields(cast("Any", node))}
+        return cast("N", replace(cast("Any", node), **changes))
 
     def changed(self, value: Any) -> Any:
         if isinstance(value, Node):

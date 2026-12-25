@@ -46,6 +46,27 @@ def _run(source: str, call: str, *other_modules: str) -> Any:
     return outcome["result"]
 
 
+def test_reader_value_member_branches():
+    """``x.Value`` reads: range cells drop ``is_range``, single cells stay named, other names refuse."""
+    from plugin.calc.vba_import.nodes import Call, Cell, Member, Name
+    from plugin.calc.vba_import.ranges import _Reader, range_parameters
+
+    source = (
+        "Function F(r As Range): F = r(1).Value: End Function\n"
+        "Function G(c As Range): G = c.Value: End Function"
+    )
+    project = Project([parse_module("M", source)])
+    ranges = range_parameters(project)
+    procedures = {procedure.name: procedure for procedure in project.modules[0].procedures}
+
+    range_reader = _Reader(procedures["F"], ranges["f"])
+    assert range_reader.read(Member(Call(Name("r"), (Name("i"),)), "Value")) == Cell(Name("r"), (Name("i"),), is_range=False)
+
+    cell_reader = _Reader(procedures["G"], ranges["g"])
+    assert cell_reader.read(Member(Name("c"), "Value")) == Name("c")
+    assert cell_reader.read(Member(Name("other"), "Value")) is None
+
+
 def test_the_menus_example():
     source = """
 Function Commission(sales)
