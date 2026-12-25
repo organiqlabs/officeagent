@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 18:23+0100\n"
+"POT-Creation-Date: 2026-12-25 18:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1078,6 +1078,26 @@ msgstr ""
 
 #: plugin/chatbot/dialog_views.py
 msgid "Testing connection..."
+msgstr ""
+
+#: plugin/chatbot/dialog_views.py
+msgid "Connecting…"
+msgstr ""
+
+#: plugin/chatbot/dialog_views.py
+msgid "Connected to OpenCode ACP."
+msgstr ""
+
+#: plugin/chatbot/dialog_views.py
+msgid "OpenCode ACP did not finish initializing."
+msgstr ""
+
+#: plugin/chatbot/dialog_views.py
+msgid "Connect OpenCode"
+msgstr ""
+
+#: plugin/chatbot/dialog_views.py
+msgid "OpenCode ACP"
 msgstr ""
 
 #: plugin/chatbot/dialog_views.py
