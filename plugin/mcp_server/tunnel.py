@@ -13,12 +13,18 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Lightweight public tunnel for MCP — hard-coded providers in one file.
+"""Lightweight public tunnel for MCP, with a provider registry.
 
-Providers: cloudflare, bore, ngrok, tailscale. Settings expose enable, provider
-select, and one shared ``mcp.tunnel_provider_token`` (“Provider config”) whose
-meaning depends on the selected provider (ngrok authtoken, Cloudflare tunnel
-token, Bore server / optional secret). Tailscale ignores it (CLI login).
+Built-in providers: cloudflare, bore, ngrok, tailscale. Builders register
+additional providers with :func:`register_provider` before constructing a
+``TunnelManager``; see ``samples/custom_tunnel_provider.py``. Settings expose
+enable, provider select, and one shared ``mcp.tunnel_provider_token``
+(“Provider config”) whose meaning depends on the selected provider (ngrok
+authtoken, Cloudflare tunnel token, Bore server / optional secret). The
+token is an opaque per-provider config string: a provider needing several
+fields encodes them in it (Bore's ``server:secret`` is the built-in example;
+each provider documents its format in ``config_hint``). Tailscale ignores it
+(CLI login).
 """
 
 from __future__ import annotations
@@ -192,33 +198,13 @@ def parse_ngrok_url(line: str) -> Optional[str]:
 
 
 def detect_tunnel_auth_error(provider: str, line: str) -> Optional[str]:
-    """Return a short user-facing reason when a tunnel CLI line looks like auth failure."""
+    """Delegate to the named provider's ``detect_auth_error``; unknown providers detect nothing."""
     if not line:
         return None
-    lower = line.lower()
-    provider = (provider or "").strip().lower()
-
-    if provider == "ngrok":
-        if "ERR_NGROK_105" in line or ("authtoken" in lower and ("required" in lower or "invalid" in lower or "unauthorized" in lower)):
-            return "ngrok authtoken required or invalid"
-        if line.startswith("{"):
-            try:
-                data = json.loads(line)
-            except json.JSONDecodeError:
-                data = None
-            if isinstance(data, dict):
-                err = str(data.get("err") or data.get("error") or "")
-                if "ERR_NGROK_105" in err or "authtoken" in err.lower():
-                    return "ngrok authtoken required or invalid"
-
-    if provider == "cloudflare":
-        if any(phrase in lower for phrase in ("unauthorized", "invalid token", "invalid tunnel token", "failed to parse tunnel token", "bad tunnel token")):
-            return "cloudflare tunnel token invalid or unauthorized"
-
-    if provider == "bore" and ("unauthorized" in lower or "invalid secret" in lower):
-        return "bore secret rejected by server"
-
-    return None
+    cls = _PROVIDER_BY_NAME.get((provider or "").strip().lower())
+    if cls is None:
+        return None
+    return cls().detect_auth_error(line)
 
 
 def build_tailscale_command(port: int, provider_token: str = "") -> list[str]:
@@ -319,6 +305,11 @@ class Provider:
     version_args: tuple[str, ...] = ()
     install_url: str = ""
     uses_token: bool = True
+    # What the shared Provider config field means for this provider. The
+    # token is one opaque string, so a provider with several fields (for
+    # example ``host:secret``) documents its encoding here and parses it in
+    # build_command/extra_env.
+    config_hint: str = ""
     reset: FunnelReset | None = None
 
     def build_command(self, port: int, provider_token: str) -> list[str]:
@@ -330,12 +321,17 @@ class Provider:
     def extra_env(self, provider_token: str) -> dict[str, str]:
         return {}
 
+    def detect_auth_error(self, line: str) -> Optional[str]:
+        """Short user-facing reason when a CLI line looks like auth failure, else None."""
+        return None
+
 
 class CloudflareProvider(Provider):
     name: str = "cloudflare"
     label: str = "Cloudflare"
     version_args: tuple[str, ...] = ("cloudflared", "--version")
     install_url: str = "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
+    config_hint: str = "Tunnel token"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
         return build_cloudflare_command(port, provider_token)
@@ -348,12 +344,19 @@ class CloudflareProvider(Provider):
             return {}
         return {"TUNNEL_TOKEN": provider_token}
 
+    def detect_auth_error(self, line: str) -> Optional[str]:
+        lower = line.lower()
+        if any(phrase in lower for phrase in ("unauthorized", "invalid token", "invalid tunnel token", "failed to parse tunnel token", "bad tunnel token")):
+            return "cloudflare tunnel token invalid or unauthorized"
+        return None
+
 
 class BoreProvider(Provider):
     name: str = "bore"
     label: str = "Bore"
     version_args: tuple[str, ...] = ("bore", "--version")
     install_url: str = "https://github.com/ekzhang/bore/releases"
+    config_hint: str = "server[:secret]"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
         return build_bore_command(port, provider_token)
@@ -369,12 +372,19 @@ class BoreProvider(Provider):
             return {"BORE_SECRET": secret}
         return {}
 
+    def detect_auth_error(self, line: str) -> Optional[str]:
+        lower = line.lower()
+        if "unauthorized" in lower or "invalid secret" in lower:
+            return "bore secret rejected by server"
+        return None
+
 
 class NgrokProvider(Provider):
     name: str = "ngrok"
     label: str = "Ngrok"
     version_args: tuple[str, ...] = ("ngrok", "version")
     install_url: str = "https://ngrok.com/download"
+    config_hint: str = "Authtoken"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
         return build_ngrok_command(port, provider_token)
@@ -387,6 +397,21 @@ class NgrokProvider(Provider):
             return {}
         return {"NGROK_AUTHTOKEN": provider_token}
 
+    def detect_auth_error(self, line: str) -> Optional[str]:
+        lower = line.lower()
+        if "ERR_NGROK_105" in line or ("authtoken" in lower and ("required" in lower or "invalid" in lower or "unauthorized" in lower)):
+            return "ngrok authtoken required or invalid"
+        if line.startswith("{"):
+            try:
+                data = json.loads(line)
+            except json.JSONDecodeError:
+                data = None
+            if isinstance(data, dict):
+                err = str(data.get("err") or data.get("error") or "")
+                if "ERR_NGROK_105" in err or "authtoken" in err.lower():
+                    return "ngrok authtoken required or invalid"
+        return None
+
 
 class TailscaleProvider(Provider):
     name: str = "tailscale"
@@ -394,6 +419,7 @@ class TailscaleProvider(Provider):
     version_args: tuple[str, ...] = ("tailscale", "version")
     install_url: str = "https://tailscale.com/download"
     uses_token: bool = False
+    config_hint: str = "Ignored (CLI login)"
     ARM_FILENAME: str = "writeragent-tailscale-funnel-armed"
     reset: FunnelReset | None
 
@@ -425,13 +451,40 @@ class TailscaleProvider(Provider):
         return True
 
 
-PROVIDER_CLASSES: tuple[type[Provider], ...] = (
-    CloudflareProvider,
-    BoreProvider,
-    NgrokProvider,
-    TailscaleProvider,
-)
-_PROVIDER_BY_NAME: dict[str, type[Provider]] = {cls.name: cls for cls in PROVIDER_CLASSES}
+_PROVIDER_BY_NAME: dict[str, type[Provider]] = {}
+PROVIDER_CLASSES: tuple[type[Provider], ...] = ()
+
+
+def register_provider(cls: type[Provider]) -> type[Provider]:
+    """Register a tunnel provider class under its normalized name; usable as a decorator.
+
+    Registration is process-global and first wins per name: re-registering
+    the same class is a no-op, a different class under a taken name raises
+    ``ValueError``. Register before constructing a ``TunnelManager`` (it
+    snapshots the registry) or starting the MCP server.
+    """
+    global PROVIDER_CLASSES
+    name = (cls.name or "").strip().lower()
+    if not name:
+        raise ValueError("tunnel provider class must define a non-empty name")
+    existing = _PROVIDER_BY_NAME.get(name)
+    if existing is not None:
+        if existing is not cls:
+            raise ValueError("tunnel provider %r is already registered" % name)
+        return cls
+    _PROVIDER_BY_NAME[name] = cls
+    PROVIDER_CLASSES = tuple(_PROVIDER_BY_NAME.values())
+    return cls
+
+
+def registered_providers() -> tuple[str, ...]:
+    """Names of every registered tunnel provider, in registration order."""
+    return tuple(_PROVIDER_BY_NAME)
+
+
+for _builtin_provider in (CloudflareProvider, BoreProvider, NgrokProvider, TailscaleProvider):
+    register_provider(_builtin_provider)
+del _builtin_provider
 
 
 def provider_label(name: str) -> str:
@@ -508,7 +561,7 @@ class TunnelManager:
         self._lock = threading.RLock()
         self._session = object()
         self._pending_start = None
-        self._providers = {cls.name: cls() for cls in PROVIDER_CLASSES}
+        self._providers = {name: cls() for name, cls in _PROVIDER_BY_NAME.items()}
 
     @property
     def public_url(self) -> Optional[str]:
@@ -700,7 +753,7 @@ class TunnelManager:
                     return
                 if self._state.public_url:
                     return
-                auth_err = detect_tunnel_auth_error(provider_name, line)
+                auth_err = provider.detect_auth_error(line)
                 if auth_err:
                     log.error("MCP tunnel auth error (%s): %s", provider_name, auth_err)
                     self._dispatch_unlocked(TunnelEvent(TunnelEventKind.PROCESS_EXITED, {"rc": 1, "auth_error": auth_err}))

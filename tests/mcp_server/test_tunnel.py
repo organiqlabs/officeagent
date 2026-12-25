@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, PropertyMock, patch
 import pytest
 
 from plugin.mcp_server.tunnel import (
+    Provider,
     TailscaleProvider,
     TunnelManager,
     binary_available,
@@ -20,6 +21,8 @@ from plugin.mcp_server.tunnel import (
     parse_ngrok_url,
     parse_tailscale_url,
     provider_label,
+    register_provider,
+    registered_providers,
     tunnel_status_line,
 )
 from plugin.mcp_server.tunnel_state import TunnelStatus
@@ -2053,3 +2056,77 @@ def test_classify_tunnel_status_reads_last_error_once() -> None:
     tunnel = MagicMock(spec_set=TunnelManager, is_reconnecting=False, is_running=False)
     type(tunnel).last_error = PropertyMock(side_effect=["boom", None])
     assert classify_tunnel_status(tunnel, None) == ("failed", "boom")
+
+
+def test_register_provider_duplicate_name_rejected():
+    """First registration wins per name; a different class under the same name is refused."""
+
+    class _DupA(Provider):
+        name = "dup-tunnel"
+        label = "Dup A"
+
+    class _DupB(Provider):
+        name = "dup-tunnel"
+        label = "Dup B"
+
+    register_provider(_DupA)
+    register_provider(_DupA)  # same class again: idempotent no-op
+    with pytest.raises(ValueError, match="already registered"):
+        register_provider(_DupB)
+    assert "dup-tunnel" in registered_providers()
+
+
+def test_custom_registered_provider_starts(monkeypatch):
+    """A builder-registered provider starts through TunnelManager like the built-ins."""
+    monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)
+
+    @register_provider
+    class _CustomProvider(Provider):
+        name = "custom-test-tunnel"
+        label = "Custom Test"
+        version_args = ("custom-tunnel", "--version")
+        install_url = "https://example.invalid/custom-tunnel"
+        config_hint = "host:secret"
+
+        def build_command(self, port: int, provider_token: str = "") -> list[str]:
+            host, _sep, _secret = provider_token.partition(":")
+            return ["custom-tunnel", "--host", host or "127.0.0.1", "--port", str(int(port))]
+
+        def parse_line(self, line: str) -> str | None:
+            return line.strip() if line.strip().startswith("https://") else None
+
+        def extra_env(self, provider_token: str = "") -> dict[str, str]:
+            _host, _sep, secret = provider_token.partition(":")
+            return {"CUSTOM_TUNNEL_SECRET": secret} if secret else {}
+
+        def detect_auth_error(self, line: str) -> str | None:
+            if "unauthorized" in line.lower():
+                return "custom secret rejected by server"
+            return None
+
+    assert detect_tunnel_auth_error("custom-test-tunnel", "401 Unauthorized") == "custom secret rejected by server"
+
+    mgr = TunnelManager()
+    started_cmds: list = []
+    started_envs: list = []
+    background: list = []
+
+    def _on_start(cmd, stdout_cb, _stderr_cb):
+        if stdout_cb and cmd[0] == "custom-tunnel":
+            stdout_cb("https://custom.example.test")
+
+    with (
+        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
+        patch(
+            "plugin.framework.worker_pool.AsyncProcess",
+            side_effect=_make_fake_async_process(cmds=started_cmds, envs=started_envs, on_start=_on_start),
+        ),
+        patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
+    ):
+        assert mgr.start(18765, "custom-test-tunnel", provider_token="myhost:sekret") is True
+        assert mgr.public_url == "https://custom.example.test"
+        assert mgr.provider == "custom-test-tunnel"
+        assert started_cmds[0] == ["custom-tunnel", "--host", "myhost", "--port", "18765"]
+        assert started_envs[0].get("CUSTOM_TUNNEL_SECRET") == "sekret"
+        mgr.stop()
+        _join_recorded_background(background)
