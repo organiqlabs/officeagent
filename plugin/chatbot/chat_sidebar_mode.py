@@ -392,8 +392,7 @@ class SidebarModeController:
         if self._panel.chat_mode_selector:
             set_selector_mode_with_flags(self._panel.chat_mode_selector, mode, self._panel.sidebar_mode_flags)
         # Combo change does not reliably fire ChatModeListener; apply the mode here.
-        if self._panel.apply_sidebar_mode is not None:
-            self._panel.apply_sidebar_mode(mode)
+        self._panel.apply_sidebar_mode(mode)
 
     def on_mode_finished(self, key: str, payload: dict[str, Any]) -> None:
         """Reset sidebar or transition to next mode when a specialized session finishes."""

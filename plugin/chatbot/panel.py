@@ -311,7 +311,7 @@ class SendButtonListener(BaseActionListener):
     aspect_ratio_selector: Any
     base_size_input: Any
     sidebar_mode_flags: SidebarModeFlags
-    apply_sidebar_mode: Callable[[str], None] | None
+    _apply_sidebar_mode_handler: Callable[[str], None] | None
     ensure_path_fn: Any
     client: LlmClient | None
     initial_doc_type: str | None
@@ -389,7 +389,7 @@ class SendButtonListener(BaseActionListener):
         self.base_size_input = base_size_input
 
         self.sidebar_mode_flags = SidebarModeFlags()
-        self.apply_sidebar_mode = None
+        self._apply_sidebar_mode_handler = None
         self.ensure_path_fn = ensure_path_fn
         self.initial_doc_type = None  # Set by wire_chatpanel_controls
         self.cached_doc_type = None
@@ -476,6 +476,19 @@ class SendButtonListener(BaseActionListener):
 
         self._send_handlers = SendHandlersMixin(self)
         self._tool_calling = ToolCallingMixin(self)
+
+    def set_apply_sidebar_mode(self, handler: Callable[[str], None] | None) -> None:
+        """Register the callback apply_sidebar_mode delegates to (wired by the panel factory)."""
+        self._apply_sidebar_mode_handler = handler
+
+    def apply_sidebar_mode(self, mode: str) -> None:
+        """Apply a sidebar mode via the factory-registered callback, when one is wired."""
+        if self._apply_sidebar_mode_handler is not None:
+            self._apply_sidebar_mode_handler(mode)
+
+    def is_send_busy(self) -> bool:
+        """Whether a send turn is busy; sidebar mode switches must not rebind while one runs."""
+        return self.sidebar_state.send.is_busy
 
     def _subscribe(self, bus: Any, event: str, handler: Any) -> None:
         """Track subscriptions for clean teardown in disposing.

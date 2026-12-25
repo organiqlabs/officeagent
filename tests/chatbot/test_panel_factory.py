@@ -990,7 +990,7 @@ def test_chat_mode_listener_ignores_refresh():
     selector.getText.return_value = "Chat"
     selector.addItemListener = MagicMock()
     send = MagicMock()
-    send.sidebar_state.send.is_busy = False
+    send.is_send_busy.return_value = False
     flags = SidebarModeFlags()
     el._wire_chat_mode_listener(selector, MagicMock(), send, None, flags)
     listener = selector.addItemListener.call_args[0][0]
@@ -1294,7 +1294,7 @@ def test_chat_mode_listener_reverts_selector_when_busy() -> None:
 
     selector = MagicMock()
     send_listener = MagicMock()
-    send_listener.sidebar_state.send.is_busy = True
+    send_listener.is_send_busy.return_value = True
     mode_flags = SidebarModeFlags()
 
     with (
@@ -1313,7 +1313,7 @@ def test_chat_mode_listener_reverts_selector_when_busy() -> None:
             el._apply_sidebar_mode.assert_not_called()
 
             # When not busy: item state changed applies the new mode
-            send_listener.sidebar_state.send.is_busy = False
+            send_listener.is_send_busy.return_value = False
             mode_listener.on_item_state_changed(MagicMock())
             el._apply_sidebar_mode.assert_called_once()
             assert el._apply_sidebar_mode.call_args[0][0] == "web"
@@ -1357,6 +1357,8 @@ def test_wire_buttons_doc_type_probe_failure_stores_unknown() -> None:
         initial_doc_type=None,
         cached_uno_services=None,
         sidebar_mode_flags=None,
+        set_apply_sidebar_mode=MagicMock(),
+        is_send_busy=MagicMock(return_value=False),
         _set_button_states=MagicMock(),
     )
 

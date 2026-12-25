@@ -1027,7 +1027,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
 
         # Librarian switch_to_document_mode must apply Chat even if ComboBox
         # selectItemPos does not fire the item listener (UNO is inconsistent).
-        send_listener.apply_sidebar_mode = apply_mode
+        send_listener.set_apply_sidebar_mode(apply_mode)
 
         if not chat_mode_selector or not hasattr(chat_mode_selector, "addItemListener"):
             return
@@ -1046,7 +1046,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                 if panel._in_refresh_controls:
                     return
                 # Ignore mode combo changes while send is busy so idle pumping cannot rebind host.session.
-                if send_listener.sidebar_state.send.is_busy:
+                if send_listener.is_send_busy():
                     # Revert the selector to the applied mode under a
                     # re-entrancy guard. The combobox has already updated, so
                     # returning here leaves the dropdown on the new mode while
