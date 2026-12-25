@@ -658,6 +658,40 @@ def _esc(text: str) -> str:
     )
 
 
+def _text_width(text: str, font_px: float) -> float:
+    """Estimated DejaVu Sans advance width: narrow/wide/CJK glyphs by class."""
+    total = 0.0
+    for char in text:
+        if char == " ":
+            factor = 0.32
+        elif char in "ilj.,:;'!|":
+            factor = 0.34
+        elif ord(char) >= 0x2E80:  # CJK-era wide glyphs advance about 1em
+            factor = 1.0
+        elif char.isupper() or char.isdigit():
+            factor = 0.68
+        else:
+            factor = 0.60
+        total += factor * font_px
+    return total
+
+
+def _fit_label(text: str, max_width: float, font_px: float) -> str:
+    """Truncate with an ellipsis so text fits its column; full text stays in <desc>."""
+    if _text_width(text, font_px) <= max_width:
+        return text
+    budget = max_width - 1.0 * font_px  # reserve room for the ellipsis
+    kept: list[str] = []
+    width = 0.0
+    for char in text:
+        char_w = _text_width(char, font_px)
+        if width + char_w > budget:
+            break
+        kept.append(char)
+        width += char_w
+    return "".join(kept).rstrip() + "…"
+
+
 def _svg_wrap(body: str, *, width: int, height: int, title: str, desc: str) -> str:
     # role="img" makes the drawn <text> children presentational, so callers
     # must supply the chart's data as <desc> for assistive technology (SC 1.1.1).
@@ -698,24 +732,24 @@ def write_heatmap_svg(board: Eval2Board, out_path: Path) -> Path:
         parts.append(
             f'  <text x="{x:.1f}" y="{top + 28}" text-anchor="middle" '
             f'font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" '
-            f'fill="{COLOR_INK}">{_esc(model.display_name + suffix)}</text>\n'
+            f'fill="{COLOR_INK}">{_esc(_fit_label(model.display_name + suffix, cell_w - 8, 11))}</text>\n'
         )
         parts.append(
             f'  <text x="{x:.1f}" y="{top + 44}" text-anchor="middle" '
             f'font-family="DejaVu Sans, sans-serif" font-size="9" fill="{COLOR_MUTED}">'
-            f"{_esc(model.openrouter_id)}</text>\n"
+            f"{_esc(_fit_label(model.openrouter_id, cell_w - 8, 9))}</text>\n"
         )
     for row_i, task in enumerate(board.tasks):
         y = top + head_h + row_i * cell_h
         parts.append(
             f'  <text x="{left + label_w - 10}" y="{y + 26}" text-anchor="end" '
             f'font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_INK}">'
-            f"{task.slot}. {_esc(task.title)}</text>\n"
+            f"{_esc(_fit_label(f'{task.slot}. {task.title}', label_w - 10, 12))}</text>\n"
         )
         parts.append(
             f'  <text x="{left + label_w - 10}" y="{y + 42}" text-anchor="end" '
             f'font-family="DejaVu Sans, sans-serif" font-size="9" fill="{COLOR_MUTED}">'
-            f"{_esc(task.slug)}</text>\n"
+            f"{_esc(_fit_label(task.slug, label_w - 10, 9))}</text>\n"
         )
         for col, model in enumerate(board.models):
             x = left + label_w + col * cell_w
@@ -832,7 +866,7 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
         parts.append(
             f'  <text x="{x + bar_w / 2:.1f}" y="{top + plot_h + 20}" text-anchor="middle" '
             f'font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" '
-            f'fill="{COLOR_INK}">{_esc(model.display_name)}</text>\n'
+            f'fill="{COLOR_INK}">{_esc(_fit_label(model.display_name, bar_w + gap - 8, 11))}</text>\n'
         )
         scored = happy + not_happy
         parts.append(
@@ -944,7 +978,7 @@ def write_cost_svg(board: Eval2Board, out_path: Path) -> Path:
         parts.append(
             f'  <text x="{left}" y="{y}" font-family="DejaVu Sans, sans-serif" '
             f'font-size="12" font-weight="700" fill="{COLOR_INK}">'
-            f"{task.slot}. {_esc(task.title)}</text>\n"
+            f"{_esc(_fit_label(f'{task.slot}. {task.title}', label_w, 12))}</text>\n"
         )
         y += 8
         for row in group:
@@ -954,7 +988,7 @@ def write_cost_svg(board: Eval2Board, out_path: Path) -> Path:
             parts.append(
                 f'  <text x="{x - 8:.1f}" y="{y - 6:.1f}" text-anchor="end" '
                 f'font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">'
-                f"{_esc(row.model.display_name)}</text>\n"
+                f"{_esc(_fit_label(row.model.display_name, label_w - 8, 11))}</text>\n"
             )
             parts.append(
                 f'  <rect x="{x:.1f}" y="{y - 18:.1f}" width="{bar_w:.1f}" height="16" '
@@ -1045,7 +1079,7 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
         parts.append(
             f'  <text x="{left}" y="{y}" font-family="DejaVu Sans, sans-serif" '
             f'font-size="12" font-weight="700" fill="{COLOR_INK}">'
-            f"{task.slot}. {_esc(task.title)}</text>\n"
+            f"{_esc(_fit_label(f'{task.slot}. {task.title}', label_w, 12))}</text>\n"
         )
         y += 8
         for row in group:
@@ -1061,7 +1095,7 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
             parts.append(
                 f'  <text x="{x - 8:.1f}" y="{y - 6:.1f}" text-anchor="end" '
                 f'font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">'
-                f"{_esc(row.model.display_name)}</text>\n"
+                f"{_esc(_fit_label(row.model.display_name, label_w - 8, 11))}</text>\n"
             )
             # Category first: the bar fill alone must not carry HAPPY/NOT_HAPPY.
             extras: list[str] = [row.result.product_bar or "no data"]

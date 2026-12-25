@@ -229,6 +229,36 @@ def test_coverage_labels_small_segments_outside_the_bar(tmp_path: Path) -> None:
     assert float(labels["1 HAPPY"].get("x") or 0) > float(rects[0].get("x") or 0) + 88
 
 
+def test_long_task_and_model_labels_are_truncated_to_their_columns(tmp_path: Path) -> None:
+    long_title = "A Very Long Task Title That Keeps Going And Going Beyond Any Column"
+    long_model = "An Extremely Long Model Display Name That Exceeds Its Cell"
+    payload = _minimal_board_payload()
+    payload["tasks"][0]["title"] = long_title
+    payload["models"][0]["display_name"] = long_model
+    payload["results"][0].update({"total_cost_usd": 0.40, "afc_s_flags": 1, "afc_r_required": 2})
+    src = tmp_path / "long-labels.json"
+    src.write_text(json.dumps(payload), encoding="utf-8")
+    board = pel.load_eval2_board(src)
+
+    svgs = [
+        pel.write_heatmap_svg(board, tmp_path / "h.svg").read_text(encoding="utf-8"),
+        pel.write_coverage_svg(board, tmp_path / "c.svg").read_text(encoding="utf-8"),
+        pel.write_cost_svg(board, tmp_path / "cost.svg").read_text(encoding="utf-8"),
+        pel.write_partial_svg(board, tmp_path / "p.svg").read_text(encoding="utf-8"),
+    ]
+    for svg in svgs:
+        texts = _text_nodes(svg)
+        assert long_title not in texts
+        assert not any(long_model in text for text in texts)
+        assert any(text.endswith("…") for text in texts), texts
+
+    # Fitting labels never truncates text that already fits its column.
+    assert pel._fit_label("AFC Population", 200, 12) == "AFC Population"
+    fitted = pel._fit_label(long_title, 200, 12)
+    assert fitted.endswith("…")
+    assert pel._text_width(fitted, 12) <= 200
+
+
 def test_heatmap_and_coverage_svgs_render_each_cell_state(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
     payload["tasks"].append(
