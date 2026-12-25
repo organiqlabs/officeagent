@@ -60,6 +60,20 @@ def test_dark_delete_script_button_text_meets_aa_contrast():
     assert contrast_ratio(_hex(block, "color"), _hex(block, "background-color")) >= 4.5
 
 
+def test_every_color_token_in_declarations_is_valid_hex():
+    # An invalid token such as #f6r8fa is dropped by the browser, leaving the
+    # control on its fallback background instead of the intended fill.
+    css = STYLE.read_text(encoding="utf-8")
+    tokens = [
+        token
+        for block in re.findall(r"\{([^}]*)\}", css)
+        for token in re.findall(r"#[0-9A-Za-z]+", block)
+    ]
+    assert tokens, "expected color tokens in declarations"
+    for token in tokens:
+        assert re.fullmatch(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})", token), token
+
+
 def test_input_and_select_borders_meet_nontext_contrast():
     # Control boundaries must reach 3:1 against every adjacent surface:
     # the surrounding toolbar/card and the control's own fill.
