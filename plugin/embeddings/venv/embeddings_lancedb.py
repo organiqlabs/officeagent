@@ -120,15 +120,16 @@ def lancedb_ingest_rows(db_path: str, meta_path: str, model_name: str, rows: lis
     # Perform upsert
     try:
         tbl.upsert(data_list, on="id")
-    except Exception:
+    except Exception as e:
+        log.warning("lancedb upsert failed, falling back to delete+add: %s", e)
         # Fallback to delete and add
         ids = [item["id"] for item in data_list]
         if ids:
             try:
                 filter_expr = "id in (" + ", ".join(f"'{id_}'" for id_ in ids) + ")"
                 tbl.delete(filter_expr)
-            except Exception:
-                pass
+            except Exception as e:
+                log.warning("lancedb fallback delete failed: %s", e)
         tbl.add(data_list)
 
     if build_fts:

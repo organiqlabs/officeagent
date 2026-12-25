@@ -186,3 +186,24 @@ def test_stale_purge_removes_index_row_after_delete_succeeds(tmp_path, monkeypat
     removed, fake_tbl = _run_maintain_with_fake_purge(tmp_path, monkeypatch)
     assert removed == ["file:///stale.odt"]
     fake_tbl.delete.assert_called_once_with("doc_url = 'file:///stale.odt'")
+
+
+def test_ingest_logs_upsert_and_fallback_delete_failures(tmp_path, monkeypatch, caplog):
+    """Upsert/fallback-delete failures are logged before the fallback add runs."""
+    import logging
+    from unittest.mock import MagicMock
+
+    fake_tbl = MagicMock()
+    fake_tbl.upsert.side_effect = RuntimeError("upsert boom")
+    fake_tbl.delete.side_effect = RuntimeError("delete boom")
+    monkeypatch.setattr(ld, "_get_or_create_table", lambda path, dim: fake_tbl)
+
+    rows = [{"doc_url": "file:///x.odt", "para_index": 0, "content_hash": "h", "text": "body", "file_mtime": 1.0}]
+    with caplog.at_level(logging.WARNING, logger=ld.__name__):
+        ld.lancedb_ingest_rows("db", str(tmp_path / "corpus_meta.json"), "m", rows, build_fts=False, build_vectors=False)
+
+    assert "lancedb upsert failed" in caplog.text
+    assert "upsert boom" in caplog.text
+    assert "lancedb fallback delete failed" in caplog.text
+    assert "delete boom" in caplog.text
+    fake_tbl.add.assert_called_once()
