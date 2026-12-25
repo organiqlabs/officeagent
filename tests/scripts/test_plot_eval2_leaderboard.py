@@ -137,6 +137,54 @@ def _text_nodes(svg: str) -> list[str]:
     return ["".join(el.itertext()) for el in root.iter("{http://www.w3.org/2000/svg}text")]
 
 
+def _desc_text(svg: str) -> str:
+    root = ET.fromstring(svg)
+    desc = root.find("{http://www.w3.org/2000/svg}desc")
+    assert desc is not None
+    assert root.get("aria-describedby") == desc.get("id")
+    return desc.text or ""
+
+
+def test_every_eval2_svg_carries_a_data_equivalent_desc(tmp_path: Path) -> None:
+    payload = _minimal_board_payload()
+    payload["results"][0].update(
+        {"total_cost_usd": 0.40, "afc_s_flags": 65, "afc_r_required": 2}
+    )
+    src = tmp_path / "desc.json"
+    src.write_text(json.dumps(payload), encoding="utf-8")
+    board = pel.load_eval2_board(src)
+
+    heat_desc = _desc_text(pel.write_heatmap_svg(board, tmp_path / "h.svg").read_text(encoding="utf-8"))
+    assert "AFC Population" in heat_desc
+    assert "Gemini 3.8 Flash" in heat_desc
+    assert "HAPPY / oracle PASS" in heat_desc
+
+    cov_desc = _desc_text(pel.write_coverage_svg(board, tmp_path / "c.svg").read_text(encoding="utf-8"))
+    assert "Gemini 3.8 Flash: 1 HAPPY, 0 NOT_HAPPY, 0 BLOCKED, 0 no data of 1 tasks" in cov_desc
+
+    cost_desc = _desc_text(pel.write_cost_svg(board, tmp_path / "cost.svg").read_text(encoding="utf-8"))
+    assert "Gemini 3.8 Flash" in cost_desc
+    assert "0.4000" in cost_desc
+
+    partial_desc = _desc_text(pel.write_partial_svg(board, tmp_path / "p.svg").read_text(encoding="utf-8"))
+    assert "AFC Population" in partial_desc
+    assert "partial 1.00" in partial_desc
+    assert "AFC S=65 R=2" in partial_desc
+    assert "$0.4000" in partial_desc
+
+    empty_payload = _minimal_board_payload()
+    empty_payload["results"] = []
+    empty_src = tmp_path / "empty.json"
+    empty_src.write_text(json.dumps(empty_payload), encoding="utf-8")
+    empty_board = pel.load_eval2_board(empty_src)
+    empty_cost = _desc_text(pel.write_cost_svg(empty_board, tmp_path / "ec.svg").read_text(encoding="utf-8"))
+    assert "No HAPPY cell has recorded total_cost_usd yet" in empty_cost
+    empty_partial = _desc_text(
+        pel.write_partial_svg(empty_board, tmp_path / "ep.svg").read_text(encoding="utf-8")
+    )
+    assert "No cell has recorded oracle partial yet" in empty_partial
+
+
 def test_heatmap_and_coverage_svgs_render_each_cell_state(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
     payload["tasks"].append(

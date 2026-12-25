@@ -658,12 +658,15 @@ def _esc(text: str) -> str:
     )
 
 
-def _svg_wrap(body: str, *, width: int, height: int, title: str) -> str:
+def _svg_wrap(body: str, *, width: int, height: int, title: str, desc: str) -> str:
+    # role="img" makes the drawn <text> children presentational, so callers
+    # must supply the chart's data as <desc> for assistive technology (SC 1.1.1).
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-        f'viewBox="0 0 {width} {height}" role="img">\n'
+        f'viewBox="0 0 {width} {height}" role="img" aria-describedby="chart-desc">\n'
         f"  <title>{_esc(title)}</title>\n"
+        f'  <desc id="chart-desc">{_esc(desc)}</desc>\n'
         f'  <rect width="{width}" height="{height}" fill="#ffffff"/>\n'
         f"{body}</svg>\n"
     )
@@ -760,6 +763,7 @@ def write_heatmap_svg(board: Eval2Board, out_path: Path) -> Path:
             width=width,
             height=height,
             title="Eval-2 headed task × model heatmap",
+            desc=render_matrix_markdown(board).strip(),
         ),
         encoding="utf-8",
     )
@@ -846,6 +850,14 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
             f'  <text x="{lx + 18}" y="{legend_y}" font-family="DejaVu Sans, sans-serif" '
             f'font-size="11" fill="{COLOR_INK}">{label}</text>\n'
         )
+    coverage_desc = "; ".join(
+        f"{model.display_name}: {board.happy_count(model.openrouter_id)} HAPPY, "
+        f"{board.not_happy_count(model.openrouter_id)} NOT_HAPPY, "
+        f"{board.blocked_count(model.openrouter_id)} BLOCKED, "
+        f"{n_tasks - board.happy_count(model.openrouter_id) - board.not_happy_count(model.openrouter_id) - board.blocked_count(model.openrouter_id)} no data "
+        f"of {n_tasks} tasks"
+        for model in board.models
+    )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
         _svg_wrap(
@@ -853,6 +865,7 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
             width=width,
             height=height,
             title="Eval-2 headed coverage by model",
+            desc=coverage_desc,
         ),
         encoding="utf-8",
     )
@@ -888,6 +901,7 @@ def write_cost_svg(board: Eval2Board, out_path: Path) -> Path:
                 width=width,
                 height=height,
                 title="Eval-2 headed cost for results (empty — no recorded USD)",
+                desc="No HAPPY cell has recorded total_cost_usd yet.",
             ),
             encoding="utf-8",
         )
@@ -956,6 +970,7 @@ def write_cost_svg(board: Eval2Board, out_path: Path) -> Path:
             width=width,
             height=height,
             title="Eval-2 headed cost for results (HAPPY cells with recorded USD)",
+            desc=render_cost_markdown(board).strip(),
         ),
         encoding="utf-8",
     )
@@ -989,6 +1004,7 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
                 width=width,
                 height=height,
                 title="Eval-2 headed partial / cost (empty — no recorded oracle quality)",
+                desc="No cell has recorded oracle partial yet.",
             ),
             encoding="utf-8",
         )
@@ -1072,6 +1088,13 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
         f"partial = 1 when oracle PASS; else 1 − fails/checks. "
         f"Do not invent check counts.</text>\n"
     )
+    partial_desc = "; ".join(
+        f"{row.task.slot}. {row.task.title} — {row.model.display_name}: "
+        f"{row.result.product_bar or 'no data'}, partial {_format_partial(row.partial_score)}, "
+        f"fails/checks {_format_fails_checks(row.result)}, AFC {_format_afc_sr(row.result)}, "
+        f"cost {'—' if row.cost_usd is None else f'${row.cost_usd:.4f}'}"
+        for row in rows
+    )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
         _svg_wrap(
@@ -1079,6 +1102,7 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
             width=width,
             height=height,
             title="Eval-2 headed partial / cost (recorded oracle quality)",
+            desc=partial_desc,
         ),
         encoding="utf-8",
     )
