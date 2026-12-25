@@ -32,3 +32,47 @@ def test_format_humanizer_guidance_uses_builtin_and_ignores_stale_skill_md(tmp_p
     assert "apply_document_content" not in block
     assert not any(path.endswith("SKILL.md") for path in opened_paths)
     assert stale_skill.read_text(encoding="utf-8") == stale_content
+
+
+def _write_skill(root, dirname, name, description, body):
+    skill_md = root / dirname / "SKILL.md"
+    skill_md.parent.mkdir(parents=True, exist_ok=True)
+    skill_md.write_text(f"---\nname: {name}\ndescription: {description}\n---\n# Heading\n\n{body}\n", encoding="utf-8")
+    return skill_md
+
+
+def test_discover_agent_skills_parses_frontmatter_and_first_dir_wins(tmp_path):
+    from plugin.chatbot.skills import discover_agent_skills
+
+    first = tmp_path / "one"
+    second = tmp_path / "two"
+    _write_skill(first, "alpha", "alpha-tdd", "Alpha from one", "Body one.")
+    _write_skill(second, "alpha", "alpha-tdd", "Alpha from two", "Body two.")
+    _write_skill(second, "beta", "beta-debug", "Beta desc", "Beta body.")
+
+    skills = discover_agent_skills(dirs=[first, second])
+    by_name = {s.name: s for s in skills}
+    assert set(by_name) == {"alpha-tdd", "beta-debug"}
+    assert by_name["alpha-tdd"].description == "Alpha from one"
+
+
+def test_expand_skill_mentions_replaces_known_and_keeps_unknown(tmp_path):
+    from plugin.chatbot.skills import discover_agent_skills, expand_skill_mentions
+
+    _write_skill(tmp_path, "demo", "demo", "Demo skill", "Demo body text.")
+    skills = discover_agent_skills(dirs=[tmp_path])
+
+    out = expand_skill_mentions("use @demo and @unknown, mail user@demo here", skills)
+    assert "Demo body text." in out
+    assert "<<<agent-skill>>>" in out
+    assert "@unknown" in out
+    assert "user@demo" in out
+
+
+def test_mention_token_at_end_requires_word_boundary():
+    from plugin.chatbot.skills import mention_token_at_end
+
+    assert mention_token_at_end("hello @td") == (6, "td")
+    assert mention_token_at_end("hello @td ") is None
+    assert mention_token_at_end("mail me@x") is None
+    assert mention_token_at_end("plain text") is None

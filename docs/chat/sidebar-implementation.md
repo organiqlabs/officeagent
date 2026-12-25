@@ -8,6 +8,8 @@
 
 In-chat `/` **popup** is a toolkit listbox window parented to the Ask peer (prefix filter, LRU, Esc/arrows/Tab/Enter); `ENABLE_SLASH` is on in `slash_popup.py`. Tier 1 presets also run on Send via `slash_commands.py` (rewrite / answer / local router). Full list: [slash-commands.md](slash-commands.md).
 
+In-chat `@` **skill completion** mirrors the slash popup (`skill_popup.py`): typing `@name` in the Ask field lists matching agent skills discovered from `~/.agent/skills` and `~/.agents/skills` (one `SKILL.md` per skill, frontmatter `name`/`description`); Enter/Tab/click completes `@name ` into the text. At send time `expand_skill_mentions` in `skills.py` replaces each known `@mention` with the skill's `SKILL.md` body (frontmatter stripped) inside a fenced `agent-skill` data block; unknown `@tokens` (including email addresses) are left unchanged.
+
 ### Main chat: sidebar reply vs document edit
 
 The sidebar is a **chat window**: assistant text is stored in session history and shown in the Response area (HTML when `rich_text_control_sidebar` is on). That is separate from **editing the open document**, which the **main** Writer agent does with **`apply_content`** (and related read/search tools).

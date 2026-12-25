@@ -174,6 +174,13 @@ class QueryTextListener(BaseTextListener):
                     return
             except Exception:
                 log.exception("[SLASH-OV] query_text on_query_text raised")
+        skill_popup = self.send_listener.skill_popup
+        if skill_popup is not None:
+            try:
+                if skill_popup.on_query_text(raw) is True:
+                    return
+            except Exception:
+                log.exception("[SKILL-OV] query_text on_query_text raised")
         self.send_listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=bool(text)))
 
 
@@ -197,6 +204,9 @@ class QueryKeyListener(BaseKeyListener):
         # Popup Enter must not also Send: when the popup handles the key, this listener stops here.
         popup = self.send_listener.slash_popup
         if popup is not None and popup.handle_key(e.KeyCode, e.Modifiers) is True:
+            return
+        skill_popup = self.send_listener.skill_popup
+        if skill_popup is not None and skill_popup.handle_key(e.KeyCode, e.Modifiers) is True:
             return
         if not query_enter_triggers_primary_send(e.KeyCode, e.Modifiers):
             return
@@ -260,6 +270,10 @@ def _continue_do_send(
     """Dispatch a resolved query after any voice transcription completes."""
     if dispatch_sidebar_send(host, host._selector_mode(), query_text, model, doc_type_label):
         return
+
+    from plugin.chatbot.skills import expand_skill_mentions
+
+    query_text = expand_skill_mentions(query_text)
 
     # Agent backend: an external agent replaces the built-in LLM. There is no
     # builtin fallback: a failure here reports the error and ends the send, so
@@ -333,6 +347,7 @@ class SendButtonListener(BaseActionListener):
     _acp_backend_id: str | None
     _approval_event: Any
     slash_popup: Any
+    skill_popup: Any
     _skip_agent_undo_after: bool
     clear_listener: Any
     rich_text_widget: Any
@@ -427,6 +442,7 @@ class SendButtonListener(BaseActionListener):
         self._stop_mouse_listener = None
         self._record_mouse_listener = None
         self.slash_popup = None
+        self.skill_popup = None
         self._skip_agent_undo_after = False
         self.clear_listener = None
         self.rich_text_widget = None
@@ -556,6 +572,10 @@ class SendButtonListener(BaseActionListener):
         hide = getattr(popup, "hide", None)
         if callable(hide):
             hide()
+        skill_popup = self.skill_popup
+        skill_hide = getattr(skill_popup, "hide", None)
+        if callable(skill_hide):
+            skill_hide()
 
     def clear_ask(self) -> None:
         from plugin.chatbot.dialogs import set_control_text
@@ -1537,6 +1557,9 @@ class SendButtonListener(BaseActionListener):
         popup = self.slash_popup
         if popup is not None:
             popup.dispose()
+        skill_popup = self.skill_popup
+        if skill_popup is not None:
+            skill_popup.dispose()
         # Detach both mouse listeners on dispose. attach_stop_mouse_listener
         # and attach_record_mouse_listener add listeners that strongly hold
         # send_listener; leaving them attached leaks the listener.

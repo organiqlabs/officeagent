@@ -312,6 +312,11 @@ def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
                 )
                 log.info("slash popup attached to Ask field")
 
+            from plugin.chatbot.skill_popup import SkillPopupController
+
+            send_listener.skill_popup = SkillPopupController(send_listener, query_ctrl)
+            log.info("skill popup attached to Ask field")
+
             # The state machine owns the label; one TEXT_UPDATED syncs it with the box.
             has_text = bool(get_control_text(query_ctrl).strip())
             from plugin.chatbot.send_state import SendEvent, SendEventKind
