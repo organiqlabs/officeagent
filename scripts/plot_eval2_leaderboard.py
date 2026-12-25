@@ -808,6 +808,14 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
                 f'  <rect x="{x:.1f}" y="{y:.1f}" width="{bar_w}" height="{h:.1f}" '
                 f'fill="{fill}" stroke="{COLOR_LINE}" data-segment="{_esc(label)}"/>\n'
             )
+            if h >= 14:
+                # Direct label inside the segment: color alone must not carry the category.
+                ink = COLOR_MUTED if label == "no data" else "#ffffff"
+                parts.append(
+                    f'  <text x="{x + bar_w / 2:.1f}" y="{y + h / 2 + 3.5:.1f}" text-anchor="middle" '
+                    f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{ink}">'
+                    f"{count} {_esc(label)}</text>\n"
+                )
         parts.append(
             f'  <text x="{x + bar_w / 2:.1f}" y="{top + plot_h + 20}" text-anchor="middle" '
             f'font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" '
@@ -1030,7 +1038,8 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
                 f'font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">'
                 f"{_esc(row.model.display_name)}</text>\n"
             )
-            extras: list[str] = []
+            # Category first: the bar fill alone must not carry HAPPY/NOT_HAPPY.
+            extras: list[str] = [row.result.product_bar or "no data"]
             if row.partial_score is not None:
                 bar_w = row.partial_score * bar_max_w
                 parts.append(

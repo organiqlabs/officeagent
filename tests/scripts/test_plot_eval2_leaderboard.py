@@ -205,6 +205,20 @@ def test_heatmap_and_coverage_svgs_render_each_cell_state(tmp_path: Path) -> Non
     for expected in ("1 HAPPY / 2 scored", "0 HAPPY / 1 scored", "0 HAPPY / 0 scored"):
         assert expected in cov_text, expected
 
+    # Direct segment labels carry the category in text, not fill alone.
+    cov_direct = {
+        text.strip()
+        for text in _text_nodes(cov)
+        if text.strip()[:1].isdigit() and text.strip().split(" ", 1)[-1] in {"HAPPY", "NOT_HAPPY", "BLOCKED", "no data"}
+    }
+    assert "1 HAPPY" in cov_direct
+    assert "1 NOT_HAPPY" in cov_direct
+    assert "1 BLOCKED" in cov_direct
+
+    partial = pel.write_partial_svg(board, tmp_path / pel.PARTIAL_NAME).read_text(encoding="utf-8")
+    partial_text = "\n".join(_text_nodes(partial))
+    assert "HAPPY ·" in partial_text
+
     names = {pel.HEATMAP_NAME, pel.COVERAGE_NAME, pel.COST_NAME, pel.PARTIAL_NAME}
     assert len(names) == 4
     assert all(not name.startswith("pareto-") for name in names)
