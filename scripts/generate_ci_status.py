@@ -640,11 +640,24 @@ def render_svg(
     """Same suite/OS/conclusion/SHA/when table as HTML, as an SVG image."""
     table_w, table_top, height = _svg_table_size(len(rows))
     width = table_w + 2 * _SVG_PAD_X
+    # role="img" makes the drawn <text> children presentational, so the
+    # statuses also go in <desc> for assistive technology (SC 1.1.1).
+    desc_rows = "; ".join(
+        f"{row.suite} on {row.os}: {row.conclusion}, "
+        f"SHA {row.sha or 'none'}, {row.when or 'no timestamp'}"
+        for row in rows
+    )
+    desc = (
+        f"WriterAgent CI status for {repo}, generated {generated_at}. "
+        + (desc_rows + "." if desc_rows else "No suite rows.")
+    )
     parts: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>\n',
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
-        f'height="{height}" viewBox="0 0 {width} {height}" role="img">\n',
+        f'height="{height}" viewBox="0 0 {width} {height}" role="img" '
+        'aria-describedby="ci-status-desc">\n',
         "<title>WriterAgent CI status</title>\n",
+        f'<desc id="ci-status-desc">{_cell(desc)}</desc>\n',
         "<style>\n",
         "text { font-family: sans-serif; font-size: 12px; }\n",
         "text.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }\n",

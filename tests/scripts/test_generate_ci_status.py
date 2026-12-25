@@ -250,6 +250,25 @@ def test_render_svg_escapes_xml() -> None:
     assert "&lt;script&gt;" in svg
 
 
+def test_render_svg_desc_carries_every_row_status() -> None:
+    svg = render_svg(_sample_rows(), repo="KeithCu/writeragent", generated_at="2026-09-03T19:01:48Z")
+    root = ET.fromstring(svg)
+    ns = "{http://www.w3.org/2000/svg}"
+    desc = root.find(f"{ns}desc")
+    assert desc is not None
+    assert root.get("aria-describedby") == desc.get("id")
+    text = desc.text or ""
+    for row in _sample_rows():
+        assert row.suite in text
+        assert row.os in text
+        assert row.conclusion in text
+        assert row.sha in text
+        assert row.when in text
+    empty = ET.fromstring(render_svg([], repo="KeithCu/writeragent", generated_at="2026-09-03T19:01:48Z"))
+    empty_desc = empty.find(f"{ns}desc")
+    assert empty_desc is not None and "No suite rows" in (empty_desc.text or "")
+
+
 def test_render_html_escapes_and_omits_token() -> None:
     rows = [
         StatusRow(
