@@ -24,7 +24,7 @@ from typing import Any
 from plugin.framework.deal_shim import deal
 
 APP_REFERER = "https://github.com/KeithCu/writeragent"
-APP_TITLE = "WriterAgent"
+APP_TITLE = "OfficeAgent"
 USER_AGENT = f"{APP_TITLE} ({APP_REFERER})"
 
 # DNS/TCP/TLS connect budget for LLM HTTP. Settings ``request_timeout`` is the

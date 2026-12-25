@@ -481,7 +481,7 @@ def test_vision_optional_ocr_engines_listed_never_missing():
             "bogus_engine",
             {"docling": "present", "css_inline": "present"},
             False,
-            ("OCR: not ready", "OCR engine: bogus_engine", "This OCR engine is not known to WriterAgent."),
+            ("OCR: not ready", "OCR engine: bogus_engine", "This OCR engine is not known to OfficeAgent."),
             ("Missing (OCR):", "uv pip install"),
             id="unknown_engine",
         ),

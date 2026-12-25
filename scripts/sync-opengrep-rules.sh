@@ -51,7 +51,7 @@ for relpath in "${TRAILOFBITS_RULES[@]}"; do
     fetch_rule "$TRAILOFBITS_REPO" "$TRAILOFBITS_COMMIT" "$relpath" "$DEST/trailofbits/$relpath"
 done
 
-# WriterAgent path excludes for rules that fire on vetted venv IPC / dynamic tooling.
+# OfficeAgent path excludes for rules that fire on vetted venv IPC / dynamic tooling.
 append_paths_exclude() {
     local file="$1"
     cat >>"$file" <<'YAML'

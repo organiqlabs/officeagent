@@ -212,14 +212,14 @@ def test_writer_streamed_rewrite_session_abort_does_not_undo_prior_same_title_on
     doc = MockDoc(recording=False)
     text_range = MutableTextRange(doc, "Original")
     doc.undo.discard_empty_context = True
-    doc.undo.titles = ["WriterAgent: Edit selection"]
+    doc.undo.titles = ["OfficeAgent: Edit selection"]
 
     session = WriterStreamedRewriteSession(doc, text_range, "Original")
     session.append_chunk("Partial")
     session.abort_and_restore()
 
     assert doc.undo.undone is False
-    assert doc.undo.titles == ["WriterAgent: Edit selection"]
+    assert doc.undo.titles == ["OfficeAgent: Edit selection"]
     assert text_range._buf.text == "Original"
 
 

@@ -1,4 +1,4 @@
-# WriterAgent: Evaluation System Development Plan (Internal Edition)
+# OfficeAgent: Evaluation System Development Plan (Internal Edition)
 
 **Current string-harness work** lives in
 [`string-harness-upgrade.md`](string-harness-upgrade.md) (core schemas,
@@ -12,7 +12,7 @@ hybrid/LO roadmap. Phase F `=PY` dest rows (`py_refuse_overlap`,
 `py_no_bulk_read`) and DrawWorld (flowchart tree + `shape_connect`) are
 **shipped** in the string 17.
 
-This plan covers the WriterAgent prompt optimization + evaluation system (`scripts/prompt_optimization/`). Ranking boards stay `--backend string` (those 17). `--backend auto` is the mixed pack, not a replacement leaderboard. Specialized Draw/Calc work uses a bounded inner `LlmClient` loop (`delegate_to_subagent` → domain schemas → `workflow_finished`), not SmolAgents. See `ideas.md` for the original ~50 ideas; the shipped pack is the 18 in `dataset.py`.
+This plan covers the OfficeAgent prompt optimization + evaluation system (`scripts/prompt_optimization/`). Ranking boards stay `--backend string` (those 17). `--backend auto` is the mixed pack, not a replacement leaderboard. Specialized Draw/Calc work uses a bounded inner `LlmClient` loop (`delegate_to_subagent` → domain schemas → `workflow_finished`), not SmolAgents. See `ideas.md` for the original ~50 ideas; the shipped pack is the 18 in `dataset.py`.
 
 ## Current Status
 

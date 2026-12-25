@@ -1,6 +1,6 @@
 # rubric.eval2 — python domain + shapes American flag (v1)
 
-WriterAgent-native. There is no gold rubric. The Ask is the one line in
+OfficeAgent-native. There is no gold rubric. The Ask is the one line in
 [`prompt.writeragent.txt`](prompt.writeragent.txt). This variant scores
 the **saved Writer document** (`.odt`) and the run-stamp
 `writeragent_debug.log`. Eval-1 task `python_shapes_flag` reuses these

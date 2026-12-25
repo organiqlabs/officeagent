@@ -152,7 +152,7 @@ def test_frame_set_properties_rollback():
     um = ctx.doc.getUndoManager.return_value
     um.getAllUndoActionTitles.side_effect = [
         (),
-        ("WriterAgent: Set text frame properties",),
+        ("OfficeAgent: Set text frame properties",),
     ]
     tool = FrameSetProperties()
     res = tool.execute(ctx, name="Box", width_mm=10.0, anchor_type=0)

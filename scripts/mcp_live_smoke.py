@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Live MCP smoke test against a running LibreOffice + WriterAgent instance.
+"""Live MCP smoke test against a running LibreOffice + OfficeAgent instance.
 
 Exercises /health, tools/list, and apply_content so you can verify
 on-screen edits in the active Writer document (and [MCP Result] in the sidebar).
 
-Does not start LibreOffice. Enable MCP in WriterAgent Settings first.
+Does not start LibreOffice. Enable MCP in OfficeAgent Settings first.
 
 Usage (from repo root):
   python scripts/mcp_live_smoke.py
@@ -151,7 +151,7 @@ def run_smoke(
     root_url = f"{base}/"
     debug_url = f"{base}/debug"
 
-    print(f"WriterAgent MCP live smoke → {base}")
+    print(f"OfficeAgent MCP live smoke → {base}")
     if document_url:
         print(f"Document URL: {document_url}")
     else:
@@ -162,7 +162,7 @@ def run_smoke(
     print(f"HTTP {status}")
     print(json.dumps(health, indent=2) if isinstance(health, dict) else health)
     if status != 200 or not isinstance(health, dict) or health.get("status") != "healthy":
-        print("Health check failed — is MCP enabled in WriterAgent Settings?", file=sys.stderr)
+        print("Health check failed — is MCP enabled in OfficeAgent Settings?", file=sys.stderr)
         sys.exit(1)
 
     _print_step("GET /")
@@ -200,7 +200,7 @@ def run_smoke(
 
     if use_debug:
         debug_token = _read_debug_token()
-        extra_headers = {"X-WriterAgent-Debug-Token": debug_token}
+        extra_headers = {"X-OfficeAgent-Debug-Token": debug_token}
         if document_url:
             extra_headers["X-Document-URL"] = document_url
         status, data = _request(

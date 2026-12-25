@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -14,7 +14,7 @@ excluding user-profile and demo-only suites. Invokes ``UNO_PROBE`` (default
 fewer UNO files are selected, or packs them across ``UNO_SHARD_COUNT`` (3)
 parallel ``UNO_PROBE`` workers using the checked-in suite durations when more
 than 6 files are selected. Skips (exit 0) when the probe is not installed, when
-``SKIP_UNO=1``, or when run in the main WriterAgent checkout. Fails the process
+``SKIP_UNO=1``, or when run in the main OfficeAgent checkout. Fails the process
 if any worker reports a test failure.
 """
 
@@ -53,7 +53,7 @@ _TEST_BOT_UNO_TEST_TIMEOUT_SEC = 120
 
 
 def is_main_checkout(repo_root: Path, main: Path = MAIN_CHECKOUT) -> bool:
-    """True when ``repo_root`` is the main WriterAgent checkout, not a worktree."""
+    """True when ``repo_root`` is the main OfficeAgent checkout, not a worktree."""
     try:
         return repo_root.resolve() == main.resolve()
     except OSError:

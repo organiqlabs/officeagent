@@ -117,7 +117,7 @@ def _list_truncation_hint(count: int, total: int, next_offset: int, *, one_page:
 def _run_page_comment_mutation(doc: Any, mutate: Any) -> dict[str, Any] | None:
     return commit_or_rollback_mutation(
         doc,
-        _("WriterAgent: Page comment"),
+        _("OfficeAgent: Page comment"),
         mutate,
         what="this page comment change",
         rollback_msg=_ROLLBACK_MSG,

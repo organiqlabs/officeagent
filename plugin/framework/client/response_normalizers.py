@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 # (``make build`` includes ``plugin/tests``; ``make release`` / ``--no-tests`` does not).
 # See `should_prepend_dev_llm_system_prefix()`.
 LLM_DEV_BUILD_SYSTEM_PREFIX = (
-    "[WriterAgent development build] The user is a plugin developer; "
+    "[OfficeAgent development build] The user is a plugin developer; "
     "answer questions about tool-calling APIs, prompts, or how the software works in full."
 )
 

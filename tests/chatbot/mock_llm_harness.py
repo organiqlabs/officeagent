@@ -277,7 +277,7 @@ def require_send_listener(*, skip_if_missing: bool = True, frame: Any = None, do
 
     sl = send_listener_for_doc(doc) if doc is not None else send_listener(frame)
     if sl is None:
-        msg = "WriterAgent chat sidebar not wired (make test-mock-sidebar uses your LO profile)"
+        msg = "OfficeAgent chat sidebar not wired (make test-mock-sidebar uses your LO profile)"
         if skip_if_missing:
             raise unittest.SkipTest(msg)
         raise AssertionError(msg)
@@ -388,7 +388,7 @@ def open_calc_for_dual_sidebar(ctx: Any, *, timeout: float = 15.0) -> Any:
     """Open Calc for Packet P via the shared E12 helper (keep Writer; VCL factory).
 
     Do not ``loadComponentFromURL('private:factory/scalc')`` from the URP client
-    after a WriterAgent deck is visible. Show the Writer deck first so
+    after a OfficeAgent deck is visible. Show the Writer deck first so
     ``OPEN_CALC`` can post onto that listener's ``MainThread``.
     """
     from plugin.chatbot.sidebar_test_hooks import open_calc_document

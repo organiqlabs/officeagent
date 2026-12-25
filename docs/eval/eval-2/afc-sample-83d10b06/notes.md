@@ -24,7 +24,7 @@ Gold `Sample v2` is a **different** deliverable (variance in **I**, flags in **J
 - Gold rubric, `task.json`, `meta.txt`, `prompt.gdpval.txt`, Sample gold workbook
 - `docs/eval/gdpval/` (gold Population fixture there is still tab `Sheet1`)
 
-The gold rubric still describes a separate Excel file named `Sample`. This variant is for iterating WriterAgent/Calc in-workbook behavior; do not treat gold rubric items about a separate deliverable filename as automatically rewritten.
+The gold rubric still describes a separate Excel file named `Sample`. This variant is for iterating OfficeAgent/Calc in-workbook behavior; do not treat gold rubric items about a separate deliverable filename as automatically rewritten.
 
 Harness pass/fail for this variant is [`rubric.eval2.md`](rubric.eval2.md) (fixture + in-workbook oracle), not a letter-shift of `rubric_pretty.txt`.
 

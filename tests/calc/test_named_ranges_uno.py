@@ -292,7 +292,7 @@ def test_named_range_edit_is_one_undo_step_uno(ctx, doc):
         after = undo_titles(doc)
         assert after is not None
         delta = after[: len(after) - len(before)]
-        assert delta == ("WriterAgent: Edit named range",)
+        assert delta == ("OfficeAgent: Edit named range",)
 
         doc.getUndoManager().undo()
         assert named_ranges.hasByName("UndoOld")

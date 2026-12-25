@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — kill the LibreOffice processes that use one profile
+# OfficeAgent — kill the LibreOffice processes that use one profile
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

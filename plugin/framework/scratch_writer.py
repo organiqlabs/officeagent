@@ -55,9 +55,9 @@ def load_scratch_document(
     props: tuple[Any, ...] = (),
     normal_view: bool = False,
 ) -> Any:
-    """Load *url* hidden as a WriterAgent scratch document and register its RuntimeUID.
+    """Load *url* hidden as a OfficeAgent scratch document and register its RuntimeUID.
 
-    Used for every hidden document WriterAgent opens for itself. A Writer
+    Used for every hidden document OfficeAgent opens for itself. A Writer
     document gets a page-preview view by default; pass ``normal_view=True``
     only for a Writer that needs a normal view's controller and is never
     closed. Returns what ``loadComponentFromURL`` returned (``None`` included).
@@ -104,7 +104,7 @@ def close_scratch_document(doc: Any) -> None:
 
 
 def is_scratch_uid(uid: str) -> bool:
-    """Return True when *uid* is a currently registered WriterAgent scratch RuntimeUID."""
+    """Return True when *uid* is a currently registered OfficeAgent scratch RuntimeUID."""
     if not uid:
         return False
     with _scratch_lock:
@@ -112,7 +112,7 @@ def is_scratch_uid(uid: str) -> bool:
 
 
 def is_scratch_document(doc: Any) -> bool:
-    """Return True when *doc* is a currently registered WriterAgent scratch document."""
+    """Return True when *doc* is a currently registered OfficeAgent scratch document."""
     return is_scratch_uid(get_runtime_uid(doc))
 
 

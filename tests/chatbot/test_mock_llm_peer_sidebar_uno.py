@@ -32,7 +32,7 @@ _calc_doc = None
 _writer_doc = None
 _open_path = ""
 _CALC_OPEN_SKIP = (
-    "Packet P: open_calc_document did not yield a Calc WriterAgent deck "
+    "Packet P: open_calc_document did not yield a Calc OfficeAgent deck "
     "(E12 follow-up: URP hang after Writer deck is farmed separately). "
     "Unit tests in tests/scripts/test_mock_llm_server.py and "
     "tests/doc/test_peer_message.py still lock finish-after-accepted, "

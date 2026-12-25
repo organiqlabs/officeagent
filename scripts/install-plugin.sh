@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build and install the WriterAgent extension (.oxt).
+# Build and install the OfficeAgent extension (.oxt).
 #
 # Adapted from mcp-libre/scripts/install-plugin.sh.
 #
@@ -20,7 +20,7 @@ source "$SCRIPT_DIR/lo_paths.sh"
 # Pin unopkg to the profile LibreOffice actually reads (snap installs need this).
 PROFILE_ARGS="$(unopkg_profile_args)"
 BUILD_DIR="$PROJECT_ROOT/build"
-OXT_FILE="$BUILD_DIR/WriterAgent.oxt"
+OXT_FILE="$BUILD_DIR/OfficeAgent.oxt"
 
 EXTENSION_ID="org.extension.writeragent"
 
@@ -89,7 +89,7 @@ ensure_lo_stopped() {
 
 build_oxt() {
     echo ""
-    echo "=== Building WriterAgent.oxt ==="
+    echo "=== Building OfficeAgent.oxt ==="
     echo ""
 
     mkdir -p "$BUILD_DIR"
@@ -194,8 +194,8 @@ install_to_cache() {
         local packages_dir="$cache_dir/cache/uno_packages"
         if [ -d "$packages_dir" ]; then
             for d in "$packages_dir"/*.tmp_; do
-                if [ -d "$d/WriterAgent.oxt" ]; then
-                    ext_dir="$d/WriterAgent.oxt"
+                if [ -d "$d/OfficeAgent.oxt" ]; then
+                    ext_dir="$d/OfficeAgent.oxt"
                     break
                 fi
             done
@@ -225,8 +225,8 @@ install_to_cache() {
         if [ -n "$cache_dir" ]; then
             local packages_dir="$cache_dir/cache/uno_packages"
             for d in "$packages_dir"/*.tmp_; do
-                if [ -d "$d/WriterAgent.oxt" ]; then
-                    ext_dir="$d/WriterAgent.oxt"
+                if [ -d "$d/OfficeAgent.oxt" ]; then
+                    ext_dir="$d/OfficeAgent.oxt"
                     break
                 fi
             done
@@ -329,7 +329,7 @@ install_to_cache() {
 
 echo ""
 echo "========================================"
-echo "  WriterAgent Plugin Installer"
+echo "  OfficeAgent Plugin Installer"
 echo "========================================"
 echo ""
 

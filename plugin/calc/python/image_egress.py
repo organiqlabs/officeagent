@@ -1131,7 +1131,7 @@ def _insert_image_result_on_sheet_impl(
                         partial(
                             add_undo_action,
                             um,
-                            _("WriterAgent: Insert plot"),
+                            _("OfficeAgent: Insert plot"),
                             partial(draw_page.remove, placed),
                             partial(draw_page.add, placed),
                         ),

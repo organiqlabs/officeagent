@@ -199,7 +199,7 @@ def do_draw_extend_edit(
 
     user_input = ""
     extra_instructions = ""
-    title = _("WriterAgent: Edit Selection (Draw)") if is_edit else _("WriterAgent: Extend Selection (Draw)")
+    title = _("OfficeAgent: Edit Selection (Draw)") if is_edit else _("OfficeAgent: Extend Selection (Draw)")
     if is_edit:
         if preset_instruction is not None:
             user_input = preset_instruction

@@ -151,7 +151,7 @@ See **Phase 0: Filter probe** at the bottom of this doc for the active probe wor
 | Mixed doc                      | Mix of above per paragraph                                        | Both `paragraph-*` and `text-*` rules | Per-paragraph rules below                                                            |
 | Trailing empty paragraph       | Extra `<p class="paragraph-Standard">&nbsp;</p>`                  | —                                     | Filter empty/`&nbsp;`-only `<p>` from agent-facing output (optional but recommended) |
 
-**Important:** Contributor probe saw `paragraph-P1` for `Standard`; WriterAgent dev LO export saw `paragraph-Standard` directly. **Implementation must handle both** — do not assume one LO behavior.
+**Important:** Contributor probe saw `paragraph-P1` for `Standard`; OfficeAgent dev LO export saw `paragraph-Standard` directly. **Implementation must handle both** — do not assume one LO behavior.
 
 **Autostyle name recovery via flat ODF (implemented).** After an edit, the StarWriter HTML import bakes extra direct char props into the paragraph, so on re-export it is an autostyle (`paragraph-Pn`) whose CSS matches no named rule — the XHTML fingerprint then can't recover the name (the write→read round-trip would drop the token). Fix (two filters): export the document ALSO as flat ODF (`OpenDocument Text Flat XML`), which keeps `<style:style style:name="Pn" style:parent-style-name="...">`; the automatic style name `Pn` is identical to the XHTML `paragraph-Pn` class suffix, so a string-only `Pn → parent` map recovers the real style name (no model walk, no order alignment). The CSS fingerprint stays as a fallback when no FODT map is available.
 

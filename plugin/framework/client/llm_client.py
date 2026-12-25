@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""LLM API client for WriterAgent.
+"""LLM API client for OfficeAgent.
 
 Builds provider-aware LLM payloads and delegates chat HTTP execution to
 ``http_transport``. Transient 429/503 and connection errors get up to three total attempts

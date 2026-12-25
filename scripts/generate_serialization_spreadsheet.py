@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -414,7 +414,7 @@ Calc may show an import dialog on first open — accept defaults.
 ## Setup
 
 1. **Settings → Python** — set `scripting.python_venv_path` to a venv with NumPy.
-2. Deploy / restart WriterAgent so `=PYTHON()` is registered.
+2. Deploy / restart OfficeAgent so `=PYTHON()` is registered.
 
 ## Layout (each test block)
 

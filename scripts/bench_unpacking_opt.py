@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - benchmark different split_grid unpacking strategies in child process.
+# OfficeAgent - benchmark different split_grid unpacking strategies in child process.
 # Run outside LibreOffice: python scripts/bench_unpacking_opt.py
 """Compare current list-loop unpacking against advanced NumPy vectorized masking."""
 from __future__ import annotations

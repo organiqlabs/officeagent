@@ -1,10 +1,10 @@
 # Applying LibreOffice Styles with LLMs
 
-When integrating Large Language Models (LLMs) with LibreOffice using WriterAgent, you can seamlessly apply existing LibreOffice document styles by instructing the AI to output specifically formatted HTML. This avoids the limitations of basic Markdown and gives the LLM full access to the rich styling of your template.
+When integrating Large Language Models (LLMs) with LibreOffice using OfficeAgent, you can seamlessly apply existing LibreOffice document styles by instructing the AI to output specifically formatted HTML. This avoids the limitations of basic Markdown and gives the LLM full access to the rich styling of your template.
 
 ## How It Works
 
-WriterAgent applies LLM-generated formatting by importing HTML fragments through LibreOffice's `HTML (StarWriter)` filter and applying `data-lo-style` tokens over UNO.
+OfficeAgent applies LLM-generated formatting by importing HTML fragments through LibreOffice's `HTML (StarWriter)` filter and applying `data-lo-style` tokens over UNO.
 
 StarWriter HTML import ignores `class="Style Name"` on `<p>` and `<span>` (those fall back to `Text body`), so `class` is not mapped to document styles.
 
@@ -78,7 +78,7 @@ To reliably get the LLM to use your styles, you need to provide it with instruct
 
 ### 1. Dynamic Discovery via Tools
 
-In newer versions of WriterAgent, the LLM has access to a `style_list()` tool. Calling `style_list()` with no family returns family names; pass `family="ParagraphStyles"`, `"CharacterStyles"`, or `"PageStyles"` to list styles in that family. You can instruct the agent in your prompt to first call this tool to learn what styles are available before writing its HTML formatting.
+In newer versions of OfficeAgent, the LLM has access to a `style_list()` tool. Calling `style_list()` with no family returns family names; pass `family="ParagraphStyles"`, `"CharacterStyles"`, or `"PageStyles"` to list styles in that family. You can instruct the agent in your prompt to first call this tool to learn what styles are available before writing its HTML formatting.
 
 Note: `No Character Style` in the character styles list is only the `apply_style` clear token. Inspect and edit the root character style object as `Standard`.
 
@@ -110,7 +110,7 @@ Another approach is to proactively inject the list of available document styles 
 
 A balanced solution is to use proactive context injection, but **filter the list of styles provided**.
 
-Instead of sending every available style, WriterAgent could:
+Instead of sending every available style, OfficeAgent could:
 
 1. Only inject styles that are currently _in use_ within the document.
 2. Only inject custom (user-defined) styles, excluding built-in LibreOffice defaults (`Standard`, `Heading 1`, etc.).
@@ -124,7 +124,7 @@ If the LLM needs a style outside of this injected "shortlist", it can rely on th
 
 ## Editing Styles Dynamically
 
-WriterAgent also provides tools for the LLM to inspect and modify existing document styles directly.
+OfficeAgent also provides tools for the LLM to inspect and modify existing document styles directly.
 
 ### The `style_create` Tool
 

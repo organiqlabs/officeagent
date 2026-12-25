@@ -52,7 +52,7 @@ g_ImplementationHelper.addImplementation(SeedTest, "org.extension.writeragent.Se
 _UNOPKG = str(Path("/fake/bin/unopkg"))
 
 def _oxt(tmp_path: Path) -> Path:
-    """Tiny extension with one Python component and a CalcAddIns.xcu, like WriterAgent's."""
+    """Tiny extension with one Python component and a CalcAddIns.xcu, like OfficeAgent's."""
     oxt = tmp_path / "SeedTest.oxt"
     with zipfile.ZipFile(oxt, "w") as zf:
         zf.writestr("META-INF/manifest.xml", _MANIFEST)
@@ -357,7 +357,7 @@ def test_seed_tree_builds_files_on_disk(monkeypatch: pytest.MonkeyPatch, tmp_pat
             assert not (src_root / "plugin" / "gone.py").exists()
             assert not (src_root / "plugin" / "ignored.py").exists()
         elif script_path.name == "build_oxt.py":
-            oxt = src_root / "build" / "WriterAgent.oxt"
+            oxt = src_root / "build" / "OfficeAgent.oxt"
             oxt.parent.mkdir(parents=True, exist_ok=True)
             oxt.write_text("oxt", encoding="utf-8")
         return ""

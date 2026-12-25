@@ -300,7 +300,7 @@ def write_pareto_fronts_svg(summaries: list[dict[str, Any]], out_path: Path) -> 
     _annotate_all_labels(ax, rows)
     _style_cost_quality_axes(
         ax,
-        title=f"WriterAgent eval-1 cost–quality Pareto fronts ({_board_size(rows)})",
+        title=f"OfficeAgent eval-1 cost–quality Pareto fronts ({_board_size(rows)})",
     )
     ax.legend(frameon=False, loc="lower right", title="Front")
     fig.text(0.01, 0.01, FOOTNOTE, fontsize=7, color="#5f6368")
@@ -360,7 +360,7 @@ def write_pareto_distance_svg(summaries: list[dict[str, Any]], out_path: Path) -
     _annotate_all_labels(ax, rows)
     _style_cost_quality_axes(
         ax,
-        title=f"WriterAgent eval-1 distance to F1 frontier ({_board_size(rows)})",
+        title=f"OfficeAgent eval-1 distance to F1 frontier ({_board_size(rows)})",
     )
     cbar = fig.colorbar(scatter, ax=ax, pad=0.02)
     cbar.set_label("Distance to F1 (normalized log-cost × correctness)")

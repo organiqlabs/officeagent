@@ -601,14 +601,14 @@ def _seed_throwaway_profile(profile_dir: Path) -> None:
         if packages.is_dir():
             try:
                 for child in packages.iterdir():
-                    if child.name.endswith(".tmp_") and (child / "WriterAgent.oxt").exists():
+                    if child.name.endswith(".tmp_") and (child / "OfficeAgent.oxt").exists():
                         found = True
                         break
             except OSError:
                 pass
         if not found:
             _progress_verbose(
-                "BOOTSTRAP throwaway seed skip — no user-level WriterAgent.oxt under %s "
+                "BOOTSTRAP throwaway seed skip — no user-level OfficeAgent.oxt under %s "
                 "(user unopkg is invisible to throwaway UserInstallation; "
                 "sheet =PY() will be #NAME? 504/525) GITHUB_ACTIONS=%s"
                 % (root, on_github_actions())
@@ -616,7 +616,7 @@ def _seed_throwaway_profile(profile_dir: Path) -> None:
             if on_github_actions():
                 raise RuntimeError(
                     "GitHub Actions must seed the UNO throwaway profile from the "
-                    "user-level WriterAgent install (make register-built-oxt). "
+                    "user-level OfficeAgent install (make register-built-oxt). "
                     "Missing %s" % root
                 )
             return
@@ -991,7 +991,7 @@ def _native_suite_sort_key(module_path: str) -> tuple[int, str]:
 
 
 def _ensure_writeragent_bind() -> None:
-    """Bind WriterAgent finish hooks when tests import ``plugin.app`` without the loader exec."""
+    """Bind OfficeAgent finish hooks when tests import ``plugin.app`` without the loader exec."""
     import plugin.app as app
 
     # Inside LibreOffice, importing plugin.main again would create a second module object.
@@ -1478,7 +1478,7 @@ def run_module_suite(
 
 
 def run_all_tests(ctx: Any) -> str:
-    """Run all in-process WriterAgent tests and return a JSON summary string.
+    """Run all in-process OfficeAgent tests and return a JSON summary string.
 
     The JSON structure is:
         {

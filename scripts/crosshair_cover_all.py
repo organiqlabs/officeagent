@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — long-running CrossHair cover of all deal-instrumented plugin modules
+# OfficeAgent — long-running CrossHair cover of all deal-instrumented plugin modules
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu (modifications and updates)
 
 """
@@ -74,9 +74,9 @@ _PLACEHOLDER_RE = re.compile(
 
 
 def _libreoffice_gettext_rules_text() -> str:
-    """Shared gettext/UI rules for translate and review prompts (WriterAgent inside LibreOffice)."""
+    """Shared gettext/UI rules for translate and review prompts (OfficeAgent inside LibreOffice)."""
     return (
-        "WriterAgent is a LibreOffice extension: these English msgids are translated for UI that appears "
+        "OfficeAgent is a LibreOffice extension: these English msgids are translated for UI that appears "
         "in LibreOffice Writer, Calc, Draw, and Impress next to native menus and dialogs. Use standard "
         "LibreOffice terminology for the target locale when the string is clearly UI chrome (menus, "
         "options, common actions).\n\n"
@@ -371,7 +371,7 @@ def _build_translate_batch_prompt(texts: List[str], target_lang: str) -> str:
     return (
         f"{rules}\n\n"
         f"You translate the following English gettext source strings into the language "
-        f"'{target_lang}' for the WriterAgent extension catalogs (same rules as automated review uses).\n\n"
+        f"'{target_lang}' for the OfficeAgent extension catalogs (same rules as automated review uses).\n\n"
         "Return ONLY a strictly formatted JSON array containing the translated strings in the same "
         "order as the input array. Do not add commentary or markdown fences.\n\n"
         f"Texts to translate (JSON array, same order):\n{payload}\n"

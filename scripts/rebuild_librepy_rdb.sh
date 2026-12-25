@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuild LibrePy Calc add-in typelibrary from extension-core IDL.
-# IDL uses org.extension.writeragent.PythonFunction (shared namespace with WriterAgent
+# IDL uses org.extension.writeragent.PythonFunction (shared namespace with OfficeAgent
 # for formula portability); extension id remains org.extension.librepy.
 # Requires LibreOffice SDK: unoidl-write (Ubuntu/Debian: libreoffice-dev;
 # Arch: libreoffice-fresh-sdk). macOS/Windows CI install LibreOffice without the

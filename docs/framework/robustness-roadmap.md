@@ -1,8 +1,8 @@
-# Robustness Roadmap: Practical Reliability for WriterAgent
+# Robustness Roadmap: Practical Reliability for OfficeAgent
 
 ## Executive Summary
 
-This roadmap focuses on reliability improvements that make WriterAgent more dependable without adding a lot of production complexity. The goal is not to build a miniature SRE platform inside a LibreOffice extension. The goal is to make common failures easier to recover from, easier to diagnose, and less likely to break the user experience.
+This roadmap focuses on reliability improvements that make OfficeAgent more dependable without adding a lot of production complexity. The goal is not to build a miniature SRE platform inside a LibreOffice extension. The goal is to make common failures easier to recover from, easier to diagnose, and less likely to break the user experience.
 
 The guiding principle is:
 
@@ -25,7 +25,7 @@ It explicitly de-prioritizes large, speculative features such as global checkpoi
 
 ## 1. What Already Exists
 
-WriterAgent already has a useful reliability baseline. The roadmap should build on that instead of replacing it with parallel systems.
+OfficeAgent already has a useful reliability baseline. The roadmap should build on that instead of replacing it with parallel systems.
 
 ### 1.1 Existing Error Handling
 
@@ -225,7 +225,7 @@ This is a high priority because it improves confidence over time while keeping r
 
 ### Shipped Contract Infrastructure
 
-WriterAgent has broadly adopted Design-by-Contract using `deal` (and `plugin/framework/deal_shim.py`) across 57+ modules in `plugin/`:
+OfficeAgent has broadly adopted Design-by-Contract using `deal` (and `plugin/framework/deal_shim.py`) across 57+ modules in `plugin/`:
 
 - **Pure logic and serialization**: `payload_codec.py` (`is_split_grid`, `is_multi_data`, array pack/unpack), `calc_range.py`, `cells.py`, `address_utils.py`.
 - **Protocol and State Machines**: MCP wire types (`wire_types.py`), MCP SSE tunnel (`tunnel_state.py`), chat send state (`send_state.py`), tool loop state (`tool_loop_state.py`).
@@ -300,7 +300,7 @@ Testing takes the complexity burden so runtime code can stay straightforward.
 
 ### Shipped Property-Based Testing
 
-WriterAgent uses `hypothesis` extensively across 35+ dedicated verification test suites (`tests/**/*_verification.py`), exercising:
+OfficeAgent uses `hypothesis` extensively across 35+ dedicated verification test suites (`tests/**/*_verification.py`), exercising:
 
 - **Streaming and normalization**: `test_stream_normalizer_verification.py`, `test_stream_delta.py`, `test_response_normalizers_verification.py`.
 - **Parsing and error payloads**: `test_json_utils_verification.py`, `test_html_and_auth_verification.py`.
@@ -377,7 +377,7 @@ Why deferred:
 
 Why deferred:
 
-- WriterAgent already has real state machines in the sidebar/tool-loop code
+- OfficeAgent already has real state machines in the sidebar/tool-loop code
 - introducing parallel formal state structures risks duplication and drift
 
 ## 5. Failure Modes That Matter Most
@@ -471,7 +471,7 @@ When deciding whether a robustness proposal belongs in this roadmap, ask:
 2. Does it make a common failure easier to recover from?
 3. Can it be localized to one or two hot paths?
 4. Would tests carry most of the added complexity instead of runtime code?
-5. Is it grounded in how WriterAgent already works?
+5. Is it grounded in how OfficeAgent already works?
 
 If the answer to most of these is no, it probably belongs in the deferred section instead of the main roadmap.
 
@@ -492,7 +492,7 @@ Smells worth remembering, with **designs we are not doing**. Smaller follow-ups 
 
 ## Conclusion
 
-WriterAgent does not need elaborate reliability theater. It needs dependable behavior on the failure modes it actually sees: stale UNO objects, flaky network calls, malformed streamed data, persistence fallbacks, and occasional hangs.
+OfficeAgent does not need elaborate reliability theater. It needs dependable behavior on the failure modes it actually sees: stale UNO objects, flaky network calls, malformed streamed data, persistence fallbacks, and occasional hangs.
 
 This roadmap therefore prioritizes:
 

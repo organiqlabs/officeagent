@@ -78,7 +78,7 @@ The `normalize_linebreaks` utility in `plugin/doc/text_helpers.py` ensures all i
 
 **Not a transport bug**: Unicode escapes in JSON are normal. A lone `` in `content` does **not** mean both backends behave the same — it is often just a closing marker while the real trace arrived on another delta key.
 
-### How WriterAgent routes stream text today
+### How OfficeAgent routes stream text today
 
 Main chat: `LlmClient._run_streaming_loop` → `OpenAIShim.parse_response_chunk` → queue → `run_stream_drain_loop` ([`plugin/framework/async_stream.py`](../../plugin/framework/async_stream.py)).
 
@@ -91,15 +91,15 @@ Main chat: `LlmClient._run_streaming_loop` → `OpenAIShim.parse_response_chunk`
 
 ### Root cause (web research, revised)
 
-**Primary (Ollama + Qwen3 / thinking models):** On `/v1/chat/completions`, Ollama often streams thinking in **`delta.reasoning`**, not `delta.reasoning_content`. WriterAgent reads both (see `_THINKING_STRING_FIELDS` in [`stream_normalizer.py`](../../plugin/framework/client/stream_normalizer.py)).
+**Primary (Ollama + Qwen3 / thinking models):** On `/v1/chat/completions`, Ollama often streams thinking in **`delta.reasoning`**, not `delta.reasoning_content`. OfficeAgent reads both (see `_THINKING_STRING_FIELDS` in [`stream_normalizer.py`](../../plugin/framework/client/stream_normalizer.py)).
 
-**Why LM Studio often works:** Developer setting **“When applicable, separate reasoning_content and content in API responses”** maps reasoning into `reasoning_content`, which WriterAgent already reads ([LM Studio #480](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/480)). Without it, models still emit `<think>` inside `content` ([LM Studio #1569](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/1569)).
+**Why LM Studio often works:** Developer setting **“When applicable, separate reasoning_content and content in API responses”** maps reasoning into `reasoning_content`, which OfficeAgent already reads ([LM Studio #480](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/480)). Without it, models still emit `<think>` inside `content` ([LM Studio #1569](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/1569)).
 
 **Secondary (both backends):** When separation fails, thinking stays in `content` between think tags; `ThinkTagStreamSplitter` strips it from visible text and routes it to `[Thinking]`.
 
 **Other context:**
 
-- Ollama **native** `/api/chat` uses `message.thinking` ([Ollama thinking](https://docs.ollama.com/capabilities/thinking)); WriterAgent uses `/v1/chat/completions` only.
+- Ollama **native** `/api/chat` uses `message.thinking` ([Ollama thinking](https://docs.ollama.com/capabilities/thinking)); OfficeAgent uses `/v1/chat/completions` only.
 - A non-empty sidebar level is sent through `effort_payload` in `base_provider_shim.py` (`reasoning.effort` on OpenRouter, `output_config.effort` on Anthropic, top-level `reasoning_effort` elsewhere), and an empty level sends nothing. Mapping is per provider, never per model: `_PROVIDER_EFFORTS` lists the effort words each provider's current API documents, and a level the provider lacks becomes the nearest lower word (Gemini `max` → `high`). Custom, LM Studio and other unlisted hosts get the level unchanged. When a model rejects the value (HTTP 400 mentioning "effort", before any output), a 400 whose text contains `does not support the effort parameter` sends one omit body and, on success, is remembered for that endpoint and model at every sidebar level. Any other HTTP 400 that mentions effort still walks lower, then higher, then no field. Those attempts consume the same per-request `RetryBudget` as other sync-path retries (429/503, connection reset). Only grammar and language detection's `minimal` may send a thinking-off word (Mistral `none`); a rejected `low` on Mistral Small 4 moves up to `high`, not down to `none`. A user `none` is sent unchanged except on Anthropic and Together, where it is logged and dropped. Numbers and unknown words are logged once per request and dropped, because no provider documents a numeric effort. A length-cut reply with no text and no tool call is retried once at `low` unless the request already asked for `low` or less. This also covers Extend/Edit Selection and `/formula`, but not the final stream after tool rounds. On Anthropic direct, `anthropic_shim` drops `temperature` and sends `thinking` (`{type: "adaptive", display: "summarized"}`): Default sends `thinking` with no effort; `low`–`max` send `thinking` plus `output_config.effort`, except on legacy models that reject adaptive (Claude 3.x, Opus 4/4.1/4.5, Sonnet 4/4.5, Haiku 4.5); `minimal` and `none` send no `thinking` field. On OpenRouter, default (`""`) sends no `reasoning` field (adaptive with summarized display by default) and explicit levels send `reasoning.effort`. `anthropic_shim` never replays thinking blocks.
 - **`chatbot.show_search_thinking`**: tool/web paths only, not main LLM stream ([`tool_loop.py`](../../plugin/chatbot/tool_loop.py)).
 
@@ -148,7 +148,7 @@ Tests: [`tests/contrib/smolagents/test_tool_call_parsing.py`](../../tests/contri
 
 ## 9. Optional tool params and strict provider validation (Groq)
 
-**Problem**: Some providers (notably Groq) validate tool calls against the JSON Schema before WriterAgent runs the tool. Models often send `"max_chars": null` (or omit meaning “use default”) for optional parameters. A wire schema of `"type": "integer"` rejects `null`, so the whole call fails upstream — e.g. `get_content` with `max_chars: null`.
+**Problem**: Some providers (notably Groq) validate tool calls against the JSON Schema before OfficeAgent runs the tool. Models often send `"max_chars": null` (or omit meaning “use default”) for optional parameters. A wire schema of `"type": "integer"` rejects `null`, so the whole call fails upstream — e.g. `get_content` with `max_chars: null`.
 
 **Solution**: [`to_openai_schema` / `to_mcp_schema`](../../plugin/framework/tool_schema.py) run `_normalize_schema_for_strict_providers`, which emits `"type": [scalar, "null"]` for **optional** scalar properties (`integer`, `number`, `boolean`, `string`), including an optional union of those scalars (`["string", "number"]` becomes `["string", "number", "null"]`). Required parameters stay non-nullable. Every other source type stays too: `apply_content` `content` remains `["array", "string"]` because `validate` and execute accept a string or a list. A schema with `properties` and no `type` is still walked. `items` stays when `type` is missing or includes `array`. Tool implementations already treat omitted/`null` as default (e.g. no truncation when `max_chars` is null).
 
@@ -199,9 +199,9 @@ Tests: [`tests/calc/test_prompt_function.py`](../../tests/calc/test_prompt_funct
 
 ## 11. Ollama / llama.cpp prompt overflow (HTTP 500)
 
-**Problem**: A WriterAgent chat request can exceed Ollama's _live_ `n_ctx` (often a VRAM-based 4096 on small GPUs) even when the model's trained `context_length` is 32K. Ollama logs `truncating input prompt` and llama.cpp can die at first prefill (`llama-server process has terminated`, Windows `0xc0000005`). The sidebar used to dump the raw `{status, code, message, details}` HTTP 500 dict.
+**Problem**: A OfficeAgent chat request can exceed Ollama's _live_ `n_ctx` (often a VRAM-based 4096 on small GPUs) even when the model's trained `context_length` is 32K. Ollama logs `truncating input prompt` and llama.cpp can die at first prefill (`llama-server process has terminated`, Windows `0xc0000005`). The sidebar used to dump the raw `{status, code, message, details}` HTTP 500 dict.
 
-**What this is not:** WriterAgent does not silently trim document/history, refuse the send, or enforce a minimum context floor. Those are later product decisions.
+**What this is not:** OfficeAgent does not silently trim document/history, refuse the send, or enforce a minimum context floor. Those are later product decisions.
 
 **Workaround** (issue #570):
 

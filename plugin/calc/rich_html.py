@@ -160,7 +160,7 @@ def insert_cell_html_rich(doc: Any, uno_ctx: Any, cell_address: str, html: str) 
 
         # Group the clear and the paste into one Ctrl+Z step; if the paste raises,
         # UndoStepOrRollback undoes the clear so the cell keeps its previous text.
-        with UndoStepOrRollback(doc, _("WriterAgent: Insert HTML")):
+        with UndoStepOrRollback(doc, _("OfficeAgent: Insert HTML")):
             cell.getText().setString("")
 
             c_ctrl = doc.getCurrentController()

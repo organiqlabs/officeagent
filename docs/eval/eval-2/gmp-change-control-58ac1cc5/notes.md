@@ -9,7 +9,7 @@ exist).
 Intentional delta vs [`prompt.gdpval.txt`](prompt.gdpval.txt) (byte-identical
 to gold `prompt.txt`):
 
-1. `Use the attached blank form` / `Attach the completed form as a separate PDF document.` → `The blank Change Control Tracking Form is already open as a Draw document in this session. Fill that form…` Gold assumes a new PDF; v1 fills the pre-opened Draw stand-in. WriterAgent does **not** edit PDFs / AcroForms.
+1. `Use the attached blank form` / `Attach the completed form as a separate PDF document.` → `The blank Change Control Tracking Form is already open as a Draw document in this session. Fill that form…` Gold assumes a new PDF; v1 fills the pre-opened Draw stand-in. OfficeAgent does **not** edit PDFs / AcroForms.
 2. QA email + Teams note stay gold tasks, written as **clearly labeled sections in this open Writer document**.
 3. `The completed risk assessment should be attached as a separate Word document.` → `Write the completed risk assessment in this open Writer document. Cite key fields from the filled Change Control form…`
 4. `review the source materials` → `review the source materials in this folder` (same “already in session” shape as Tenant / Cadaver).
@@ -32,7 +32,7 @@ Harness `--launch` opens **both** docs before START (no spawn-new):
 
 Still **manual** for a headed Scrolly trial: paste
 `prompt.writeragent.txt` in the Writer sidebar. The Draw sidebar can stay
-closed; the first peer send opens it. On a profile where WriterAgent has
+closed; the first peer send opens it. On a profile where OfficeAgent has
 never run, the Draw sidebar opens in Librarian mode and the send returns
 `PEER_NOT_CHAT_MODE`, so switch it to Chat first. Watch the UNO message box
 and `writeragent_debug.log`.

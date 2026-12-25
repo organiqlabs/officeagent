@@ -45,7 +45,7 @@ The plan defines the spec for implementation and review, compiling triggered dom
    | `<field / wire part>` | `<named constant>` | `<owner; re-send / copy rate>` | `<new/old kit/service/AddIn cell text>` |
    ```
 
-7. **Skew table** [`N/A` if untriggered]. For JSON, URL, `dlsym`, or IDL changes: new kit/old service, old kit/new service, new `sc`/old AddIn, with resulting cell text. Optional-load new `dlsym` symbols. Run emitted JSON through WriterAgent (`calc_range.materialize_inputs` for inputs); record required WriterAgent version in README Wire.
+7. **Skew table** [`N/A` if untriggered]. For JSON, URL, `dlsym`, or IDL changes: new kit/old service, old kit/new service, new `sc`/old AddIn, with resulting cell text. Optional-load new `dlsym` symbols. Run emitted JSON through OfficeAgent (`calc_range.materialize_inputs` for inputs); record required OfficeAgent version in README Wire.
 8. **Consumer table** [`N/A` if untriggered]. For new value kinds, token types, `StackVar`, cell states, or result flags: one-sentence convention ([invariant 17](collabora-engine-house-rules.md#2-invariants)), then every result-reading/stack-switch site marked `handled`, `deliberate: <what the user sees>`, or `parked` ([CEHR-RESULT-TYPES.md](CEHR-RESULT-TYPES.md)). Record triggered rows in the compiled site checklist under item 5.
 9. **Decoder inventory** [`N/A` if untriggered]. For bytes handed to a parser/decoder: per accepted format, what it allocates/loops over and its bound ([CEHR-DECODERS-AND-IMPORTERS.md](CEHR-DECODERS-AND-IMPORTERS.md#bytes-handed-to-a-decoder)). Record triggered rows in the compiled site checklist under item 5.
 10. **Renderer table** [`N/A` if untriggered]. For anything drawn: one row per visual rule, one column per renderer ([CEHR-RENDERERS.md](CEHR-RENDERERS.md)). Record triggered rows in the compiled site checklist under item 5.
@@ -109,7 +109,7 @@ Ask applicable questions with a recommendation:
 - **Command scope:** one user, one document, or every session; confirmation; when shown.
 - **Runtime config propagation:** how changes reach running kits, or document "needs new kits".
 - **Interface shape:** extend an existing UNO interface or add a new one (nothing shipped yet, so reshape now if justified).
-- **Version skew:** must kit and service ship together? Minimum WriterAgent version?
+- **Version skew:** must kit and service ship together? Minimum OfficeAgent version?
 - **Composition:** two calls in one cell (which wins?), nested `LET`/`LAMBDA`, self-reference.
 - **Error vocabulary:** stable ASCII tokens Python receives; whether 1×1 ranges match single refs. Use Calc stack types (`svSingleRef`, `svDoubleRef`, `svMatrix`), not "single cell".
 

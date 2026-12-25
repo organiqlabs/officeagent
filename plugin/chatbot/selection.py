@@ -357,7 +357,7 @@ def do_selection_action_for_document(
     if sidebar_notify is not None:
         sidebar_notify(message)
         return
-    msgbox(ctx, "WriterAgent", message)
+    msgbox(ctx, "OfficeAgent", message)
 
 
 def _action_selection(services: Any, is_edit: bool, frame: Any = None) -> None:
@@ -380,7 +380,7 @@ def _action_selection(services: Any, is_edit: bool, frame: Any = None) -> None:
     else:
         doc = services.document.get_active_document()
     if not doc:
-        msgbox(ctx, "WriterAgent", _("No document open"))
+        msgbox(ctx, "OfficeAgent", _("No document open"))
         return
 
     do_selection_action_for_document(ctx, doc, is_edit, host=host)

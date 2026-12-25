@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — extract translatable strings into the .pot and merge the .po files
+# OfficeAgent — extract translatable strings into the .pot and merge the .po files
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

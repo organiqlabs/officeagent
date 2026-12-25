@@ -1,12 +1,12 @@
-# WriterAgent Threading Architecture
+# OfficeAgent Threading Architecture
 
-This document outlines the threading and concurrency model used within the WriterAgent project (located in the `plugin/` directory). It details how backgrounds tasks, asynchronous network communication, streaming LLM execution, and external process management are handled without blocking the LibreOffice/UNO main UI thread.
+This document outlines the threading and concurrency model used within the OfficeAgent project (located in the `plugin/` directory). It details how backgrounds tasks, asynchronous network communication, streaming LLM execution, and external process management are handled without blocking the LibreOffice/UNO main UI thread.
 
 ## Overview
 
 The LibreOffice UNO environment is **not thread-safe**. Calling UNO API methods from background threads can lead to unexpected UI behavior, corruption, or outright crashes, particularly with complex documents or frequent UI updates.
 
-Because WriterAgent connects to external LLM services and relies on streaming responses, it cannot block the main UI thread during these network calls or when waiting for AI generation. Therefore, WriterAgent relies heavily on standard Python threading for asynchronous I/O and process monitoring, coupled with specific mechanisms to marshal results back to the UNO main thread when document manipulation or UI updates are required.
+Because OfficeAgent connects to external LLM services and relies on streaming responses, it cannot block the main UI thread during these network calls or when waiting for AI generation. Therefore, OfficeAgent relies heavily on standard Python threading for asynchronous I/O and process monitoring, coupled with specific mechanisms to marshal results back to the UNO main thread when document manipulation or UI updates are required.
 
 ## Threading Components
 
@@ -201,7 +201,7 @@ Streaming wrappers such as `_start_tool_calling_async` in tool loop handlers, pr
 
 LibreOffice's VCL event loop is single-threaded. Pumping events via `processEventsToIdle()` within an active listener stack can cause re-entry into PyUNO listeners and deadlock. However, chat Send intentionally runs a synchronous drain loop from an action listener that **must** pump VCL so the UI repaints and Stop remains actionable.
 
-To resolve this safely, WriterAgent implements a strict drain ownership model:
+To resolve this safely, OfficeAgent implements a strict drain ownership model:
 
 ```mermaid
 flowchart TD
@@ -232,7 +232,7 @@ flowchart TD
 1. **One active stream drain per UI session:** `run_stream_drain_loop` / `acquire_drain_owner("stream")` allow the same name and raise for a different name. The owner is the name plus the acquiring thread; the same name on another thread raises `NestedDrainOwnerError`; a release from another thread logs and does not change depth. `run_async_worker_with_drain` refuses any current owner before spawn. Same-name depth > 1 still skips VCL inside `pump_ui_idle`. Peer execute stays on `drain_owner_scope` plus the idle queue, not a nested `run_async_worker_with_drain`. Idle callbacks never propagate exceptions, including `RecursionError`. A nested notify from a callback coalesces into at most 8 passes and then returns, so `_EventDrain._finish` still runs epilogues.
 2. **Approved pump entry points only:**
    - [`pump_ui_idle`](../../plugin/framework/queue_executor.py): Drains the `MainThread` work queue **then** pumps VCL when drain depth is 0 or 1. Depth 1 still pumps for a caller that does not own the drain: the event-driven drain holds the owner between slices, and notebook between-cell Stop (`_pump_between_notebook_cells`) and `run_blocking_in_thread` deliver VCL that way. Depth greater than 1 skips VCL because that same owner is already pumping. `pump_main_thread_work_queue` returns without running callables when `main.is_current()` is false.
-   - [`process_events_to_idle`](../../plugin/framework/vcl_pumping.py): Pumps VCL only when permitted (no active owner or called by owner; also no-ops while a WriterAgent pump is on the stack; implemented in `vcl_pumping.py`).
+   - [`process_events_to_idle`](../../plugin/framework/vcl_pumping.py): Pumps VCL only when permitted (no active owner or called by owner; also no-ops while a OfficeAgent pump is on the stack; implemented in `vcl_pumping.py`).
    - [`wait_while_pumping`](../../plugin/framework/vcl_pumping.py): Secondary **wait** loops (Harper READY lint; implemented in `vcl_pumping.py`). On VCL, calls `process_events_to_idle(force=False)` each tick; off-main (Writer `doProofreading` is a `Dummy-*` worker) **posts** PE2I to the main thread with `bound_scope=None` — never pump on the waiter. Repeated ticks coalesce with an unscoped in-flight flag (`_secondary_idle_in_flight`). Unrelated marshal items do not suppress the post. Do not copy a local PE2I `while` into feature modules. Drain-owner waits stay on `pump_ui_idle` / `run_blocking_in_thread`.
    - Direct calls to `toolkit.processEventsToIdle()` outside these helpers are forbidden and enforced via Opengrep rule `raw-process-events-to-idle`.
 3. **Secondary pump suppression:** When a drain owner is active, secondary callers (document research grep progress, Harper status pump, dialog probes, `wait_while_pumping`) become no-ops for VCL pumping to prevent double-pumping and listener re-entry.

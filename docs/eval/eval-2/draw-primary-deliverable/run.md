@@ -32,7 +32,7 @@ Harness debug, not a multi-model benchmark.
    `Tool-calling loop START (max 50 rounds)` and
    `_do_send: config loaded: max_tokens=32768`.
 
-2. **Open the Draw sidebar** (WriterAgent deck on the process-map
+2. **Open the Draw sidebar** (OfficeAgent deck on the process-map
    document). This Draw document **is** the deliverable — invert GMP
    (no Writer memo required).
 3. Set the chat model to `openai/gpt-oss-120b:nitro`.

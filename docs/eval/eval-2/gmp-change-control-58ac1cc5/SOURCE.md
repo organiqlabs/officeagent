@@ -1,6 +1,6 @@
 # Source
 
-This directory is a **WriterAgent variant**, not a gold rewrite.
+This directory is a **OfficeAgent variant**, not a gold rewrite.
 
 | Field               | Value                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |

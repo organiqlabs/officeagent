@@ -38,7 +38,7 @@ Harness debug, not a multi-model benchmark.
 
 2. Use the **Writer** sidebar for the user prompt. The Draw sidebar can
    stay closed; the first peer send opens it. On a profile where
-   WriterAgent has never run, open it first and switch it to Chat, because
+   OfficeAgent has never run, open it first and switch it to Chat, because
    it starts in Librarian mode and the send would return
    `PEER_NOT_CHAT_MODE`.
 3. Set the chat model to `openai/gpt-oss-120b:nitro`.

@@ -137,7 +137,7 @@ def _check_docling_version() -> None:
             continue
         if docling_too_old(installed):
             raise DoclingApiMismatchError(
-                f"Docling {installed} is installed, but WriterAgent Vision needs Docling "
+                f"Docling {installed} is installed, but OfficeAgent Vision needs Docling "
                 "%d.%d or newer. Upgrade it in the Settings → Python venv: " % DOCLING_MIN_VERSION
                 + f'pip install -U "{DOCLING_REQUIREMENT}"'
             )

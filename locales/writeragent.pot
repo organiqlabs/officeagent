@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 18:58+0100\n"
+"POT-Creation-Date: 2026-12-25 20:24+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -292,7 +292,7 @@ msgid "Could not save speech audio."
 msgstr ""
 
 #: plugin/audio/tts_voices.py
-msgid "Hello, I'm your LibreOffice WriterAgent."
+msgid "Hello, I'm your LibreOffice OfficeAgent."
 msgstr ""
 
 #: plugin/bootstrap_ui_hooks.py plugin/calc/python/cell_editor_ui.py
@@ -308,27 +308,27 @@ msgid "Error"
 msgstr ""
 
 #: plugin/calc/cells.py
-msgid "WriterAgent: Copy range"
+msgid "OfficeAgent: Copy range"
 msgstr ""
 
 #: plugin/calc/cells.py
-msgid "WriterAgent: Write formulas"
+msgid "OfficeAgent: Write formulas"
 msgstr ""
 
 #: plugin/calc/cells.py
-msgid "WriterAgent: Set style"
+msgid "OfficeAgent: Set style"
 msgstr ""
 
 #: plugin/calc/cells.py
-msgid "WriterAgent: Merge cells"
+msgid "OfficeAgent: Merge cells"
 msgstr ""
 
 #: plugin/calc/cells.py
-msgid "WriterAgent: Sort range"
+msgid "OfficeAgent: Sort range"
 msgstr ""
 
 #: plugin/calc/charts.py
-msgid "WriterAgent: Insert chart"
+msgid "OfficeAgent: Insert chart"
 msgstr ""
 
 #: plugin/calc/charts.py
@@ -338,11 +338,11 @@ msgid ""
 msgstr ""
 
 #: plugin/calc/editselection.py
-msgid "WriterAgent: Edit Selection (Calc)"
+msgid "OfficeAgent: Edit Selection (Calc)"
 msgstr ""
 
 #: plugin/calc/editselection.py
-msgid "WriterAgent: Extend Selection (Calc)"
+msgid "OfficeAgent: Extend Selection (Calc)"
 msgstr ""
 
 #: plugin/calc/editselection.py
@@ -391,15 +391,15 @@ msgid ""
 msgstr ""
 
 #: plugin/calc/manipulator.py
-msgid "WriterAgent: Delete rows or columns"
+msgid "OfficeAgent: Delete rows or columns"
 msgstr ""
 
 #: plugin/calc/named_ranges.py
-msgid "WriterAgent: Edit named range"
+msgid "OfficeAgent: Edit named range"
 msgstr ""
 
 #: plugin/calc/pivot.py
-msgid "WriterAgent: Create pivot table"
+msgid "OfficeAgent: Create pivot table"
 msgstr ""
 
 #: plugin/calc/python/addin_values.py
@@ -487,7 +487,7 @@ msgid "Saved code in {0}."
 msgstr ""
 
 #: plugin/calc/python/editor.py
-msgid "WriterAgent: Save Python cell"
+msgid "OfficeAgent: Save Python cell"
 msgstr ""
 
 #: plugin/calc/python/editor.py
@@ -543,7 +543,7 @@ msgid ""
 msgstr ""
 
 #: plugin/calc/python/image_egress.py
-msgid "WriterAgent: Insert plot"
+msgid "OfficeAgent: Insert plot"
 msgstr ""
 
 #: plugin/calc/python/init_script_editor.py
@@ -586,7 +586,7 @@ msgid "Save initialization script"
 msgstr ""
 
 #: plugin/calc/rich_html.py
-msgid "WriterAgent: Insert HTML"
+msgid "OfficeAgent: Insert HTML"
 msgstr ""
 
 #: plugin/calc/spreadsheet_import/import_dialog.py
@@ -688,7 +688,7 @@ msgid "Convert Sheet to Python"
 msgstr ""
 
 #: plugin/calc/tabular_egress.py plugin/writer/html_insert.py
-msgid "WriterAgent: Insert result"
+msgid "OfficeAgent: Insert result"
 msgstr ""
 
 #: plugin/calc/vba_import/convert.py
@@ -1040,7 +1040,7 @@ msgstr ""
 
 #: plugin/chatbot/chat_sidebar_mode.py
 msgid ""
-"AI: I'm the WriterAgent Librarian — a host who can learn your name, favorite"
+"AI: I'm the OfficeAgent Librarian — a host who can learn your name, favorite"
 " colors, and give a short tour. Pick Chat in the dropdown whenever you want "
 "to work on the document."
 msgstr ""
@@ -1973,7 +1973,7 @@ msgid ""
 msgstr ""
 
 #: plugin/chatbot/slash_commands.py
-msgid "WriterAgent"
+msgid "OfficeAgent"
 msgstr ""
 
 #: plugin/chatbot/slash_commands.py
@@ -2005,7 +2005,7 @@ msgid "Compaction cancelled."
 msgstr ""
 
 #: plugin/chatbot/slash_undo_formula.py
-msgid "WriterAgent: Formula"
+msgid "OfficeAgent: Formula"
 msgstr ""
 
 #: plugin/chatbot/slash_undo_formula.py
@@ -2337,7 +2337,7 @@ msgid "Move slide"
 msgstr ""
 
 #: plugin/draw/comments.py
-msgid "WriterAgent: Page comment"
+msgid "OfficeAgent: Page comment"
 msgstr ""
 
 #: plugin/draw/editselection.py
@@ -2349,11 +2349,11 @@ msgid "Select a text shape."
 msgstr ""
 
 #: plugin/draw/editselection.py
-msgid "WriterAgent: Edit Selection (Draw)"
+msgid "OfficeAgent: Edit Selection (Draw)"
 msgstr ""
 
 #: plugin/draw/editselection.py
-msgid "WriterAgent: Extend Selection (Draw)"
+msgid "OfficeAgent: Extend Selection (Draw)"
 msgstr ""
 
 #: plugin/draw/editselection.py
@@ -2395,27 +2395,27 @@ msgid "It is also not a tracked change."
 msgstr ""
 
 #: plugin/draw/shapes.py
-msgid "WriterAgent: Shape"
+msgid "OfficeAgent: Shape"
 msgstr ""
 
 #: plugin/draw/shapes.py
-msgid "WriterAgent: Diagram"
+msgid "OfficeAgent: Diagram"
 msgstr ""
 
 #: plugin/draw/shapes.py
-msgid "WriterAgent: Delete shape"
+msgid "OfficeAgent: Delete shape"
 msgstr ""
 
 #: plugin/draw/shapes.py
-msgid "WriterAgent: Shapes"
+msgid "OfficeAgent: Shapes"
 msgstr ""
 
 #: plugin/draw/shapes.py
-msgid "WriterAgent: Delete shapes"
+msgid "OfficeAgent: Delete shapes"
 msgstr ""
 
 #: plugin/draw/tables.py
-msgid "WriterAgent: Insert table"
+msgid "OfficeAgent: Insert table"
 msgstr ""
 
 #: plugin/embeddings/search_ui.py
@@ -2789,7 +2789,7 @@ msgstr ""
 
 #: plugin/main.py
 msgid ""
-"This WriterAgent build was packaged without the optional `plugin.tests` test"
+"This OfficeAgent build was packaged without the optional `plugin.tests` test"
 " modules."
 msgstr ""
 
@@ -3174,6 +3174,26 @@ msgstr ""
 msgid "Script '{0}' does not exist in My Scripts."
 msgstr ""
 
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Could not export script '{0}': {1}"
+msgstr ""
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Could not import script: '{0}' does not exist."
+msgstr ""
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Could not import script '{0}': {1}"
+msgstr ""
+
+#: plugin/scripting/document_scripts.py
+#, python-brace-format
+msgid "Script '{0}' is too large to import."
+msgstr ""
+
 #: plugin/scripting/document_scripts.py plugin/scripting/python_runner_ui.py
 #, python-format
 msgid "Script '%s' saved to this document."
@@ -3197,6 +3217,29 @@ msgstr ""
 #: plugin/scripting/document_scripts.py plugin/scripting/python_runner_ui.py
 #, python-format
 msgid "Script '%s' deleted."
+msgstr ""
+
+#: plugin/scripting/document_scripts.py plugin/scripting/editor_ui_strings.py
+#: plugin/scripting/python_runner_ui.py
+msgid "Only My Scripts scripts can be exported."
+msgstr ""
+
+#: plugin/scripting/document_scripts.py
+msgid "Export path cannot be empty."
+msgstr ""
+
+#: plugin/scripting/document_scripts.py plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Script '%s' exported."
+msgstr ""
+
+#: plugin/scripting/document_scripts.py
+msgid "Import path cannot be empty."
+msgstr ""
+
+#: plugin/scripting/document_scripts.py plugin/scripting/python_runner_ui.py
+#, python-format
+msgid "Script '%s' imported."
 msgstr ""
 
 #: plugin/scripting/document_scripts.py plugin/scripting/text_analytics_ui.py
@@ -3413,6 +3456,19 @@ msgid "Delete"
 msgstr ""
 
 #: plugin/scripting/editor_ui_strings.py
+msgid "Export..."
+msgstr ""
+
+#: plugin/scripting/editor_ui_strings.py
+msgid "Import..."
+msgstr ""
+
+#: plugin/scripting/editor_ui_strings.py
+#, python-brace-format
+msgid "Exporting script '{0}'..."
+msgstr ""
+
+#: plugin/scripting/editor_ui_strings.py
 msgid "Scripts"
 msgstr ""
 
@@ -3621,6 +3677,14 @@ msgid "Delete Script"
 msgstr ""
 
 #: plugin/scripting/python_runner_ui.py
+msgid "Export script"
+msgstr ""
+
+#: plugin/scripting/python_runner_ui.py
+msgid "Import script"
+msgstr ""
+
+#: plugin/scripting/python_runner_ui.py
 msgid "New Script"
 msgstr ""
 
@@ -3640,6 +3704,10 @@ msgstr ""
 
 #: plugin/scripting/python_runner_ui.py
 msgid "Output"
+msgstr ""
+
+#: plugin/scripting/script_dialogs.py
+msgid "Python scripts"
 msgstr ""
 
 #: plugin/scripting/session_manager.py
@@ -3925,7 +3993,7 @@ msgid "OCR engine:"
 msgstr ""
 
 #: plugin/scripting/venv_diagnostics.py
-msgid "This OCR engine is not known to WriterAgent."
+msgid "This OCR engine is not known to OfficeAgent."
 msgstr ""
 
 #: plugin/scripting/venv_diagnostics.py
@@ -4123,7 +4191,7 @@ msgid "The image was removed during OCR insert."
 msgstr ""
 
 #: plugin/vision/vision_egress.py
-msgid "WriterAgent: Insert OCR"
+msgid "OfficeAgent: Insert OCR"
 msgstr ""
 
 #: plugin/vision/vision_preview.py
@@ -4257,7 +4325,7 @@ msgid "Select text first"
 msgstr ""
 
 #: plugin/writer/editselection.py
-msgid "WriterAgent: Extend Selection"
+msgid "OfficeAgent: Extend Selection"
 msgstr ""
 
 #: plugin/writer/editselection.py
@@ -4265,11 +4333,11 @@ msgid "The document is empty."
 msgstr ""
 
 #: plugin/writer/editselection.py
-msgid "WriterAgent: Edit Selection"
+msgid "OfficeAgent: Edit Selection"
 msgstr ""
 
 #: plugin/writer/format_preserving_replace.py
-msgid "WriterAgent: Replace text"
+msgid "OfficeAgent: Replace text"
 msgstr ""
 
 #: plugin/writer/images/image_tools.py
@@ -4277,15 +4345,15 @@ msgid "Could not decode the preview image."
 msgstr ""
 
 #: plugin/writer/images/image_tools.py
-msgid "WriterAgent: Insert image"
+msgid "OfficeAgent: Insert image"
 msgstr ""
 
 #: plugin/writer/images/image_tools.py
-msgid "WriterAgent: Insert image in header/footer"
+msgid "OfficeAgent: Insert image in header/footer"
 msgstr ""
 
 #: plugin/writer/images/image_tools.py
-msgid "WriterAgent: Replace image"
+msgid "OfficeAgent: Replace image"
 msgstr ""
 
 #: plugin/writer/images/images.py
@@ -4296,11 +4364,11 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/images/images.py
-msgid "WriterAgent: Set image properties"
+msgid "OfficeAgent: Set image properties"
 msgstr ""
 
 #: plugin/writer/images/images.py
-msgid "WriterAgent: Crop and highlight image"
+msgid "OfficeAgent: Crop and highlight image"
 msgstr ""
 
 #: plugin/writer/inline_review.py
@@ -4495,7 +4563,7 @@ msgid "An unexpected error occurred during LaTeX insertion."
 msgstr ""
 
 #: plugin/writer/math/math_mml_convert.py
-msgid "WriterAgent: Insert formula"
+msgid "OfficeAgent: Insert formula"
 msgstr ""
 
 #: plugin/writer/page.py
@@ -4506,7 +4574,7 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/record_changes.py
-msgid "WriterAgent: Insert object"
+msgid "OfficeAgent: Insert object"
 msgstr ""
 
 #: plugin/writer/recorded_edit.py
@@ -4562,23 +4630,23 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/specialized/forms.py
-msgid "WriterAgent: Form Control"
+msgid "OfficeAgent: Form Control"
 msgstr ""
 
 #: plugin/writer/specialized/forms.py
-msgid "WriterAgent: Form Create"
+msgid "OfficeAgent: Form Create"
 msgstr ""
 
 #: plugin/writer/specialized/forms.py
-msgid "WriterAgent: Form Generate"
+msgid "OfficeAgent: Form Generate"
 msgstr ""
 
 #: plugin/writer/specialized/forms.py
-msgid "WriterAgent: Edit form control"
+msgid "OfficeAgent: Edit form control"
 msgstr ""
 
 #: plugin/writer/specialized/forms.py
-msgid "WriterAgent: Delete form control"
+msgid "OfficeAgent: Delete form control"
 msgstr ""
 
 #: plugin/writer/specialized/indexes.py
@@ -4590,7 +4658,7 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/specialized/indexes.py
-msgid "WriterAgent: Update indexes"
+msgid "OfficeAgent: Update indexes"
 msgstr ""
 
 #: plugin/writer/specialized/indexes.py
@@ -4613,47 +4681,47 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Create section"
+msgid "OfficeAgent: Create section"
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Delete section"
+msgid "OfficeAgent: Delete section"
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Set section columns"
+msgid "OfficeAgent: Set section columns"
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Set section protection"
+msgid "OfficeAgent: Set section protection"
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Set section visibility"
+msgid "OfficeAgent: Set section visibility"
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Set section password"
+msgid "OfficeAgent: Set section password"
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Rename section"
+msgid "OfficeAgent: Rename section"
 msgstr ""
 
 #: plugin/writer/specialized/sections.py
-msgid "WriterAgent: Set section margins"
+msgid "OfficeAgent: Set section margins"
 msgstr ""
 
 #: plugin/writer/specialized/tables.py
-msgid "WriterAgent: Set table cell"
+msgid "OfficeAgent: Set table cell"
 msgstr ""
 
 #: plugin/writer/specialized/tables.py
-msgid "WriterAgent: Delete row"
+msgid "OfficeAgent: Delete row"
 msgstr ""
 
 #: plugin/writer/specialized/tables.py
-msgid "WriterAgent: Delete column"
+msgid "OfficeAgent: Delete column"
 msgstr ""
 
 #: plugin/writer/specialized/tables.py
@@ -4671,15 +4739,15 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/specialized/tables.py
-msgid "WriterAgent: Delete table"
+msgid "OfficeAgent: Delete table"
 msgstr ""
 
 #: plugin/writer/specialized/textframes.py
-msgid "WriterAgent: Set text frame properties"
+msgid "OfficeAgent: Set text frame properties"
 msgstr ""
 
 #: plugin/writer/specialized/textframes.py
-msgid "WriterAgent: Insert text frame"
+msgid "OfficeAgent: Insert text frame"
 msgstr ""
 
 #: plugin/writer/specialized/textframes.py
@@ -4696,7 +4764,7 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/specialized/textframes.py
-msgid "WriterAgent: Delete text frame"
+msgid "OfficeAgent: Delete text frame"
 msgstr ""
 
 #: plugin/writer/streamed_edit.py
@@ -4729,7 +4797,7 @@ msgid "Links to a renamed or deleted heading could not all be updated: {0}"
 msgstr ""
 
 #: plugin/writer/streamed_edit.py
-msgid "WriterAgent: Edit selection"
+msgid "OfficeAgent: Edit selection"
 msgstr ""
 
 #: plugin/writer/streamed_edit.py
@@ -4750,7 +4818,7 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/streamed_edit.py
-msgid "WriterAgent: Extend selection"
+msgid "OfficeAgent: Extend selection"
 msgstr ""
 
 #: plugin/writer/streamed_edit.py
@@ -4788,7 +4856,7 @@ msgid ""
 msgstr ""
 
 #: plugin/writer/styles.py
-msgid "WriterAgent: Clone style"
+msgid "OfficeAgent: Clone style"
 msgstr ""
 
 #: plugin/xdl_strings.py
@@ -4918,6 +4986,10 @@ msgid "Entities"
 msgstr ""
 
 #: plugin/xdl_strings.py
+msgid "Export"
+msgstr ""
+
+#: plugin/xdl_strings.py
 msgid "Extend max tokens:"
 msgstr ""
 
@@ -4943,6 +5015,10 @@ msgstr ""
 
 #: plugin/xdl_strings.py
 msgid "Image Model:"
+msgstr ""
+
+#: plugin/xdl_strings.py
+msgid "Import"
 msgstr ""
 
 #: plugin/xdl_strings.py
@@ -5622,7 +5698,7 @@ msgid "Use this MCP server in chat"
 msgstr ""
 
 msgid ""
-"Sidebar chat only (mcp domain); never exposed to WriterAgent's MCP server or"
+"Sidebar chat only (mcp domain); never exposed to OfficeAgent's MCP server or"
 " to scripts."
 msgstr ""
 

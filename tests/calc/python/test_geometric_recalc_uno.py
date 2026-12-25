@@ -334,7 +334,7 @@ def _skip_if_py_unregistered(cell, *, test_name: str) -> bool:
     if on_github_actions():
         raise AssertionError(
             "[%s] sheet =PY() is #NAME? on GitHub Actions (error=%r value=%r formula=%r). "
-            "testing_runner must seed WriterAgent into the throwaway UserInstallation "
+            "testing_runner must seed OfficeAgent into the throwaway UserInstallation "
             "from the user-level uno_packages that register-built-oxt wrote."
             % (test_name, cell.getError(), cell.getValue(), cell.getFormula())
         )

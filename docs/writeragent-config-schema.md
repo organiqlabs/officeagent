@@ -5,7 +5,7 @@
 This is the full configuration schema for `writeragent.json`
 (LibreOffice user profile). **Only keys whose values differ from the
 defaults below are written to the file.** Omitted keys pick up the
-current default, so changing a default in a new WriterAgent release
+current default, so changing a default in a new OfficeAgent release
 applies automatically unless you already overrode that key.
 
 Canonical copy: [https://github.com/KeithCu/writeragent/blob/master/docs/writeragent-config-schema.md](https://github.com/KeithCu/writeragent/blob/master/docs/writeragent-config-schema.md)
@@ -134,7 +134,7 @@ Top-level keys from the config dataclass (Settings dialog, chat, images).
 | `edit_review_timeout`                    | `int`     | `900`   | ≥ `0`       | Internal. Only used when mode is Wait. Max time apply_content blocks before returning with pending changes.                                                                                                                                                                                                                               |
 | `agent_edit_diff_threshold`              | `float`   | `0.6`   | `0.0`–`1.0` | Internal. Max changed-word fraction (0-1) before a plain replace falls back to one whole-block replace instead of word-level edits.                                                                                                                                                                                                       |
 | `agent_edit_max_surgical_runs`           | `int`     | `40`    | ≥ `1`       | Internal. Cap on word-level sub-edits per replace; more becomes one whole-block change.                                                                                                                                                                                                                                                   |
-| `agent_edit_split_author_colors`         | `boolean` | `true`  |             | Internal. Author whole-block deletions as 'WriterAgent (deletions)' so they show in a second colour.                                                                                                                                                                                                                                      |
+| `agent_edit_split_author_colors`         | `boolean` | `true`  |             | Internal. Author whole-block deletions as 'OfficeAgent (deletions)' so they show in a second colour.                                                                                                                                                                                                                                      |
 
 ## Search (`embeddings`)
 

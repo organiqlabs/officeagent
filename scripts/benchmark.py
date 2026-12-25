@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# WriterAgent - simple benchmark CLI (repo root).
+# OfficeAgent - simple benchmark CLI (repo root).
 # Copyright (c) 2026 KeithCu
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-Run WriterAgent benchmarks from the repository root.
+Run OfficeAgent benchmarks from the repository root.
 
 Usage:
     export OPENROUTER_API_KEY=sk-…
@@ -91,7 +91,7 @@ def main() -> int:
         sys.path.insert(0, str(PO_DIR))
     from eval_auth import resolve_api_base, resolve_api_key
 
-    parser = argparse.ArgumentParser(description="WriterAgent benchmark CLI")
+    parser = argparse.ArgumentParser(description="OfficeAgent benchmark CLI")
     parser.add_argument("--model", "-m", help="Single model to benchmark")
     parser.add_argument("--models", help="Comma-separated list of models")
     parser.add_argument("--api-key", "-k", default=None, help="API key")

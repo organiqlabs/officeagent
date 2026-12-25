@@ -1,6 +1,6 @@
 # Python compute & scientific helpers — LibreOffice core extension split
 
-This document describes packaging the **Python venv compute bridge** and its **scientific productivity surfaces** as a **stable core extension** (**LibrePy**), while WriterAgent keeps the fast-moving AI features (chat, tools, MCP, grammar, embeddings, and so on).
+This document describes packaging the **Python venv compute bridge** and its **scientific productivity surfaces** as a **stable core extension** (**LibrePy**), while OfficeAgent keeps the fast-moving AI features (chat, tools, MCP, grammar, embeddings, and so on).
 
 It answers two questions:
 
@@ -9,7 +9,7 @@ It answers two questions:
 
 For user-facing behavior (`=PYTHON()` / `=PY()`, Run Python Script, domain helpers, Monaco, OCR, TeX), see [Enabling NumPy & Python in LibreOffice](../enabling_numpy_in_libreoffice.md). This doc is about **packaging and dependencies**, not tutorials.
 
-**Live QA (LibrePy _functionality_, either OXT):** [librepy-manual-qa-plan.md](../archive/librepy-manual-qa-plan.md). Same `=PY()` / venv / RPS code in WriterAgent; the plan does not require installing LibrePy.oxt.
+**Live QA (LibrePy _functionality_, either OXT):** [librepy-manual-qa-plan.md](../archive/librepy-manual-qa-plan.md). Same `=PY()` / venv / RPS code in OfficeAgent; the plan does not require installing LibrePy.oxt.
 
 Build / install targets and the prototype tree live under [Prototype extension](#prototype-extension-standalone-core--writeragent-overlay).
 
@@ -22,17 +22,17 @@ Build / install targets and the prototype tree live under [Prototype extension](
 | Item                                                                                                   | Status                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`make build-core`** → [`build/LibrePy.oxt`](../build/LibrePy.oxt)                                    | **Shipped** — [`scripts/build_librepy_oxt.py`](../../scripts/build_librepy_oxt.py) + [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_paths.py)                                                                                                                        |
-| **`make deploy-core` / `register-librepy-oxt`**                                                        | **Shipped** — installs `org.extension.librepy`; **removes** WriterAgent (`org.extension.writeragent`) so only one OXT is active                                                                                                                                                        |
+| **`make deploy-core` / `register-librepy-oxt`**                                                        | **Shipped** — installs `org.extension.librepy`; **removes** OfficeAgent (`org.extension.writeragent`) so only one OXT is active                                                                                                                                                        |
 | **Extension identity**                                                                                 | **Shipped** — [`extension-core/`](../extension-core/) (`description.xml`, `Addons.xcu`, `Jobs.xcu`, `ProtocolHandler.xcu`, CalcAddIns, `XPythonFunction.rdb`)                                                                                                                          |
 | **Bootstrap**                                                                                          | **Shipped** — [`plugin/main_core.py`](../../plugin/main_core.py), Python-only Settings ([`plugin/librepy/settings.py`](../../plugin/librepy/settings.py))                                                                                                                              |
-| **Weekly update check**                                                                                | **Shipped** — same helper as WriterAgent ([`extension_update_check.py`](../../plugin/chatbot/extension_update_check.py)); feed [`update-librepy.xml`](../update-librepy.xml); scheduled from LibrePy `StartupJob` after `init_logging`                                                 |
+| **Weekly update check**                                                                                | **Shipped** — same helper as OfficeAgent ([`extension_update_check.py`](../../plugin/chatbot/extension_update_check.py)); feed [`update-librepy.xml`](../update-librepy.xml); scheduled from LibrePy `StartupJob` after `init_logging`                                                 |
 | **Layers 0–6 feature set**                                                                             | **Shipped in LibrePy.oxt** — `=PY()` / `=PYTHON()`, warm venv, Run Python Script, Reset Session, Monaco, domain helpers, Vision/OCR, TeX/Math (see [Feature bundles](#feature-bundles-layers)); user guide: [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md) |
 | **Filtered locales / slim vendor**                                                                     | **Shipped** — `make compile-translations-core` (ast + polib; no GNU gettext); vendor limited to `isodate` + `json_repair` + `latex2mathml` + `mathml_to_latex`                                                                                                                         |
 | **Spreadsheet & VBA converters + `calc.*` parity helpers**                                             | **Shipped** — `convert_spreadsheet_to_python`, `convert_vba_functions`, and the `calc.*` helpers ship in LibrePy ([§ below](#calc-parity-helpers-and-spreadsheet-converters))                                                                                                          |
-| **WriterAgent AI overlay on top of LibrePy** (both OXTs installed, shared `plugin/` via `extend_path`) | **Not shipped** — goal in [Coexistence](#coexistence-options) / prototype §7; **today install only one OXT at a time**                                                                                                                                                                 |
-| **WriterAgent stripped of duplicate `=PY()` / menus**                                                  | **Not shipped** — full WriterAgent OXT still bundles its own Python stack                                                                                                                                                                                                              |
+| **OfficeAgent AI overlay on top of LibrePy** (both OXTs installed, shared `plugin/` via `extend_path`) | **Not shipped** — goal in [Coexistence](#coexistence-options) / prototype §7; **today install only one OXT at a time**                                                                                                                                                                 |
+| **OfficeAgent stripped of duplicate `=PY()` / menus**                                                  | **Not shipped** — full OfficeAgent OXT still bundles its own Python stack                                                                                                                                                                                                              |
 
-`plugin/__init__.py` already uses `pkgutil.extend_path` (useful for other dual-OXT pairs such as WriterAgent + LibreHarper). LibrePy × WriterAgent side-by-side ownership of `=PY()` is still future work.
+`plugin/__init__.py` already uses `pkgutil.extend_path` (useful for other dual-OXT pairs such as OfficeAgent + LibreHarper). LibrePy × OfficeAgent side-by-side ownership of `=PY()` is still future work.
 
 ---
 
@@ -40,25 +40,25 @@ Build / install targets and the prototype tree live under [Prototype extension](
 
 Aligned with [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md) and linked topic docs.
 
-| In core extension                                                                                                                                                                               | WriterAgent extension only                                                     |
+| In core extension                                                                                                                                                                               | OfficeAgent extension only                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `=PYTHON()` / `=PY()` Calc add-in + warm venv worker                                                                                                                                            | `=PROMPT()`, chat sidebar, MCP, grammar                                        |
 | **Run Python Script…**, document scripts, init script, **Reset Python Session**, `wa.scripts` / `wa.doc` named libraries (`named_scripts.py`; host fetch via `host_rpc`, not `writeragent_api`) | Chat tools (`python_run_script`, `analyze_data`, `image_extract_structure`, …) |
 | **Monaco** (Edit Python in Cell…, Run Python Script editor)                                                                                                                                     | Analysis Sub-Agent, tool loop, LLM client                                      |
-| **LibrePy Python sidebar** (Calc deck: cells + diagnostics; also in WriterAgent.oxt)                                                                                                            | WriterAgent chat deck (`WriterAgentDeck`)                                      |
+| **LibrePy Python sidebar** (Calc deck: cells + diagnostics; also in OfficeAgent.oxt)                                                                                                            | OfficeAgent chat deck (`WriterAgentDeck`)                                      |
 | **NumPy domain trusted helpers** (Analysis, Viz, Symbolic, Units, Forecast, Optimize, Quant, Text Analytics menu)                                                                               | Embeddings (`plugin/embeddings/`, folder FTS, hybrid search)                   |
 | **Vision/OCR** (Run Python Script Vision Helpers + settings)                                                                                                                                    | DuckDB SQL (`domain=sql`, spreadsheet SQL helpers)                             |
 | **TeX/Math** (Insert LaTeX Math + Writer HTML math in Run Python Script egress)                                                                                                                 | —                                                                              |
 | **Spreadsheet & VBA converters** (`convert_spreadsheet_to_python`, `convert_vba_functions`, `calc.*` parity helpers, `vba` runtime)                                                             | —                                                                              |
 | **Jupyter** (File → Open `.ipynb` → Writer + ▶ cells)                                                                                                                                           | —                                                                              |
 
-**Confirmed:** Core ships **menu + formula** surfaces plus Writer **File → Open** `.ipynb`. Chat tool wrappers stay in WriterAgent even when they call the same trusted compute modules.
+**Confirmed:** Core ships **menu + formula** surfaces plus Writer **File → Open** `.ipynb`. Chat tool wrappers stay in OfficeAgent even when they call the same trusted compute modules.
 
 **Explicit exclusions** (do not register menus, trusted domains, or probe groups for these in a core OXT):
 
 - Embeddings — `plugin/embeddings/`, `WORKER_POOL_EMBEDDINGS`, `embeddings_*` / `embedding` / `langdetect` trusted domains
 - DuckDB — `plugin/scripting/venv/duckdb_sql.py`, picker origin `sql`, `domain=sql`
-- Unbundled prototype / CLI helpers — `plugin/calc/viz_auto_plot.py`, `plugin/calc/forecast_auto_plot.py` (only importers are unbundled prototype tools), and `plugin/calc/excel_py_convert/cli.py` + `__main__.py` (CLI converter is WriterAgent-only).
+- Unbundled prototype / CLI helpers — `plugin/calc/viz_auto_plot.py`, `plugin/calc/forecast_auto_plot.py` (only importers are unbundled prototype tools), and `plugin/calc/excel_py_convert/cli.py` + `__main__.py` (CLI converter is OfficeAgent-only).
 - Drawing sample scripts — `plugin/scripting/samples/` (`[Samples]` picker section in `plugin/scripting/sample_scripts.py`; requires `wa.shape` / `writeragent_api`, Writer/Draw/Impress only).
 
 #### Calc-parity helpers and spreadsheet converters {#calc-parity-helpers-and-spreadsheet-converters}
@@ -69,19 +69,19 @@ LibrePy ships both spreadsheet converters — **Convert Sheet to Python…** (`c
 - [`plugin/scripting/calc_functions_common.py`](../../plugin/scripting/calc_functions_common.py) — row and column caps for tables returned by venv helper domains.
 - [`plugin/scripting/vba.py`](../../plugin/scripting/vba.py) — stdlib-only VBA runtime helpers imported as `writeragent.scripting.vba` by converted VBA functions.
 
-Both menu commands are registered once in [`plugin/menu_handlers.py`](../../plugin/menu_handlers.py) (`register_common_handlers`). `calc` is included in `LIBREPY_MANIFEST_MODULES` for those menu titles only; its WriterAgent-only settings (`max_rows_display`, `ods_cache_enabled`) carry `librepy_exclude: true` in [`plugin/calc/module.yaml`](../../plugin/calc/module.yaml).
+Both menu commands are registered once in [`plugin/menu_handlers.py`](../../plugin/menu_handlers.py) (`register_common_handlers`). `calc` is included in `LIBREPY_MANIFEST_MODULES` for those menu titles only; its OfficeAgent-only settings (`max_rows_display`, `ods_cache_enabled`) carry `librepy_exclude: true` in [`plugin/calc/module.yaml`](../../plugin/calc/module.yaml).
 
 ---
 
 ## Why split?
 
-| Concern     | Core extension                                                 | WriterAgent extension                                   |
+| Concern     | Core extension                                                 | OfficeAgent extension                                   |
 | ----------- | -------------------------------------------------------------- | ------------------------------------------------------- |
 | Change rate | Low: Calc add-in, subprocess protocol, trusted helpers, Monaco | High: models, tools, UI, MCP                            |
 | Stability   | Suitable to ship with LibreOffice core                         | Third-party / frequent releases                         |
 | Scope       | `=PY()`, scientific menus, Monaco, OCR, TeX                    | Chat, `=PROMPT()`, embeddings, duckdb, jupyter, grammar |
 
-WriterAgent registers **`=PYTHON()`** / **`=PY()`** and **`=PROMPT()`** as **separate UNO components** ([`addin.py`](../../plugin/calc/python/addin.py), [`prompt_addin.py`](../../plugin/calc/prompt_addin.py)). LibrePy registers only the Python add-in via [`addin_librepy.py`](../../plugin/calc/python/addin_librepy.py) and **must not** register `=PROMPT()`.
+OfficeAgent registers **`=PYTHON()`** / **`=PY()`** and **`=PROMPT()`** as **separate UNO components** ([`addin.py`](../../plugin/calc/python/addin.py), [`prompt_addin.py`](../../plugin/calc/prompt_addin.py)). LibrePy registers only the Python add-in via [`addin_librepy.py`](../../plugin/calc/python/addin_librepy.py) and **must not** register `=PROMPT()`.
 
 ---
 
@@ -184,11 +184,11 @@ Config: `get_config_str("scripting.python_venv_path")`, session mode, timeout, a
 
 This closure **does not** call the LLM, chat panel, or MCP.
 
-### 2. As-shipped module closure — WriterAgent (split complete)
+### 2. As-shipped module closure — OfficeAgent (split complete)
 
-- **`=PY()` (WriterAgent):** register [`addin.py`](../../plugin/calc/python/addin.py) → [`function.py`](../../plugin/calc/python/function.py) and related spill/value modules (no `LlmClient`).
+- **`=PY()` (OfficeAgent):** register [`addin.py`](../../plugin/calc/python/addin.py) → [`function.py`](../../plugin/calc/python/function.py) and related spill/value modules (no `LlmClient`).
 - **`=PY()` (LibrePy):** register [`addin_librepy.py`](../../plugin/calc/python/addin_librepy.py) → same `function.py` / `spill.py` modules.
-- **`=PROMPT()`:** register [`prompt_addin.py`](../../plugin/calc/prompt_addin.py) → loads [`prompt_function.py`](../../plugin/calc/prompt_function.py) (LLM stack). WriterAgent only.
+- **`=PROMPT()`:** register [`prompt_addin.py`](../../plugin/calc/prompt_addin.py) → loads [`prompt_function.py`](../../plugin/calc/prompt_function.py) (LLM stack). OfficeAgent only.
 
 A core OXT must **not** register `prompt_addin.py` / `prompt_function.py`. See [Recommended refactors](#recommended-refactors-for-libreoffice-maintainers).
 
@@ -222,16 +222,16 @@ A core OXT must **not** register `prompt_addin.py` / `prompt_function.py`. See [
 | File                                                                               | Role                                                                                                     |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | [`plugin/calc/python/addin_librepy.py`](../../plugin/calc/python/addin_librepy.py) | LibrePy UNO add-in: `python()` (registers as `org.extension.writeragent.PythonFunction`)                 |
-| [`plugin/calc/python/addin_impl.py`](../../plugin/calc/python/addin_impl.py)       | Shared `PythonFunction` class (WriterAgent `addin.py` and LibrePy both register it)                      |
-| [`plugin/calc/python/addin.py`](../../plugin/calc/python/addin.py)                 | **WriterAgent only** — same add-in for the full OXT                                                      |
+| [`plugin/calc/python/addin_impl.py`](../../plugin/calc/python/addin_impl.py)       | Shared `PythonFunction` class (OfficeAgent `addin.py` and LibrePy both register it)                      |
+| [`plugin/calc/python/addin.py`](../../plugin/calc/python/addin.py)                 | **OfficeAgent only** — same add-in for the full OXT                                                      |
 | [`plugin/calc/python/function.py`](../../plugin/calc/python/function.py)           | `execute_python_addin`, `finalize_python_return`                                                         |
 | [`plugin/calc/python/spill.py`](../../plugin/calc/python/spill.py)                 | Spill registry, orphan cleanup, deferred spill                                                           |
 | [`plugin/calc/python/addin_values.py`](../../plugin/calc/python/addin_values.py)   | Value coercion, type conversion                                                                          |
 | [`plugin/calc/addin_common.py`](../../plugin/calc/addin_common.py)                 | Shared add-in helpers                                                                                    |
 | [`plugin/calc/calc_addin_data.py`](../../plugin/calc/calc_addin_data.py)           | Range → `data`, size limits, wire packing; `resolve_python_data` for Run Python Script / trusted helpers |
 | [`plugin/calc/__init__.py`](../../plugin/calc/__init__.py)                         | Package (`CalcModule`)                                                                                   |
-| [`plugin/calc/prompt_addin.py`](../../plugin/calc/prompt_addin.py)                 | **WriterAgent only** — do not register in core                                                           |
-| [`plugin/calc/prompt_function.py`](../../plugin/calc/prompt_function.py)           | **WriterAgent only**                                                                                     |
+| [`plugin/calc/prompt_addin.py`](../../plugin/calc/prompt_addin.py)                 | **OfficeAgent only** — do not register in core                                                           |
+| [`plugin/calc/prompt_function.py`](../../plugin/calc/prompt_function.py)           | **OfficeAgent only**                                                                                     |
 
 ### Scripting / worker (host)
 
@@ -242,7 +242,7 @@ A core OXT must **not** register `prompt_addin.py` / `prompt_function.py`. See [
 | [`plugin/scripting/payload_codec.py`](../../plugin/scripting/payload_codec.py)                                 | `split_grid` wire codec (host + child)                                                                                                        |
 | [`plugin/scripting/sandbox.py`](../../plugin/scripting/sandbox.py)                                             | `resolve_venv_python`, `configured_venv_python` (Settings venv path from `framework.config.configured_venv_path`), `wrap_command_for_sandbox` |
 | [`plugin/contrib/compiled_python_executor/policy.py`](../../plugin/contrib/compiled_python_executor/policy.py) | `policy_blocked_imports`, `SandboxPolicy`, network and file blocklists                                                                        |
-| [`plugin/scripting/sandbox_imports.py`](../../plugin/scripting/sandbox_imports.py)                             | `PUBLIC_PLUGIN_IMPORTS` (public plugin modules), `import_authorized`; installs WriterAgent's `Host` in the executor package                   |
+| [`plugin/scripting/sandbox_imports.py`](../../plugin/scripting/sandbox_imports.py)                             | `PUBLIC_PLUGIN_IMPORTS` (public plugin modules), `import_authorized`; installs OfficeAgent's `Host` in the executor package                   |
 | [`plugin/scripting/config_limits.py`](../../plugin/scripting/config_limits.py)                                 | Timeout defaults/min/max, warm/long-trusted budgets                                                                                           |
 | [`plugin/scripting/session_manager.py`](../../plugin/scripting/session_manager.py)                             | Shared-kernel workbook sessions, reset                                                                                                        |
 | [`plugin/scripting/module.yaml`](../../plugin/scripting/module.yaml)                                           | Config schema for Python settings                                                                                                             |
@@ -262,7 +262,7 @@ A core OXT must **not** register `prompt_addin.py` / `prompt_function.py`. See [
 | File                                                                                                                   | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [`plugin/contrib/compiled_python_executor/audit.py`](../../plugin/contrib/compiled_python_executor/audit.py)           | Process-wide `sys.addaudithook` backstop (`install()`, `window()`, subinterpreter guards)                                                                                                                                                                                                                                                                                                                                                              |
-| [`plugin/contrib/compiled_python_executor/executor.py`](../../plugin/contrib/compiled_python_executor/executor.py)     | `Executor`, `Result`, `Runner`, and WriterAgent's `SandboxExecutor` engine                                                                                                                                                                                                                                                                                                                                                                             |
+| [`plugin/contrib/compiled_python_executor/executor.py`](../../plugin/contrib/compiled_python_executor/executor.py)     | `Executor`, `Result`, `Runner`, and OfficeAgent's `SandboxExecutor` engine                                                                                                                                                                                                                                                                                                                                                                             |
 | [`plugin/contrib/compiled_python_executor/_rewrite.py`](../../plugin/contrib/compiled_python_executor/_rewrite.py)     | The engine's syntax tree rewriter, which places the guards                                                                                                                                                                                                                                                                                                                                                                                             |
 | [`plugin/contrib/compiled_python_executor/_guards.py`](../../plugin/contrib/compiled_python_executor/_guards.py)       | The engine's guards, which check each value that enters a script                                                                                                                                                                                                                                                                                                                                                                                       |
 | [`plugin/contrib/compiled_python_executor/policy.py`](../../plugin/contrib/compiled_python_executor/policy.py)         | Blocklists, `SandboxPolicy`, `Host`, and public `Policy` / `Allow` / `Block` rules                                                                                                                                                                                                                                                                                                                                                                     |
@@ -274,13 +274,13 @@ A core OXT must **not** register `prompt_addin.py` / `prompt_function.py`. See [
 | [`plugin/contrib/compiled_python_executor/LICENSE`](../../plugin/contrib/compiled_python_executor/LICENSE)             | Apache-2.0 license text for `_gates.py` and `_modules.py`                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`plugin/contrib/__init__.py`](../../plugin/contrib/__init__.py)                                                       | Package                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-LibrePy ships no file from `plugin/contrib/smolagents/`; the vendored agent code is WriterAgent-only.
+LibrePy ships no file from `plugin/contrib/smolagents/`; the vendored agent code is OfficeAgent-only.
 
 ### Package root
 
 | File                                             | Role                                                                                                                                                                                          |
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`plugin/__init__.py`](../../plugin/__init__.py) | Package — must use `pkgutil.extend_path` when core and WriterAgent ship different `plugin/` subtrees in separate OXTs ([Prototype extension §2](#2-split-plugin-across-two-oxts-extend_path)) |
+| [`plugin/__init__.py`](../../plugin/__init__.py) | Package — must use `pkgutil.extend_path` when core and OfficeAgent ship different `plugin/` subtrees in separate OXTs ([Prototype extension §2](#2-split-plugin-across-two-oxts-extend_path)) |
 
 ---
 
@@ -302,7 +302,7 @@ Required for NumPy domain helpers, Vision OCR, and any `run_trusted_worker_actio
 | [`plugin/scripting/import_policy.py`](../../plugin/scripting/import_policy.py)                     | LLM import-policy text generation                                                           |
 | [`plugin/scripting/venv_diagnostics.py`](../../plugin/scripting/venv_diagnostics.py)               | Settings → Python **Test** self-check                                                       |
 
-**Core-build note:** The whole [`trusted_action_registry.py`](../../plugin/scripting/trusted_action_registry.py) and [`trusted_dispatch.py`](../../plugin/scripting/venv/trusted_dispatch.py) files ship. WriterAgent-only domains (`sql`, embeddings, languagetool, vale) are dead in LibrePy if invoked; that is **accepted** — do not add a core-only filter or second file. `plugin/scripting/venv/vale.py` and `plugin/scripting/venv/languagetool.py` are on the LibrePy exclude list, same as `venv/duckdb_sql.py`. SQL picker already skips missing `duckdb_sql`.
+**Core-build note:** The whole [`trusted_action_registry.py`](../../plugin/scripting/trusted_action_registry.py) and [`trusted_dispatch.py`](../../plugin/scripting/venv/trusted_dispatch.py) files ship. OfficeAgent-only domains (`sql`, embeddings, languagetool, vale) are dead in LibrePy if invoked; that is **accepted** — do not add a core-only filter or second file. `plugin/scripting/venv/vale.py` and `plugin/scripting/venv/languagetool.py` are on the LibrePy exclude list, same as `venv/duckdb_sql.py`. SQL picker already skips missing `duckdb_sql`.
 
 **Trusted RPC flow:**
 
@@ -324,7 +324,7 @@ The child imports `sheet_layout.py` for `headers` / `header_row` and does not im
 
 ## Layer 2 — Run Python Script
 
-WriterAgent exposes **Run Python Script…** ([`extension/Addons.xcu`](../../extension/Addons.xcu) → `scripting.run_python_dialog`), **Reset Python Session** (`scripting.reset_python_session`), and **Text Analytics…** (`textanalytics.open_dialog`). Wired from [`plugin/main.py`](../../plugin/main.py) or an equivalent core bootstrap job.
+OfficeAgent exposes **Run Python Script…** ([`extension/Addons.xcu`](../../extension/Addons.xcu) → `scripting.run_python_dialog`), **Reset Python Session** (`scripting.reset_python_session`), and **Text Analytics…** (`textanalytics.open_dialog`). Wired from [`plugin/main.py`](../../plugin/main.py) or an equivalent core bootstrap job.
 
 Entry: [`run_python_dialog()`](../../plugin/scripting/python_runner.py). Reuses [`run_code_in_user_venv`](../../plugin/scripting/venv_worker.py). After success, writes into the active document (Writer or Calc). Draw/Impress shows an info message only.
 
@@ -363,7 +363,7 @@ Config keys: `last_python_script_name_writer`, `last_python_script_name_calc`, `
 | [`plugin/framework/uno_context.py`](../../plugin/framework/uno_context.py)                   | `get_ctx`, `get_desktop`                                                                                                                                                                                                                                                                                                                                                                              |
 | [`plugin/framework/worker_pool.py`](../../plugin/framework/worker_pool.py)                   | Via `dialogs.py`                                                                                                                                                                                                                                                                                                                                                                                      |
 | [`plugin/framework/appearance.py`](../../plugin/framework/appearance.py)                     | LO light/dark → Monaco theme                                                                                                                                                                                                                                                                                                                                                                          |
-| [`plugin/doc/__init__.py`](../../plugin/doc/__init__.py)                                     | Package marker. WriterAgent `CommonModule` (embeddings / document-research tool discovery) lives in unbundled [`common_module.py`](../../plugin/doc/common_module.py); LibrePy import of the package is inert.                                                                                                                                                                                        |
+| [`plugin/doc/__init__.py`](../../plugin/doc/__init__.py)                                     | Package marker. OfficeAgent `CommonModule` (embeddings / document-research tool discovery) lives in unbundled [`common_module.py`](../../plugin/doc/common_module.py); LibrePy import of the package is inert.                                                                                                                                                                                        |
 | [`plugin/framework/doc_type.py`](../../plugin/framework/doc_type.py)                         | `is_writer` / `is_calc` / `is_draw` / `DocumentType` (no analyzer)                                                                                                                                                                                                                                                                                                                                    |
 | [`plugin/doc/udprops.py`](../../plugin/doc/udprops.py)                                       | Document user-defined properties (session id, spill registry)                                                                                                                                                                                                                                                                                                                                         |
 | [`plugin/doc/text_helpers.py`](../../plugin/doc/text_helpers.py)                             | Linebreaks, tracked-deletion reads, heading tree, document path                                                                                                                                                                                                                                                                                                                                       |
@@ -381,9 +381,9 @@ Config keys: `last_python_script_name_writer`, `last_python_script_name_calc`, `
 | [`plugin/calc/rich_html.py`](../../plugin/calc/rich_html.py)                                 | Rich HTML cell insert (Vision Calc egress)                                                                                                                                                                                                                                                                                                                                                            |
 | [`plugin/main_core.py`](../../plugin/main_core.py)                                           | LibrePy bootstrap — **not** [`plugin/main.py`](../../plugin/main.py)                                                                                                                                                                                                                                                                                                                                  |
 
-**Refactor note:** [`plugin/framework/doc_type.py`](../../plugin/framework/doc_type.py) holds `is_writer` / `is_calc` / `DocumentType` so Layer 0 (`=PY()`) and menu guards do not import `document_helpers`. Document properties use [`udprops.py`](../../plugin/doc/udprops.py). Writer text/path helpers used by RPS and text analytics live in [`text_helpers.py`](../../plugin/doc/text_helpers.py). `document_helpers.py` is WriterAgent-only (chat context / `DocumentService`) and must not import Calc at module load.
+**Refactor note:** [`plugin/framework/doc_type.py`](../../plugin/framework/doc_type.py) holds `is_writer` / `is_calc` / `DocumentType` so Layer 0 (`=PY()`) and menu guards do not import `document_helpers`. Document properties use [`udprops.py`](../../plugin/doc/udprops.py). Writer text/path helpers used by RPS and text analytics live in [`text_helpers.py`](../../plugin/doc/text_helpers.py). `document_helpers.py` is OfficeAgent-only (chat context / `DocumentService`) and must not import Calc at module load.
 
-Optional gettext: filtered catalogs via `make compile-translations-core` (part of `make build-core`) — [`scripts/build_librepy_locales.py`](../../scripts/build_librepy_locales.py) extracts strings from the LibrePy file closure only and bundles slim `.mo` files from `build/generated/locales/`, not the full WriterAgent `locales/` tree.
+Optional gettext: filtered catalogs via `make compile-translations-core` (part of `make build-core`) — [`scripts/build_librepy_locales.py`](../../scripts/build_librepy_locales.py) extracts strings from the LibrePy file closure only and bundles slim `.mo` files from `build/generated/locales/`, not the full OfficeAgent `locales/` tree.
 
 ---
 
@@ -394,17 +394,17 @@ Optional gettext: filtered catalogs via `make compile-translations-core` (part o
 | Artifact                                                                                                                             | Notes                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | [`extension/idl/XPythonFunction.idl`](../../extension/idl/XPythonFunction.idl)                                                       | `python(in string code, in any data)`                                                     |
-| [`extension/idl/XPromptFunction.idl`](../../extension/idl/XPromptFunction.idl)                                                       | **WriterAgent only** — `prompt()`                                                         |
+| [`extension/idl/XPromptFunction.idl`](../../extension/idl/XPromptFunction.idl)                                                       | **OfficeAgent only** — `prompt()`                                                         |
 | [`extension/XPythonFunction.rdb`](../../extension/XPythonFunction.rdb), [`XPromptFunction.rdb`](../../extension/XPromptFunction.rdb) | Built from IDL — [`scripts/rebuild_xprompt_rdb.sh`](../../scripts/rebuild_xprompt_rdb.sh) |
 | [`extension/registry/.../CalcAddIns.xcu`](../../extension/registry/org/openoffice/Office/CalcAddIns.xcu)                             | Core: `python` / `PY` node only; no `prompt`                                              |
 | [`extension/META-INF/manifest.xml`](../../extension/META-INF/manifest.xml)                                                           | Filtered UNO entries + Python tree                                                        |
-| `description.xml`                                                                                                                    | New extension identifier if not WriterAgent                                               |
+| `description.xml`                                                                                                                    | New extension identifier if not OfficeAgent                                               |
 
 **Service:** `com.sun.star.sheet.AddIn`
 
 ### Core menus ([`extension/Addons.xcu`](../../extension/Addons.xcu))
 
-| Action                               | Core          | WriterAgent only |
+| Action                               | Core          | OfficeAgent only |
 | ------------------------------------ | ------------- | ---------------- |
 | `scripting.run_python_dialog`        | Yes           |                  |
 | `scripting.edit_python_cell`         | Yes (Layer 4) |                  |
@@ -439,16 +439,16 @@ Manifest reference: [`scripts/manifest_registry.py`](../../scripts/manifest_regi
 | **User venv `rocher`**         | 4     | Monaco UI assets — **not** in OXT                                                                      |
 | **User venv scientific stack** | 0–5   | numpy, docling, pywebview, etc. — user-maintained                                                      |
 
-**LibrePy vendor subset:** [`build_librepy_oxt.py`](../../scripts/build_librepy_oxt.py) copies only **`isodate`**, **`json_repair`**, **`latex2mathml`**, and **`mathml_to_latex`** from `vendor/` into `plugin/lib/` ([`LIBREPY_VENDOR_PACKAGES`](../../scripts/librepy_bundle_paths.py)). LibrePy ships `METADATA` for these wheels because `latex2mathml` reads its version at import. WriterAgent-only vendored packages are omitted from the core OXT:
+**LibrePy vendor subset:** [`build_librepy_oxt.py`](../../scripts/build_librepy_oxt.py) copies only **`isodate`**, **`json_repair`**, **`latex2mathml`**, and **`mathml_to_latex`** from `vendor/` into `plugin/lib/` ([`LIBREPY_VENDOR_PACKAGES`](../../scripts/librepy_bundle_paths.py)). LibrePy ships `METADATA` for these wheels because `latex2mathml` reads its version at import. OfficeAgent-only vendored packages are omitted from the core OXT:
 
-| Package           | WriterAgent use                              | LibrePy                   |
+| Package           | OfficeAgent use                              | LibrePy                   |
 | ----------------- | -------------------------------------------- | ------------------------- |
 | `snowballstemmer` | Grammar stemming, web-research fluff words   | **Excluded**              |
 | `websockets`      | CDP browser tools (`plugin/contrib/cdp/`)    | **Excluded**              |
 | `defusedxml`      | Embeddings locale XML (`plugin/embeddings/`) | **Excluded**              |
 | `mathml-to-latex` | StarMath/MathML to LaTeX dialog conversion   | **Shipped** (pure Python) |
 
-Full `make vendor` still installs all entries in [`requirements-vendor.txt`](../requirements-vendor.txt) for WriterAgent builds.
+Full `make vendor` still installs all entries in [`requirements-vendor.txt`](../requirements-vendor.txt) for OfficeAgent builds.
 
 ---
 
@@ -457,14 +457,14 @@ Full `make vendor` still installs all entries in [`requirements-vendor.txt`](../
 | Step        | Detail                                                                                                                                                                                                                 |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Manifest    | `make manifest` → [`plugin/_manifest.py`](../../plugin/_manifest.py) from `module.yaml` files. Core: at least `scripting` + `vision`; **no** `embeddings`                                                              |
-| Bundle      | Same OXT pipeline as WriterAgent, filtered to layer file lists; vendor copy uses [`LIBREPY_VENDOR_PACKAGES`](../../scripts/librepy_bundle_paths.py) (`isodate`, `json_repair`, `latex2mathml`, `mathml_to_latex` only) |
+| Bundle      | Same OXT pipeline as OfficeAgent, filtered to layer file lists; vendor copy uses [`LIBREPY_VENDOR_PACKAGES`](../../scripts/librepy_bundle_paths.py) (`isodate`, `json_repair`, `latex2mathml`, `mathml_to_latex` only) |
 | Config path | Linux: `~/.config/libreoffice/{4,24}/user/writeragent.json` (see [`config.py`](../../plugin/framework/config.py) docstring)                                                                                            |
 
 ---
 
-## WriterAgent-only surfaces
+## OfficeAgent-only surfaces
 
-These share the venv worker or trusted RPC with core but **must not ship** in a core OXT (or require the full WriterAgent chat/LLM stack).
+These share the venv worker or trusted RPC with core but **must not ship** in a core OXT (or require the full OfficeAgent chat/LLM stack).
 
 ### Chat tools (Calc)
 
@@ -491,7 +491,7 @@ Additional files: `plugin/calc/base.py`, `plugin/calc/inspector.py`, `plugin/fra
 
 [`python_run_script`](../../plugin/calc/python/venv.py) on Writer ignores `data_range`; the model inserts via Writer HTML tools, not `python_runner`. Menu-driven Writer insert: [Layer 2](#layer-2--run-python-script).
 
-### Other WriterAgent-only trees
+### Other OfficeAgent-only trees
 
 | Area               | Examples                                                                                                                            |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -510,7 +510,7 @@ flowchart TB
     menu[Run Python Script]
     helpers[Trusted domain helpers]
   end
-  subgraph writerAgent [WriterAgent only]
+  subgraph writerAgent [OfficeAgent only]
     chat[Chat tool loop]
     toolV[python_run_script]
     toolA[analyze_data etc]
@@ -532,11 +532,11 @@ flowchart TB
 1. **Split the add-in** — [`addin_librepy.py`](../../plugin/calc/python/addin_librepy.py) / [`function.py`](../../plugin/calc/python/function.py) and helpers have zero `llm_client` imports. `=PY()` uses a local error formatter.
 2. **Narrow IDL** — core RDB is [`extension-core/idl/XPythonFunction.idl`](../extension-core/idl/XPythonFunction.idl) only (no Prompt).
 3. **Separate extension id** — `org.extension.librepy` in [`extension-core/`](../extension-core/). Add-in implementation name stays `org.extension.writeragent.PythonFunction` so `=PY()` formulas stay portable.
-4. **`doc_type.py` / `udprops.py` / `text_helpers.py` / `compound_undo.py`** — type detection, document properties, Writer text/path helpers, and compound undo context manager. `document_helpers.py` is WriterAgent-only and **must not re-export** those names.
+4. **`doc_type.py` / `udprops.py` / `text_helpers.py` / `compound_undo.py`** — type detection, document properties, Writer text/path helpers, and compound undo context manager. `document_helpers.py` is OfficeAgent-only and **must not re-export** those names.
 5. **`html_import.py` local-imports** — `styles` / `review_authors` stay local; optional `recorded_edit` via `ImportError`. Do not hoist.
 6. **Sandbox slimming** — `SandboxExecutor.send_tools` takes a dict; LibrePy does not ship `tools.py` / `agent_types.py` / `tool_validation.py` / `_function_type_hints_utils.py`.
 7. **`pkgutil.extend_path`** in [`plugin/__init__.py`](../../plugin/__init__.py).
-8. **Slim bootstrap** — [`plugin/main_core.py`](../../plugin/main_core.py); `make build-core` / `deploy-core`. `deploy-core` removes WriterAgent (xor install).
+8. **Slim bootstrap** — [`plugin/main_core.py`](../../plugin/main_core.py); `make build-core` / `deploy-core`. `deploy-core` removes OfficeAgent (xor install).
 9. **`plugin.framework.client/__init__.py` is docstring-only** — no re-exports and no eager imports; callers import submodules directly. LibrePy and LibreHarper ship it without `llm_client` (do not import `llm_client` here). Embeddings stay in `plugin.embeddings`.
 10. **LLM image gen stays out of LibrePy** — ship [`image_tools.py`](../../plugin/writer/images/image_tools.py) (graphic insert). Do **not** ship [`image_utils.py`](../../plugin/writer/images/image_utils.py) or [`images.py`](../../plugin/writer/images/images.py).
 11. **`analyzer.py` stays in the LibrePy bundle** — reserved for later use; do not drop as dead weight.
@@ -546,11 +546,11 @@ flowchart TB
 
 ### Still open (option B overlay — not this quality pass)
 
-- WriterAgent strip of duplicate `=PY()` / Python menus / bundled `plugin/scripting/` (Prototype §7 steps 4–6).
-- WriterAgent `description.xml` dependency on `org.extension.librepy`.
+- OfficeAgent strip of duplicate `=PY()` / Python menus / bundled `plugin/scripting/` (Prototype §7 steps 4–6).
+- OfficeAgent `description.xml` dependency on `org.extension.librepy`.
 - Dual-install: one `=PY()` add-in, chat tools import the core worker.
 
-Allowlist source of truth: [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_paths.py). [`tests/scripts/test_librepy_import_graph.py`](../../tests/scripts/test_librepy_import_graph.py) checks that top-level `plugin.*` imports of shipped modules resolve to allowlisted files, and that loading editor / function / sidebar / settings / python_runner does not import WriterAgent-only modules. The function-level check counts an unshipped import as guarded when the innermost enclosing `if TYPE_CHECKING` body or qualifying `try` body allows it: a `try` whose handlers name `ImportError`/`ModuleNotFoundError` always does, and one with only a broad handler (`Exception`, `BaseException`, bare) does only when the import sits in the `try`'s first statement (an import inside a compound first statement such as `if` or `with` also counts); the resolve-to-shipped check covers `plugin/writer/` and `plugin/notebook/`. Skip generated `plugin._manifest` and optional `ImportError` imports (Cython `vec_pack.pack`). Do **not** ship [`plugin/writer/__init__.py`](../../plugin/writer/__init__.py) (it registers chat tools); [`rich_html.py`](../../plugin/calc/rich_html.py) imports `plugin.writer.html_import` directly.
+Allowlist source of truth: [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_paths.py). [`tests/scripts/test_librepy_import_graph.py`](../../tests/scripts/test_librepy_import_graph.py) checks that top-level `plugin.*` imports of shipped modules resolve to allowlisted files, and that loading editor / function / sidebar / settings / python_runner does not import OfficeAgent-only modules. The function-level check counts an unshipped import as guarded when the innermost enclosing `if TYPE_CHECKING` body or qualifying `try` body allows it: a `try` whose handlers name `ImportError`/`ModuleNotFoundError` always does, and one with only a broad handler (`Exception`, `BaseException`, bare) does only when the import sits in the `try`'s first statement (an import inside a compound first statement such as `if` or `with` also counts); the resolve-to-shipped check covers `plugin/writer/` and `plugin/notebook/`. Skip generated `plugin._manifest` and optional `ImportError` imports (Cython `vec_pack.pack`). Do **not** ship [`plugin/writer/__init__.py`](../../plugin/writer/__init__.py) (it registers chat tools); [`rich_html.py`](../../plugin/calc/rich_html.py) imports `plugin.writer.html_import` directly.
 
 ---
 
@@ -559,19 +559,19 @@ Allowlist source of truth: [`scripts/librepy_bundle_paths.py`](../../scripts/lib
 | Option                          | Summary                                                                                                                     | Status                                                                                   |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | **A — Core only (LibrePy.oxt)** | Core OXT alone: `=PY()`, scientific menus, no chat.                                                                         | **Supported today** — `make deploy-core`                                                 |
-| **B — Core + WriterAgent**      | Core owns `=PY()` and the scripting stack; WriterAgent is AI-only overlay (`=PROMPT()`, chat, MCP).                         | **Not shipped** — target architecture below                                              |
+| **B — Core + OfficeAgent**      | Core owns `=PY()` and the scripting stack; OfficeAgent is AI-only overlay (`=PROMPT()`, chat, MCP).                         | **Not shipped** — target architecture below                                              |
 | **C — Duplicate (avoid)**       | Both extensions register `=PY()` / `PYTHON` or both ship full `plugin/scripting/` → add-in conflict and/or import shadowing | Avoid                                                                                    |
-| **D — WriterAgent only**        | Full WriterAgent OXT with its own Python stack (no LibrePy).                                                                | **Supported today** — `make deploy`; do **not** leave LibrePy installed at the same time |
+| **D — OfficeAgent only**        | Full OfficeAgent OXT with its own Python stack (no LibrePy).                                                                | **Supported today** — `make deploy`; do **not** leave LibrePy installed at the same time |
 
-**Today:** install **LibrePy xor WriterAgent**, not both. `register-librepy-oxt` removes WriterAgent first. `register-built-oxt` / `make release` removes LibrePy first — both OXTs register `org.extension.writeragent.PythonFunction`, and leaving LibrePy installed makes `unopkg add` fail with `enabling: addin.py`.
+**Today:** install **LibrePy xor OfficeAgent**, not both. `register-librepy-oxt` removes OfficeAgent first. `register-built-oxt` / `make release` removes LibrePy first — both OXTs register `org.extension.writeragent.PythonFunction`, and leaving LibrePy installed makes `unopkg add` fail with `enabling: addin.py`.
 
-**Target (not yet):** **B** — core is **standalone**; WriterAgent **assumes LibrePy is installed** and does **not** register `=PY()` or duplicate scientific menus.
+**Target (not yet):** **B** — core is **standalone**; OfficeAgent **assumes LibrePy is installed** and does **not** register `=PY()` or duplicate scientific menus.
 
 ---
 
-## Prototype extension (standalone core; WriterAgent overlay later) {#prototype-extension-standalone-core--writeragent-overlay}
+## Prototype extension (standalone core; OfficeAgent overlay later) {#prototype-extension-standalone-core--writeragent-overlay}
 
-How this repo ships **LibrePy.oxt** so it works **by itself** (including `=PY()` / `=PYTHON()`), and the remaining steps for WriterAgent to become an optional AI layer that imports the core Python stack instead of duplicating it.
+How this repo ships **LibrePy.oxt** so it works **by itself** (including `=PY()` / `=PYTHON()`), and the remaining steps for OfficeAgent to become an optional AI layer that imports the core Python stack instead of duplicating it.
 
 > **Shipped:** standalone LibrePy (option A).  
 > **Not shipped:** dual-install overlay (option B) — see [Shipped so far](#shipped-so-far).
@@ -586,7 +586,7 @@ flowchart TB
     worker[venv_worker trusted helpers]
     cfg[writeragent.json scripting keys]
   end
-  subgraph waOXT [WriterAgent OXT optional]
+  subgraph waOXT [OfficeAgent OXT optional]
     chat[Sidebar chat tools]
     prompt["=PROMPT()"]
     mcp[MCP grammar embeddings]
@@ -599,20 +599,20 @@ flowchart TB
 | Install set                                                         | Expected                                                                                                                            | Status                             |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | **Core only (LibrePy)**                                             | `=PY()` works; Run Python Script, Monaco, domains, Vision, LaTeX; Settings → Python; **Python sidebar** (Calc); **no** chat sidebar | **Shipped**                        |
-| **Core + WriterAgent**                                              | Same single `=PY()` add-in; chat tools call `plugin.scripting.venv_worker` from core; `=PROMPT()` from WriterAgent only             | **Not shipped**                    |
-| **WriterAgent only**                                                | Full WriterAgent Python stack + AI + **Python sidebar** (superset of LibrePy surfaces)                                              | **Shipped** (exclusive of LibrePy) |
-| **WriterAgent only after strip** (no LibrePy, no bundled scripting) | Unsupported — needs LibrePy for `=PY()`                                                                                             | Future under option B              |
+| **Core + OfficeAgent**                                              | Same single `=PY()` add-in; chat tools call `plugin.scripting.venv_worker` from core; `=PROMPT()` from OfficeAgent only             | **Not shipped**                    |
+| **OfficeAgent only**                                                | Full OfficeAgent Python stack + AI + **Python sidebar** (superset of LibrePy surfaces)                                              | **Shipped** (exclusive of LibrePy) |
+| **OfficeAgent only after strip** (no LibrePy, no bundled scripting) | Unsupported — needs LibrePy for `=PY()`                                                                                             | Future under option B              |
 
 ### 1. New extension identity (core owns `=PY()`)
 
 Do **not** reuse `org.extension.writeragent` for the core OXT — `unopkg` must be able to install both side by side. Example prototype id: **`org.extension.librepy`** (rename for upstream as needed).
 
-| Artifact          | WriterAgent today                                                      | Core prototype                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Artifact          | OfficeAgent today                                                      | Core prototype                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Extension id      | `org.extension.writeragent`                                            | `org.extension.librepy`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `description.xml` | [`extension/description.xml.tpl`](../../extension/description.xml.tpl) | `extension-core/description.xml` (new identifier + display name)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| UNO add-in impl   | `org.extension.writeragent.PythonFunction`                             | **`org.extension.writeragent.PythonFunction`** (alias — same namespace as WriterAgent so `ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.*` formulas are portable; extension id stays `org.extension.librepy`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| IDL / RDB         | `org.extension.writeragent.PythonFunction.XPythonFunction`             | Same IDL module path as WriterAgent ([`extension-core/idl/XPythonFunction.idl`](../extension-core/idl/XPythonFunction.idl)); rebuild via `make rdb-core` (needs `unoidl-write` from `libreoffice-dev` on Ubuntu / Debian, or `libreoffice-fresh-sdk` on Arch). [`scripts/rebuild_librepy_rdb.sh`](../../scripts/rebuild_librepy_rdb.sh) (via [`scripts/find_unoidl.sh`](../../scripts/find_unoidl.sh), shared with [`scripts/rebuild_xprompt_rdb.sh`](../../scripts/rebuild_xprompt_rdb.sh)) also searches PATH, `$OO_SDK_HOME`, macOS `LibreOffice.app`, and Windows `Program Files`; if the SDK is missing it reuses the committed [`extension-core/XPythonFunction.rdb`](../../extension-core/XPythonFunction.rdb) (macOS/Windows CI). |
+| UNO add-in impl   | `org.extension.writeragent.PythonFunction`                             | **`org.extension.writeragent.PythonFunction`** (alias — same namespace as OfficeAgent so `ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.*` formulas are portable; extension id stays `org.extension.librepy`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| IDL / RDB         | `org.extension.writeragent.PythonFunction.XPythonFunction`             | Same IDL module path as OfficeAgent ([`extension-core/idl/XPythonFunction.idl`](../extension-core/idl/XPythonFunction.idl)); rebuild via `make rdb-core` (needs `unoidl-write` from `libreoffice-dev` on Ubuntu / Debian, or `libreoffice-fresh-sdk` on Arch). [`scripts/rebuild_librepy_rdb.sh`](../../scripts/rebuild_librepy_rdb.sh) (via [`scripts/find_unoidl.sh`](../../scripts/find_unoidl.sh), shared with [`scripts/rebuild_xprompt_rdb.sh`](../../scripts/rebuild_xprompt_rdb.sh)) also searches PATH, `$OO_SDK_HOME`, macOS `LibreOffice.app`, and Windows `Program Files`; if the SDK is missing it reuses the committed [`extension-core/XPythonFunction.rdb`](../../extension-core/XPythonFunction.rdb) (macOS/Windows CI). |
 | CalcAddIns node   | `org.extension.writeragent.PythonFunction`                             | **`org.extension.writeragent.PythonFunction`** — keep function names **`py`** and **`python`** (users still type `=PY()`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Protocol handler  | `org.extension.writeragent:*`                                          | `org.extension.librepy:*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Menu URLs         | `org.extension.writeragent:scripting.run_python_dialog`                | `org.extension.librepy:scripting.run_python_dialog`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -639,13 +639,13 @@ Then:
 | OXT             | Ships under `plugin/` (examples)                                                                                                                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Core**        | `scripting/`, `calc/python/{addin,function,editor,...}`, `framework/` (config subset), `writer/format`, `vision/`, `main_core.py`, … — [Layers 0–6](#feature-bundles-layers)                                                                            |
-| **WriterAgent** | `chatbot/`, `mcp/`, `calc/prompt_*`, `calc/base.py`, `calc/python/venv.py` (chat tool), `calc/analysis.py` (chat tools), `framework/prompts.py`, `embeddings/`, `main.py`, `framework/client/llm_*`, … — [WriterAgent-only](#writeragent-only-surfaces) |
+| **OfficeAgent** | `chatbot/`, `mcp/`, `calc/prompt_*`, `calc/base.py`, `calc/python/venv.py` (chat tool), `calc/analysis.py` (chat tools), `framework/prompts.py`, `embeddings/`, `main.py`, `framework/client/llm_*`, … — [OfficeAgent-only](#writeragent-only-surfaces) |
 
-Chat `python_run_script` imports `plugin.scripting.venv_worker` — resolved from **core’s** extension root. WriterAgent must **not** bundle duplicate `plugin/scripting/` in its OXT after the strip.
+Chat `python_run_script` imports `plugin.scripting.venv_worker` — resolved from **core’s** extension root. OfficeAgent must **not** bundle duplicate `plugin/scripting/` in its OXT after the strip.
 
-### 3. WriterAgent strip list (assume core installed)
+### 3. OfficeAgent strip list (assume core installed)
 
-Remove from WriterAgent when core is the Python owner:
+Remove from OfficeAgent when core is the Python owner:
 
 **Manifest / UNO**
 
@@ -656,7 +656,7 @@ Remove from WriterAgent when core is the Python owner:
 
 - Entire `org.extension.writeragent.PythonFunction` node in [`CalcAddIns.xcu`](../../extension/registry/org/openoffice/Office/CalcAddIns.xcu) — leave only `PromptFunction` / `prompt`.
 
-**Menus** — remove from WriterAgent [`Addons.xcu`](../../extension/Addons.xcu) (core owns these):
+**Menus** — remove from OfficeAgent [`Addons.xcu`](../../extension/Addons.xcu) (core owns these):
 
 - `scripting.run_python_dialog`
 - `scripting.edit_python_cell`
@@ -667,9 +667,9 @@ Remove from WriterAgent when core is the Python owner:
 
 **Bootstrap** — [`plugin/main.py`](../../plugin/main.py): drop handlers for the above; keep chat, LLM settings, MCP, grammar, embeddings, review toolbar, etc.
 
-**OXT bundle** — do not package core layer files ([Summary inventory](#summary-inventory-full-core-checklist)) in WriterAgent; only ship AI-specific trees.
+**OXT bundle** — do not package core layer files ([Summary inventory](#summary-inventory-full-core-checklist)) in OfficeAgent; only ship AI-specific trees.
 
-**Extension dependency** — add to WriterAgent [`description.xml.tpl`](../../extension/description.xml.tpl):
+**Extension dependency** — add to OfficeAgent [`description.xml.tpl`](../../extension/description.xml.tpl):
 
 ```xml
 <dependencies>
@@ -695,15 +695,15 @@ Registered as `org.extension.librepy.Main` in [`extension-core/Jobs.xcu`](../ext
 
 ### 5. Config and session (shared)
 
-**Recommended:** keep **`writeragent.json`** for both extensions ([`CONFIG_FILENAME`](../../plugin/framework/config.py)) so venv path, session mode, and timeouts are shared. Core owns **Python Settings** ([`plugin/librepy/settings.py`](../../plugin/librepy/settings.py): Python tab only; General/Image tabs hidden); WriterAgent Settings focus on LLM / AI keys.
+**Recommended:** keep **`writeragent.json`** for both extensions ([`CONFIG_FILENAME`](../../plugin/framework/config.py)) so venv path, session mode, and timeouts are shared. Core owns **Python Settings** ([`plugin/librepy/settings.py`](../../plugin/librepy/settings.py): Python tab only; General/Image tabs hidden); OfficeAgent Settings focus on LLM / AI keys.
 
-Shared Settings helpers (both OXTs): [`plugin/scripting/venv_probe_ui.py`](../../plugin/scripting/venv_probe_ui.py) (venv Test / download progress modal) and [`plugin/chatbot/settings_fields.py`](../../plugin/chatbot/settings_fields.py) (module.yaml field-spec build/apply). LibrePy keeps Python-only chrome and Cython-only download local; list new shared files in [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_paths.py). The Cython download probe calls `run_vec_pack_download` and then `main.call` runs `ensure_native_binaries_on_path` plus `invalidate_host_cython_accelerator` (the worker must not mutate `sys.path` or accelerator globals). WriterAgent Settings → Python audio download (`DownloadAudioListener` in `plugin/chatbot/dialog_views.py`) calls `run_audio_download` and uses that same main-thread bind. `open_librepy_settings` disposes the dialog if chrome or populate raises, the same try/finally as chat `SettingsDialog.show`. Progress UI parents with createPeer before execute(), download probes pass append_log=True so each on_display line accumulates, opening and result titles are N_() msgids translated once in the dialog, and Close stays disabled until the probe finishes.
+Shared Settings helpers (both OXTs): [`plugin/scripting/venv_probe_ui.py`](../../plugin/scripting/venv_probe_ui.py) (venv Test / download progress modal) and [`plugin/chatbot/settings_fields.py`](../../plugin/chatbot/settings_fields.py) (module.yaml field-spec build/apply). LibrePy keeps Python-only chrome and Cython-only download local; list new shared files in [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_paths.py). The Cython download probe calls `run_vec_pack_download` and then `main.call` runs `ensure_native_binaries_on_path` plus `invalidate_host_cython_accelerator` (the worker must not mutate `sys.path` or accelerator globals). OfficeAgent Settings → Python audio download (`DownloadAudioListener` in `plugin/chatbot/dialog_views.py`) calls `run_audio_download` and uses that same main-thread bind. `open_librepy_settings` disposes the dialog if chrome or populate raises, the same try/finally as chat `SettingsDialog.show`. Progress UI parents with createPeer before execute(), download probes pass append_log=True so each on_display line accumulates, opening and result titles are N_() msgids translated once in the dialog, and Close stays disabled until the probe finishes.
 
-WriterAgent-only `module.yaml` settings keys can carry **`librepy_exclude: true`** (e.g. `scripting.ppt_master_data_path`). LibrePy manifest generation (`make manifest-core` / `generate_manifest.py --skip-writeragent-extension`) omits those keys from `_manifest_librepy.py` and from generated `SettingsDialog.xdl` page 3 controls.
+OfficeAgent-only `module.yaml` settings keys can carry **`librepy_exclude: true`** (e.g. `scripting.ppt_master_data_path`). LibrePy manifest generation (`make manifest-core` / `generate_manifest.py --skip-writeragent-extension`) omits those keys from `_manifest_librepy.py` and from generated `SettingsDialog.xdl` page 3 controls.
 
 One venv + one shared-kernel session for `=PY()` and chat `python_run_script` — desirable when both are installed.
 
-Keep **`writeragent.json`**. Do **not** invent `librepy.json` + `python_config.py` unless option B later needs separate config files. LLM combobox helpers in [`config.py`](../../plugin/framework/config.py) (`endpoint_from_selector_text`, model-placeholder checks) are `ImportError`-guarded; LibrePy falls back to [`normalize_endpoint_url`](../../plugin/framework/url_utils.py) and skips chat placeholder rejection. Dialog titles in shared Python UI use [`product_display_name`](../../plugin/framework/uno_context.py) (`LibrePy` vs `WriterAgent`).
+Keep **`writeragent.json`**. Do **not** invent `librepy.json` + `python_config.py` unless option B later needs separate config files. LLM combobox helpers in [`config.py`](../../plugin/framework/config.py) (`endpoint_from_selector_text`, model-placeholder checks) are `ImportError`-guarded; LibrePy falls back to [`normalize_endpoint_url`](../../plugin/framework/url_utils.py) and skips chat placeholder rejection. Dialog titles in shared Python UI use [`product_display_name`](../../plugin/framework/uno_context.py) (`LibrePy` vs `OfficeAgent`).
 
 ### 6. Repo layout and build targets
 
@@ -717,39 +717,39 @@ extension-core/                    # parallel to extension/
   ProtocolHandler.xcu                # org.extension.librepy:*
   Addons.xcu                         # core menus only
   registry/CalcAddIns.xcu            # PythonFunction only (no PROMPT)
-  idl/XPythonFunction.idl            # same WriterAgent IDL module path (formula portability)
+  idl/XPythonFunction.idl            # same OfficeAgent IDL module path (formula portability)
 
 plugin/
   main_core.py                       # slim bootstrap
   __init__.py                        # pkgutil.extend_path (both OXTs)
 
 Makefile
-  make build-core / deploy-core      # LibrePy.oxt — **shipped** (removes WriterAgent on register)
-  make build / deploy                # WriterAgent OXT (keep exclusive of LibrePy until overlay lands)
+  make build-core / deploy-core      # LibrePy.oxt — **shipped** (removes OfficeAgent on register)
+  make build / deploy                # OfficeAgent OXT (keep exclusive of LibrePy until overlay lands)
 ```
 
-**LibrePy menu Context:** In [`extension-core/Addons.xcu`](../extension-core/Addons.xcu), every submenu item must set an explicit `Context` property. Menubar icons for Run Python Script, Edit Python in Cell, and Settings come from `AddonUI/Images` (`%origin%/assets/python_32.png` / `python_cell_32.png` / `gear_32.png`); the sidebar hamburger uses the same python PNGs (`python`/`python_cell`), but LibreOffice's stock Settings icon. Do not rely on “empty Context = all applications” when the same submenu mixes Writer-only and Calc-only entries — LibreOffice may hide shared items (Settings, Run Python Script, Reset Python Session) in Calc. Shared items use the full menubar context string (Writer, Calc, Draw, Impress, Web, Global); doc-specific items set `TextDocument` or `SpreadsheetDocument` only. WriterAgent [`extension/Addons.xcu`](../../extension/Addons.xcu) uses the same rule on shared items. Regression tests: [`tests/scripts/test_librepy_addons_xcu.py`](../../tests/scripts/test_librepy_addons_xcu.py), [`tests/scripts/test_writeragent_addons_xcu.py`](../../tests/scripts/test_writeragent_addons_xcu.py).
+**LibrePy menu Context:** In [`extension-core/Addons.xcu`](../extension-core/Addons.xcu), every submenu item must set an explicit `Context` property. Menubar icons for Run Python Script, Edit Python in Cell, and Settings come from `AddonUI/Images` (`%origin%/assets/python_32.png` / `python_cell_32.png` / `gear_32.png`); the sidebar hamburger uses the same python PNGs (`python`/`python_cell`), but LibreOffice's stock Settings icon. Do not rely on “empty Context = all applications” when the same submenu mixes Writer-only and Calc-only entries — LibreOffice may hide shared items (Settings, Run Python Script, Reset Python Session) in Calc. Shared items use the full menubar context string (Writer, Calc, Draw, Impress, Web, Global); doc-specific items set `TextDocument` or `SpreadsheetDocument` only. OfficeAgent [`extension/Addons.xcu`](../../extension/Addons.xcu) uses the same rule on shared items. Regression tests: [`tests/scripts/test_librepy_addons_xcu.py`](../../tests/scripts/test_librepy_addons_xcu.py), [`tests/scripts/test_writeragent_addons_xcu.py`](../../tests/scripts/test_writeragent_addons_xcu.py).
 
-**Menu order:** LibreOffice addon menus sort by `oor:name`, not XML document order — use sequential names (`M01`, `M02`, …) including separators (`private:separator`). Both products group working commands above an admin block (Settings, OCR settings, Reset Python Session) with **Report bug…** last. LibrePy’s command/admin cluster tracks WriterAgent’s shared actions (no AI/MCP/Debug/Search). WriterAgent keeps two separators (after Extend/Edit, before admin); LibrePy keeps one (before admin). Jupyter notebooks open via **File → Open** (no menu item).
+**Menu order:** LibreOffice addon menus sort by `oor:name`, not XML document order — use sequential names (`M01`, `M02`, …) including separators (`private:separator`). Both products group working commands above an admin block (Settings, OCR settings, Reset Python Session) with **Report bug…** last. LibrePy’s command/admin cluster tracks OfficeAgent’s shared actions (no AI/MCP/Debug/Search). OfficeAgent keeps two separators (after Extend/Edit, before admin); LibrePy keeps one (before admin). Jupyter notebooks open via **File → Open** (no menu item).
 
 - **`make manifest-core`**: generate from `LIBREPY_MANIFEST_MODULES` (`calc`, `core`, `notebook`, `scripting`, `vision`, `writer`); `scripting` and `vision` are the only modules with Settings/config controls, and `embeddings` is excluded.
 - **`make build-core`**: copy/filter files from [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_paths.py); vendor copy uses `LIBREPY_VENDOR_PACKAGES` (`isodate`, `json_repair`, `latex2mathml`, `mathml_to_latex` only).
-- **`make deploy-core`**: `unopkg` remove WriterAgent, then add `org.extension.librepy`.
+- **`make deploy-core`**: `unopkg` remove OfficeAgent, then add `org.extension.librepy`.
 
 ### 7. Implementation order (lowest risk)
 
 1. ~~Add `pkgutil.extend_path` to `plugin/__init__.py`.~~ **Done**
 2. ~~Add `extension-core/` skeleton + `org.extension.librepy` identifiers + `main_core.py`.~~ **Done**
 3. ~~`build-core` / `deploy-core`; verify **core alone** (`=PY()`, menus, Settings → Python Test).~~ **Done** (LibrePy.oxt)
-4. Slim WriterAgent manifest (no `python_addin`, no python menus, no duplicate `scripting/` in OXT). **Not done**
-5. Add extension dependency in WriterAgent `description.xml`. **Not done**
-6. Verify **core + WriterAgent**: one `=PY()` add-in, chat Python tools work via core worker. **Not done** — deploy still mutually excludes the other OXT
+4. Slim OfficeAgent manifest (no `python_addin`, no python menus, no duplicate `scripting/` in OXT). **Not done**
+5. Add extension dependency in OfficeAgent `description.xml`. **Not done**
+6. Verify **core + OfficeAgent**: one `=PY()` add-in, chat Python tools work via core worker. **Not done** — deploy still mutually excludes the other OXT
 
 ### 8. What not to do
 
-- **Do not** install both OXTs with both registering `py`/`python` in CalcAddIns — Calc shows duplicate add-ins; behavior is undefined. LibrePy already registers `org.extension.writeragent.PythonFunction`; WriterAgent must skip its own PythonFunction when LibrePy is present.
+- **Do not** install both OXTs with both registering `py`/`python` in CalcAddIns — Calc shows duplicate add-ins; behavior is undefined. LibrePy already registers `org.extension.writeragent.PythonFunction`; OfficeAgent must skip its own PythonFunction when LibrePy is present.
 - **Do not** ship two full copies of `plugin/scripting/` without `extend_path` — import shadowing is nondeterministic.
-- **Do not** use `org.extension.writeragent` as the core extension id — conflicts with existing WriterAgent `unopkg` identity and protocol namespace.
+- **Do not** use `org.extension.writeragent` as the core extension id — conflicts with existing OfficeAgent `unopkg` identity and protocol namespace.
 
 ---
 
@@ -792,7 +792,7 @@ Makefile
 
 **Manual QA:** close and reopen a Calc workbook that has an initialization script; the init script must run again on the first `=PY()` after reopen.
 
-**OXT surface:** [`scripts/build_librepy_oxt.py`](../../scripts/build_librepy_oxt.py) copies only [`LIBREPY_DIALOG_FILES`](../../scripts/build_librepy_oxt.py) plus generated `SettingsDialog.xdl` / `VisionSettingsDialog.xdl`. It does **not** copy the whole `extension/Dialogs/` or `build/generated/Dialogs/` trees (those would pull WriterAgent chat/search/eval XDLs into LibrePy.oxt).
+**OXT surface:** [`scripts/build_librepy_oxt.py`](../../scripts/build_librepy_oxt.py) copies only [`LIBREPY_DIALOG_FILES`](../../scripts/build_librepy_oxt.py) plus generated `SettingsDialog.xdl` / `VisionSettingsDialog.xdl`. It does **not** copy the whole `extension/Dialogs/` or `build/generated/Dialogs/` trees (those would pull OfficeAgent chat/search/eval XDLs into LibrePy.oxt).
 
 **Manual QA fixture:** [`tests/fixtures/numpy_domains_demo.ods`](../../tests/fixtures/numpy_domains_demo.ods) — all domain helpers on one workbook ([`numpy_domains_demo.README.md`](../../tests/fixtures/numpy_domains_demo.README.md)).
 
@@ -802,7 +802,7 @@ Makefile
 
 | Component                                                                                            | License                                 |
 | ---------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| WriterAgent (KeithCu / John Balis modifications)                                                     | GPL-3.0+                                |
+| OfficeAgent (KeithCu / John Balis modifications)                                                     | GPL-3.0+                                |
 | `plugin/contrib/compiled_python_executor/_gates.py` and `_modules.py` (from Hugging Face smolagents) | Apache-2.0 — retain notices in core OXT |
 | Vendored `vendor/latex2mathml/`                                                                      | Per upstream license in vendor tree     |
 
@@ -818,7 +818,7 @@ Allowlist: [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_path
 
 **Framework:** `config.py`, `config_schema.py`, `constants.py`, `errors.py`, `json_utils.py`, `i18n.py`, `event_bus.py`, `service.py`, `url_utils.py`, `thread_guard.py`, `client/errors.py`, `client/requests.py`, `client/http_transport.py`, `client/http_security.py`, `client/request_controls.py`, `client/provider_detection.py`, **lazy** `client/__init__.py`, `framework/__init__.py`, `_manifest.py` (LibrePy: `_manifest_librepy.py` at generate time)
 
-**Calc:** `python/addin_librepy.py` (not WriterAgent `addin.py`), `python/addin_values.py`, `python/spill.py`, `python/function.py`, `addin_common.py`, `calc_addin_data.py`, `calc/__init__.py`
+**Calc:** `python/addin_librepy.py` (not OfficeAgent `addin.py`), `python/addin_values.py`, `python/spill.py`, `python/function.py`, `addin_common.py`, `calc_addin_data.py`, `calc/__init__.py`
 
 **Scripting host:** `venv_worker.py`, `ipc.py`, `payload_codec.py`, `sandbox.py`, `sandbox_imports.py`, `config_limits.py`, `session_manager.py`, `module.yaml`, `scripting/__init__.py`
 
@@ -836,7 +836,7 @@ Allowlist: [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_path
 
 ### Layer 2 adds (~18 paths)
 
-`python_runner.py`, `python_runner_ui.py`, `document_scripts.py`, `chatbot/dialogs.py` (shared XDL kit), `uno_context.py`, `worker_pool.py`, `appearance.py`, `doc/visual_helpers.py`, `writer/html_import.py`, `writer/html_export.py`, `writer/xhtml_style_postprocess.py`, `calc/bridge.py`, `calc/address_utils.py`, `calc/manipulator.py`, `calc/array_formula.py`, `calc/formula_fill.py`, `calc/tabular_egress.py`, `calc/rich_html.py`, `main_core.py`, `scripting/native_binaries.py` (Cython pack download; `plugin/audio/recorder_service.py` is WriterAgent-only)
+`python_runner.py`, `python_runner_ui.py`, `document_scripts.py`, `chatbot/dialogs.py` (shared XDL kit), `uno_context.py`, `worker_pool.py`, `appearance.py`, `doc/visual_helpers.py`, `writer/html_import.py`, `writer/html_export.py`, `writer/xhtml_style_postprocess.py`, `calc/bridge.py`, `calc/address_utils.py`, `calc/manipulator.py`, `calc/array_formula.py`, `calc/formula_fill.py`, `calc/tabular_egress.py`, `calc/rich_html.py`, `main_core.py`, `scripting/native_binaries.py` (Cython pack download; `plugin/audio/recorder_service.py` is OfficeAgent-only)
 
 ### Layer 3 adds (~25 paths)
 
@@ -852,7 +852,7 @@ Allowlist: [`scripts/librepy_bundle_paths.py`](../../scripts/librepy_bundle_path
 
 ### Layer 4 adds (~8 paths)
 
-`editor_host.py`, `editor_ipc.py`, `calc/python/editor.py`, `calc/python/formula_edit.py`, `calc/python/editor_context_menu.py`, `calc/python/workbook_lifecycle.py` (workbook `OnUnload` resets worker sessions, and the global document-event listener), `venv/editor_main.py`, `calc/excel_py_convert/` (Excel Python-in-Excel → DAG `=PY` auto-convert on open; the CLI is WriterAgent-only)
+`editor_host.py`, `editor_ipc.py`, `calc/python/editor.py`, `calc/python/formula_edit.py`, `calc/python/editor_context_menu.py`, `calc/python/workbook_lifecycle.py` (workbook `OnUnload` resets worker sessions, and the global document-event listener), `venv/editor_main.py`, `calc/excel_py_convert/` (Excel Python-in-Excel → DAG `=PY` auto-convert on open; the CLI is OfficeAgent-only)
 
 Dev reference only (not OXT): `contrib/scripting/assets/editor/*`
 
@@ -900,7 +900,7 @@ See [numpy-domains.md](numpy-domains.md) and [../images/recognition.md](../image
 - [Monaco editor dev plan](monaco-editor-dev-plan.md) — IPC, phases 2B–2F
 - [Image Recognition](../images/recognition.md) — Vision/OCR design
 - [Math / TeX import](../writer/math-tex.md) — LaTeX, MathML, StarMath pipeline
-- [Calc specialized toolsets](../calc/specialized-toolsets.md) — broader Calc chat/tools (WriterAgent scope)
+- [Calc specialized toolsets](../calc/specialized-toolsets.md) — broader Calc chat/tools (OfficeAgent scope)
 
 **Out of scope for core** (separate PM/dev docs): [../embeddings.md](../embeddings.md), [../calc/duckdb-dev-plan.md](../calc/duckdb-dev-plan.md)
 
@@ -910,7 +910,7 @@ See [numpy-domains.md](numpy-domains.md) and [../images/recognition.md](../image
 
 ## Appendix D — TeX/Math import
 
-WriterAgent exposes **Insert LaTeX Math…** (`writer.insert_latex_dialog`) and embeds math in **Run Python Script** Writer HTML via [`html_import.py`](../../plugin/writer/html_import.py) + [`html_math_segment.py`](../../plugin/writer/math/html_math_segment.py).
+OfficeAgent exposes **Insert LaTeX Math…** (`writer.insert_latex_dialog`) and embeds math in **Run Python Script** Writer HTML via [`html_import.py`](../../plugin/writer/html_import.py) + [`html_math_segment.py`](../../plugin/writer/math/html_math_segment.py).
 
 ### Menu path (Writer formula object)
 
@@ -954,7 +954,7 @@ flowchart LR
 
 | Path                         | Why                                  |
 | ---------------------------- | ------------------------------------ |
-| `plugin/draw/math_insert.py` | Draw/Impress chat tool (WriterAgent) |
+| `plugin/draw/math_insert.py` | Draw/Impress chat tool (OfficeAgent) |
 | Venv worker / smolagents     | Menu path does not use subprocess    |
 
 Deeper design: [../writer/math-tex.md](../writer/math-tex.md).
@@ -967,7 +967,7 @@ Shipped domains per [numpy-domains.md](numpy-domains.md): **Analysis**, **Visual
 
 ### Integration surfaces (core)
 
-| Domain   | Trusted RPC `domain` | Menu / RPS                                      | Chat tool (WriterAgent) |
+| Domain   | Trusted RPC `domain` | Menu / RPS                                      | Chat tool (OfficeAgent) |
 | -------- | -------------------- | ----------------------------------------------- | ----------------------- |
 | Analysis | `analysis`           | Run Python Script → Analysis Helpers            | `analyze_data`          |
 | Viz      | `viz`                | Run Python Script → Viz Helpers                 | `plot_data`             |
@@ -1022,7 +1022,7 @@ Requires [Layer 1](#layer-1--trusted-rpc) + [`domain_registry.py`](../../plugin/
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | [`writer/text_analytics_egress.py`](../../plugin/writer/text_analytics_egress.py) | Writer document reads and report insert for text analytics                            |
 | [`writer/images/image_tools.py`](../../plugin/writer/images/image_tools.py)       | Insert plot images at cursor                                                          |
-| [`writer/images/image_utils.py`](../../plugin/writer/images/image_utils.py)       | **WriterAgent only** — `ImageService` / `LlmClient` image generation. Not in LibrePy. |
+| [`writer/images/image_utils.py`](../../plugin/writer/images/image_utils.py)       | **OfficeAgent only** — `ImageService` / `LlmClient` image generation. Not in LibrePy. |
 | [`writer/math/math_mml_convert.py`](../../plugin/writer/math/math_mml_convert.py) | Symbolic math → Writer formula objects                                                |
 
 **Whole-file caveat:** [`writer/images/images.py`](../../plugin/writer/images/images.py) and [`image_utils.py`](../../plugin/writer/images/image_utils.py) are LLM image generation — **not in LibrePy**. Core ships `image_tools.py` only.
@@ -1031,7 +1031,7 @@ Requires [Layer 1](#layer-1--trusted-rpc) + [`domain_registry.py`](../../plugin/
 
 | Path                                                                                  | Why                                    |
 | ------------------------------------------------------------------------------------- | -------------------------------------- |
-| `plugin/calc/analysis.py`, `viz.py`, `forecast.py`, `optimize.py`, `symbolic_math.py` | Chat `ToolBase` wrappers — WriterAgent |
+| `plugin/calc/analysis.py`, `viz.py`, `forecast.py`, `optimize.py`, `symbolic_math.py` | Chat `ToolBase` wrappers — OfficeAgent |
 | `plugin/scripting/venv/duckdb_sql.py`                                                 | DuckDB — excluded                      |
 | `plugin/embeddings/**`                                                                | Embeddings — excluded                  |
 
@@ -1077,7 +1077,7 @@ flowchart LR
 | [`plugin/librepy/python_sidebar.py`](../../plugin/librepy/python_sidebar.py)                                     | Sidebar controller (cells, diagnostics, actions; vertical stretch from XDL snapshot heights)                                                                             |
 | [`plugin/librepy/sidebar_menus.py`](../../plugin/librepy/sidebar_menus.py)                                       | Header toolbar + hamburger (LibrePy-registered actions only; no Search/embeddings/MCP)                                                                                   |
 | [`plugin/calc/navigation.py`](../../plugin/calc/navigation.py)                                                   | Click-to-navigate from sidebar                                                                                                                                           |
-| [`plugin/calc/excel_py_convert/`](../../plugin/calc/excel_py_convert/)                                           | Excel Python-in-Excel → DAG `=PY` (auto on open; the CLI is WriterAgent-only)                                                                                            |
+| [`plugin/calc/excel_py_convert/`](../../plugin/calc/excel_py_convert/)                                           | Excel Python-in-Excel → DAG `=PY` (auto on open; the CLI is OfficeAgent-only)                                                                                            |
 | [`plugin/scripting/venv/editor_main.py`](../../plugin/scripting/venv/editor_main.py)                             | Child process entry (runs in user venv)                                                                                                                                  |
 | [`extension-core/registry/.../Sidebar.xcu`](../extension-core/registry/org/openoffice/Office/UI/Sidebar.xcu)     | LibrePyDeck + PythonPanel (Calc + Writer); deck icon `assets/python_24.png` (macOS; `python_32.png` / `python_48.png` written by `apply_deck_icons` from the DPI bucket) |
 | [`extension-core/registry/.../Factories.xcu`](../extension-core/registry/org/openoffice/Office/UI/Factories.xcu) | PythonPanelFactory registration                                                                                                                                          |
@@ -1085,7 +1085,7 @@ flowchart LR
 
 Requires Layer 2 (`appearance.py`, `document_scripts.py`, `python_runner.py`) and Layer 0 worker for **Run** from Monaco.
 
-**LibrePy Python sidebar:** Native deck (not chat) in **Calc and Writer** (always; not gated on NotebookBar). Header icons dispatch the same registered actions as the menus. **LibrePy** hamburger lists only handlers that exist in core (no Search/embeddings, MCP, or chat extend/edit). **WriterAgent** Python hamburger is the same popup as the chat sidebar (`show_hamburger_menu`). Calc: third header button is Edit Python in Cell; lists active-sheet `=PY()` cells and filtered diagnostics. Cell list, diagnostics, and click navigation use the Calc model on this sidebar frame only. They do not ask the desktop for another open Calc document. A failed resolve leaves the lists unchanged. Changing the diagnostics filter rebuilds that list from the store and the cells already shown. It does not scan the sheet again. Writer: third button is Insert LaTeX; Calc `=PY()` chrome is hidden; venv/session status plus Reset/Settings remain so tabbed UI still has the tools when the menubar is gone. Monaco remains a separate pywebview window. Visible content fields share leftover deck height; all controls scale horizontally except the 16px header icons. Leftover deck height is shared by the flex fields. When that leftover is below the 16px minimums, height is taken back from the last flex field toward the first, down to 0, so the stack ends on `height - 20` whenever the fixed chrome fits. Below that, flex height is 0 and the fixed controls keep their XDL sizes. Frame-sized width hints are ignored so the deck does not flash skinny or keep a horizontal scrollbar. Deck close does not call `PythonPanelElement.disposing`: the element is `XUIElement` only, not `XComponent`, so LibreOffice's dispose query fails. The root window listener's `on_dispose` runs `PythonSidebarController.disposing` (diagnostics listener, Calc activation listener, resize listener). `getRealInterface` is marshalled onto the VCL thread; URP calls it off-main. A failed create clears `toolpanel` so the next call retries, and a null `createContainerWindow` raises instead of publishing an empty panel.
+**LibrePy Python sidebar:** Native deck (not chat) in **Calc and Writer** (always; not gated on NotebookBar). Header icons dispatch the same registered actions as the menus. **LibrePy** hamburger lists only handlers that exist in core (no Search/embeddings, MCP, or chat extend/edit). **OfficeAgent** Python hamburger is the same popup as the chat sidebar (`show_hamburger_menu`). Calc: third header button is Edit Python in Cell; lists active-sheet `=PY()` cells and filtered diagnostics. Cell list, diagnostics, and click navigation use the Calc model on this sidebar frame only. They do not ask the desktop for another open Calc document. A failed resolve leaves the lists unchanged. Changing the diagnostics filter rebuilds that list from the store and the cells already shown. It does not scan the sheet again. Writer: third button is Insert LaTeX; Calc `=PY()` chrome is hidden; venv/session status plus Reset/Settings remain so tabbed UI still has the tools when the menubar is gone. Monaco remains a separate pywebview window. Visible content fields share leftover deck height; all controls scale horizontally except the 16px header icons. Leftover deck height is shared by the flex fields. When that leftover is below the 16px minimums, height is taken back from the last flex field toward the first, down to 0, so the stack ends on `height - 20` whenever the fixed chrome fits. Below that, flex height is 0 and the fixed controls keep their XDL sizes. Frame-sized width hints are ignored so the deck does not flash skinny or keep a horizontal scrollbar. Deck close does not call `PythonPanelElement.disposing`: the element is `XUIElement` only, not `XComponent`, so LibreOffice's dispose query fails. The root window listener's `on_dispose` runs `PythonSidebarController.disposing` (diagnostics listener, Calc activation listener, resize listener). `getRealInterface` is marshalled onto the VCL thread; URP calls it off-main. A failed create clears `toolpanel` so the next call retries, and a null `createContainerWindow` raises instead of publishing an empty panel.
 
 ### Not in OXT
 
@@ -1153,7 +1153,7 @@ Registered in [`trusted_action_registry.py`](../../plugin/scripting/trusted_acti
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`calc/vision_egress.py`](../../plugin/calc/vision_egress.py) | Calc HTML insert                                                                                                                                                                                                                                                                                                             |
 | [`calc/rich_html.py`](../../plugin/calc/rich_html.py)         | `insert_cell_html_rich`                                                                                                                                                                                                                                                                                                      |
-| [`writer/html_import.py`](../../plugin/writer/html_import.py) | Writer HTML at cursor; `run_writer_mutation_with_optional_review` delegates to `recorded_edit.record_write` (which uses `EditReviewSession`) when WriterAgent’s `recorded_edit` module is co-installed and returns `(value, recording)` (LibrePy alone wraps the mutation in `UndoStepOrRollback` and reads `RecordChanges`) |
+| [`writer/html_import.py`](../../plugin/writer/html_import.py) | Writer HTML at cursor; `run_writer_mutation_with_optional_review` delegates to `recorded_edit.record_write` (which uses `EditReviewSession`) when OfficeAgent’s `recorded_edit` module is co-installed and returns `(value, recording)` (LibrePy alone wraps the mutation in `UndoStepOrRollback` and reads `RecordChanges`) |
 | [`doc/visual_helpers.py`](../../plugin/doc/visual_helpers.py) | Export graphic to bytes                                                                                                                                                                                                                                                                                                      |
 
 ### Settings / UI
@@ -1162,7 +1162,7 @@ Registered in [`trusted_action_registry.py`](../../plugin/scripting/trusted_acti
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Menu `vision.open_settings` | [`chatbot/module_config_dialog.py`](../../plugin/chatbot/module_config_dialog.py)                                                                 |
 | `VisionSettingsDialog.xdl`  | Generated from `vision/module.yaml`                                                                                                               |
-| Settings → Python **Test**  | Vision Libraries probe in `venv_diagnostics.py`. WriterAgent-only groups (Embeddings, Audio) may still appear; do not slim this file for LibrePy. |
+| Settings → Python **Test**  | Vision Libraries probe in `venv_diagnostics.py`. OfficeAgent-only groups (Embeddings, Audio) may still appear; do not slim this file for LibrePy. |
 
 ### User venv packages
 
@@ -1173,7 +1173,7 @@ uv pip install "docling>=2.145" onnxruntime css-inline
 
 Models are **not** bundled in the OXT; user venv installs them.
 
-### WriterAgent-only
+### OfficeAgent-only
 
 | Path                                                     | Role                                                                       |
 | -------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -1183,9 +1183,9 @@ Models are **not** bundled in the OXT; user venv installs them.
 
 ## Open
 
-- `[eng L few]` Option B overlay: strip the duplicate `=PY()` add-in, Python menus and bundled `plugin/scripting/` from the WriterAgent OXT so it relies on LibrePy for the Python stack. (§ Still open (option B overlay — not this quality pass))
-- `[eng S few]` Add an `org.extension.librepy` extension dependency to WriterAgent's `description.xml` once the strip lands. (§ 7. Implementation order (lowest risk))
-- `[eng M few]` Verify LibrePy and WriterAgent installed together: one `=PY()` add-in, chat Python tools using the core worker, and a deploy flow that no longer removes the other OXT. (§ 7. Implementation order (lowest risk))
+- `[eng L few]` Option B overlay: strip the duplicate `=PY()` add-in, Python menus and bundled `plugin/scripting/` from the OfficeAgent OXT so it relies on LibrePy for the Python stack. (§ Still open (option B overlay — not this quality pass))
+- `[eng S few]` Add an `org.extension.librepy` extension dependency to OfficeAgent's `description.xml` once the strip lands. (§ 7. Implementation order (lowest risk))
+- `[eng M few]` Verify LibrePy and OfficeAgent installed together: one `=PY()` add-in, chat Python tools using the core worker, and a deploy flow that no longer removes the other OXT. (§ 7. Implementation order (lowest risk))
 - `[feature M few]` Page-positioned OCR for Draw and Impress in the Vision helpers. (§ Appendix G — Vision/OCR)
 - `[eng S few]` Wrap `run_writer_mutation_with_optional_review` in an undo group so a `ToolExecutionError` raised mid-write does not leave a partial edit (`[3750]`).
 - `[eng S few]` Sandbox & attach-library follow-ups: make a helper redefined in a cell visible to a named library in the same cell instead of only from the next cell (`[4639]`), reset shared modules in attach tests (`[4648]`), and fix the generated `__getitem__` docstring taking the delete tool's text (`[4660]`).

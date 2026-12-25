@@ -1,6 +1,6 @@
 # Calc conditional formatting — developer guide
 
-This document is for maintainers who need to understand **how WriterAgent exposes LibreOffice Calc conditional formatting**, how that maps to **UNO**, what was implemented in the codebase, and **what work remains** for parity with rich spreadsheet UIs (including OnlyOffice-style “umbrella” features).
+This document is for maintainers who need to understand **how OfficeAgent exposes LibreOffice Calc conditional formatting**, how that maps to **UNO**, what was implemented in the codebase, and **what work remains** for parity with rich spreadsheet UIs (including OnlyOffice-style “umbrella” features).
 ---
 
 ## 1. User-facing behavior (extension tools)
@@ -23,7 +23,7 @@ An unknown style returns `INVALID_STYLE` with `details.hint` (calls `style_list`
 
 ## 2. LibreOffice UNO — two different models (critical)
 
-LibreOffice exposes **two** ways to work with conditional formatting. WriterAgent’s tools intentionally use the **first** path today; the second path is the correct place for **data bars, color scales, icon sets**, and related “modern” UI features.
+LibreOffice exposes **two** ways to work with conditional formatting. OfficeAgent’s tools intentionally use the **first** path today; the second path is the correct place for **data bars, color scales, icon sets**, and related “modern” UI features.
 
 ### 2.1 Legacy / “table” conditional format (what we implement)
 
@@ -61,7 +61,7 @@ These are still passed as the **`Operator`** property in `addNew` — the value 
 
 [`XSheetCondition`](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1sheet_1_1XSheetCondition.html) `getOperator()` predates extended codes. For reliable round-tripping of **10** and **11**, use [`XSheetCondition2`](https://api.libreoffice.org/docs/idl/ref/interfacecom_1_1sun_1_1star_1_1sheet_1_1XSheetCondition2.html) **`getConditionOperator()`** / **`setConditionOperator(long)`**.
 
-WriterAgent follows the same pattern as [`plugin/calc/pivot.py`](../../plugin/calc/pivot.py): **`queryInterface(uno.getTypeByName("com.sun.star.sheet.XSheetCondition2"))`** — imported IDL classes are **not** passed directly to `queryInterface` in PyUNO.
+OfficeAgent follows the same pattern as [`plugin/calc/pivot.py`](../../plugin/calc/pivot.py): **`queryInterface(uno.getTypeByName("com.sun.star.sheet.XSheetCondition2"))`** — imported IDL classes are **not** passed directly to `queryInterface` in PyUNO.
 
 Listing output includes:
 

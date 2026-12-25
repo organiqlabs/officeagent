@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — live formatter for CrossHair check / cover output
+# OfficeAgent — live formatter for CrossHair check / cover output
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

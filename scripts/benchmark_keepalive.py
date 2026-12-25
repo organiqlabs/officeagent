@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - compute service keep-alive benchmark
+# OfficeAgent - compute service keep-alive benchmark
 # Copyright (c) 2026 KeithCu
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Small /v1/execute requests: new connection per request vs one reused connection.

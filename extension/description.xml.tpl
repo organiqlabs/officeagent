@@ -14,7 +14,7 @@
         <name xlink:href="https://github.com/KeithCu/writeragent/">GitHub</name>
     </publisher>
     <display-name>
-        <name>WriterAgent</name>
+        <name>OfficeAgent</name>
     </display-name>
 
   <icon>

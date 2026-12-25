@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -12,7 +12,7 @@ Usage (repo root):
   make mock-llm
   .venv/bin/python scripts/mock_llm_server.py --delay-ms 40 --scenario ramble
 
-Point WriterAgent Settings at http://127.0.0.1:18766 and model writeragent-mock.
+Point OfficeAgent Settings at http://127.0.0.1:18766 and model writeragent-mock.
 
 Phrase-triggered journeys (see docs/chat/rich-text-control-sidebar.md) soak Stop,
 empty replies, reasoning fields, delegate, mixed/empty/endless nested, parallel
@@ -2170,7 +2170,7 @@ def serve(host: str, port: int, config: MockLLMConfig) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="WriterAgent mock OpenAI chat endpoint")
+    parser = argparse.ArgumentParser(description="OfficeAgent mock OpenAI chat endpoint")
     parser.add_argument("--host", default=DEFAULT_HOST)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument(

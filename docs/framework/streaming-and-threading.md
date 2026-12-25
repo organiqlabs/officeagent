@@ -1,6 +1,6 @@
 # Streaming, Tool Calling, and Request Batching: How the APIs Work
 
-This document explains how OpenAI-compatible chat APIs handle **streaming**, **tool calling**, and **request batching**, and how **reasoning/thinking** appears in streams. It is aimed at developers who need to implement or debug clients (e.g. WriterAgent’s chat sidebar).
+This document explains how OpenAI-compatible chat APIs handle **streaming**, **tool calling**, and **request batching**, and how **reasoning/thinking** appears in streams. It is aimed at developers who need to implement or debug clients (e.g. OfficeAgent’s chat sidebar).
 
 References: OpenAI [Streaming](https://platform.openai.com/docs/api-reference/streaming), [Tool calling](https://platform.openai.com/docs/guides/function-calling). Your endpoint may have its own docs for streaming and reasoning tokens.
 
@@ -154,9 +154,9 @@ Reasoning chunks often **precede** content chunks; the model “thinks” then �
 
 Some APIs use a single string field in the delta, e.g. `delta.reasoning_content`. Same idea: if present, append it to the thinking buffer and show it in the UI.
 
-WriterAgent also reads `reasoning`, `thought`, `thinking`, and `reasoning_details` on the delta ([`stream_normalizer.py`](../../plugin/framework/client/stream_normalizer.py)). Provider-specific quirks (Ollama vs LM Studio, `` tags in `content`) are documented in [../chat/llm-hacks.md](../chat/llm-hacks.md) §7—this section is about **reasoning + tools together**.
+OfficeAgent also reads `reasoning`, `thought`, `thinking`, and `reasoning_details` on the delta ([`stream_normalizer.py`](../../plugin/framework/client/stream_normalizer.py)). Provider-specific quirks (Ollama vs LM Studio, `` tags in `content`) are documented in [../chat/llm-hacks.md](../chat/llm-hacks.md) §7—this section is about **reasoning + tools together**.
 
-### 3.3 WriterAgent: one stream, three channels
+### 3.3 OfficeAgent: one stream, three channels
 
 Main-chat tool loops ([`tool_loop.py`](../../plugin/chatbot/tool_loop.py) → [`LlmClient.request_with_tools`](../../plugin/framework/client/llm_client.py) → [`run_stream_drain_loop`](../../plugin/framework/async_stream.py)) treat each SSE chunk as up to three **independent** paths:
 
@@ -230,7 +230,7 @@ If you have an API key for your endpoint, you can verify how streaming, tool cal
 ### 5.3 How to run tests
 
 - **Manual:** Use `curl` or a small script: set `Authorization: Bearer <OPENROUTER_API_KEY>`, `Content-Type: application/json`, body with `model`, `messages`, `stream: true`, and optionally `tools` and `reasoning`. Parse SSE line by line and log each chunk (or key fields).
-- **In WriterAgent:** Set your endpoint URL and API key in Settings; use a reasoning model if your endpoint supports it. Observe the sidebar to see when thinking vs content appears.
+- **In OfficeAgent:** Set your endpoint URL and API key in Settings; use a reasoning model if your endpoint supports it. Observe the sidebar to see when thinking vs content appears.
 
 Once you’ve run these tests, you can document the **actual** chunk shapes and order in this file or in a short “streaming notes” section so the implementation can be aligned with real responses.
 
@@ -261,7 +261,7 @@ A retry before any visible token still drops that attempt's snapshot. `on_delta`
 
 ## 7. Event Loop and UI Threading
 
-LibreOffice’s UI (VCL) is single-threaded. To keep the UI responsive during long-running network operations, WriterAgent uses a **flat event loop** architecture on the main thread, combined with worker threads that push messages to a single `queue.Queue`.
+LibreOffice’s UI (VCL) is single-threaded. To keep the UI responsive during long-running network operations, OfficeAgent uses a **flat event loop** architecture on the main thread, combined with worker threads that push messages to a single `queue.Queue`.
 
 **The Architecture:**
 
@@ -298,11 +298,11 @@ The main-chat loop keeps the transition layer pure. Queue items from worker thre
 
 ### Overview
 
-When the LLM finishes a stream and requests tools (`"stream_done"`), WriterAgent must execute them. Some tools (like modifying the spreadsheet) must run synchronously on the main thread because LibreOffice UNO calls are not thread-safe. Other tools (like Web Research) must run on a background thread because they do heavy network I/O and would freeze the UI.
+When the LLM finishes a stream and requests tools (`"stream_done"`), OfficeAgent must execute them. Some tools (like modifying the spreadsheet) must run synchronously on the main thread because LibreOffice UNO calls are not thread-safe. Other tools (like Web Research) must run on a background thread because they do heavy network I/O and would freeze the UI.
 
 ### The `next_tool` Queuing System
 
-To handle both sync and async tools without freezing the UI, WriterAgent uses an internal dispatch queue:
+To handle both sync and async tools without freezing the UI, OfficeAgent uses an internal dispatch queue:
 
 1. **Queueing:** When `"stream_done"` is received with `tool_calls`, the calls are classified (each entry carries `concurrent_ok`) and added to `pending_tools`, and a `("next_tool",)` message is pushed onto the queue.
 2. **Dispatching:** The main loop picks up `"next_tool"` and keeps pumping through items already pulled. A true callback return does not drop that tail; it is applied only after the batch. A false return leaves the drain running. Before running the state machine, `group_cap` is refreshed from the live approval (`chatbot.prompt_for_web_research` or `external_mcp_result_seen`) and endpoint (`get_current_endpoint()`) settings—1 when approval is needed or the endpoint is local, otherwise `chatbot.deep_research_concurrency`. If `in_flight > 0`, `"next_tool"` does nothing until the running group finishes. Otherwise it pops either the head tool alone, or a consecutive run of `concurrent_ok` web research calls up to `group_cap`, and sets `in_flight` to the group size:

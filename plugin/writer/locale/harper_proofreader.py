@@ -2,9 +2,9 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""LibreHarper Linguistic2 XProofreader — distinct impl name from WriterAgent AI Grammar.
+"""LibreHarper Linguistic2 XProofreader — distinct impl name from OfficeAgent AI Grammar.
 
-Registered only in the LibreHarper OXT manifest. Reuses the WriterAgent proofreader
+Registered only in the LibreHarper OXT manifest. Reuses the OfficeAgent proofreader
 implementation with English-only locales and a LibreHarper display name.
 """
 

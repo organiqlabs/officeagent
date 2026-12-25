@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect WriterAgent per-folder embeddings cache (schema v3).
+"""Inspect OfficeAgent per-folder embeddings cache (schema v3).
 
 Reads ``corpus_meta.json`` and ``corpus.db`` (chunks + FTS5 passages + vec0 +
 indexed_files / indexed_paragraphs). Accepts a document folder or the cache
@@ -295,7 +295,7 @@ def dump_cache(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Dump WriterAgent embeddings cache for a folder.")
+    parser = argparse.ArgumentParser(description="Dump OfficeAgent embeddings cache for a folder.")
     parser.add_argument(
         "directory",
         help="Document folder or writeragent_embeddings cache directory",

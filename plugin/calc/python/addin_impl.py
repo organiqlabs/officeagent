@@ -2,9 +2,9 @@
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Shared =PY() / =PYTHON() Calc add-in class (WriterAgent and LibrePy UNO entry files).
+"""Shared =PY() / =PYTHON() Calc add-in class (OfficeAgent and LibrePy UNO entry files).
 
-UNO loads ``addin.py`` (WriterAgent) or ``addin_librepy.py`` (LibrePy) from the OXT manifest. Those
+UNO loads ``addin.py`` (OfficeAgent) or ``addin_librepy.py`` (LibrePy) from the OXT manifest. Those
 files only bootstrap ``sys.path`` and register this class. Implementation name stays
 ``org.extension.writeragent.PythonFunction`` so saved formulas stay portable.
 """

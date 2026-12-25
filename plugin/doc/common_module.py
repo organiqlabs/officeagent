@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""WriterAgent chat tool discovery for all document types.
+"""OfficeAgent chat tool discovery for all document types.
 
 Not shipped in LibrePy. ``plugin/doc/__init__.py`` re-exports ``CommonModule``
 when this file is present so ``load_modules`` still finds it on ``plugin.doc``.

@@ -1,6 +1,6 @@
 # Out-of-office host bootstrap
 
-WriterAgent can run inside a plain Python process — no LibreOffice running —
+OfficeAgent can run inside a plain Python process — no LibreOffice running —
 by binding the UNO-free finish hook instead of the pythonloader entry point.
 
 ## Recipe

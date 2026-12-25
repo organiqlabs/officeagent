@@ -1,4 +1,4 @@
-"""WriterAgent / LibrePy shared bootstrap sequence and job base."""
+"""OfficeAgent / LibrePy shared bootstrap sequence and job base."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def bootstrap_extension(
         from plugin.framework.errors import WriterAgentException
 
         raise WriterAgentException(
-            "WriterAgent bootstrap must run on the main thread before tools or services are used.",
+            "OfficeAgent bootstrap must run on the main thread before tools or services are used.",
             code="BOOTSTRAP_OFF_THREAD",
         )
 

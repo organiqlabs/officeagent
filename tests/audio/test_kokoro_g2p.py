@@ -548,18 +548,18 @@ def test_ensure_kokoro_misaki_cancelled_skips_install():
 
 
 def test_kokoro_g2p_lang_english_on_non_english_voice():
-    english = "Hello, I'm your LibreOffice WriterAgent."
+    english = "Hello, I'm your LibreOffice OfficeAgent."
     assert kokoro_g2p_lang(english, "jf_alpha") == "en-us"
     assert kokoro_g2p_lang(english, "zf_xiaobei") == "en-us"
     assert kokoro_g2p_lang(english, "hf_alpha") == "en-us"
     assert kokoro_g2p_lang("hello", "af_bella") == "en-us"
     assert kokoro_g2p_lang(english, "bf_emma") == "en-gb"
     assert kokoro_g2p_lang("Café au lait", "ff_siwis") == "fr-fr"
-    assert kokoro_g2p_lang("Bonjour, je suis WriterAgent.", "ff_siwis") == "fr-fr"
+    assert kokoro_g2p_lang("Bonjour, je suis OfficeAgent.", "ff_siwis") == "fr-fr"
     assert kokoro_g2p_lang("Hola, ¿cómo estás?", "ef_dora") == "es"
     assert kokoro_g2p_lang("Ciao, come stai?", "if_sara") == "it"
     assert kokoro_g2p_lang("Olá, tudo bem?", "pf_dora") == "pt-br"
-    assert kokoro_g2p_lang("こんにちは、WriterAgent です。", "jf_alpha") == "ja"
+    assert kokoro_g2p_lang("こんにちは、OfficeAgent です。", "jf_alpha") == "ja"
     assert kokoro_g2p_lang("你好", "zf_xiaobei") == "zh"
     assert kokoro_g2p_lang("नमस्ते", "hf_alpha") == "hi"
 

@@ -1,6 +1,6 @@
 # Chart Architecture and Management
 
-WriterAgent provides chart management through four specialized tools (`chart_list`, `chart_get_info`, `chart_upsert`, `chart_delete`) across LibreOffice Calc, Writer, and Draw/Impress.
+OfficeAgent provides chart management through four specialized tools (`chart_list`, `chart_get_info`, `chart_upsert`, `chart_delete`) across LibreOffice Calc, Writer, and Draw/Impress.
 
 ## Tool surface
 

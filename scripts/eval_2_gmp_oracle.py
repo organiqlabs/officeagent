@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - eval-2 / GMP Change Control oracle
+# OfficeAgent - eval-2 / GMP Change Control oracle
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Soft structural scorer for the eval-2 GMP Change Control pair.

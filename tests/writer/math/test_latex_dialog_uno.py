@@ -240,7 +240,7 @@ def test_update_formula_with_display_block_leaves_config_unchanged(ctx: Any, doc
 @native_test
 @with_native_doc("writer")
 def test_latex_dialog_insert_in_record_mode_is_a_tagged_change_uno(ctx: Any, doc: Any) -> None:
-    """Record mode: the dialog's new formula is a WriterAgent tracked insertion, and Reject All removes it."""
+    """Record mode: the dialog's new formula is a OfficeAgent tracked insertion, and Reject All removes it."""
     doc.getText().setString("Before after")
     doc.getCurrentController().getViewCursor().gotoEnd(False)
     converted = MagicMock(ok=True, starmath="a^2 + b^2 = c^2", error_message=None)

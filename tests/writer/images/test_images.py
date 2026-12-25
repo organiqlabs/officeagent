@@ -1616,7 +1616,7 @@ def test_image_set_properties_success_does_not_undo():
 
     undo_mgr = MagicMock()
     undo_mgr.isLocked.return_value = False
-    titles = ["WriterAgent: Set image properties"]
+    titles = ["OfficeAgent: Set image properties"]
     undo_mgr.getAllUndoActionTitles.return_value = titles
     ctx.doc.getUndoManager = MagicMock(return_value=undo_mgr)
 

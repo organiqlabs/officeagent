@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""WriterAgent smolagents integration: model wrapper, executor, and factory."""
+"""OfficeAgent smolagents integration: model wrapper, executor, and factory."""
 
 from __future__ import annotations
 
@@ -238,7 +238,7 @@ class InnerCallRecorder(SmolToolAdapter):
 class WriterAgentSmolModel(Model):
     """
     A wrapper that implements `smolagents.models.Model` by delegating
-    requests to WriterAgent's `LlmClient` (`plugin.framework.client.llm_client`).
+    requests to OfficeAgent's `LlmClient` (`plugin.framework.client.llm_client`).
     """
 
     api: LlmClient
@@ -477,7 +477,7 @@ class WriterAgentToolCallingAgent(ToolCallingAgent):
 
     Smolagents validates argument types and unknown keys before the tool runs,
     which would reject coerced values (such as ``"1"`` or ``"true"``) and extra
-    keys before WriterAgent's ``prepare_tool_call`` can coerce or drop them.
+    keys before OfficeAgent's ``prepare_tool_call`` can coerce or drop them.
     """
 
     def on_call_not_run(self, call: ToolCall) -> None:

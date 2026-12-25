@@ -1,4 +1,4 @@
-# Context-window resolution fidelity (WriterAgent)
+# Context-window resolution fidelity (OfficeAgent)
 
 **Author:** Eliyezer (via Chief)  
 **From:** Eliyezer research pass (2026-09-10)  
@@ -50,7 +50,7 @@ Do **not** harvest `max_context_length` (LM Studio trained max ≠ loaded window
 | Claude Opus 5.6                            | 1000000          | `anthropic`: `claude-opus-5-6`                              |
 | Claude Fable 5.2                           | 1000000          | `anthropic`: `claude-fable-5-2`                             |
 | Claude Haiku 5.5                           | 1000000          | `anthropic`: `claude-haiku-5-5`                             |
-| WriterAgent Mock                           | 32768            | `mock`: `writeragent-mock`                                  |
+| OfficeAgent Mock                           | 32768            | `mock`: `writeragent-mock`                                  |
 
 Audio/image-only rows omit `context_length` (expected). Offline sync helper: `scripts/sync_orca_openrouter_catalog.py` + `scripts/lib/orca_catalog.py` (curated merge, not runtime).
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Resilient stdio<->HTTP MCP bridge for WriterAgent (R7 — plug-and-play connect).
+"""Resilient stdio<->HTTP MCP bridge for OfficeAgent (R7 — plug-and-play connect).
 
-WHY: WriterAgent's MCP server is an HTTP server that lives INSIDE LibreOffice
+WHY: OfficeAgent's MCP server is an HTTP server that lives INSIDE LibreOffice
 (http://localhost:18765/mcp). An MCP client configured to talk to that URL directly
 (``{"type":"http","url":"..."}``) tries to connect once at startup; if LibreOffice
 is not running yet, the connection fails and the user must restart the client to
@@ -104,10 +104,10 @@ def _local_initialize_result(req_id) -> dict:
         "result": {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {"listChanged": True}},
-            "serverInfo": {"name": "WriterAgent MCP (bridge)", "version": "bridge"},
+            "serverInfo": {"name": "OfficeAgent MCP (bridge)", "version": "bridge"},
             "instructions": (
-                "WriterAgent bridge: LibreOffice is not reachable yet at %s. Open LibreOffice with the "
-                "WriterAgent extension; tools will appear automatically (no restart needed)." % MCP_URL
+                "OfficeAgent bridge: LibreOffice is not reachable yet at %s. Open LibreOffice with the "
+                "OfficeAgent extension; tools will appear automatically (no restart needed)." % MCP_URL
             ),
         },
     }
@@ -186,7 +186,7 @@ def handle_request(msg: dict, poster=post_to_lo) -> dict | None:
             return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": []}}
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
-        return _error(req_id, -32001, "WriterAgent (LibreOffice) is not reachable at %s: %s" % (MCP_URL, e))
+        return _error(req_id, -32001, "OfficeAgent (LibreOffice) is not reachable at %s: %s" % (MCP_URL, e))
 
 
 def _write(obj: dict) -> None:

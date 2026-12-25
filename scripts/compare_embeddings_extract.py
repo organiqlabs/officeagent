@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - compare UNO vs ODF paragraph extract for embeddings parity research.
+# OfficeAgent - compare UNO vs ODF paragraph extract for embeddings parity research.
 """Compare paragraph extraction: UNO (hidden open) vs stdlib ODF zip/XML.
 
 Run with LibreOffice available for UNO path:

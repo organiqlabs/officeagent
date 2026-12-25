@@ -32,7 +32,7 @@ log = logging.getLogger("writeragent.module_base")
 
 
 class ModuleBase(ABC):
-    """Base class for all WriterAgent modules.
+    """Base class for all OfficeAgent modules.
 
     Modules declare their manifest in module.yaml (config, requires,
     provides_services). This class handles the runtime behavior:

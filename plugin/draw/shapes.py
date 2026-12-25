@@ -1169,7 +1169,7 @@ class UpsertShape(_AnyDocumentShapeTool):
         return True, None
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
-        with WriterCompoundUndo(ctx.doc, _("WriterAgent: Shape")):
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Shape")):
             return _execute_upsert_shape(ctx, **kwargs)
 
 
@@ -1862,7 +1862,7 @@ class CreateDiagram(_AnyDocumentShapeTool):
         taken_names = set(page_shape_names(page))
 
         failed_result: dict[str, Any] | None = None
-        with ControllerLock(ctx.doc), WriterCompoundUndo(ctx.doc, _("WriterAgent: Diagram")):
+        with ControllerLock(ctx.doc), WriterCompoundUndo(ctx.doc, _("OfficeAgent: Diagram")):
             try:
                 for node, box in zip(nodes, boxes):
                     x, y, w, h = box
@@ -1945,7 +1945,7 @@ def _remove_with_text_boxes(ctx: ToolContext, addr: int | str, shape: Any, paren
     if boxes:
         # SwUndoFlyBase::DelFly clears the group's shared text-box node; collect and
         # dispose every hidden frame before removing the group in one undo step.
-        with UndoStepOrRollback(ctx.doc, _("WriterAgent: Delete shape")):
+        with UndoStepOrRollback(ctx.doc, _("OfficeAgent: Delete shape")):
             for frame in boxes:
                 frame.dispose()
             parent.remove(shape)
@@ -2135,7 +2135,7 @@ class UpsertShapesMany(_AnyDocumentShapeTool):
         # One page walk for the batch; a per-item walk makes the batch quadratic.
         taken_names = set(page_shape_names(page))
 
-        with ControllerLock(ctx.doc), WriterCompoundUndo(ctx.doc, _("WriterAgent: Shapes")):
+        with ControllerLock(ctx.doc), WriterCompoundUndo(ctx.doc, _("OfficeAgent: Shapes")):
             for idx_item, item in enumerate(kwargs["shapes"]):
                 try:
                     res = _execute_upsert_shape(ctx, **item, page=actual_idx, taken_names=taken_names, invalidate=False)
@@ -2343,7 +2343,7 @@ class DeleteShapesMany(_AnyDocumentShapeTool):
         resolved.sort(key=lambda item: tuple(int(p) for p in str(item[0]).split(".")), reverse=True)
         has_group_member = any(isinstance(addr, str) for addr, _s, _p in resolved)
 
-        with UndoStepOrRollback(ctx.doc, _("WriterAgent: Delete shapes"), what="these shape deletions"):
+        with UndoStepOrRollback(ctx.doc, _("OfficeAgent: Delete shapes"), what="these shape deletions"):
             for addr, shape, parent in resolved:
                 _remove_with_text_boxes(ctx, addr, shape, parent)
 

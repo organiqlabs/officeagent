@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Record the whole screen to a .mkv on Wayland, for the product video.
 

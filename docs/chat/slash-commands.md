@@ -39,7 +39,7 @@ Typed in the **chat sidebar** Ask box. Not a LibreOffice menu, not LibrePy, not 
 3. **Session control** for long chats: `/compact`, `/clear`, and `/undo` or `/rewind` (Claude Code, Aider).
 4. **Memory** you can write to directly (`/memory` in Claude Code).
 5. **Reference another file** (`/file` in Word Copilot, `@` in Cursor). Useful, but it's a picker, so it costs more.
-6. Tool launchers (`/image`, `/search`) are common in ChatGPT. WriterAgent already has them in the mode dropdown.
+6. Tool launchers (`/image`, `/search`) are common in ChatGPT. OfficeAgent already has them in the mode dropdown.
 
 ## Prioritized commands
 
@@ -49,7 +49,7 @@ Most Tier 1 verbs share one mechanism: a table of `(name, instruction, target)` 
 
 ### Tier 1: build these first
 
-| #   | Command                                  | What it does in WriterAgent                                                                                                                                                                                 | Why users want it                                                                                                        | Inspired by                                          | Effort |
+| #   | Command                                  | What it does in OfficeAgent                                                                                                                                                                                 | Why users want it                                                                                                        | Inspired by                                          | Effort |
 | --- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- | ------ |
 | 1   | `/summarize [focus]`                     | Answer preset: summarize the selection, or the whole document, in the sidebar. In Calc, summarize the selected range ("what does this data say").                                                           | The most-used AI verb in every document app.                                                                             | Notion `/summarize`, Word Copilot, Gemini            | S      |
 | 2   | `/proofread`                             | Rewrite preset: fix spelling, grammar, and punctuation only, without restyling. In Writer, changes show as tracked changes the user can accept or reject.                                                   | A safe, low-risk first edit. Complements Harper (which catches rules) with an LLM pass on meaning.                       | Notion "Fix spelling & grammar", Copilot `/fix`      | S      |
@@ -107,8 +107,8 @@ The popup handles Tab and Enter differently (`slash_popup.py`):
 - Skills / `SKILL.md` catalogs, user-defined `/` plugins, or a second prompt library. (The humanizer in `plugin/chatbot/skills.py` is built-in ambient prompt guidance, not a command system.)
 - New tools invented only to give a command something to call. Presets reuse Edit Selection and normal chat turns; `/remember` reuses the memory store; `/undo` reuses compound undo; `/attach` reuses document research and open-document listing.
 - Commands that only duplicate a dropdown, button, or menu item.
-- LibreOffice native menus or a WriterAgent menu item that _is_ the feature. `/` lives in the Ask box.
-- Copy another product's system prompt or few-shots (Aider's help coder, architect/editor split) into WriterAgent prompts.
+- LibreOffice native menus or a OfficeAgent menu item that _is_ the feature. `/` lives in the Ask box.
+- Copy another product's system prompt or few-shots (Aider's help coder, architect/editor split) into OfficeAgent prompts.
 
 ## Sources
 
@@ -126,7 +126,7 @@ Other apps (fetched 2026-11; several are third-party guides, so check exact name
 - Obsidian: [Slash commands core plugin](https://obsidian.md/help/plugins/slash-commands)
 - Coda: [The slash command](https://help.superhuman.com/hc/en-us/articles/46210104421005-The-slash-command), [Coda AI](https://help.coda.io/en/articles/7988177-coda-ai)
 
-WriterAgent:
+OfficeAgent:
 
 - `plugin/chatbot/slash_commands.py` (registry, `/help` `/clear` `/stop`), `plugin/chatbot/slash_popup.py` (overlay, `ENABLE_SLASH`).
 - Sidebar: `extension/Dialogs/ChatPanelDialog.xdl`, `plugin/chatbot/chat_sidebar_mode.py`, `plugin/chatbot/panel.py`, `plugin/chatbot/hamburger_menu.py`.

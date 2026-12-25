@@ -238,7 +238,7 @@ class _FakeRange:
 
 
 class _FakeRL:
-    def __init__(self, kind, start, end, *, author="WriterAgent", comment=""):
+    def __init__(self, kind, start, end, *, author="OfficeAgent", comment=""):
         self._kind = kind
         self._author = author
         self._comment = comment
@@ -371,7 +371,7 @@ def test_overlaps_foreign_insertion_bounds(start, end, expected):
     text = _FakeText()
     ranges = [_FakeRange(10, 20, text=text)]
     doc = _FakeRedlineDoc([_FakeRL("Insert", _FakePoint(start, text=text), _FakePoint(end, text=text), author="Alice")])
-    assert overlaps_foreign_insertion(doc, ranges, "WriterAgent") is expected
+    assert overlaps_foreign_insertion(doc, ranges, "OfficeAgent") is expected
 
 
 def test_overlaps_foreign_insertion():
@@ -380,26 +380,26 @@ def test_overlaps_foreign_insertion():
 
     # Own author and non-Insert redlines are ignored even when overlapping.
     assert overlaps_foreign_insertion(_FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(12, text=text), _FakePoint(18, text=text), author="WriterAgent"),
+        _FakeRL("Insert", _FakePoint(12, text=text), _FakePoint(18, text=text), author="OfficeAgent"),
         _FakeRL("Delete", _FakePoint(12, text=text), _FakePoint(18, text=text), author="Alice"),
         _FakeRL("Format", _FakePoint(12, text=text), _FakePoint(18, text=text), author="Alice"),
-    ]), ranges, "WriterAgent") is False
+    ]), ranges, "OfficeAgent") is False
 
     # Later range in a multi-range target is also checked.
     assert overlaps_foreign_insertion(_FakeRedlineDoc([
         _FakeRL("Insert", _FakePoint(42, text=text), _FakePoint(48, text=text), author="Alice"),
-    ]), ranges, "WriterAgent") is True
+    ]), ranges, "OfficeAgent") is True
 
     # One insertion that cannot be compared or read is skipped, so it does not mark the
     # ranges as overlapped; a readable overlapping one after it still counts.
     bad_text = _FakeText(raise_on_compare=True)
     incomparable = _FakeRL("Insert", _FakePoint(0, text=bad_text), _FakePoint(5, text=bad_text), author="Alice")
     unreadable = _FakeRL("Insert", object(), object(), author="Alice")
-    assert overlaps_foreign_insertion(_FakeRedlineDoc([incomparable, unreadable]), ranges, "WriterAgent") is False
+    assert overlaps_foreign_insertion(_FakeRedlineDoc([incomparable, unreadable]), ranges, "OfficeAgent") is False
     assert overlaps_foreign_insertion(_FakeRedlineDoc([
         incomparable,
         _FakeRL("Insert", _FakePoint(42, text=text), _FakePoint(48, text=text), author="Alice"),
-    ]), ranges, "WriterAgent") is True
+    ]), ranges, "OfficeAgent") is True
 
     class _DisposedRL:
         def getPropertyValue(self, name):
@@ -412,7 +412,7 @@ def test_overlaps_foreign_insertion():
             return _FakePoint(0, text=text)
 
     with pytest.raises(DocumentDisposedError):
-        overlaps_foreign_insertion(_FakeRedlineDoc([_DisposedRL()]), ranges, "WriterAgent")
+        overlaps_foreign_insertion(_FakeRedlineDoc([_DisposedRL()]), ranges, "OfficeAgent")
 
 
 def test_redline_kinds_covering_table_start():
@@ -675,28 +675,28 @@ def test_inside_insertion_by_respects_strict_and_same_text():
     body = _BoundedText(10, 50)
     header = _FakeText()
     doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(15, 15, text=body), _FakePoint(25, 25, text=body), author="WriterAgent"),
-        _FakeRL("Delete", _FakePoint(10, 10, text=body), _FakePoint(40, 40, text=body), author="WriterAgent"),
+        _FakeRL("Insert", _FakePoint(15, 15, text=body), _FakePoint(25, 25, text=body), author="OfficeAgent"),
+        _FakeRL("Delete", _FakePoint(10, 10, text=body), _FakePoint(40, 40, text=body), author="OfficeAgent"),
         _FakeRL("Insert", _FakePoint(10, 10, text=body), _FakePoint(40, 40, text=body), author="Other"),
     ])
 
     # Non-strict includes exact bounds; strict requires the insertion to extend past both ends.
-    assert inside_insertion_by(doc, [_FakeRange(16, 24, text=body)], "WriterAgent", strict=True) is True
-    assert inside_insertion_by(doc, [_FakeRange(15, 25, text=body)], "WriterAgent", strict=False) is True
-    assert inside_insertion_by(doc, [_FakeRange(15, 24, text=body)], "WriterAgent", strict=True) is False
-    assert inside_insertion_by(doc, [_FakeRange(16, 25, text=body)], "WriterAgent", strict=True) is False
-    assert inside_insertion_by(doc, [], "WriterAgent", strict=True) is False
+    assert inside_insertion_by(doc, [_FakeRange(16, 24, text=body)], "OfficeAgent", strict=True) is True
+    assert inside_insertion_by(doc, [_FakeRange(15, 25, text=body)], "OfficeAgent", strict=False) is True
+    assert inside_insertion_by(doc, [_FakeRange(15, 24, text=body)], "OfficeAgent", strict=True) is False
+    assert inside_insertion_by(doc, [_FakeRange(16, 25, text=body)], "OfficeAgent", strict=True) is False
+    assert inside_insertion_by(doc, [], "OfficeAgent", strict=True) is False
 
     # Foreign-text range is rejected by same_text's bounds check rather than node-order comparison.
     foreign = _FakeRange(1, 3, text=header)
-    assert inside_insertion_by(doc, [foreign], "WriterAgent", strict=False) is False
-    assert inside_insertion_by(doc, [foreign], "WriterAgent", strict=True) is False
+    assert inside_insertion_by(doc, [foreign], "OfficeAgent", strict=False) is False
+    assert inside_insertion_by(doc, [foreign], "OfficeAgent", strict=True) is False
 
     # Disposal propagates rather than being swallowed as False.
     disposed_range = MagicMock()
     disposed_range.getText.side_effect = DisposedException("gone")
     with pytest.raises(DocumentDisposedError):
-        inside_insertion_by(doc, [disposed_range], "WriterAgent", strict=True)
+        inside_insertion_by(doc, [disposed_range], "OfficeAgent", strict=True)
 
 
 def test_portion_type_does_not_fall_back_to_attribute():
@@ -875,7 +875,7 @@ def test_agent_insertion_bounds_uses_insert_author_and_is_empty_without_review_a
     text = _FakeText()
     rng = _FakeRange(15, 25, text=text)
     agent_doc = _FakeRedlineDoc([
-        _FakeRL("Insert", _FakePoint(15, 15, text=text), _FakePoint(25, 25, text=text), author="WriterAgent"),
+        _FakeRL("Insert", _FakePoint(15, 15, text=text), _FakePoint(25, 25, text=text), author="OfficeAgent"),
     ])
     other_doc = _FakeRedlineDoc([
         _FakeRL("Insert", _FakePoint(15, 15, text=text), _FakePoint(25, 25, text=text), author="Other"),

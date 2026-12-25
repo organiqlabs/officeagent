@@ -402,7 +402,7 @@ def execute_tool(
     script_session_id: str | None = None,
     send_cancellation: SendCancellation | None = None,
 ) -> Any:
-    """Dispatch a registered WriterAgent tool on the LO main thread (UNO-safe)."""
+    """Dispatch a registered OfficeAgent tool on the LO main thread (UNO-safe)."""
     if tool_name in _BLOCKED_FROM_VENV:
         raise RuntimeError(
             f"Tool {tool_name!r} cannot run from a venv script."

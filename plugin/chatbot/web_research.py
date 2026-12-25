@@ -230,7 +230,7 @@ def _profile_lock(browser_type: str) -> Generator[None]:
 
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise RuntimeError(f"the {browser_type} research profile is in use by another WriterAgent: {exc}") from exc
+            raise RuntimeError(f"the {browser_type} research profile is in use by another OfficeAgent: {exc}") from exc
         try:
             yield
         finally:

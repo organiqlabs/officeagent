@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Unified async stream orchestration for WriterAgent.
+"""Unified async stream orchestration for OfficeAgent.
 
 Handles both simple streaming and complex tool-calling loops with thinking/status updates.
 Runs blocking API calls on worker threads and drains results on the main

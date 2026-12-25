@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - headed eval-2 / AFC tool-round and max_tokens overrides
+# OfficeAgent - headed eval-2 / AFC tool-round and max_tokens overrides
 """Pass eval-2 chatbot.max_tool_rounds and chat_max_tokens env overrides to soffice.
 
 No new yaml knobs. Everyday chat stays at the schema default (15 rounds,

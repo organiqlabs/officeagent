@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AST Static Linter for UNO Thread Safety & Deadlocks
+# OfficeAgent - AST Static Linter for UNO Thread Safety & Deadlocks
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

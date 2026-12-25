@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - snapshot writeragent_debug.log for eval-2 headed runs
+# OfficeAgent - snapshot writeragent_debug.log for eval-2 headed runs
 """Discover and copy the live LibreOffice-user writeragent_debug.log.
 
 LO restart for the next headed trial re-inits logging (``Debug log

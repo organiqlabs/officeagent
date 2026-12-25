@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - Benchmark IPC Subprocess vs In-Process Execution
+# OfficeAgent - Benchmark IPC Subprocess vs In-Process Execution
 # Copyright (c) 2026 KeithCu
 # SPDX-License-Identifier: GPL-3.0-or-later
 """

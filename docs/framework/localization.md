@@ -1,4 +1,4 @@
-# WriterAgent localization (i18n)
+# OfficeAgent localization (i18n)
 
 This document describes how translated UI strings are produced, loaded at runtime, and maintained. It replaces the older split between a “plan” and a short overview.
 
@@ -54,7 +54,7 @@ Optional automation for translators:
 - Compares each locale’s `writeragent.po` to `writeragent.pot` and finds missing, empty, or **fuzzy** entries.
 - **`--preview`** prints the **completion table** (POT totals, pending, done, percentage) and exits; used by `make preview-translations` / `make build`.
 - With **`--execute`**, prints that same table at start unless `--skip-initial-status`, then fills gaps via the API.
-- Sends strings to the direct Gemini OpenAI-compatible chat endpoint (`https://generativelanguage.googleapis.com/v1beta/openai`) through WriterAgent's [`LlmClient`](../../plugin/framework/client/llm_client.py) (default model `gemini-3.8-flash` with `"medium"` reasoning effort) in batches; uses `--api-key` or `GEMINI_API_KEY` when available.
+- Sends strings to the direct Gemini OpenAI-compatible chat endpoint (`https://generativelanguage.googleapis.com/v1beta/openai`) through OfficeAgent's [`LlmClient`](../../plugin/framework/client/llm_client.py) (default model `gemini-3.8-flash` with `"medium"` reasoning effort) in batches; uses `--api-key` or `GEMINI_API_KEY` when available.
 - Preserves leading/trailing whitespace on strings by peeling it before the API call and re-applying it to results; extra edge whitespace in a model reply or an applied review suggestion is dropped, because `msgfmt` rejects a newline on only one side.
 - `LlmClient` retries HTTP 429 and transient errors (with cross-thread per-host pacing). Responses are parsed with `json.loads(..., strict=False)`—allowing literal newlines in multiline UI strings (such as Calc Python editor errors that strict RFC JSON rejects as "invalid control character")—and intentionally without `safe_json_loads` repair fallbacks (LaTeX-escape rewriting, `literal_eval`, `json_repair`) so malformed replies cannot silently alter or fabricate catalog text. Batches and entries are checked for `finish_reason == "stop"`, exact array length, string elements, non-empty translations, and matching placeholders (a stray `%` or brace next to them is rejected too); invalid responses leave strings untranslated for the next run.
 
@@ -75,7 +75,7 @@ This is a productivity aid, not a substitute for human review of tone and termin
 
 LibreOffice supports localized properties with `<value xml:lang="...">`. The project’s `.xcu` files use this shape but **mostly only define `en-US` / `en` today**.
 
-WriterAgent menubar titles are not left to that `en-US` string. [`get_menu_text`](../../plugin/app.py) checks dynamic module overrides first, then falls back to [`get_static_menu_text`](../../plugin/framework/main_shared.py) (which translates `action_titles` / `MENU_TITLES` from the generated `plugin/_manifest.py`), and [`MenuStatusPublisher.add`](../../plugin/menu_state.py) pushes the result with `FeatureStateEvent.State`. A command missing from that map keeps the Addons.xcu English title even when the `.po` has a msgstr. Both sidebar hamburger menus resolve static labels through [`get_menu_label`](../../plugin/framework/main_shared.py) at popup build time, and `scripts/generate_manifest.py` keeps the `en-US` `Title` values in `extension/Addons.xcu` and `extension-core/Addons.xcu` in sync with `module.yaml`.
+OfficeAgent menubar titles are not left to that `en-US` string. [`get_menu_text`](../../plugin/app.py) checks dynamic module overrides first, then falls back to [`get_static_menu_text`](../../plugin/framework/main_shared.py) (which translates `action_titles` / `MENU_TITLES` from the generated `plugin/_manifest.py`), and [`MenuStatusPublisher.add`](../../plugin/menu_state.py) pushes the result with `FeatureStateEvent.State`. A command missing from that map keeps the Addons.xcu English title even when the `.po` has a msgstr. Both sidebar hamburger menus resolve static labels through [`get_menu_label`](../../plugin/framework/main_shared.py) at popup build time, and `scripts/generate_manifest.py` keeps the `en-US` `Title` values in `extension/Addons.xcu` and `extension-core/Addons.xcu` in sync with `module.yaml`.
 
 ## LLM prompts vs UI language
 

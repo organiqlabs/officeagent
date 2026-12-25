@@ -28,7 +28,7 @@ def test_undo_step_or_rollback_restores_calc_cells_uno(ctx, doc):
     assert before is not None
 
     try:
-        with UndoStepOrRollback(doc, "WriterAgent: Probe rollback"):
+        with UndoStepOrRollback(doc, "OfficeAgent: Probe rollback"):
             a1.setString("")
             b1.setValue(5)
             raise RuntimeError("boom")
@@ -116,7 +116,7 @@ def test_undo_step_or_rollback_reports_unbalanced_leave_uno(ctx, doc):
     um = doc.getUndoManager()
     text = doc.getText()
     try:
-        with UndoStepOrRollback(doc, "WriterAgent: Probe leak"):
+        with UndoStepOrRollback(doc, "OfficeAgent: Probe leak"):
             text.insertString(text.getEnd(), "LEAKED", False)
             um.leaveUndoContext()
     except UndoContextLeakError as exc:
@@ -141,7 +141,7 @@ def test_rollback_clears_redo_uno(ctx, doc):
         text.insertString(cur, " Added", False)
         raise RuntimeError("boom")
 
-    outcome = commit_or_rollback(doc, "WriterAgent: RollbackRedo", write_and_fail)
+    outcome = commit_or_rollback(doc, "OfficeAgent: RollbackRedo", write_and_fail)
     assert outcome.rolled_back is True
     assert text.getString() == "Initial"
     assert um.isRedoPossible() is False
@@ -175,7 +175,7 @@ def test_rollback_at_full_stack_of_same_title_uno(ctx):
         doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (hidden,))
         text = doc.getText()
         um = doc.getUndoManager()
-        title = "WriterAgent edit"
+        title = "OfficeAgent edit"
         for i in range(3):
             with WriterCompoundUndo(doc, title):
                 text.insertString(text.getEnd(), f"ok{i} ", False)

@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""WriterAgent / LibrePy bootstrap hook registration (application → framework)."""
+"""OfficeAgent / LibrePy bootstrap hook registration (application → framework)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _tool_filters_registered_for: weakref.WeakSet[ToolRegistry] = weakref.WeakSet()
 
 
 def register_writeragent_prompt_hooks() -> None:
-    """Prompt catalog, system blocks, python extras — WriterAgent and eval harness.
+    """Prompt catalog, system blocks, python extras — OfficeAgent and eval harness.
 
     Safe to call repeatedly: each call re-sets the same hooks.
     """

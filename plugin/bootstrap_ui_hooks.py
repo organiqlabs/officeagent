@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Framework UI hook registration shared by WriterAgent and LibrePy bootstraps."""
+"""Framework UI hook registration shared by OfficeAgent and LibrePy bootstraps."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Any
 
 
 def register_framework_ui_hooks() -> None:
-    """Thread-violation and action-error UI — both WriterAgent and LibrePy."""
+    """Thread-violation and action-error UI — both OfficeAgent and LibrePy."""
     from plugin.framework.main_shared import set_action_error_ui
     from plugin.framework.thread_guard import set_thread_violation_ui
 

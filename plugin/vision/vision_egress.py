@@ -295,7 +295,7 @@ def insert_vision_result_into_writer(
         # This group always nests inside run_writer_mutation_with_optional_review's outer
         # group (record_mutation in WriterAgent, UndoStepOrRollback in LibrePy), which
         # performs the rollback on failure.
-        with UndoStepOrRollback(doc, _("WriterAgent: Insert OCR"), what="this OCR insert"):
+        with UndoStepOrRollback(doc, _("OfficeAgent: Insert OCR"), what="this OCR insert"):
             target_name = image_name
             if target_name is None and delete_image:
                 # Run Python Script's post-venv hook builds params without image_name, and
@@ -343,7 +343,7 @@ def insert_vision_result(
     outcome: VisionInsertOutcome = "image_deleted" if delete_image else "inserted"
     # what= makes a locked undo manager refuse up front; LibreOffice otherwise ignores
     # enterUndoContext (undomanagerhelper.cxx:532) and the insert would stay if the delete fails.
-    with UndoStepOrRollback(doc, _("WriterAgent: Insert OCR"), what="this OCR insert"):
+    with UndoStepOrRollback(doc, _("OfficeAgent: Insert OCR"), what="this OCR insert"):
         html = vision_html_from_result(result)
         log.debug("insert_vision_result: helper=%s calc=html", helper)
         insert_vision_html_into_calc(doc, ctx, html, image_name=image_name, graphic=graphic)

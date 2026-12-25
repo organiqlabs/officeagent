@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Pure config schema and coercion for WriterAgent.
+"""Pure config schema and coercion for OfficeAgent.
 
 No disk I/O, cache, event bus, ``get_ctx``, or ``init_config``. Import
 schema/coercion names from this module. I/O stays on ``plugin.framework.config``.
@@ -268,9 +268,9 @@ _DEFAULT_PYTHON_SCRIPTS = {
                                 list(sp.primerange(low, high + 1)))
             ]
         }"""),
-    "Hello WriterAgent": textwrap.dedent("""\
+    "Hello OfficeAgent": textwrap.dedent("""\
         # A simple hello world script
-        result = "Hello from WriterAgent Python script!"
+        result = "Hello from OfficeAgent Python script!"
         """).rstrip(),
     "Universal Sample": textwrap.dedent("""\
         import writeragent as wa
@@ -280,9 +280,9 @@ _DEFAULT_PYTHON_SCRIPTS = {
 
         # 1. Insert rich HTML
         if doc_type == "writer":
-            wa.writer.apply_content(content=["<h1>Hello from WriterAgent</h1>", "<p>Rich <b>HTML</b> at the end.</p>"], target="end")
+            wa.writer.apply_content(content=["<h1>Hello from OfficeAgent</h1>", "<p>Rich <b>HTML</b> at the end.</p>"], target="end")
         elif doc_type == "calc":
-            wa.calc.insert_html(cell="A1", html="<h1>Hello from WriterAgent</h1><p>Rich <b>HTML</b>.</p>")
+            wa.calc.insert_html(cell="A1", html="<h1>Hello from OfficeAgent</h1><p>Rich <b>HTML</b>.</p>")
         else:
             print("Unsupported document type for rich text insertion.")
 
@@ -330,7 +330,7 @@ DEFAULT_IMAGE_BASE_SIZE = 1024
 
 @dataclasses.dataclass
 class WriterAgentConfig:
-    """Dataclass schema for WriterAgent configuration."""
+    """Dataclass schema for OfficeAgent configuration."""
 
     endpoint: str = "http://localhost:11434"
     text_model: str = ""

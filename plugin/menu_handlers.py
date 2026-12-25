@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Menu handlers shared by WriterAgent and LibrePy without importing ``plugin.main``."""
+"""Menu handlers shared by OfficeAgent and LibrePy without importing ``plugin.main``."""
 
 from __future__ import annotations
 

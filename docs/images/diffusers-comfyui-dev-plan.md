@@ -10,9 +10,9 @@
 
 **Do not build dedicated Diffusers support unless a concrete gap appears.**
 
-WriterAgent already routes local image generation through the same Settings **`endpoint`** as chat, with **provider shims** picking the wire format:
+OfficeAgent already routes local image generation through the same Settings **`endpoint`** as chat, with **provider shims** picking the wire format:
 
-| Server                                           | Chat                   | Images                                         | WriterAgent                                                 |
+| Server                                           | Chat                   | Images                                         | OfficeAgent                                                 |
 | ------------------------------------------------ | ---------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
 | **Ollama** (`localhost:11434`)                   | `/v1/chat/completions` | `/api/generate` (base64 in `image` / `images`) | [`OllamaShim`](../../plugin/framework/client/llm_client.py) |
 | **OpenAI-compatible** (LM Studio, many gateways) | `/v1/chat/completions` | `/v1/images/generations`                       | `OpenAIShim`                                                |
@@ -24,7 +24,7 @@ Users who want **Diffusers under the hood** can run it behind Ollama (flux/z-ima
 
 1. **ComfyUI** — different API (workflow JSON, `/prompt`, `/upload/image`, `/view`). Cannot be handled by shims alone.
 2. **Optional endpoint polish** — e.g. fetch `data[].url` when a server returns URLs instead of `b64_json` (stock HF Diffusers example server); small shim change, not a full backend.
-3. **Diffusers venv worker** — only if users need raw HF Hub + AutoPipeline **inside WriterAgent** with no external server (heavy; defer indefinitely).
+3. **Diffusers venv worker** — only if users need raw HF Hub + AutoPipeline **inside OfficeAgent** with no external server (heavy; defer indefinitely).
 
 **Revised goal:** Add **`ComfyUIImageProvider`** (and minimal `image_backend` plumbing). Treat Diffusers phases as **backlog / on-demand**, not committed roadmap.
 
@@ -32,7 +32,7 @@ Users who want **Diffusers under the hood** can run it behind Ollama (flux/z-ima
 
 ## Problem
 
-Today, WriterAgent image generation is **endpoint-only**: `generate_image` → `ImageService` → `EndpointImageProvider` → `LlmClient.image_completion()` or OpenRouter multimodal chat. That already covers:
+Today, OfficeAgent image generation is **endpoint-only**: `generate_image` → `ImageService` → `EndpointImageProvider` → `LlmClient.image_completion()` or OpenRouter multimodal chat. That already covers:
 
 - Hosted APIs (OpenRouter, Together, etc.).
 - **Local Ollama** with image models (e.g. `x/flux2-klein`, `x/z-image-turbo`) on the **same URL** as chat, via `text_model` vs `image_model`.
@@ -132,7 +132,7 @@ All routes also work under `/api/…` prefix. Optional `Authorization: Bearer �
 - Each node: `{ "class_type": "KSampler", "inputs": { … } }`.
 - Inputs reference other nodes as `["node_id", output_index]`.
 
-WriterAgent must **patch** a template workflow at runtime:
+OfficeAgent must **patch** a template workflow at runtime:
 
 - `CLIPTextEncode` → positive/negative prompt text
 - `EmptyLatentImage` or `LoadImage` → width/height or uploaded filename
@@ -174,13 +174,13 @@ Official server guide: [Create a server](https://huggingface.co/docs/diffusers/e
 
 Diffusers' **[AutoPipeline](https://huggingface.co/docs/diffusers/tutorials/autopipeline)** classes are the preferred way to load a Hub checkpoint without hard-coding pipeline subclasses (SD1.5 vs SDXL vs SD3 vs Flux, etc.). The worker passes a single **`diffusers_model_id`**; Diffusers reads `model_index.json` and picks the correct class.
 
-| Class                        | Task    | WriterAgent use                        |
+| Class                        | Task    | OfficeAgent use                        |
 | ---------------------------- | ------- | -------------------------------------- |
 | `AutoPipelineForText2Image`  | txt2img | Default when `source_image` omitted    |
 | `AutoPipelineForImage2Image` | img2img | When `source_image='selection'`        |
 | `AutoPipelineForInpainting`  | inpaint | Out of scope for v1 (no mask tool yet) |
 
-**Why this matters for WriterAgent:** The plan originally listed explicit `StableDiffusionPipeline` / `StableDiffusion*Img2ImgPipeline` types. That forces maintenance every time a new architecture appears. AutoPipeline gives **good defaults** in two senses:
+**Why this matters for OfficeAgent:** The plan originally listed explicit `StableDiffusionPipeline` / `StableDiffusion*Img2ImgPipeline` types. That forces maintenance every time a new architecture appears. AutoPipeline gives **good defaults** in two senses:
 
 1. **Correct pipeline class** for the checkpoint (e.g. `RunDiffusion/Juggernaut-XL-v9` → `StableDiffusionXLImg2ImgPipeline` for img2img, not the txt2img-only subclass).
 2. **Sensible load kwargs** when combined with Accelerate: `torch_dtype=torch.float16` (or `bfloat16` on supported GPUs), `variant="fp16"` where the repo provides it, `device_map="cuda"` or `enable_model_cpu_offload()` for VRAM — same patterns HF uses in [conditional image generation](https://huggingface.co/docs/diffusers/en/using-diffusers/conditional_image_generation) docs.
@@ -212,13 +212,13 @@ Per-call inference kwargs (override Settings when set): `num_inference_steps` �
 | Pipeline                               | Text-to-image | Img2img                               | Key parameters                                                                         |
 | -------------------------------------- | ------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
 | `StableDiffusionPipeline` / SDXL / SD3 | ✓             | via `StableDiffusion*Img2ImgPipeline` | `prompt`, `num_inference_steps`, `guidance_scale`, `generator` + seed                  |
-| Img2img                                | —             | ✓                                     | `image` (PIL), `strength` (0–1, maps to WriterAgent `strength`), `num_inference_steps` |
+| Img2img                                | —             | ✓                                     | `image` (PIL), `strength` (0–1, maps to OfficeAgent `strength`), `num_inference_steps` |
 
 Use explicit classes only when AutoPipeline mapping fails or for a pinned, tested model list. **Default path: AutoPipeline.**
 
-Img2img **strength** semantics align with WriterAgent's existing default `0.75`: higher = more change. In ComfyUI the same concept is **`denoise`** on `KSampler`.
+Img2img **strength** semantics align with OfficeAgent's existing default `0.75`: higher = more change. In ComfyUI the same concept is **`denoise`** on `KSampler`.
 
-#### Deployment options for WriterAgent
+#### Deployment options for OfficeAgent
 
 | Mode                                  | Pros                                                                                    | Cons                                                                            |
 | ------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -499,7 +499,7 @@ Run **`make test`** before merge each phase.
 
 - ComfyUI: [API Examples](https://docs.comfy.org/development/comfyui-server/api-examples), [Workflow API format](https://docs.comfy.org/development/api-development/workflow-api-format), [Upload image](https://docs.comfy.org/api-reference/cloud/file/upload-an-image-file)
 - Diffusers: [Create a server](https://huggingface.co/docs/diffusers/en/using-diffusers/create_a_server), [AutoPipeline tutorial](https://huggingface.co/docs/diffusers/tutorials/autopipeline), [Img2Img pipeline](https://huggingface.co/docs/diffusers/api/pipelines/stable_diffusion/img2img)
-- WriterAgent: [`generation.md`](generation.md), [`plugin/writer/images/image_utils.py`](../../plugin/writer/images/image_utils.py)
+- OfficeAgent: [`generation.md`](generation.md), [`plugin/writer/images/image_utils.py`](../../plugin/writer/images/image_utils.py)
 - Prior art: Open WebUI [ComfyUI integration](https://github.com/open-webui/open-webui/blob/main/backend/open_webui/utils/images/comfyui.py)
 
 ---

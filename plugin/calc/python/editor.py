@@ -240,7 +240,7 @@ def apply_cell_save(doc: Any, cell: Any, *, parsed_parts: PyFormula | None, new_
             # Every editor replaces its buffer and Data field with these so the next save starts from what is in the cell.
             refreshed = {"code": new_code, "data_binding": data_binding_text or ""}
     # Follow saves touch code and formula cells plus geometric recalc; compound undo groups one undo step.
-    with WriterCompoundUndo(doc, _("WriterAgent: Save Python cell")):
+    with WriterCompoundUndo(doc, _("OfficeAgent: Save Python cell")):
         if is_follow(code_ref, code_cell, cell):
             result = _apply_followed_ref_save(cell, code_cell=code_cell, code_ref=code_ref, new_code=new_code, data_binding_text=data_binding_text, parsed_parts=parsed_parts)
         elif save_as_plain:

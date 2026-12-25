@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Compound undo context helper for grouping document mutations into a single undo step.
 
-LibrePy and WriterAgent both use ``WriterCompoundUndo`` to wrap document modifications into
+LibrePy and OfficeAgent both use ``WriterCompoundUndo`` to wrap document modifications into
 one Ctrl+Z step without depending on ``edit_review.py``. ``UndoStepOrRollback`` and
 ``commit_or_rollback`` add automatic rollback on failure and raise or return
 ``RollbackFailedError`` (code ``ROLLBACK_FAILED``) whenever the edit failed and could not
@@ -45,9 +45,9 @@ log = logging.getLogger(__name__)
 
 # Shared by edit_review and html_import's LibrePy fallback so both arms of
 # run_writer_mutation_with_optional_review record the same Ctrl+Z title.
-AGENT_EDIT_UNDO_TITLE = "WriterAgent edit"
+AGENT_EDIT_UNDO_TITLE = "OfficeAgent edit"
 
-_SURGICAL_UNDO_TITLE = "WriterAgent surgical edit"
+_SURGICAL_UNDO_TITLE = "OfficeAgent surgical edit"
 _surgical_batch_counter = itertools.count(1)
 
 

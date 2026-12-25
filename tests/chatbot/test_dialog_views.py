@@ -1561,7 +1561,7 @@ def test_tts_test_voice_listener_speaks_localized_sample():
     with patch("plugin.chatbot.dialog_views.get_optional", side_effect=_tts_test_controls()), \
          patch("plugin.chatbot.dialog_views.is_checkbox_control", return_value=True), \
          patch("plugin.chatbot.dialog_views.get_checkbox_state", return_value=1), \
-         patch("plugin.audio.tts_voices.tts_test_sample", return_value="こんにちは、WriterAgent です。"), \
+         patch("plugin.audio.tts_voices.tts_test_sample", return_value="こんにちは、OfficeAgent です。"), \
          patch("plugin.audio.tts_service.speak_text_async") as mock_speak, \
          patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox:
         listener.on_action_performed(None)
@@ -1569,7 +1569,7 @@ def test_tts_test_voice_listener_speaks_localized_sample():
     mock_msgbox.assert_not_called()
     mock_speak.assert_called_once()
     args, kwargs = mock_speak.call_args
-    assert args[0] == "こんにちは、WriterAgent です。"
+    assert args[0] == "こんにちは、OfficeAgent です。"
     assert kwargs["provider"] == "Kokoro (Local Neural, ONNX CPU)"
     assert kwargs["model"] == "hexgrad/Kokoro-82M"
     assert kwargs["voice"] == "jf_alpha"

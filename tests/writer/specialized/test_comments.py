@@ -145,7 +145,7 @@ def test_add_comment_errors_when_annotation_does_not_register():
     empty = MagicMock()
     empty.createEnumeration.side_effect = lambda: FakeUnoEnum([])
     doc.getTextFields.return_value = empty
-    res = AddComment().execute(SimpleNamespace(doc=doc), content="note", search="hit", author="WriterAgent", occurrence=0)
+    res = AddComment().execute(SimpleNamespace(doc=doc), content="note", search="hit", author="OfficeAgent", occurrence=0)
     assert res["status"] == "error" and res["comment_added"] is False and res["matched"] is True
     assert res["code"] == "TOOL_EXECUTION_ERROR"
 
@@ -335,12 +335,12 @@ def test_add_comment_case_sensitive_distinguishes_cased_occurrences():
     with patch("plugin.writer.search_find.find_occurrence_range", side_effect=fake_find), \
          patch("plugin.writer.specialized.comments._set_annotation_date"):
         doc.getTextFields.return_value = _fields_that_grow()
-        res_default = AddComment().execute(ctx, content="note", search="the board approved", author="WriterAgent", occurrence=0)
+        res_default = AddComment().execute(ctx, content="note", search="the board approved", author="OfficeAgent", occurrence=0)
         assert res_default["status"] == "ok"
         assert res_default["anchor_text"] == "the board approved"
 
         doc.getTextFields.return_value = _fields_that_grow()
-        res_insensitive = AddComment().execute(ctx, content="note", search="the board approved", case_sensitive=False, author="WriterAgent", occurrence=0)
+        res_insensitive = AddComment().execute(ctx, content="note", search="the board approved", case_sensitive=False, author="OfficeAgent", occurrence=0)
         assert res_insensitive["status"] == "ok"
         assert res_insensitive["anchor_text"] == "The board approved"
 
@@ -355,7 +355,7 @@ def test_add_comment_search_index_error_and_none_return_not_found():
     ctx = SimpleNamespace(doc=doc)
 
     with patch("plugin.writer.search_find.find_occurrence_range", side_effect=OccurrenceOutOfRange("out of range", MatchMode(False, False))):
-        res_idx = AddComment().execute(ctx, content="note", search="hit", occurrence=3, author="WriterAgent")
+        res_idx = AddComment().execute(ctx, content="note", search="hit", occurrence=3, author="OfficeAgent")
     assert res_idx["status"] == "error"
     assert res_idx["code"] == "OCCURRENCE_OUT_OF_RANGE"
     assert res_idx["message"] == "out of range"
@@ -363,7 +363,7 @@ def test_add_comment_search_index_error_and_none_return_not_found():
     assert res_idx["comment_added"] is False
 
     with patch("plugin.writer.search_find.find_occurrence_range", return_value=(None, MatchMode(False, False))):
-        res_none = AddComment().execute(ctx, content="note", search="missing", occurrence=0, author="WriterAgent")
+        res_none = AddComment().execute(ctx, content="note", search="missing", occurrence=0, author="OfficeAgent")
     assert res_none["status"] == "error"
     assert res_none["code"] == "OLD_CONTENT_NOT_FOUND"
     assert res_none["message"].startswith("search not found in document")
@@ -871,11 +871,11 @@ def test_add_comment_groups_insert_in_undo_context():
     doc.getTextFields.return_value = _fields_that_grow()
 
     with patch("plugin.writer.specialized.comments._set_annotation_date"):
-        res = AddComment().execute(SimpleNamespace(doc=doc), content="c", search="gamma", occurrence=0, author="WriterAgent")
+        res = AddComment().execute(SimpleNamespace(doc=doc), content="c", search="gamma", occurrence=0, author="OfficeAgent")
     assert res["status"] == "ok", res
     mgr.enterUndoContext.assert_called_once()
     title = mgr.enterUndoContext.call_args[0][0]
-    assert title.startswith("WriterAgent edit") and "__Annotation__" not in title
+    assert title.startswith("OfficeAgent edit") and "__Annotation__" not in title
     mgr.leaveUndoContext.assert_called_once()
 
     # Locked undo manager refuses before inserting.
@@ -884,7 +884,7 @@ def test_add_comment_groups_insert_in_undo_context():
     mgr.isLocked.return_value = True
     doc.getTextFields.return_value = _fields_that_grow()
     with patch("plugin.writer.specialized.comments._set_annotation_date"):
-        locked = AddComment().execute(SimpleNamespace(doc=doc), content="c", search="gamma", occurrence=0, author="WriterAgent")
+        locked = AddComment().execute(SimpleNamespace(doc=doc), content="c", search="gamma", occurrence=0, author="OfficeAgent")
     assert locked["status"] == "error" and locked["code"] == "UNDO_UNAVAILABLE", locked
     assert locked["comment_added"] is False, locked
     mtext.insertTextContent.assert_not_called()

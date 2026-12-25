@@ -104,7 +104,7 @@ Text content:
 Rich text editing:
 - {"EditTextObject.N": [...]} - edit text object N with sub-commands (SelectText, SelectParagraph, InsertText, UnoCommand).
 
-WriterAgent V1 does not yet support GenerateImage.N, MarkObject, UnMarkObject, or ContentControls.* — use image_generate or atomic draw tools instead.
+OfficeAgent V1 does not yet support GenerateImage.N, MarkObject, UnMarkObject, or ContentControls.* — use image_generate or atomic draw tools instead.
 
 Full DSL reference: """
     + COLLABORA_TRANSFORM_DSL_URL
@@ -272,7 +272,7 @@ def validate_slide_commands(transform_obj: Any) -> tuple[str | None, int | None]
 
         if is_deferred_command_key(key):
             return (
-                "%s is not supported in WriterAgent V1; use image_generate or atomic draw tools."
+                "%s is not supported in OfficeAgent V1; use image_generate or atomic draw tools."
                 % key,
                 idx,
             )

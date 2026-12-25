@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """
-URL parsing utilities for WriterAgent.
+URL parsing utilities for OfficeAgent.
 
 HTTP / LLM endpoint helpers live below. Filesystem ``file:`` conversion is a
 separate section — do not fold it into ``normalize_endpoint_url``.
@@ -33,7 +33,7 @@ def matches_extension_dispatch_url(url: Any, extension_id: str) -> bool:
 def dispatch_command_from_url(url: Any) -> str:
     """Extract handler command from a LibreOffice dispatch URL.
 
-    Shared extractor for LibrePy and WriterAgent dispatch URLs.
+    Shared extractor for LibrePy and OfficeAgent dispatch URLs.
     Do not append ``Query`` here.
 
     LO usually sets ``Path`` (e.g. ``main.settings``). Some dispatch paths only

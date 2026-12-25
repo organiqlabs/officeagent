@@ -1,6 +1,6 @@
 # rubric.eval2 — soft long Writer pack oracle (v1)
 
-WriterAgent-native. There is no gold [`rubric_pretty.txt`](rubric_pretty.txt).
+OfficeAgent-native. There is no gold [`rubric_pretty.txt`](rubric_pretty.txt).
 Derived from the **writer prompt + the two research fixtures**, not from
 a GDPval row. This variant scores the **saved open Writer pack**
 (`.odt` / `.docx`). Do **not** fail on Word vs ODT.

@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Unified Image Generation Service for WriterAgent."""
+"""Unified Image Generation Service for OfficeAgent."""
 
 from __future__ import annotations
 

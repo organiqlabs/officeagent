@@ -32,9 +32,9 @@ _DOC_KEY_UID_PREFIX = "uid:"
 STYLE_MD_H1 = "Heading 1"
 STYLE_MD_H2 = "Heading 2"
 # Auto-created on import for Jupyter-like In [n]: gutter.
-STYLE_NOTEBOOK_IN = "WriterAgent Notebook In"
+STYLE_NOTEBOOK_IN = "OfficeAgent Notebook In"
 # Stdout left as Text Body is a cell boundary, so a re-run would keep the old paragraph.
-STYLE_NOTEBOOK_OUT = "WriterAgent Notebook Output"
+STYLE_NOTEBOOK_OUT = "OfficeAgent Notebook Output"
 PARAGRAPH_BREAK: int = _UNO_PARAGRAPH_BREAK
 APPEND_PARAGRAPH: int = _UNO_APPEND_PARAGRAPH
 

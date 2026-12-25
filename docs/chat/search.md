@@ -1,12 +1,12 @@
 # Agent Search: Autonomous Sub-Agent Web Searching
 
-This document outlines the architecture and implementation of the **web search** capabilities in WriterAgent. The goal has been to provide the main AI agent with a robust tool to search the internet, navigate pages, and return a synthesized answer, all while keeping external dependencies to a minimum.
+This document outlines the architecture and implementation of the **web search** capabilities in OfficeAgent. The goal has been to provide the main AI agent with a robust tool to search the internet, navigate pages, and return a synthesized answer, all while keeping external dependencies to a minimum.
 
 ---
 
 ## 1. Purpose and Architecture
 
-- **Purpose**: Give the main WriterAgent agent autonomous web research through the `web_research` tool, reached by `delegate_to_subagent(domain="web_research")`.
+- **Purpose**: Give the main OfficeAgent agent autonomous web research through the `web_research` tool, reached by `delegate_to_subagent(domain="web_research")`.
 - **Sub-Agent Approach**: Instead of having the main agent issue individual search queries and fetch URLs—which consumes significant context and risks derailing the main task—the `web_research` tool delegates the entire research task to an autonomous **sub-agent**.
 - **Smolagents**: We have **vendored** parts of the Hugging Face `smolagents` library (specifically the `ToolCallingAgent` and supporting models/tools) to power this sub-agent. The sub-agent runs its own ReAct loop to iteratively search, read, and synthesize information until it finds the answer.
 
@@ -23,14 +23,14 @@ To avoid introducing a heavy external dependency on `smolagents` (which ordinari
 
 ### Zero-Dependency Web Tools
 
-The original `smolagents` web tools (`DuckDuckGoSearchTool` and `VisitWebpageTool`) rely on `requests`, `beautifulsoup4`, and `markdownify`. We completely rewrote these tools without those dependencies, using the Python standard library and WriterAgent's own HTTP client:
+The original `smolagents` web tools (`DuckDuckGoSearchTool` and `VisitWebpageTool`) rely on `requests`, `beautifulsoup4`, and `markdownify`. We completely rewrote these tools without those dependencies, using the Python standard library and OfficeAgent's own HTTP client:
 
-- **Networking**: `web_search` uses [`sync_request`](../../plugin/framework/client/requests.py); the static `visit_webpage` uses `urllib.request`. `_get_user_agent_for_url` sends WriterAgent's own user agent to DuckDuckGo, Wikipedia, and Wikimedia hosts, and a Firefox user agent (`BROWSER_USER_AGENT`) to other sites to reduce 403s (e.g., Yelp).
+- **Networking**: `web_search` uses [`sync_request`](../../plugin/framework/client/requests.py); the static `visit_webpage` uses `urllib.request`. `_get_user_agent_for_url` sends OfficeAgent's own user agent to DuckDuckGo, Wikipedia, and Wikimedia hosts, and a Firefox user agent (`BROWSER_USER_AGENT`) to other sites to reduce 403s (e.g., Yelp).
 - **Parsing**: Replaced `beautifulsoup4` and `markdownify` with custom subclasses of standard `html.parser.HTMLParser` to extract search results and strip tags for page content reading.
 
 ### LlmClient Wrapper
 
-To ensure the sub-agent uses the exact same model, endpoint, and API keys as the rest of WriterAgent, we created `WriterAgentSmolModel` (in [`plugin/chatbot/smol_agent.py`](../../plugin/chatbot/smol_agent.py)). This class extends the `smolagents` base `Model` class but overrides `generate()` to proxy all requests directly to WriterAgent's existing `LlmClient`.
+To ensure the sub-agent uses the exact same model, endpoint, and API keys as the rest of OfficeAgent, we created `WriterAgentSmolModel` (in [`plugin/chatbot/smol_agent.py`](../../plugin/chatbot/smol_agent.py)). This class extends the `smolagents` base `Model` class but overrides `generate()` to proxy all requests directly to OfficeAgent's existing `LlmClient`.
 
 ### The `web_research` Tool
 
@@ -67,7 +67,7 @@ Both the Web Research sidebar mode and the chat tool loop (including delegate `m
 
 ## 3. Vendored Files Overview
 
-To facilitate the sub-agent without burdening WriterAgent with dependencies, we've pulled in a specific subset of the `smolagents` library. Here is an overview of what each file does and its importance to the project:
+To facilitate the sub-agent without burdening OfficeAgent with dependencies, we've pulled in a specific subset of the `smolagents` library. Here is an overview of what each file does and its importance to the project:
 
 ### Significant Files
 
@@ -81,7 +81,7 @@ This file defines the base `Tool` class and the infrastructure for exposing Pyth
 This file houses the actual tools that the web search sub-agent relies on to achieve its goals. Most notably, it contains `DuckDuckGoSearchTool` for querying the web (via [`sync_request`](../../plugin/framework/client/requests.py)) and `VisitWebpageTool` for scraping actual page content (via `urllib.request`), using `html.parser` instead of `requests`, `beautifulsoup4`, or `markdownify`.
 
 **[`plugin/chatbot/smol_agent.py`](../../plugin/chatbot/smol_agent.py)**
-This is the bridge between `smolagents` and WriterAgent's `LlmClient`. It provides `WriterAgentSmolModel` (implements `smolagents.models.Model`), plus `to_smol_inputs` / `SmolToolAdapter` and `build_toolcalling_agent`. This ensures the sub-agent uses the exact same model preferences, API keys, and enterprise endpoints configured by the user.
+This is the bridge between `smolagents` and OfficeAgent's `LlmClient`. It provides `WriterAgentSmolModel` (implements `smolagents.models.Model`), plus `to_smol_inputs` / `SmolToolAdapter` and `build_toolcalling_agent`. This ensures the sub-agent uses the exact same model preferences, API keys, and enterprise endpoints configured by the user.
 
 ### Trivial / Supporting Files
 
@@ -101,7 +101,7 @@ This is the bridge between `smolagents` and WriterAgent's `LlmClient`. It provid
 
 - **Vendoring core files**: Copied `agents.py`, `models.py`, `tools.py`, `default_tools.py`, etc. to `plugin/contrib/smolagents`.
 - **Tool Adaptation**: Rewrote `DuckDuckGoSearchTool` (using [`sync_request`](../../plugin/framework/client/requests.py)) and `VisitWebpageTool` (using `urllib.request`) in `default_tools.py` with standard library HTML parsers and the per-host user agent described above.
-- **Model Wrapper**: Built `WriterAgentSmolModel` ([`plugin/chatbot/smol_agent.py`](../../plugin/chatbot/smol_agent.py)) to connect the sub-agent directly to WriterAgent's existing `LlmClient`.
+- **Model Wrapper**: Built `WriterAgentSmolModel` ([`plugin/chatbot/smol_agent.py`](../../plugin/chatbot/smol_agent.py)) to connect the sub-agent directly to OfficeAgent's existing `LlmClient`.
 - **Tool Registration**: Registered the `web_research` tool so the ReAct loop runs via the shared smol agent construction.
 - **YAML/Jinja2 removal for ToolCallingAgent**: Replaced `populate_template()` in `ToolCallingAgent.initialize_system_prompt()` with `_render_toolcalling_system_prompt()` and prompts in `toolcalling_agent_prompts.py` using simple placeholders. The `web_research` path no longer depends on Jinja2.
 - **Optional Rich/logging**: `monitoring.py` and `agents.py` use lightweight stubs when `rich` is absent; the `web_research` path logs to stderr/stdout only, and our `Console` stub ignores Rich-only kwargs like `style=...`.
@@ -120,7 +120,7 @@ Completed `web_research` / delegate `web_research` reports can be cached in the 
 
 **Lookup order:** exact key, then embedding match among same-language keys when local embeddings are configured and already warm, then fuzzy stem match among same-language keys. Exact, embedding, and fuzzy matches stay inside the same mode (shallow or `deep|`) and language. English shallow exact lookup tries the bare word key first, then the language-prefixed key. Other languages try only the prefixed key, so a legacy unprefixed English row is not a hit. Deep lookup tries only the `deep|` key.
 
-**Embedding match:** when the local embeddings venv is configured, WriterAgent opportunistically stores vectors for research cache keys in a companion SQLite table (`web_cache_embeddings`). The web research path does not wait for cold model startup or old-row migration:
+**Embedding match:** when the local embeddings venv is configured, OfficeAgent opportunistically stores vectors for research cache keys in a companion SQLite table (`web_cache_embeddings`). The web research path does not wait for cold model startup or old-row migration:
 
 - New cache writes enqueue embedding generation in a background worker after the report is saved, using normalized query terms in their original order.
 - Old `kind="research"` rows are backfilled in the same background path. Their original prompt order is not recoverable, so backfill uses the stored normalized word key.
@@ -186,7 +186,7 @@ If the sub-agent needs to render JS-heavy search result pages, we can avoid heav
 
 ### C) Lightweight option for Firefox
 
-Firefox removed CDP in v141. WriterAgent drives Firefox over WebDriver BiDi (`plugin/chatbot/web_research_firefox.py`, requires vendored `websockets` via `make vendor` when deploying from source): one session per process on a free loopback port, with a dedicated reader thread (`firefox-bidi-reader`) correlating command IDs so concurrent workers can share the socket; a dropped socket kills and relaunches the process because Firefox keeps the session reserved.
+Firefox removed CDP in v141. OfficeAgent drives Firefox over WebDriver BiDi (`plugin/chatbot/web_research_firefox.py`, requires vendored `websockets` via `make vendor` when deploying from source): one session per process on a free loopback port, with a dedicated reader thread (`firefox-bidi-reader`) correlating command IDs so concurrent workers can share the socket; a dropped socket kills and relaunches the process because Firefox keeps the session reserved.
 
 _Phase 2 roadmap_: Local browser rendering (`plugin/contrib/cdp/browser_cdp_tool.py`, `plugin/chatbot/web_research_firefox.py`, `VisitWebpageBrowserTool` in `plugin/chatbot/web_research.py`) is shipped for JS-heavy pages. Connecting to the user's already-running Chrome (CDP) or Firefox with their cookies for authenticated or deeply embedded SPAs remains open as an opt-in launch-script feature.
 

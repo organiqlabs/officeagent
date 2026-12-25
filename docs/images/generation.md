@@ -1,6 +1,6 @@
-# WriterAgent Image Generation
+# OfficeAgent Image Generation
 
-Image generation and editing in WriterAgent uses the **same endpoint URL and API key as chat**; only the **image model** (`image_model`) differs from the text/chat model.
+Image generation and editing in OfficeAgent uses the **same endpoint URL and API key as chat**; only the **image model** (`image_model`) differs from the text/chat model.
 
 ## Architecture
 

@@ -176,7 +176,7 @@ def test_resolve_bundle_path_absolute_and_relative():
 
 
 def test_resolve_output_path_absolute_and_relative():
-    assert resolve_output_path("/proj", "build/WriterAgent.oxt") == os.path.join("/proj", "build/WriterAgent.oxt")
+    assert resolve_output_path("/proj", "build/OfficeAgent.oxt") == os.path.join("/proj", "build/OfficeAgent.oxt")
     assert resolve_output_path("/proj", "/tmp/out.oxt") == "/tmp/out.oxt"
 
 
@@ -399,7 +399,7 @@ def test_smolagents_apache_license_present_and_bundled_in_oxt(tmp_path):
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(os.path.join(PROJECT_ROOT, archive_map[arcname]), dst)
 
-    oxt_path = tmp_path / "WriterAgent.oxt"
+    oxt_path = tmp_path / "OfficeAgent.oxt"
     write_oxt_zip(str(bundle), str(oxt_path))
     with zipfile.ZipFile(oxt_path) as zf:
         for arcname in licenses:

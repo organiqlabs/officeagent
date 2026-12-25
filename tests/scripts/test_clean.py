@@ -14,7 +14,7 @@ from scripts.clean import clean
 def test_clean_removes_pycache_pyc_and_build(tmp_path: Path) -> None:
     build_dir = tmp_path / "build"
     build_dir.mkdir()
-    (build_dir / "WriterAgent.oxt").write_text("dummy", encoding="utf-8")
+    (build_dir / "OfficeAgent.oxt").write_text("dummy", encoding="utf-8")
 
     src_dir = tmp_path / "plugin" / "pkg"
     src_dir.mkdir(parents=True)

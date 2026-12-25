@@ -1,5 +1,5 @@
 #!/bin/bash
-# Clear WriterAgent debug log in every known location (see plugin/framework/logging.py).
+# Clear OfficeAgent debug log in every known location (see plugin/framework/logging.py).
 # Primary path: LO user config dir (same folder as writeragent.json).
 
 LO="${HOME}/.config/libreoffice"

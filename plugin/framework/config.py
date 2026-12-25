@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Configuration I/O for WriterAgent.
+"""Configuration I/O for OfficeAgent.
 
 ``init_config(ctx)`` runs once at bootstrap (``MainBootstrapJob`` / ``bootstrap()``);
 the config path is cached. All other I/O — ``get_config``, ``get_config_dict``,

@@ -20,7 +20,7 @@ Shots, ODPs, and debug logs stay **box-local** under `/workspace/impress-m0-prob
 | Item           | Value                                                                                                                                                             |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Model          | **`inception/mercury-2.5`** only                                                                                                                                  |
-| Extension      | WriterAgent **debug** deploy; **WriterAgent-only** (no LibreHarper co-install)                                                                                    |
+| Extension      | OfficeAgent **debug** deploy; **OfficeAgent-only** (no LibreHarper co-install)                                                                                    |
 | Prompt         | Space elevator create + edit + add structural + visual (same text all arms; sidebar often split create vs follow-up)                                              |
 | Prompt text    | `Create a multi-slide presentation about the space elevator. Then, on the same deck: edit an existing slide, add one structural slide, and add one visual shape.` |
 | Scoring        | Reviewer + UNO / report inspection (not `eval_2_draw_oracle.py` Clearbend Draw task)                                                                              |
@@ -76,7 +76,7 @@ Shots, ODPs, and debug logs stay **box-local** under `/workspace/impress-m0-prob
 | Flow               | Chat create/edit/add/visual; **some manual** placeholder fill, shape, and HF |
 | Master             | Still **Default-only** (no alternate master available without a design)      |
 | `blank_master`     | **true** (still Default)                                                     |
-| HF / slide numbers | **On** — footer `Space Elevator • WriterAgent` + slide numbers               |
+| HF / slide numbers | **On** — footer `Space Elevator • OfficeAgent` + slide numbers               |
 | Polish vs A        | **Slight** (chrome only — HF/numbers)                                        |
 
 ### Pass criteria (B)

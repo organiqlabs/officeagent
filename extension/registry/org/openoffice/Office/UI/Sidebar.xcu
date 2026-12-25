@@ -10,7 +10,7 @@
         <node oor:name="DeckList">
             <node oor:name="WriterAgentDeck" oor:op="replace">
                 <prop oor:name="Title" oor:type="xs:string">
-                    <value xml:lang="en-US">WriterAgent</value>
+                    <value xml:lang="en-US">OfficeAgent</value>
                 </prop>
                 <prop oor:name="Id" oor:type="xs:string">
                     <value>WriterAgentDeck</value>

@@ -126,7 +126,7 @@ These are the breakages to design the proof around. They are all single-process,
 
 **Thread guard and testing mode.** One designated thread stays correct for N documents. Do not set `WRITERAGENT_TESTING=1`. Do not clear the designated thread while agents are alive. `bypass_thread_guard=True` stays required on the eval `execute` calls.
 
-**Extension singleton inside soffice.** This client does not load the OXT into the headless office. Tool Python runs in the eval process and talks UNO over the pipe. There is no second in-office WriterAgent singleton to race. The singletons that matter are the ones in the client: `get_tools`, `get_ctx`, `PythonWorkerManager`, `MainThread`.
+**Extension singleton inside soffice.** This client does not load the OXT into the headless office. Tool Python runs in the eval process and talks UNO over the pipe. There is no second in-office OfficeAgent singleton to race. The singletons that matter are the ones in the client: `get_tools`, `get_ctx`, `PythonWorkerManager`, `MainThread`.
 
 ## Several connections, or several soffice processes, from one Python process
 

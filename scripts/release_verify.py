@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — verify release bundle in a clean temporary tree
+# OfficeAgent — verify release bundle in a clean temporary tree
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -133,7 +133,7 @@ def main(argv: list[str]) -> int:
 
     try:
         build_script = str(PROJECT_ROOT / "scripts" / "build_oxt.py")
-        oxt_path = seed_dir / "WriterAgent.oxt"
+        oxt_path = seed_dir / "OfficeAgent.oxt"
 
         proc = subprocess.run(
             [sys.executable, build_script, "--strip", "--bundle-dir", str(root), "--skip-zip"],

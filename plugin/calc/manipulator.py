@@ -3111,7 +3111,7 @@ class CellManipulator:
         # UNO has no dry run for row/column removal (sc/source/ui/unoobj/cellsuno.cxx),
         # and predicting breaks across relative refs, names, 3-D refs, and INDIRECT
         # is far more code than deleting inside an undo group and rolling back.
-        group = UndoStepOrRollback(doc, _("WriterAgent: Delete rows or columns"))
+        group = UndoStepOrRollback(doc, _("OfficeAgent: Delete rows or columns"))
         result: dict[str, Any] = {}
         details: dict[str, Any] | None = None
         what = ""

@@ -228,14 +228,14 @@ CROSSREF_BOOKMARK_PREFIXES = ("__RefHeading__", "__RefNumPara__")
 
 
 def is_mcp_bookmark_name(name: str) -> bool:
-    """True for WriterAgent's session-only ``_mcp_`` heading-locator bookmarks."""
+    """True for OfficeAgent's session-only ``_mcp_`` heading-locator bookmarks."""
     return name.startswith(MCP_BOOKMARK_PREFIX)
 
 
 def is_exempt_bookmark_name(name: str) -> bool:
     """True for bookmarks a replace may delete or move without refusing.
 
-    These are WriterAgent's ``_mcp_`` heading locators (session-only; get_tree re-creates them)
+    These are OfficeAgent's ``_mcp_`` heading locators (session-only; get_tree re-creates them)
     and Word's transient ``_GoBack`` last-edit bookmark. DOCX import keeps ``_GoBack`` as a real
     bookmark (sw/qa/extras/ooxmlexport/ooxmlexport20.cxx), Word regenerates it, and nothing
     references it.

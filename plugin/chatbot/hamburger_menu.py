@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Sidebar hamburger popup menu controller.
 
-Opens a native LibreOffice PopupMenu with the full suite of WriterAgent actions
+Opens a native LibreOffice PopupMenu with the full suite of OfficeAgent actions
 when the hamburger button in the sidebar panel header is clicked.
 """
 

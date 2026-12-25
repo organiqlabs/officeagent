@@ -548,7 +548,7 @@ def test_delete_toc_entry_removes_one_row_uno(ctx, doc):
     assert bool(toc.getPropertyValue("IsProtected")) is protected
 
     titles = list(mgr.getAllUndoActionTitles())
-    assert titles and str(titles[0]).startswith("WriterAgent edit"), titles
+    assert titles and str(titles[0]).startswith("OfficeAgent edit"), titles
     mgr.undo()
     restored = _entry_strings(doc)
     assert any(row.startswith("Alpha title") for row in restored), restored

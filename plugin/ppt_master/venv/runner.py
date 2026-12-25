@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 
 
 class _RpcHostTool(Tool):
-    """Base for tools that call WriterAgent on the LO host."""
+    """Base for tools that call OfficeAgent on the LO host."""
 
     skip_forward_signature_validation: bool = True
     name: str

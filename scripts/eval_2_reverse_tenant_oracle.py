@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - eval-2 / Reverse Tenant (Theatre CBA) workbook oracle
+# OfficeAgent - eval-2 / Reverse Tenant (Theatre CBA) workbook oracle
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Soft structural scorer for the eval-2 Reverse Tenant Theatre CBA workbook.

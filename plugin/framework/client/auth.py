@@ -165,7 +165,7 @@ def build_auth_headers(auth_info: dict[str, Any]) -> dict[str, str]:
     """
     Convert a resolved auth descriptor into concrete HTTP headers.
 
-    Does NOT add WriterAgent-specific identification headers (those remain
+    Does NOT add OfficeAgent-specific identification headers (those remain
     the responsibility of the caller, so they can be shared between API and
     other HTTP clients).
     """

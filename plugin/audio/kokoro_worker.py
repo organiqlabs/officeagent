@@ -6,7 +6,7 @@
 """Long-lived Kokoro subprocess. Loads the ONNX model once and writes wav paths.
 
 The stdio loop is a local copy because ``compute_service`` is not shipped inside
-the WriterAgent OXT, and that loop's restricted unpickler and signal handling do
+the OfficeAgent OXT, and that loop's restricted unpickler and signal handling do
 not apply here. Child stdout is claimed for frames with ``claim_ipc_channel``, and
 a failed frame read exits so the pool can respawn.
 

@@ -28,7 +28,7 @@ def test_insert_tabular_result_is_one_undo_step_uno(ctx, doc):
     after = undo_titles(doc)
     assert after is not None
     delta = after[: len(after) - len(before)]
-    assert delta == ("WriterAgent: Insert result",)
+    assert delta == ("OfficeAgent: Insert result",)
 
     doc.getUndoManager().undo()
     for r in range(3):

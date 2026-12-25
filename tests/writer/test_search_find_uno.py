@@ -206,12 +206,12 @@ def test_tools_skip_table_of_contents_and_error_when_only_in_index_uno(ctx: Any,
     assert editable_occs == [0, 1], searched
 
     # Comment on occurrence=0 lands on the heading (survives index_update_all) and reports skipped TOC match.
-    c0 = AddComment().execute(tctx, content="Heading note", search="Budget plan", occurrence=0, author="WriterAgent")
+    c0 = AddComment().execute(tctx, content="Heading note", search="Budget plan", occurrence=0, author="OfficeAgent")
     assert c0["status"] == "ok" and c0.get("skipped_index_matches") == 1, c0
     assert "table of contents / index" in c0["message"], c0
 
     # Comment on occurrence=1 lands on the second body match ("Budget plan details.").
-    c1 = AddComment().execute(tctx, content="Detail note", search="Budget plan", occurrence=1, author="WriterAgent")
+    c1 = AddComment().execute(tctx, content="Detail note", search="Budget plan", occurrence=1, author="OfficeAgent")
     assert c1["status"] == "ok" and c1.get("skipped_index_matches") == 1, c1
 
     # Footnote and page break land on the heading, outside the TOC.
@@ -234,7 +234,7 @@ def test_tools_skip_table_of_contents_and_error_when_only_in_index_uno(ctx: Any,
     assert doc.getFootnotes().getCount() == 1
 
     # Text existing only in the TOC errors with DOCUMENT_INDEX instead of landing in the TOC.
-    c_toc = AddComment().execute(tctx, content="Bad", search="Table of Contents", occurrence=0, author="WriterAgent")
+    c_toc = AddComment().execute(tctx, content="Bad", search="Table of Contents", occurrence=0, author="OfficeAgent")
     assert c_toc["status"] == "error" and c_toc.get("code") == "DOCUMENT_INDEX", c_toc
     assert len(list(iter_annotations(doc))) == 2
 

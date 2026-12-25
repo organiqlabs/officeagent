@@ -427,10 +427,10 @@ def test_wait_for_review_not_complete_on_unreliable_pending():
 
 
 @pytest.mark.parametrize(("author", "comment", "redline_type", "pending"), [
-    ("WriterAgent", "", "Insert", True),                     # Undo then Redo brought the change back untagged
-    ("WriterAgent (deletions)", "ask Bob", "Delete", True),  # the user rewrote the change comment
+    ("OfficeAgent", "", "Insert", True),                     # Undo then Redo brought the change back untagged
+    ("OfficeAgent (deletions)", "ask Bob", "Delete", True),  # the user rewrote the change comment
     ("Alice", "", "Insert", False),                          # another author's redline next to the change
-    ("WriterAgent", "", "ParagraphFormat", False),           # an untagged agent format redline
+    ("OfficeAgent", "", "ParagraphFormat", False),           # an untagged agent format redline
 ])
 def test_untagged_agent_redline_at_the_anchor_keeps_the_change_pending(author, comment, redline_type, pending):
     from plugin.writer.edit_review import ChangeRecord, EditReviewSession
@@ -928,7 +928,7 @@ def test_left_tracked_changes_false_when_edit_left_no_redline():
 
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
-    keys = {("a", "Insert", "WriterAgent", None, "")}
+    keys = {("a", "Insert", "OfficeAgent", None, "")}
     with (
         patch.object(session, "_redline_idents", side_effect=[(keys, True), (keys, True)]),
         patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),
@@ -943,7 +943,7 @@ def test_left_tracked_changes_true_for_untagged_stacked_redline():
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
     before = {("a", "Insert", "Unknown Author", None, "")}
-    after = before | {("a", "Delete", "WriterAgent (deletions)", None, "")}
+    after = before | {("a", "Delete", "OfficeAgent (deletions)", None, "")}
     with (
         patch.object(session, "_redline_idents", side_effect=[(before, True), (after, True)]),
         patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),
@@ -958,7 +958,7 @@ def test_left_tracked_changes_true_on_unreliable_scan():
 
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
-    keys = {("a", "Insert", "WriterAgent", None, "")}
+    keys = {("a", "Insert", "OfficeAgent", None, "")}
     with (
         patch.object(session, "_redline_idents", side_effect=[(keys, True), (keys, False)]),
         patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),
@@ -998,7 +998,7 @@ def test_left_tracked_changes_keeps_first_snapshot_across_mutations():
     session = EditReviewSession(MagicMock(), MagicMock(), enabled=True)
     session._active = True
     before = {("a", "Insert", "Unknown Author", None, "")}
-    after = before | {("a", "Delete", "WriterAgent (deletions)", None, "")}
+    after = before | {("a", "Delete", "OfficeAgent (deletions)", None, "")}
     with (
         patch.object(session, "_redline_idents", side_effect=[(before, True), (after, True), (after, True)]),
         patch("plugin.writer.edit_review._review_scan.new_redlines_since", return_value=([], True)),

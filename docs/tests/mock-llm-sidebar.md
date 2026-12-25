@@ -147,7 +147,7 @@ From the Actions tab → **PR CI** → **Run workflow**:
 | `ci_debug`          | Off (default). On: `WRITERAGENT_CI_DEBUG=1` — per-worker nodeid trail, faulthandler dump at 240s, leftover process dump, upload `ci-debug-<os>-<run_id>`. `--max-worker-restart=0` is already on every GHA `make pytest` (`GITHUB_ACTIONS`). Does **not** fix a native hang; it is how we get the crashed-worker nodeid. |
 | `pytest_serial`     | Off (default). On: `PYTEST_WORKERS=0` (no xdist). Use with `ci_debug` when you want a serial traceback.                                                                                                                                                                                                                  |
 
-Linux starts a virtual framebuffer (`xvfb-run` + `dbus-run-session`) because `testing_runner` refuses `--user-profile` without `DISPLAY`. WriterAgent is still built and registered first.
+Linux starts a virtual framebuffer (`xvfb-run` + `dbus-run-session`) because `testing_runner` refuses `--user-profile` without `DISPLAY`. OfficeAgent is still built and registered first.
 
 #### Test Runner Architecture & UNO Invariants
 

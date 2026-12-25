@@ -16,7 +16,7 @@ class _Redline:
         self._props = {
             "RedlineType": "Insert",
             "RedlineComment": "wa-review:abcd1234:%d" % index,
-            "RedlineAuthor": "WriterAgent",
+            "RedlineAuthor": "OfficeAgent",
         }
 
     def getPropertyValue(self, name: str) -> str:  # noqa: N802 -- UNO name
@@ -67,4 +67,4 @@ def test_list_redlines_fetches_each_redline_once_and_holds_them_all():
         "wa-review:abcd1234:2",
     ]
     assert {rl["type"] for rl in out} == {"Insert"}
-    assert {rl["RedlineAuthor"] for rl in out} == {"WriterAgent"}
+    assert {rl["RedlineAuthor"] for rl in out} == {"OfficeAgent"}

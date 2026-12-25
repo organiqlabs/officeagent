@@ -1,4 +1,4 @@
-# eval-2 — WriterAgent hard-task variants
+# eval-2 — OfficeAgent hard-task variants
 
 **Different benchmark from the 17-task string pack**
 ([`docs/eval/benchmarks.md`](../benchmarks.md) / Pareto). Same scoring
@@ -40,8 +40,8 @@ oracle exist. **Stub** means fixture notes only — not headed-ready gold.
 | 7   | [`writer-headed-template/`](writer-headed-template/)           | Writer on a real template                   | Stub / **PARKED**             | `a46d5cd2-55fe-48fa-a4c6-6aaf6b9991b5` gold tree in-repo; **PARKED** (headed letterhead)                                                                             |
 | 8   | [`draw-primary-deliverable/`](draw-primary-deliverable/)       | Draw-primary (process flow map)             | Ready                         | `8a7b6fca-60cc-4ae3-b649-971753cbf8b9`                                                                                                                               |
 | 9   | [`reverse-tenant/`](reverse-tenant/)                           | Calc deliverable; Writer brief sibling      | Ready                         | `4520f882-715a-482d-8e87-1cb3cbdfe975`                                                                                                                               |
-| 10  | [`long-writer-pack/`](long-writer-pack/)                       | Long Writer pack (TOC + styles + comments)  | Headed-ready (native fixture) | WriterAgent-native; no in-repo gold fits                                                                                                                             |
-| 11  | [`python-shapes-flag/`](python-shapes-flag/)                   | Writer python domain → shapes American flag | Headed-ready                  | WriterAgent-native Ask. Eval-1 `python_shapes_flag` scores it headless (trace + `.odt`). This headed path stays the human run. OpenRouter-only string cannot run it. |
+| 10  | [`long-writer-pack/`](long-writer-pack/)                       | Long Writer pack (TOC + styles + comments)  | Headed-ready (native fixture) | OfficeAgent-native; no in-repo gold fits                                                                                                                             |
+| 11  | [`python-shapes-flag/`](python-shapes-flag/)                   | Writer python domain → shapes American flag | Headed-ready                  | OfficeAgent-native Ask. Eval-1 `python_shapes_flag` scores it headless (trace + `.odt`). This headed path stays the human run. OpenRouter-only string cannot run it. |
 
 Headed helper: close LibreOffice first. `scripts/eval_2_headed.py` starts
 `soffice` with `WRITERAGENT_EVAL_MAX_TOOL_ROUNDS` set to **50** (AFC /

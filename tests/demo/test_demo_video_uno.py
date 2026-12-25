@@ -1,6 +1,6 @@
 # WriterAgent - AI Writing Assistant for LibreOffice
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Scripted scenes for the WriterAgent product video (NOT a regression test).
+"""Scripted scenes for the OfficeAgent product video (NOT a regression test).
 
 Each ``test_sceneN_*`` drives the real sidebar in a visible soffice using your
 own profile (keys, models, language), so you can screen-record it. Prompts are

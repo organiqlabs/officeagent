@@ -76,7 +76,7 @@ def emit_worker_event(event: dict[str, Any]) -> None:
 
 
 def rpc_tool(tool_name: str, **kwargs: Any) -> Any:
-    """Call a WriterAgent host tool via the worker IPC protocol."""
+    """Call a OfficeAgent host tool via the worker IPC protocol."""
     call_id = str(uuid.uuid4())
     _write_frame({"type": "tool_call", "id": call_id, "tool": tool_name, "args": kwargs})
     response = _read_host_response("tool call")

@@ -279,7 +279,7 @@ def test_parse_float_robust_raises() -> None:
 
 
 # PO-header junk mistakenly saved into config via gettext/translation bugs (i18n + load path)
-_PO_JUNK = "Project-Id-Version: WriterAgent 1.0\nReport-Msgid-Bugs-To: x\n"
+_PO_JUNK = "Project-Id-Version: OfficeAgent 1.0\nReport-Msgid-Bugs-To: x\n"
 
 
 def test_config_validate_maps_translated_label_to_canonical_in_extra_config(restore_manifest) -> None:

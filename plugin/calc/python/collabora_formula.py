@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""LibrePy / WriterAgent read-compat for Collabora Online ``=PY()`` files.
+"""LibrePy / OfficeAgent read-compat for Collabora Online ``=PY()`` files.
 
 ## Why this module exists (talking point for Collabora)
 
@@ -13,7 +13,7 @@ that exact token.
 
 | Product | UNO service | IDL methods | Typical stored formula |
 |---------|-------------|-------------|------------------------|
-| LibrePy / WriterAgent | ``org.extension.writeragent.PythonFunction`` | ``py`` / ``python`` | ``ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY(...)`` |
+| LibrePy / OfficeAgent | ``org.extension.writeragent.PythonFunction`` | ``py`` / ``python`` | ``ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PY(...)`` |
 | Collabora scaddins pythoncompute | ``org.collaboraoffice.sheet.addin.PythonComputeFunctions`` | ``getPy`` / ``getPython`` | ``ORG.COLLABORAOFFICE.SHEET.ADDIN.PYTHONCOMPUTEFUNCTIONS.GETPY(...)`` |
 
 A file saved in Collabora Online / Collabora Office with the C++ AddIn therefore

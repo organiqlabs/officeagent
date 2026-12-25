@@ -281,7 +281,7 @@ class GrammarStatus:
 
 
 class SidebarGrammarStatus(GrammarStatus):
-    """WriterAgent: relay status to the sidebar event bus."""
+    """OfficeAgent: relay status to the sidebar event bus."""
 
     def _deliver(
         self,
@@ -443,7 +443,7 @@ def _should_paint_writeragent_status_bar(
     *,
     bus_has_subscribers: bool,
 ) -> bool:
-    """Whether WriterAgent should mirror this grammar update on the LO status bar.
+    """Whether OfficeAgent should mirror this grammar update on the LO status bar.
 
     Failures always paint. When nobody listens on ``grammar:status`` (e.g. Calc
     sidebar drops the event), paint so progress is still visible. For any
@@ -464,7 +464,7 @@ def _should_paint_writeragent_status_bar(
 
 
 class WriterAgentGrammarStatus(GrammarStatus):
-    """WriterAgent: sidebar bus plus optional status-bar fallback."""
+    """OfficeAgent: sidebar bus plus optional status-bar fallback."""
 
     _sidebar: SidebarGrammarStatus
     _status_bar: StatusBarGrammarStatus

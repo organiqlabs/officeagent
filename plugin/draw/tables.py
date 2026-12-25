@@ -296,7 +296,7 @@ def insert_draw_table(ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
     stage = "create table"
 
     try:
-        with WriterCompoundUndo(ctx.doc, _("WriterAgent: Insert table")):
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Insert table")):
             shape = ctx.doc.createInstance("com.sun.star.drawing.TableShape")
             page.add(shape)
             added = True

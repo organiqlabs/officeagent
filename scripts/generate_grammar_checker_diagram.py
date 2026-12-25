@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate Grammar Checker Flowchart Diagram for WriterAgent.
+Generate Grammar Checker Flowchart Diagram for OfficeAgent.
 
 Shows the async grammar checking architecture:
 debounce -> queue (latest per paragraph) -> LLM request -> sentence cache -> return cached or new results.
@@ -312,7 +312,7 @@ class GrammarCheckerFlowchart:
         lines = []
         lines.append("# Grammar Checker Async Architecture")
         lines.append("")
-        lines.append("Flowchart showing the async grammar checking pipeline in WriterAgent.")
+        lines.append("Flowchart showing the async grammar checking pipeline in OfficeAgent.")
         lines.append("")
         lines.append("## Flow Description")
         lines.append("")

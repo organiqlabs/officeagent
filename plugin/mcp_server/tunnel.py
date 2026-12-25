@@ -1099,7 +1099,7 @@ def tunnel_status_line(
 def _health_probe_ok(url: str, timeout: float) -> bool:
     """True when *url* answers HTTP 200; probe failures are logged at debug and are False."""
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "WriterAgent-Probe"})
+        req = urllib.request.Request(url, headers={"User-Agent": "OfficeAgent-Probe"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.getcode() == 200
     except Exception as exc:

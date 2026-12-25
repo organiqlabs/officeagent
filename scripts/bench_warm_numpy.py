@@ -150,7 +150,7 @@ def run_benchmark_for_pickle(exe, code, iterations=10):
 
 
 def main():
-    print("--- WriterAgent Warm Process Benchmark (with Warmup) ---")
+    print("--- OfficeAgent Warm Process Benchmark (with Warmup) ---")
 
     venv_path = get_venv_path_from_config()
     if venv_path:

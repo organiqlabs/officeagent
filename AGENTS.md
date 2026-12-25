@@ -2,7 +2,7 @@
 
 **Assume the reader knows nothing about this project.** This file lists global **invariants** and **easy mistakes**. Everything else lives in [`docs/repo-map.md`](docs/repo-map.md) and the linked docs—open those when changing behavior. (Hermes truncates context files at 20,000 characters; keep invariants here and catalogs in `docs/repo-map.md`.)
 
-**Translations:** WriterAgent extracts and translates strings itself (`make extract-strings`; `locales/*.pot` is generated at build). Wrap new user-facing strings in `_()` (`from plugin.framework.i18n import _`), and never use `_` as a variable name (use `_idx`). Agents and subprocesses **must not translate UI strings**, fill `msgstr` values, or edit `.po`/`.pot` catalogs.
+**Translations:** OfficeAgent extracts and translates strings itself (`make extract-strings`; `locales/*.pot` is generated at build). Wrap new user-facing strings in `_()` (`from plugin.framework.i18n import _`), and never use `_` as a variable name (use `_idx`). Agents and subprocesses **must not translate UI strings**, fill `msgstr` values, or edit `.po`/`.pot` catalogs.
 
 **Docs:** After any nontrivial change, **update documentation**. Prefer the **topic doc** under `docs/`; touch `AGENTS.md` only when the change affects many areas or global rules.
 
@@ -41,7 +41,7 @@ Explain the code that is here **now** for a reader who does not know this projec
 
 ## Project overview
 
-**WriterAgent** is a LibreOffice extension (Python + UNO) for Writer, Calc, and Draw (Impress paths where registered).
+**OfficeAgent** is a LibreOffice extension (Python + UNO) for Writer, Calc, and Draw (Impress paths where registered).
 
 **Python:** Dev/tooling **3.11–3.13** (`pyproject.toml`), with `.venv` pinned to **3.13** (`.python-version`). Extension runtime is whatever LibreOffice bundles (often older)—**shipped code under `plugin/` must not rely on stdlib newer than that runtime.**
 
@@ -53,14 +53,14 @@ Explain the code that is here **now** for a reader who does not know this projec
 
 ## Essential commands
 
-| Command                                | When to use                                                                                                                                                                                   |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make typecheck`                       | Run after edits, with targeted tests, before each commit (incremental; `CI=true` or `TYPECHECK_FULL=1` for full). Details: [docs/framework/type-checking.md](docs/framework/type-checking.md) |
-| `make test`                            | Incremental typecheck + pytest + UNO tests, for a human run before release work; agents use `make typecheck` plus `make test-bot`.                                                            |
-| `make build`                           | Produce `build/WriterAgent.oxt` only (no install).                                                                                                                                            |
-| `make deploy`                          | Build + install WriterAgent OXT; **restart LibreOffice** (or `make deploy writer/calc/draw/impress` to launch).                                                                               |
-| `make build-core` / `make deploy-core` | LibrePy OXT only (`build/LibrePy.oxt`); `deploy-core` **removes WriterAgent**.                                                                                                                |
-| `make eval-ab SUITE=...`               | Test a prompt change (`calc`, `writer`, `draw`, `all`, `string`, `lo`).                                                                                                                       |
+| Command                                | When to use                                                                                                                                                                                           |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make typecheck`                       | Run after edits, with targeted tests, before each commit (incremental; `CI=true` or `TYPECHECK_FULL=1` for full). Details: [docs/framework/type-checking.md](docs/framework/type-checking.md)         |
+| `make test`                            | Incremental typecheck + pytest + UNO tests, for a human run before release work; agents use `make typecheck` plus `make test-bot`.                                                                    |
+| `make build`                           | Produce `build/OfficeAgent.oxt` only (no install).                                                                                                                                                    |
+| `make deploy`                          | Build + install OfficeAgent OXT + launch LibreOffice (all apps available in that process; add `writer/calc/draw/impress/math` to launch a specific app). **Restart LibreOffice** to load a new build. |
+| `make build-core` / `make deploy-core` | LibrePy OXT only (`build/LibrePy.oxt`); `deploy-core` **removes OfficeAgent**.                                                                                                                        |
+| `make eval-ab SUITE=...`               | Test a prompt change (`calc`, `writer`, `draw`, `all`, `string`, `lo`).                                                                                                                               |
 
 ---
 
@@ -70,8 +70,8 @@ Explain the code that is here **now** for a reader who does not know this projec
 - **Never block the UI thread or hold SolarMutex across I/O.** Stream on a worker and drain on the UI thread; see [docs/framework/streaming-and-threading.md](docs/framework/streaming-and-threading.md).
 - **Do not start raw threads for background work.** Use `run_in_background` (pass `dedicated=True` for servers, infinite loops, and jobs another thread will `join()`) and `AsyncProcess` for long subprocesses ([docs/framework/threading.md](docs/framework/threading.md)). Wrap document-model access at boundaries with `guard_uno`, and use `ToolContext.get_ctx()` rather than raw `self.ctx` ([docs/framework/uno-thread-safety.md](docs/framework/uno-thread-safety.md)).
 - **Surface errors through the shared helpers.** Prefer `WriterAgentException`, `format_error_payload` (`errors`), and `_tool_error` for tools. UI lifecycle uses `suppress_disposed`; document tools re-raise disposal via `is_disposal` / `DocumentDisposedError`—do not catch `uno.Exception` to hide disposal ([docs/framework/exception-policy.md](docs/framework/exception-policy.md)).
-- **Two products, one OXT at a time.** WriterAgent (`plugin/main.py`) vs. LibrePy (`plugin/main_core.py`, `extension-core/`). Dual-install overlay is **not shipped** ([docs/scripting/librepy-split.md](docs/scripting/librepy-split.md)).
-- **Vendored code:** Bug fixes only in `plugin/contrib` and `plugin/lib`; no cleanup or refactoring. Exception: `plugin/contrib/compiled_python_executor` is WriterAgent's own live code and is edited normally; its `_gates.py` and `_modules.py` carry the Hugging Face notice, which must stay.
+- **Two products, one OXT at a time.** OfficeAgent (`plugin/main.py`) vs. LibrePy (`plugin/main_core.py`, `extension-core/`). Dual-install overlay is **not shipped** ([docs/scripting/librepy-split.md](docs/scripting/librepy-split.md)).
+- **Vendored code:** Bug fixes only in `plugin/contrib` and `plugin/lib`; no cleanup or refactoring. Exception: `plugin/contrib/compiled_python_executor` is OfficeAgent's own live code and is edited normally; its `_gates.py` and `_modules.py` carry the Hugging Face notice, which must stay.
 - **Default path:** Real users edit redlined Word-origin contracts. Do not change behaviour with Track Changes off, or add a refusal, unless the task names and justifies it.
 - **No compatibility shims:** No shims, aliases, fallbacks, or re-exports for renamed or removed names; update every caller and test (`git grep -nw OLD`, comments included).
 

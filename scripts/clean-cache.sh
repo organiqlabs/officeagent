@@ -16,8 +16,8 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 source "$SCRIPT_DIR/lo_paths.sh"
 
 EXTENSION_ID="org.extension.writeragent"
-EXTENSION_OXT="WriterAgent.oxt"
-BUNDLE_NAME="WriterAgent"
+EXTENSION_OXT="OfficeAgent.oxt"
+BUNDLE_NAME="OfficeAgent"
 
 # Parse args
 NUKE=false

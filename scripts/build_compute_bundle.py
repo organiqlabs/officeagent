@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - Standalone Compute Service Bundle Builder
+# OfficeAgent - Standalone Compute Service Bundle Builder
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

@@ -1823,7 +1823,7 @@ def replace_preserving_format(
         return False
 
     # One replace is several UNO actions; group them so one Ctrl+Z reverts it.
-    with WriterCompoundUndo(model, _("WriterAgent: Replace text")):
+    with WriterCompoundUndo(model, _("OfficeAgent: Replace text")):
         if record_changes.is_recording_changes(model):
             author_deletion = split_author and in_undo_context
             check_notes = deleted_notes is not None

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - offline folder embeddings index maintenance.
+# OfficeAgent - offline folder embeddings index maintenance.
 """Index or refresh writeragent_embeddings for a document folder (no LibreOffice).
 
 Example:
@@ -19,7 +19,7 @@ from plugin.embeddings.venv.embeddings_folder_maintain import maintain_folder_in
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Maintain per-folder WriterAgent embeddings cache (.odt, .ods, .odp, .odg siblings)")
+    parser = argparse.ArgumentParser(description="Maintain per-folder OfficeAgent embeddings cache (.odt, .ods, .odp, .odg siblings)")
     parser.add_argument("folder", type=Path, help="Document directory containing LibreOffice siblings")
     parser.add_argument("--model", default="paraphrase-multilingual-MiniLM-L12-v2", help="SentenceTransformer model id")
     parser.add_argument(

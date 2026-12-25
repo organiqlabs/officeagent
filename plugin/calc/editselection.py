@@ -92,7 +92,7 @@ def do_calc_extend_edit(
 
     user_input = ""
     extra_instructions = ""
-    title = _("WriterAgent: Edit Selection (Calc)") if is_edit else _("WriterAgent: Extend Selection (Calc)")
+    title = _("OfficeAgent: Edit Selection (Calc)") if is_edit else _("OfficeAgent: Extend Selection (Calc)")
     sidebar = sidebar_notify if is_edit and preset_instruction is not None else None
 
     def _tell(message: str) -> None:

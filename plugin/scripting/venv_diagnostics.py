@@ -607,7 +607,7 @@ def _format_vision_group_lines(
             lines.append(f"Optional (not installed): {', '.join(not_ready_optional)}")
         row = OCR_BACKENDS.get(backend)
         if row is None:
-            lines.append(_("This OCR engine is not known to WriterAgent."))
+            lines.append(_("This OCR engine is not known to OfficeAgent."))
         elif any(key in _NON_PIP_PROBE_KEYS and packages.get(key) != "present" for key in _ocr_engine_keys(backend)):
             lines.append(row.install_hint)
     docling_version = packages.get("docling_version")

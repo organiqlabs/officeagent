@@ -66,14 +66,14 @@ def test_edit_in_same_second_as_untagged_table_insert_is_fully_tagged_uno(ctx, d
 
         rows = list_redlines(doc)
         del_row = next(
-            (r for r in rows if r["type"] == "Delete" and r["RedlineAuthor"] == "WriterAgent (deletions)"),
+            (r for r in rows if r["type"] == "Delete" and r["RedlineAuthor"] == "OfficeAgent (deletions)"),
             None,
         )
         ins_row = next(
             (r for r in rows if r["type"] == "Insert" and is_agent_token(r["RedlineComment"])),
             None,
         )
-        assert del_row is not None, f"missing tagged WriterAgent (deletions) Delete row in {rows}"
+        assert del_row is not None, f"missing tagged OfficeAgent (deletions) Delete row in {rows}"
         assert ins_row is not None, f"missing tagged Insert row in {rows}"
         assert is_agent_token(del_row["RedlineComment"]), del_row
         assert del_row["RedlineComment"] == ins_row["RedlineComment"]
@@ -143,7 +143,7 @@ def test_all_matches_after_stacked_delete_tags_later_matches_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_new_redlines_since_keeps_same_second_untagged_agent_insert_uno(ctx, doc):
-    """A new untagged WriterAgent Insert dated the same second as an old one is this edit's, not a split piece."""
+    """A new untagged OfficeAgent Insert dated the same second as an old one is this edit's, not a split piece."""
     from plugin.writer.review_authors import INSERT_AUTHOR
     from plugin.writer.review_scan import new_redlines_since, snapshot_redline_ids
 

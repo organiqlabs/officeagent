@@ -146,4 +146,4 @@ config:
     default: true
     internal: true
     label: Agent edit split author colors
-    helper: "Author whole-block deletions as 'WriterAgent (deletions)' so they show in a second colour."
+    helper: "Author whole-block deletions as 'OfficeAgent (deletions)' so they show in a second colour."

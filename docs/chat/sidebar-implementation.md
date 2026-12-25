@@ -4,7 +4,7 @@
 
 **Goal:** Move "Chat with Document" from a menu item to a sidebar panel (or right-dockable toolbar) so users can have it persistently visible on the right side of Writer.
 
-**Current state:** The sidebar panel is **working**. "Chat with Document" appears in the WriterAgent deck in the sidebar with Response area, Ask field, and Send button. There is no separate "Chat with Document" menu item in `Addons.xcu` (Edit Selection / Extend Selection remain menu and hamburger actions).
+**Current state:** The sidebar panel is **working**. "Chat with Document" appears in the OfficeAgent deck in the sidebar with Response area, Ask field, and Send button. There is no separate "Chat with Document" menu item in `Addons.xcu` (Edit Selection / Extend Selection remain menu and hamburger actions).
 
 In-chat `/` **popup** is a toolkit listbox window parented to the Ask peer (prefix filter, LRU, Esc/arrows/Tab/Enter); `ENABLE_SLASH` is on in `slash_popup.py`. Tier 1 presets also run on Send via `slash_commands.py` (rewrite / answer / local router). Full list: [slash-commands.md](slash-commands.md).
 
@@ -145,7 +145,7 @@ If the deck title shows but the content area is blank (rich or plain), check `wr
 createContainerWindow returned root_window=False
 ```
 
-That means `Dialogs/ChatPanelDialog.xdl` was not loadable. A past hot-deploy bug synced both `Dialogs/` and lowercase `dialogs/`; on Windows those are the same folder, so the second sync wiped `ChatPanelDialog.xdl`. Deploy and packaging now use a single **`Dialogs/`** tree only. Confirm the file exists under the unopkg cache `WriterAgent.oxt/Dialogs/` after deploy; panel creation logs `dialog_url` and raises if the window is missing.
+That means `Dialogs/ChatPanelDialog.xdl` was not loadable. A past hot-deploy bug synced both `Dialogs/` and lowercase `dialogs/`; on Windows those are the same folder, so the second sync wiped `ChatPanelDialog.xdl`. Deploy and packaging now use a single **`Dialogs/`** tree only. Confirm the file exists under the unopkg cache `OfficeAgent.oxt/Dialogs/` after deploy; panel creation logs `dialog_url` and raises if the window is missing.
 
 ### Debug Logging
 
@@ -307,7 +307,7 @@ graph TD
         <value>ChatPanel</value>  <!-- Unique ID -->
     </prop>
     <prop oor:name="DeckId" oor:type="xs:string">
-        <value>WriterAgentDeck</value>  <!-- Custom WriterAgent deck -->
+        <value>WriterAgentDeck</value>  <!-- Custom OfficeAgent deck -->
     </prop>
     <prop oor:name="ContextList">
         <value oor:separator=";">com.sun.star.text.TextDocument, any, visible ;</value>  <!-- Proper format -->
@@ -439,7 +439,7 @@ Reference: Sidebar.xcu snippet (deck + panel):
 
 ### Extension File Layout
 
-For WriterAgent, add:
+For OfficeAgent, add:
 
 ```
 writeragent/
@@ -506,7 +506,7 @@ Simpler approach:
 
 **Option A – New Sidebar Deck (preferred for UX)**
 
-1. Create `registry/org/openoffice/Office/UI/Sidebar.xcu` with WriterAgent deck + Chat panel
+1. Create `registry/org/openoffice/Office/UI/Sidebar.xcu` with OfficeAgent deck + Chat panel
 2. Create `Factories.xcu` registering `ChatPanelFactory`
 3. Implement `ChatPanelFactory` (XUIElementFactory) and `ChatPanel` (XToolPanel) in Python
 4. Panel UI: query field, Send button, response area (multiline, read-only)
@@ -556,7 +556,7 @@ Simpler approach:
 
 ---
 
-## Existing WriterAgent Code to Reuse
+## Existing OfficeAgent Code to Reuse
 
 - `ChatSession.refresh_document_context(model, ...)` (`plugin/chatbot/chat_session.py`) – updates the session's document excerpt
 - `stream_completion(ctx, client, prompt, system_prompt, max_tokens, apply_chunk_fn, on_done_fn, on_error_fn, *, cancel=None, on_stopped_fn=None, completion_out=None)` (`plugin/chatbot/selection.py`) – streaming completion call

@@ -348,7 +348,7 @@ def test_failed_paste_undoes_the_clear():
         with pytest.raises(ToolExecutionError, match="insert transferable"):
             insert_cell_html_rich(calc_doc, MagicMock(), "A1", "<b>x</b>")
 
-    assert fake_undo.entered == ["WriterAgent: Insert HTML"]
+    assert fake_undo.entered == ["OfficeAgent: Insert HTML"]
     assert fake_undo.undone == 1
 
 

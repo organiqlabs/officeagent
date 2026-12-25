@@ -38,7 +38,7 @@ Module: [`plugin/framework/uno_context.py`](../../plugin/framework/uno_context.p
 | `get_desktop`                                               | `com.sun.star.frame.Desktop` from the extension context. Skips create when `desktop_create_is_unsafe()` (no-VCL `uno.bin` / `unopkg`). That answer is cached; process identity does not change. Tests call `reset_desktop_create_is_unsafe_for_tests()`. |
 | `get_toolkit`                                               | `com.sun.star.awt.Toolkit` (event pump / focus).                                                                                                                                                                                                         |
 | `get_package_info`                                          | `PackageInformationProvider` singleton.                                                                                                                                                                                                                  |
-| `set_package_extension_id` / `resolve_package_extension_id` | Pin / detect LibrePy vs WriterAgent vs LibreHarper OXT id.                                                                                                                                                                                               |
+| `set_package_extension_id` / `resolve_package_extension_id` | Pin / detect LibrePy vs OfficeAgent vs LibreHarper OXT id.                                                                                                                                                                                               |
 | `get_extension_url`                                         | Package location URL, else `vnd.sun.star.extension://<id>`.                                                                                                                                                                                              |
 | `get_extension_path`                                        | Filesystem path of the OXT when the package URL is `file://`.                                                                                                                                                                                            |
 | `create_property_value` / `property_arg`                    | Construct `com.sun.star.beans.PropertyValue` / read property by `Name`.                                                                                                                                                                                  |
@@ -114,7 +114,7 @@ Paragraph index helpers used by `DocumentService` live in [`plugin/doc/paragraph
 
 ### 1.4 Chat `DocumentService`
 
-Module: [`plugin/doc/document_helpers.py`](../../plugin/doc/document_helpers.py) — WriterAgent only.
+Module: [`plugin/doc/document_helpers.py`](../../plugin/doc/document_helpers.py) — OfficeAgent only.
 
 | Symbol                          | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -269,7 +269,7 @@ Four URL worlds in this repo. They must not share one helper.
 | Document identity       | `file:` / empty / RuntimeUID                                | `uno_context`, `text_helpers`, `document_research`                                                                            | Share **document** helpers; not HTTP.                                                                                                                                                                               |
 | HTTP / LLM endpoints    | `https:`                                                    | `url_utils`                                                                                                                   | Stay separate.                                                                                                                                                                                                      |
 | Extension / XDL / icons | `vnd.sun.star.extension:` or `file:` package location       | `uno_context.get_extension_url`                                                                                               | Stay on package-info helpers.                                                                                                                                                                                       |
-| Dispatch / factory      | `org.extension.*:`, `private:factory/`, `private:resource/` | `url_utils` (`matches_extension_dispatch_url`, `dispatch_command_from_url`), `main._command_from_dispatch_url`, local loaders | Both products use `matches_extension_dispatch_url` and `dispatch_command_from_url`. WriterAgent appends `URL.Query` only in `main._command_from_dispatch_url`. `private:factory` and `private:resource` stay local. |
+| Dispatch / factory      | `org.extension.*:`, `private:factory/`, `private:resource/` | `url_utils` (`matches_extension_dispatch_url`, `dispatch_command_from_url`), `main._command_from_dispatch_url`, local loaders | Both products use `matches_extension_dispatch_url` and `dispatch_command_from_url`. OfficeAgent appends `URL.Query` only in `main._command_from_dispatch_url`. `private:factory` and `private:resource` stay local. |
 
 ### 2.1 Path ↔ `file:` URL conversion
 
@@ -380,10 +380,10 @@ Do not fold document identity or PathSettings into the HTTP helpers. Tests: `tes
 | Product             | Protocol                                              | Parser                                                                                                                     |
 | ------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | LibrePy             | `org.extension.librepy:`                              | `url_utils.matches_extension_dispatch_url` / `dispatch_command_from_url` (`main_core.py`)                                  |
-| WriterAgent         | `org.extension.writeragent:`                          | `url_utils.matches_extension_dispatch_url` / `dispatch_command_from_url` via `main._command_from_dispatch_url` (`main.py`) |
+| OfficeAgent         | `org.extension.writeragent:`                          | `url_utils.matches_extension_dispatch_url` / `dispatch_command_from_url` via `main._command_from_dispatch_url` (`main.py`) |
 | Review context menu | `org.extension.writeragent:writer.accept_change` etc. | `change_context_menu.py`                                                                                                   |
 
-LibrePy and WriterAgent both use those helpers (`main_core.py` and `main.py`). WriterAgent `Query` joining stays in `main.py` because of `chatbot.debug_sidebar`.
+LibrePy and OfficeAgent both use those helpers (`main_core.py` and `main.py`). OfficeAgent `Query` joining stays in `main.py` because of `chatbot.debug_sidebar`.
 
 **Forbidden:** `vnd.sun.star.script:…?location=application` for sidebar/XDL (deadlock). Documented in `dialogs.py` and [uno-dialogs.md](uno-dialogs.md).
 
@@ -441,7 +441,7 @@ Classification: **intentional split** (keep) / **accidental copy** (unify later)
 | `get_document_from_frame` vs `get_active_document`            | Sidebar must bind the **frame’s** document, not Desktop current (wrong-doc bug).                                   |
 | `url_utils.path_from_file_url` URL→path vs UNO converters     | Off-main, no PyUNO, Windows drive/UNC.                                                                             |
 | `uno_read` vs `uno_call`                                      | `uno_read` returns default on non-disposal Exception; `uno_call` wraps non-disposal failures as `UnoObjectError`.  |
-| LibrePy vs WriterAgent dispatch parsers                       | Two OXT protocol ids.                                                                                              |
+| LibrePy vs OfficeAgent dispatch parsers                       | Two OXT protocol ids.                                                                                              |
 | PathSettings `Work` vs `UserConfig` vs `Storage_writable`     | Different directories.                                                                                             |
 
 ### 3.3 Thin wrappers (leave; don’t add more layers)
@@ -516,7 +516,7 @@ Do **not** re-merge a monolithic `uno_helpers.py`. Prefer the smallest existing 
 4. `visual_helpers` vs `image_tools` (wrappers already delegate).
 5. `url_utils.path_from_file_url` (used by sandbox off-main and notebook import fallback; no UNO, Windows).
 6. `private:factory/*` loaders (different factory + Hidden/`_blank` contracts).
-7. LibrePy vs WriterAgent dispatch protocol parsers.
+7. LibrePy vs OfficeAgent dispatch protocol parsers.
 8. PathSettings property meanings (`Work` / `UserConfig` / `Storage_writable`).
 9. `uno_read` vs `uno_call` (read with default vs wrap as error).
 

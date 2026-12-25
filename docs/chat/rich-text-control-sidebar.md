@@ -108,7 +108,7 @@ flowchart TB
     xdl_dialog --> rich_control
 ```
 
-| Surface                            | Outside document?  | Rich text?           | WriterAgent chat             |
+| Surface                            | Outside document?  | Rich text?           | OfficeAgent chat             |
 | ---------------------------------- | ------------------ | -------------------- | ---------------------------- |
 | `dlg:textfield` / `UnoControlEdit` | Yes                | Plain `Text`         | Fallback when config off     |
 | `TextField` + `RichText=true`      | Yes (dialog model) | LO-native attributes | **Default transcript**       |

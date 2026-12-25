@@ -23,8 +23,8 @@ For LibrePy (`make manifest-core`), a slim manifest is produced with `--modules 
 - `build/generated/Dialogs/*.xdl`: Standalone dialog definitions (e.g. `VisionSettingsDialog.xdl`).
 - `extension/Dialogs/dialog.xlb`: Catalog of dialog IDs updated to include standalone dialogs.
 - `extension/description.xml`: Extension description containing current version from `plugin/version.py`.
-- `extension/META-INF/manifest.xml`: UNO component registration entries (WriterAgent build only).
-- `extension/Addons.xcu` / `extension-core/Addons.xcu`: `en-US` `Title` values patched from `module.yaml` action titles and `menu_titles` (WriterAgent on `make manifest`, LibrePy on `make manifest-core`).
+- `extension/META-INF/manifest.xml`: UNO component registration entries (OfficeAgent build only).
+- `extension/Addons.xcu` / `extension-core/Addons.xcu`: `en-US` `Title` values patched from `module.yaml` action titles and `menu_titles` (OfficeAgent on `make manifest`, LibrePy on `make manifest-core`).
 
 ## Settings Tabs and Saved Fields
 

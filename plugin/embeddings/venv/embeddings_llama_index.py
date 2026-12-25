@@ -5,7 +5,7 @@
 """Trusted venv LlamaIndex search/indexing backend.
 
 Uses idiomatic LlamaIndex retrieval (QueryFusionRetriever + optional cross-encoder rerank)
-over the existing SQLite corpus.db. Storage and ODF extraction stay WriterAgent-owned; this
+over the existing SQLite corpus.db. Storage and ODF extraction stay OfficeAgent-owned; this
 module only orchestrates retrieve → rerank → tool hits.
 """
 from __future__ import annotations

@@ -229,7 +229,7 @@ def commit_recorded_mutation(
 def record_write(doc: Any, ctx: Any, apply_fn: Callable[[], _T]) -> tuple[_T, bool]:
     """Run one logical Writer edit as one reviewable change; return (apply_fn's value, recording).
 
-    In Record/Wait the review session turns Track Changes on under WriterAgent's author and tags
+    In Record/Wait the review session turns Track Changes on under OfficeAgent's author and tags
     what LibreOffice records as one change; in Off the edit applies as is, so the user's own
     recording still records it. *recording* is is_recording_changes(doc) read inside the session
     after the edit, so it is True exactly when LibreOffice recorded what the edit inserted; callers

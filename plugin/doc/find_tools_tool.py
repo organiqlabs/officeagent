@@ -8,7 +8,7 @@ The MCP server advertises a small core tool set; the ~100+ specialized tools are
 callable by name but hidden from ``tools/list`` to keep it short. ``tool_find`` exposes
 the same full specialized **domain catalog** the sidebar/delegate gateway uses, then
 returns ready-to-call MCP schemas for a chosen ``domain`` -- so MCP-only hosts (no
-WriterAgent LLM endpoint configured) can reach the full tool set without bloating
+OfficeAgent LLM endpoint configured) can reach the full tool set without bloating
 ``tools/list``.
 
 Workflow: ``tool_find()`` → pick a domain from ``available_domains`` →

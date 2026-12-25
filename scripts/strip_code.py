@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — AST-based release-bundle stripping tool
+# OfficeAgent — AST-based release-bundle stripping tool
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

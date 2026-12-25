@@ -268,7 +268,7 @@ _BULK_UNRELIABLE_MSG = (
     "(Edit > Track Changes > Manage)."
 )
 _BULK_AGENT_PRESENT_MSG = (
-    "This document has %d agent edit(s) awaiting your review (WriterAgent tracked changes). The "
+    "This document has %d agent edit(s) awaiting your review (OfficeAgent tracked changes). The "
     "agent must not accept or reject its own edits -- you resolve those in the review popup or "
     "Edit > Track Changes > Manage. accept-all / reject-all run only when no agent changes are pending."
 )

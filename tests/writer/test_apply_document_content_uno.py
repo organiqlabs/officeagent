@@ -3655,7 +3655,7 @@ def test_apply_content_refuses_while_undo_locked_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 @roundtrip
 def test_insert_at_end_is_one_undo_step_uno(ctx, doc):
-    """An end insert is one undo entry titled "WriterAgent edit", and Undo removes the whole insert."""
+    """An end insert is one undo entry titled "OfficeAgent edit", and Undo removes the whole insert."""
     from plugin.doc.compound_undo import AGENT_EDIT_UNDO_TITLE
 
     tctx = native_writer_tool_context(doc, ctx)
@@ -3678,7 +3678,7 @@ def test_insert_at_end_is_one_undo_step_uno(ctx, doc):
 @with_native_doc("writer", reuse=False)
 @roundtrip
 def test_unrecorded_replace_refuses_other_authors_insertion_uno(ctx, doc):
-    """With Track Changes off, replacing another author's pending insertion is refused (search, anchors, dry_run, all_matches), while WriterAgent's own insertion and recorded edits work."""
+    """With Track Changes off, replacing another author's pending insertion is refused (search, anchors, dry_run, all_matches), while OfficeAgent's own insertion and recorded edits work."""
     tctx = native_writer_tool_context(doc, ctx)
     tool = ApplyDocumentContent()
 

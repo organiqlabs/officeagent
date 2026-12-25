@@ -367,13 +367,13 @@ def test_is_next_cell_boundary_markdown_and_code():
     assert _is_next_cell_boundary("Heading 3", "Cell 3: Markdown", None) is True
     assert _is_next_cell_boundary("Heading 3", "Cell 5: Raw", None) is True
     assert _is_next_cell_boundary("Preformatted Text", "old stdout", None) is False
-    assert _is_next_cell_boundary("WriterAgent Notebook In", "In [1]:", "WriterAgent Notebook In") is True
-    assert _is_next_cell_boundary("WriterAgent Notebook In", "", "WriterAgent Notebook In") is False
+    assert _is_next_cell_boundary("OfficeAgent Notebook In", "In [1]:", "OfficeAgent Notebook In") is True
+    assert _is_next_cell_boundary("OfficeAgent Notebook In", "", "OfficeAgent Notebook In") is False
     assert _is_next_cell_boundary("Heading 2", "1. Creating Arrays", None) is True
     assert _is_next_cell_boundary("Text Body", "A transpose swaps axes.", None) is True
     assert _is_next_cell_boundary("Preformatted Text", "Out [1]: 42", None) is False
     # Fallback stdout style must not count as the next cell, or re-runs stack.
-    assert _is_next_cell_boundary("WriterAgent Notebook Output", "old stdout", None) is False
+    assert _is_next_cell_boundary("OfficeAgent Notebook Output", "old stdout", None) is False
     assert _is_next_cell_boundary("Quotations", "A blockquote", None) is True
     assert _is_next_cell_boundary("List 1 Start", "A list item", None) is True
 
@@ -481,7 +481,7 @@ def _walker_scenario(paragraphs: list[tuple[str, str]], *, collapsed: bool = Fal
         patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=start),
         patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=None),
         patch("plugin.notebook.notebook_runner._frame_portions", return_value=()),
-        patch("plugin.notebook.notebook_runner.resolve_para_style", return_value="WriterAgent Notebook In"),
+        patch("plugin.notebook.notebook_runner.resolve_para_style", return_value="OfficeAgent Notebook In"),
     ):
         clear_cell_output(doc, cell)
     return paras
@@ -491,8 +491,8 @@ def _walker_scenario(paragraphs: list[tuple[str, str]], *, collapsed: bool = Fal
     "paragraphs,expected_remaining,collapsed",
     [
         pytest.param(
-            [("Preformatted Text", "old stdout"), ("WriterAgent Notebook In", "[In [ ]]\tCell 2: Code")],
-            [("WriterAgent Notebook In", "[In [ ]]\tCell 2: Code")],
+            [("Preformatted Text", "old stdout"), ("OfficeAgent Notebook In", "[In [ ]]\tCell 2: Code")],
+            [("OfficeAgent Notebook In", "[In [ ]]\tCell 2: Code")],
             False,
             id="uses_set_string_not_delete_contents",
         ),
@@ -555,7 +555,7 @@ def test_is_output_bookmark_home_empty_text_body_not_heading():
     stdout.getString.return_value = ""
 
     prompt = MagicMock()
-    prompt.ParaStyleName = "WriterAgent Notebook In"
+    prompt.ParaStyleName = "OfficeAgent Notebook In"
     prompt.getString.return_value = "In [1]:"
 
     with patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=None):
@@ -565,7 +565,7 @@ def test_is_output_bookmark_home_empty_text_body_not_heading():
         assert _is_output_bookmark_home(prompt, doc, cell) is True
 
     nxt = MagicMock()
-    nxt.ParaStyleName = "WriterAgent Notebook In"
+    nxt.ParaStyleName = "OfficeAgent Notebook In"
     nxt.getString.return_value = "In [3]:"
     with (
         patch("plugin.notebook.notebook_runner._code_field_paragraph_end", return_value=MagicMock()),
@@ -643,7 +643,7 @@ def test_insert_stdout_paragraph_splits_before_next_cell_chrome():
     doc.getText.return_value = text
 
     with patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=cursor):
-        _insert_stdout_paragraph(doc, cell, cursor, "hello", "Preformatted Text", "WriterAgent Notebook In")
+        _insert_stdout_paragraph(doc, cell, cursor, "hello", "Preformatted Text", "OfficeAgent Notebook In")
 
     assert [call.args[1] for call in text.insertControlCharacter.call_args_list] == [
         PARAGRAPH_BREAK,
@@ -670,7 +670,7 @@ def test_insert_stdout_paragraph_does_not_split_long_stdout_in_empty_paragraph()
         patch("plugin.notebook.notebook_runner._reanchor_output_bookmark"),
         patch("plugin.notebook.notebook_runner._collapse_leading_empty_paragraphs"),
     ):
-        _insert_stdout_paragraph(doc, cell, cursor, "x" * 40_000, "Preformatted Text", "WriterAgent Notebook In")
+        _insert_stdout_paragraph(doc, cell, cursor, "x" * 40_000, "Preformatted Text", "OfficeAgent Notebook In")
 
     split.assert_not_called()
     text.insertString.assert_called_once()
@@ -861,7 +861,7 @@ def test_insert_stdout_paragraph_no_break_when_para_empty():
 
     with patch("plugin.notebook.notebook_runner._cursor_after_bookmark", return_value=cursor):
         _insert_stdout_paragraph(
-            doc, cell, cursor, "NumPy Version: 2.5.2", "Preformatted Text", "WriterAgent Notebook In"
+            doc, cell, cursor, "NumPy Version: 2.5.2", "Preformatted Text", "OfficeAgent Notebook In"
         )
 
     text.insertControlCharacter.assert_not_called()
@@ -931,7 +931,7 @@ def test_run_cell_for_doc_hex_setup_error_shows_msgbox():
     ):
             run_cell_for_doc_hex(ctx, doc, hex_id)
             mocks.execute.assert_not_called()
-            mocks.msgbox.assert_called_once_with(ctx, "WriterAgent", "Code cell is empty.")
+            mocks.msgbox.assert_called_once_with(ctx, "OfficeAgent", "Code cell is empty.")
 def test_clear_cell_output_preserves_spacer_before_next_heading():
     """Delete stdout but not the empty paragraph immediately before the next cell."""
     remaining = _walker_scenario(

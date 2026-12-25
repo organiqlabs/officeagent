@@ -231,12 +231,12 @@ def test_get_debug_route_reads_client_address(monkeypatch):
         route = mod._registry.match("GET", "/debug")
         assert route is not None
 
-        remote = MockHandler({"X-WriterAgent-Debug-Token": "known-token"})
+        remote = MockHandler({"X-OfficeAgent-Debug-Token": "known-token"})
         remote.client_address = ("10.1.2.3", 9)
         route.handler(remote)
         assert remote.sent_responses == [403]
 
-        local = MockHandler({"X-WriterAgent-Debug-Token": "known-token"})
+        local = MockHandler({"X-OfficeAgent-Debug-Token": "known-token"})
         local.client_address = ("127.0.0.1", 9)
         route.handler(local)
         assert local.sent_responses == [200]

@@ -1546,7 +1546,7 @@ def test_agent_changes_surfaces_redline_errors(monkeypatch):
 
     rl = MagicMock()
     rl.getPropertyValue.side_effect = lambda name: {
-        "RedlineAuthor": "WriterAgent",
+        "RedlineAuthor": "OfficeAgent",
         "RedlineComment": "wa:tok-1",
     }[name]
 

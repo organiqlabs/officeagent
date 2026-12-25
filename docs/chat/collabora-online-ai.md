@@ -1,9 +1,9 @@
-# Architectural Analysis & Dev Guide: Collabora Online AI vs. WriterAgent
+# Architectural Analysis & Dev Guide: Collabora Online AI vs. OfficeAgent
 
 > [!NOTE]
 > **Source Repository Location**: `~/Desktop/collaboffice`
 
-This document compares **Collabora Online's server-driven AI** (`coolwsd` / `wsd/AIChatSession`) with **WriterAgent's in-process Python plugin**. It maps feature parity, lists Collabora patterns worth adopting, and provides PyUNO reference sketches for gaps. Production code for several areas already lives under `plugin/` — see the parity table before implementing from scratch.
+This document compares **Collabora Online's server-driven AI** (`coolwsd` / `wsd/AIChatSession`) with **OfficeAgent's in-process Python plugin**. It maps feature parity, lists Collabora patterns worth adopting, and provides PyUNO reference sketches for gaps. Production code for several areas already lives under `plugin/` — see the parity table before implementing from scratch.
 
 ---
 
@@ -18,8 +18,8 @@ graph TD
         D <-->|C++ LOKit API| E[LibreOffice Core Engine]
     end
 
-    subgraph WriterAgentPlugin [WriterAgent Client-Side Plugin]
-        F[LibreOffice UI / Python Sidebar Panel] <-->|Direct Method Calls| G[WriterAgent Python Core]
+    subgraph WriterAgentPlugin [OfficeAgent Client-Side Plugin]
+        F[LibreOffice UI / Python Sidebar Panel] <-->|Direct Method Calls| G[OfficeAgent Python Core]
         G -->|Async Background Thread| H[LlmClient Python HTTP]
         H <-->|HTTPS| I[External LLM API]
         G <-->|Direct PyUNO Bridge| J[Local LibreOffice In-Process DOM]
@@ -28,7 +28,7 @@ graph TD
 
 ### Key Differences at a Glance
 
-| Architectural Dimension         | Collabora Online AI (`coolwsd` + `coolkit`)                                                                                                                                                                                             | WriterAgent (Python Sidebar Plugin)                                                                                        |
+| Architectural Dimension         | Collabora Online AI (`coolwsd` + `coolkit`)                                                                                                                                                                                             | OfficeAgent (Python Sidebar Plugin)                                                                                        |
 | :------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
 | **Orchestration Location**      | **Server-side** inside the C++ `coolwsd` daemon (`AIChatSession.cpp`).                                                                                                                                                                  | **Client-side** directly inside the user's LibreOffice instance.                                                           |
 | **Document Interaction Bridge** | **Protocol Serialization**: Messages are serialized to protocol text (`extractdocumentstructure`, `transformdocumentstructure`) and sent down via IPC sockets to jail-sandboxed child processes (`ChildSession.cpp`) to run LOKit APIs. | **In-Process Object Bridge**: Direct Python-to-C++ interaction using the **PyUNO bridge**.                                 |
@@ -38,11 +38,11 @@ graph TD
 
 ---
 
-## WriterAgent Parity at a Glance
+## OfficeAgent Parity at a Glance
 
-Collabora registers **11 LLM tools** in `AIChatSession::buildToolDefinitions` (`wsd/AIChatSession.cpp`). This table maps each capability to WriterAgent status and code.
+Collabora registers **11 LLM tools** in `AIChatSession::buildToolDefinitions` (`wsd/AIChatSession.cpp`). This table maps each capability to OfficeAgent status and code.
 
-| Collabora capability           | Status           | WriterAgent location                                                                                                                                                                                                                                                                                                                                | Collabora source                                                  |
+| Collabora capability           | Status           | OfficeAgent location                                                                                                                                                                                                                                                                                                                                | Collabora source                                                  |
 | :----------------------------- | :--------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------- |
 | `image_generate`               | **Implemented**  | [`plugin/writer/images/`](../../plugin/writer/images/), [../images/generation.md](../images/generation.md)                                                                                                                                                                                                                                          | `AIChatSession.cpp` — terminal tool, ends loop                    |
 | `extract_document_structure`   | **Partial**      | [`get_tree`](../../plugin/writer/outline.py), [`plugin/draw/tree.py`](../../plugin/draw/tree.py)                                                                                                                                                                                                                                                    | Kit `extractdocumentstructure`; optional `filter=`                |
@@ -64,25 +64,25 @@ Collabora registers **11 LLM tools** in `AIChatSession::buildToolDefinitions` (`
 
 ## Features to Consider Adopting (1–9)
 
-Collabora Online has implemented several robust, structured AI interactions. Since WriterAgent runs in-process with a full PyUNO bridge, we can implement gaps **more efficiently and natively** without WebSocket serialization.
+Collabora Online has implemented several robust, structured AI interactions. Since OfficeAgent runs in-process with a full PyUNO bridge, we can implement gaps **more efficiently and natively** without WebSocket serialization.
 
 ### 1. Spreadsheet Function Discovery (`list_functions`) - Implemented
 
 - **The Feature**: The LLM needs to know what Calc functions are available to prevent hallucinating formulas or using incorrect localized names.
 - **Collabora's Path**: `commandvalues command=.uno:CalcFunctionList` via kit (`AIChatSession.cpp`).
-- **WriterAgent Path**: **Implemented** in [`plugin/calc/formulas.py`](../../plugin/calc/formulas.py). Uses PyUNO `com.sun.star.sheet.FunctionDescriptions` with case-insensitive partial substring searching (searching both function names and descriptions) to avoid context bloat.
+- **OfficeAgent Path**: **Implemented** in [`plugin/calc/formulas.py`](../../plugin/calc/formulas.py). Uses PyUNO `com.sun.star.sheet.FunctionDescriptions` with case-insensitive partial substring searching (searching both function names and descriptions) to avoid context bloat.
 
 ### 2. Calc Formula Pre-evaluation (`evaluate_formula`) - Implemented
 
 - **The Feature**: Evaluates a formula _before_ writing it, returning result or error to the LLM.
 - **Collabora's Path**: `.uno:EvaluateFormula?cell=…&formula=…`.
-- **WriterAgent Path**: **Implemented** in [`plugin/calc/formulas.py`](../../plugin/calc/formulas.py). Putting it in the main chatbot context wasn't ideal because standard evaluation is already covered by writing to cell and reading the error (making a pre-eval tool redundant). We enabled it inside the **specialized `errors` tier** if LLMs want to try it in specialized planning contexts. Uses our advanced side-effect-free **Sheet-Copy Pattern** to duplicate the active sheet, evaluate relative formulas at the target cell context address (resolving relative cell dependencies against live duplicated cell values perfectly), and cleanly delete the copied sheet.
+- **OfficeAgent Path**: **Implemented** in [`plugin/calc/formulas.py`](../../plugin/calc/formulas.py). Putting it in the main chatbot context wasn't ideal because standard evaluation is already covered by writing to cell and reading the error (making a pre-eval tool redundant). We enabled it inside the **specialized `errors` tier** if LLMs want to try it in specialized planning contexts. Uses our advanced side-effect-free **Sheet-Copy Pattern** to duplicate the active sheet, evaluate relative formulas at the target cell context address (resolving relative cell dependencies against live duplicated cell values perfectly), and cleanly delete the copied sheet.
 
 ### 3. Structured Slide Transformations (`transform_document_structure`)
 
 - **The Feature**: Single JSON transaction for slide navigation, layout, text, bullets, UNO formatting, and `GenerateImage.N`.
 - **Collabora's Path**: `DocumentToolDescriptions.hpp` + kit `transformdocumentstructure` + `AIChatSession.cpp`.
-- **WriterAgent Path**: Unified transform engine (appendix C summarizes schema; full spec in upstream header). See roadmap P2.
+- **OfficeAgent Path**: Unified transform engine (appendix C summarizes schema; full spec in upstream header). See roadmap P2.
 
   A command that does not apply returns `status: "error"`, `message`, `applied`, `warnings`, `current_slide`, and (for command errors) `failed_at`; earlier commands in `applied` stay in the document under one `WriterCompoundUndo` step. Static schema failures are rejected upfront before any mutation or undo context: invalid slide-index tokens, non-string slide names, malformed `.uno` argument JSON, and bad top-level `UnoCommand` specifications. State-dependent failures remain in the engine: page count bounds, shape count, text lengths, master slide existence, slide-name lookups, and UNO dispatch execution. A failed top-level `UnoCommand` returns error before `SlideCommands`; a command exception returns error with `failed_at`; a failed sub-command stops the rest of that `EditTextObject`, and a failed `SelectText` does not leave the previous range formatted; `InsertText` selects the inserted text so a following `.uno:Bold` / `.uno:Italic` formats that text (`drviews2.cxx`); invalid layout names and out-of-range ids error; text selection fails closed on out-of-range paragraph or character indexes rather than clamping; whole-shape selection (`SelectText: []`) formats mapped UNO properties directly on the cursor to prevent toggle dispatches.
 
@@ -90,37 +90,37 @@ Collabora Online has implemented several robust, structured AI interactions. Sin
 
 - **The Feature**: Placeholders applied immediately; `GenerateImage` completions hot-swapped asynchronously.
 - **Collabora's Path**: `processTransformImageGenerations` in `AIChatSession.cpp`.
-- **WriterAgent Path**: Placeholder shapes + [`run_in_background`](../../plugin/framework/worker_pool.py) + main-thread drain via [`async_stream`](../../plugin/framework/async_stream.py) (appendix D). WriterAgent already has [`image_generate`](../../plugin/writer/images/images.py) for sidebar/chat.
+- **OfficeAgent Path**: Placeholder shapes + [`run_in_background`](../../plugin/framework/worker_pool.py) + main-thread drain via [`async_stream`](../../plugin/framework/async_stream.py) (appendix D). OfficeAgent already has [`image_generate`](../../plugin/writer/images/images.py) for sidebar/chat.
 
 ### 5. Dynamic Link Target Mapping (`extract_link_targets`)
 
 - **The Feature**: Dictionary of anchor targets (`Name|table`, `Heading|outline`, etc.) for hyperlinks and TOC.
 - **Collabora's Path**: LOKit `extractRequest` / kit `extractlinktargets`.
-- **WriterAgent Path**: PyUNO enumeration (appendix E); extend categories to match Collabora (OLE, drawing objects, images).
+- **OfficeAgent Path**: PyUNO enumeration (appendix E); extend categories to match Collabora (OLE, drawing objects, images).
 
 ### 6. Document Outline / Structure Extraction (`extract_document_structure`)
 
 - **The Feature**: Unified structural JSON before complex edits; optional **filters** (`contentcontrol`, `charts`, `docprops`, `slides`).
 - **Collabora's Path**: Kit `extractdocumentstructure` (`wsd/protocol.txt`).
-- **WriterAgent Path**: Prefer existing **`get_tree`** (appendix F); add `filter=` parameter for parity.
+- **OfficeAgent Path**: Prefer existing **`get_tree`** (appendix F); add `filter=` parameter for parity.
 
 ### 7. Transactional Undo Context Grouping (`XUndoManager`)
 
 - **The Feature**: Batch LLM edits collapse to one Ctrl+Z step.
 - **Collabora's Path**: Implicit via LOKit / single transform dispatch.
-- **WriterAgent Path**: Use production **`WriterCompoundUndo`** (appendix G); extend to full chat/tool loop (not only edit-selection today).
+- **OfficeAgent Path**: Use production **`WriterCompoundUndo`** (appendix G); extend to full chat/tool loop (not only edit-selection today).
 
 ### 8. Dynamic AI Model Discovery (`fetch_models`)
 
 - **The Feature**: Populate model dropdowns from provider `/v1/models`.
 - **Collabora's Path**: File server `/fetch-models`.
-- **WriterAgent Path**: **Already implemented** in [`model_fetcher.py`](../../plugin/framework/client/model_fetcher.py) (appendix H is a reference sketch only).
+- **OfficeAgent Path**: **Already implemented** in [`model_fetcher.py`](../../plugin/framework/client/model_fetcher.py) (appendix H is a reference sketch only).
 
 ### 9. Host Allowlisting & Security Safeguards (SSRF Protection)
 
 - **The Feature**: Restrict custom API URLs to trusted hosts in enterprise deployments.
 - **Collabora's Path**: `KIT_HOST_ALLOWLIST` regex before HTTP.
-- **WriterAgent Path**: **Already implemented** — `ipaddress` checks and endpoint validation in `model_fetcher.py` / `llm_client.py` (appendix I is a minimal sketch).
+- **OfficeAgent Path**: **Already implemented** — `ipaddress` checks and endpoint validation in `model_fetcher.py` / `llm_client.py` (appendix I is a minimal sketch).
 
 ---
 
@@ -129,13 +129,13 @@ Collabora Online has implemented several robust, structured AI interactions. Sin
 ### 10. Batch Formula Commit with Approval (`set_cell_formula`)
 
 - **Collabora**: Batch `{cell, formula}` array; `aichatapproval` summary; on approve runs `.uno:GoToCell` then `.uno:EnterString` per pair (`AIChatSession::handleApprove`).
-- **WriterAgent**: Extend `write_range` or add `set_cell_formula` tool; wrap in `WriterCompoundUndo`; reuse `show_approval_dialog`. System prompt: always `evaluate_formula` first.
+- **OfficeAgent**: Extend `write_range` or add `set_cell_formula` tool; wrap in `WriterCompoundUndo`; reuse `show_approval_dialog`. System prompt: always `evaluate_formula` first.
 - **Priority**: P0 (see roadmap).
 
 ### 11. Formula Dependency Diagnosis (`.uno:FormulaDepChain`)
 
 - **Collabora**: `Control.AIChatSidebar.ts` — `fetchFormulaDependencyChain`, `diagnoseFormulaError`, entry `helpfixformulaerror` / formula error menu.
-- **WriterAgent**: `.uno:FormulaDepChain` command values JSON is LibreOfficeKit-only (not exposed on UNO documents), so [`plugin/calc/formula_dep_chain.py`](../../plugin/calc/formula_dep_chain.py) collects precedents via `XFormulaQuery` to complement `detect_errors`; the contextual UI entry → structured user message remains open (appendix K).
+- **OfficeAgent**: `.uno:FormulaDepChain` command values JSON is LibreOfficeKit-only (not exposed on UNO documents), so [`plugin/calc/formula_dep_chain.py`](../../plugin/calc/formula_dep_chain.py) collects precedents via `XFormulaQuery` to complement `detect_errors`; the contextual UI entry → structured user message remains open (appendix K).
 - **Priority**: P0.
 
 ### 12. Rich Impress Slide DSL (`EditTextObject`, extended `SlideCommands`)
@@ -152,17 +152,17 @@ Collabora's transform schema (`wsd/DocumentToolDescriptions.hpp`) is much larger
 | Objects          | `MarkObject`, `UnMarkObject`                                                         |
 | Document-level   | Top-level `UnoCommand` (e.g. change tracking)                                        |
 
-WriterAgent today uses **atomic** Draw tools ([`plugin/draw/`](../../plugin/draw/)). A unified engine should port the schema incrementally (roadmap P2).
+OfficeAgent today uses **atomic** Draw tools ([`plugin/draw/`](../../plugin/draw/)). A unified engine should port the schema incrementally (roadmap P2).
 
 ### 13. Writer/Calc Content Controls
 
 - **Collabora**: `ContentControls.ByIndex.N`, `ByTag`, `ByAlias` in transforms; extract with `filter=contentcontrol`.
-- **WriterAgent**: **Gap** — no content-control tools. PyUNO exploration depends on LO version (`XContentControls` / form fields). See appendix L.
+- **OfficeAgent**: **Gap** — no content-control tools. PyUNO exploration depends on LO version (`XContentControls` / form fields). See appendix L.
 
 ### 14. Filtered Structure Extraction
 
 - **Collabora**: `extract_document_structure` optional `filter` per `wsd/protocol.txt`.
-- **WriterAgent**: Extend `get_tree` or add `get_document_structure(filter=…)` tool.
+- **OfficeAgent**: Extend `get_tree` or add `get_document_structure(filter=…)` tool.
 
 ### 15. Inspect vs Mutate Approval Tiers
 
@@ -172,37 +172,37 @@ WriterAgent today uses **atomic** Draw tools ([`plugin/draw/`](../../plugin/draw
 | Sensitive read | —                                                            | `extract_document_structure`                       |
 | Mutate         | —                                                            | `transform_document_structure`, `set_cell_formula` |
 
-WriterAgent mapping: `ToolBase.is_mutation` + optional `requires_approval` → `show_approval_dialog` in tool loop.
+OfficeAgent mapping: `ToolBase.is_mutation` + optional `requires_approval` → `show_approval_dialog` in tool loop.
 
 ### 16. Navigation-Only Transform Fast Path
 
 - **Collabora**: `SlideCommands` containing **only** `JumpToSlide` / `JumpToSlideByName` skip approval (`AIChatSession::executeToolCall`, `navigationOnly`).
-- **WriterAgent**: Pattern for preview/navigation that never opens undo context.
+- **OfficeAgent**: Pattern for preview/navigation that never opens undo context.
 
 ### 17. Tool-Loop Guardrails
 
 - **Collabora**: `toolRoundsRemaining` default **5**; parallel `tool_calls` from one assistant message executed **sequentially**; `image_generate` **terminates** the loop.
-- **WriterAgent**: `chat_max_tool_rounds` in config; review sequential vs parallel execution in [`tool_loop.py`](../../plugin/chatbot/tool_loop.py).
+- **OfficeAgent**: `chat_max_tool_rounds` in config; review sequential vs parallel execution in [`tool_loop.py`](../../plugin/chatbot/tool_loop.py).
 
 ### 18. Tool Progress Streaming (`aichatprogress`)
 
 - **Collabora**: Server pushes `{requestId, toolName, status}` during long kit operations.
-- **WriterAgent**: Map to `StreamQueueKind` / sidebar status updates in [`async_stream.py`](../../plugin/framework/async_stream.py).
+- **OfficeAgent**: Map to `StreamQueueKind` / sidebar status updates in [`async_stream.py`](../../plugin/framework/async_stream.py).
 
 ### 19. Rejection Recovery Messages
 
 - **Collabora**: Tool-specific JSON `error` strings on user reject so the model retries correctly (`AIChatSession::handleApprove`).
-- **WriterAgent**: Document standard rejection payloads per tool name in tool-loop results.
+- **OfficeAgent**: Document standard rejection payloads per tool name in tool-loop results.
 
 ### 20. Doc-Type System Prompts + Selection Gating
 
 - **Collabora**: Spreadsheet prompts (US formula syntax, `cell://` links, evaluate-before-commit); Impress layout/bullet rules from `DocumentToolDescriptions.hpp`; skip full extract when user message already contains selection markdown.
-- **WriterAgent**: Extend [`plugin/framework/constants.py`](../../plugin/framework/constants.py) and send handlers for doc-type modules.
+- **OfficeAgent**: Extend [`plugin/framework/constants.py`](../../plugin/framework/constants.py) and send handlers for doc-type modules.
 
 ### 21. Calc Chat UX: Clickable `cell://` References
 
 - **Collabora**: Renders `[B2](cell://B2)` as clickable spans → `navigateToCell`.
-- **WriterAgent**: Sidebar markdown post-processor + optional `navigate_to_cell` tool (appendix M). **Priority**: P1.
+- **OfficeAgent**: Sidebar markdown post-processor + optional `navigate_to_cell` tool (appendix M). **Priority**: P1.
 
 ---
 
@@ -216,7 +216,7 @@ Reference sketches for **gaps** or patterns not yet wrapped as tools. Snippets m
 
 ### C. Unified Slide Transform (`transform_document_structure`) — partial in plugin
 
-**Canonical schema**: Collabora [`wsd/DocumentToolDescriptions.hpp`](https://github.com/CollaboraOnline/online/blob/master/wsd/DocumentToolDescriptions.hpp) (`TRANSFORM_PARAM_DESCRIPTION`). WriterAgent embeds a summary in [`plugin/draw/transform_schema.py`](../../plugin/draw/transform_schema.py) (`COLLABORA_TRANSFORM_DSL_URL`); execution is PyUNO in [`transform_engine.py`](../../plugin/draw/transform_engine.py) (not `.uno:TransformDocumentStructure`, which is LOKit-only).
+**Canonical schema**: Collabora [`wsd/DocumentToolDescriptions.hpp`](https://github.com/CollaboraOnline/online/blob/master/wsd/DocumentToolDescriptions.hpp) (`TRANSFORM_PARAM_DESCRIPTION`). OfficeAgent embeds a summary in [`plugin/draw/transform_schema.py`](../../plugin/draw/transform_schema.py) (`COLLABORA_TRANSFORM_DSL_URL`); execution is PyUNO in [`transform_engine.py`](../../plugin/draw/transform_engine.py) (not `.uno:TransformDocumentStructure`, which is LOKit-only).
 
 **V1**: Impress `SlideCommands` (navigation, slide mgmt, layouts, `SetText`, `EditTextObject` / nested `UnoCommand`). **Deferred**: `GenerateImage`, `MarkObject`, content controls, user approval.
 
@@ -224,11 +224,11 @@ Reference sketches for **gaps** or patterns not yet wrapped as tools. Snippets m
 
 **EditTextObject formatting**: Partial-selection commands that exist on a text cursor range: Bold, Italic, Underline, Strikeout, Shadowed, SuperScript, SubScript, the four `*Para` alignments (LeftPara, RightPara, JustifyPara, CenterPara), `Color`, and `CharBackColor`. Whole-shape dispatch still covers `DefaultBullet` and `DefaultNumbering`.
 
-**Implementation**: Use production [`SlideCommandEngine`](../../plugin/draw/transform_engine.py). In WriterAgent V1, image generation (`GenerateImage.N`, `InsertImageAt.N`), marking (`MarkObject`, `UnMarkObject`), and content controls (`ContentControls.*`) are deferred (use atomic draw/image tools instead), and the tool is currently unregistered (`ToolBaseDummy`). Re-enabling requires dropping `ToolBaseDummy`, moving to the `specialized` tier with a shortened description, and enforcing an allowlist of permitted `.uno` command names (matching Collabora's `GetKitUnoCommandList`).
+**Implementation**: Use production [`SlideCommandEngine`](../../plugin/draw/transform_engine.py). In OfficeAgent V1, image generation (`GenerateImage.N`, `InsertImageAt.N`), marking (`MarkObject`, `UnMarkObject`), and content controls (`ContentControls.*`) are deferred (use atomic draw/image tools instead), and the tool is currently unregistered (`ToolBaseDummy`). Re-enabling requires dropping `ToolBaseDummy`, moving to the `specialized` tier with a shortened description, and enforcing an allowlist of permitted `.uno` command names (matching Collabora's `GetKitUnoCommandList`).
 
 ### D. Progressive Image Generation & Placement
 
-WriterAgent already implements image generation ([`images.py`](../../plugin/writer/images/images.py), [../images/generation.md](../images/generation.md)). For Impress **transform** placeholders:
+OfficeAgent already implements image generation ([`images.py`](../../plugin/writer/images/images.py), [../images/generation.md](../images/generation.md)). For Impress **transform** placeholders:
 
 1. Insert loading graphic shape on main thread.
 2. Fetch image in background via `run_in_background`.
@@ -238,7 +238,7 @@ Avoid `tempfile.mktemp()` — use `tempfile.NamedTemporaryFile(delete=False)` pe
 
 ### E. Dynamic Link Target Mapping (`extract_link_targets`) — partial in plugin
 
-PyUNO sketch for unified `name|type` addresses (extend WriterAgent bookmark/tree tooling):
+PyUNO sketch for unified `name|type` addresses (extend OfficeAgent bookmark/tree tooling):
 
 ```python
 def get_document_link_targets(ctx) -> dict[str, list[str]]:
@@ -300,7 +300,7 @@ The standalone `urllib` example below is **obsolete** for new code:
 
 ### I. Endpoint Allowlisting — implemented (reference sketch)
 
-Production: host validation via `ipaddress` and URL parsing in `model_fetcher.py` / `llm_client.py` (supports localhost, corporate gateways, OpenRouter, etc.). The strict regex-only sample is narrower than WriterAgent's actual behavior.
+Production: host validation via `ipaddress` and URL parsing in `model_fetcher.py` / `llm_client.py` (supports localhost, corporate gateways, OpenRouter, etc.). The strict regex-only sample is narrower than OfficeAgent's actual behavior.
 
 ### J. Approved Formula Batch Write — not yet in plugin
 
@@ -316,7 +316,7 @@ def apply_approved_formulas(ctx, pairs: list[tuple[str, str]]) -> None:
     dispatcher = ctx.getServiceManager().createInstanceWithContext(
         "com.sun.star.frame.DispatchHelper", ctx
     )
-    undo = WriterCompoundUndo(doc, "WriterAgent: Set formulas")
+    undo = WriterCompoundUndo(doc, "OfficeAgent: Set formulas")
     try:
         for cell, formula in pairs:
             # .uno:GoToCell then .uno:EnterString — matches Collabora AIChatSession::handleApprove
@@ -332,7 +332,7 @@ def apply_approved_formulas(ctx, pairs: list[tuple[str, str]]) -> None:
 
 ```python
 # Collabora: browser commandvalues command=.uno:FormulaDepChain (LibreOfficeKit-only)
-# WriterAgent: plugin/calc/formula_dep_chain.py::fetch_formula_dep_chain (XFormulaQuery)
+# OfficeAgent: plugin/calc/formula_dep_chain.py::fetch_formula_dep_chain (XFormulaQuery)
 
 def build_formula_diagnosis_prompt(dep_chain: dict, cell_address: str, formula: str) -> str:
     return (
@@ -379,7 +379,7 @@ def navigate_to_cell(ctx, address: str) -> None:
 
 ## Adoption Roadmap
 
-Prioritized for WriterAgent impact vs effort. Each item lists Collabora reference and target module.
+Prioritized for OfficeAgent impact vs effort. Each item lists Collabora reference and target module.
 
 ### P0 — Calc reliability (high impact, medium effort)
 
@@ -409,7 +409,7 @@ Prioritized for WriterAgent impact vs effort. Each item lists Collabora referenc
 
 ## Source Index
 
-| Topic                | Collabora Online                                                                                         | WriterAgent                                                                |
+| Topic                | Collabora Online                                                                                         | OfficeAgent                                                                |
 | :------------------- | :------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
 | Tool definitions     | `wsd/AIChatSession.cpp` — `buildToolDefinitions`                                                         | [`plugin/framework/tool.py`](../../plugin/framework/tool.py)               |
 | Transform schema     | `wsd/DocumentToolDescriptions.hpp`                                                                       | [`plugin/draw/transform_schema.py`](../../plugin/draw/transform_schema.py) |
@@ -426,7 +426,7 @@ Prioritized for WriterAgent impact vs effort. Each item lists Collabora referenc
 ---
 
 > [!NOTE]
-> WriterAgent does not need Collabora's WebSocket routing, kit jails, or LOKit protocol serialization. Prefer **existing plugin modules** (parity table) over copy-pasting sketches; use appendices for gaps and roadmap ordering.
+> OfficeAgent does not need Collabora's WebSocket routing, kit jails, or LOKit protocol serialization. Prefer **existing plugin modules** (parity table) over copy-pasting sketches; use appendices for gaps and roadmap ordering.
 
 ## Open
 

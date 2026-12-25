@@ -2,7 +2,7 @@
 """Run PySpector on plugin/ with project FP rules disabled.
 
 Used by ``make pyspector`` / ``make pyspector-report`` (``make pyspector`` is part of make typecheck / make test).
-Disables rules reviewed as false positives or accepted known risks for WriterAgent.
+Disables rules reviewed as false positives or accepted known risks for OfficeAgent.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Optional
 # tempfile.gettempdir() is /tmp on Unix and %TEMP% on Windows.
 _AST_CACHE_DIR = Path(tempfile.gettempdir()) / "writeragent-pyspector-cache" / "ast"
 
-# Rule IDs reviewed as false positives or accepted known risks for WriterAgent.
+# Rule IDs reviewed as false positives or accepted known risks for OfficeAgent.
 _DISABLED_RULE_IDS = (
     "PY101",  # Tool.execute / chart helpers mistaken for SQL cursor.execute
     "PATH813",  # controlled cache/gallery mkdir/unlink/read
@@ -58,10 +58,10 @@ def _inject_disabled_rules(rules_toml: str) -> str:
         return rules_toml + f"\n[defaults]\ndisabled_rule_ids = [\n{extra}\n]\n"
     # Idempotent: already injected for this project.
     window = rules_toml[idx : idx + 1200]
-    if '"PY101"' in window and "WriterAgent project disable" in window:
+    if '"PY101"' in window and "OfficeAgent project disable" in window:
         return rules_toml
     insert_at = idx + len(marker)
-    lines = "".join(f'\n  "{rid}",  # WriterAgent project disable' for rid in _DISABLED_RULE_IDS)
+    lines = "".join(f'\n  "{rid}",  # OfficeAgent project disable' for rid in _DISABLED_RULE_IDS)
     return rules_toml[:insert_at] + lines + rules_toml[insert_at:]
 
 

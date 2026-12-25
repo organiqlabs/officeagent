@@ -7,7 +7,7 @@
 # (at your option) any later version.
 """Dialog and execution logic for Tools → Run Python Script (Writer, Calc, and Draw/Impress).
 
-LibrePy and WriterAgent both register this menu. Writer inserts HTML at the
+LibrePy and OfficeAgent both register this menu. Writer inserts HTML at the
 selection; Calc writes values from the active selection; Draw/Impress shows a
 message only.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - document-sized embedding encode + query bench (venv worker).
+# OfficeAgent - document-sized embedding encode + query bench (venv worker).
 """Benchmark batch encode via the warm venv worker (Pickle5 IPC).
 
 Historical note: pre-schema-v2 benches used SQLite BLOB + NumPy search in index.db.
@@ -265,7 +265,7 @@ def main() -> int:
         return 1
 
     write_paragraphs_json(args.odt, texts)
-    print("--- WriterAgent embedding bench (venv worker) ---")
+    print("--- OfficeAgent embedding bench (venv worker) ---")
     print(f"Python: {exe}")
     print(f"Document: {args.odt}  paragraphs: {len(texts)}")
     print(f"Paragraphs JSON: {PARAGRAPHS_PATH}")

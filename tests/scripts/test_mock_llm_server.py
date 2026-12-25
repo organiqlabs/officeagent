@@ -451,7 +451,7 @@ def test_http_404(mock_http):
 
 def test_comment_with_document_text_calls_add_comment():
     doc_system_msg = (
-        "You are WriterAgent.\n\n"
+        "You are OfficeAgent.\n\n"
         "[DOCUMENT CONTENT]\n"
         "Document length: 30 characters.\n\n"
         "[DOCUMENT START]\n"
@@ -476,7 +476,7 @@ def test_comment_with_document_text_calls_add_comment():
 
 def test_comment_with_empty_document_calls_apply_document_content():
     empty_system_msg = (
-        "You are WriterAgent.\n\n"
+        "You are OfficeAgent.\n\n"
         "[DOCUMENT CONTENT]\n"
         "[DOCUMENT START]\n\n"
         "[END DOCUMENT]"
@@ -499,7 +499,7 @@ def test_comment_with_empty_document_calls_apply_document_content():
 
 def test_comment_ignores_selection_markers():
     empty_with_caret = (
-        "You are WriterAgent.\n\n"
+        "You are OfficeAgent.\n\n"
         "[DOCUMENT CONTENT]\n"
         "[DOCUMENT START]\n"
         "[SELECTION_START][SELECTION_END]\n"
@@ -518,7 +518,7 @@ def test_comment_ignores_selection_markers():
     assert out.tool_name == "apply_content"
 
     non_empty_with_caret = (
-        "You are WriterAgent.\n\n"
+        "You are OfficeAgent.\n\n"
         "[DOCUMENT CONTENT]\n"
         "[DOCUMENT START]\n"
         "[SELECTION_START][SELECTION_END]Welcome to the sample document\n"
@@ -1277,7 +1277,7 @@ def test_summarize_chat_payload_doc_len_and_current_query():
         "messages": [
             {
                 "role": "system",
-                "content": "intro\n[DOCUMENT CONTENT]\nWelcome to WriterAgent.\n[END DOCUMENT]\n",
+                "content": "intro\n[DOCUMENT CONTENT]\nWelcome to OfficeAgent.\n[END DOCUMENT]\n",
             },
             {
                 "role": "user",
@@ -1285,14 +1285,14 @@ def test_summarize_chat_payload_doc_len_and_current_query():
             },
         ],
     }
-    assert document_content_len(payload["messages"]) == len("Welcome to WriterAgent.")
+    assert document_content_len(payload["messages"]) == len("Welcome to OfficeAgent.")
     rec = summarize_chat_payload(
         payload,
         Completion(tool_name="delegate_to_subagent", tool_args={"domain": "web_research", "task": "q"}),
     )
     assert rec["has_current_query_mark"] is True
     assert rec["current_query"] == "look up latest Python"
-    assert rec["doc_content_len"] == len("Welcome to WriterAgent.")
+    assert rec["doc_content_len"] == len("Welcome to OfficeAgent.")
     assert rec["n_messages"] == 2
     assert rec["payload_chars"] == sum(
         len(m["content"]) for m in payload["messages"] if isinstance(m.get("content"), str)
@@ -1321,7 +1321,7 @@ def test_document_content_len_and_words_snapshot_header():
     from scripts.mock_llm_server import _extract_document_words, document_content_len
     from plugin.framework.client.shim_helpers import snapshot_text
 
-    doc = "Welcome to WriterAgent with important words."
+    doc = "Welcome to OfficeAgent with important words."
     snap = snapshot_text(doc)
     # User send format: list of content blocks
     messages_user = [
@@ -1330,7 +1330,7 @@ def test_document_content_len_and_words_snapshot_header():
     ]
     assert document_content_len(messages_user) == len(doc)
     words = _extract_document_words(messages_user)
-    assert "WriterAgent" in words
+    assert "OfficeAgent" in words
     assert "Welcome" in words
 
     # Tool loop format: snapshot folded into the last tool result message
@@ -1340,7 +1340,7 @@ def test_document_content_len_and_words_snapshot_header():
     ]
     assert document_content_len(messages_tool) == len(doc)
     words_tool = _extract_document_words(messages_tool)
-    assert "WriterAgent" in words_tool
+    assert "OfficeAgent" in words_tool
 
     # Tracked-deletion markers must not leak into extracted document words
     marked_snap = snapshot_text("Alpha\n[tracked deletion]\n[tracked deletion, 2 paragraphs]\nOmega")

@@ -24,8 +24,8 @@ $ErrorActionPreference = "Stop"
 
 $ProjectRoot  = Split-Path $PSScriptRoot
 $ExtensionId  = "org.extension.writeragent"
-$ExtensionOxt = "WriterAgent.oxt"
-$BundleName   = "WriterAgent"
+$ExtensionOxt = "OfficeAgent.oxt"
+$BundleName   = "OfficeAgent"
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 

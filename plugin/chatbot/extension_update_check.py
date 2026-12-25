@@ -8,7 +8,7 @@
 #
 """Extension version check vs published ``update.xml`` (weekly GitHub fetch; not chat logic).
 
-Shared by WriterAgent, LibrePy, and LibreHarper. Scheduling is once per process per
+Shared by OfficeAgent, LibrePy, and LibreHarper. Scheduling is once per process per
 product (sidebar wire / StartupJob / HarperProofreader); this module owns fetch,
 compare, notify, and the schedule helper. A transient fetch/parse failure records a
 ~6 h retry instead of waiting a full week.
@@ -50,7 +50,7 @@ class UpdateCheckProfile:
 
 UPDATE_CHECK_PROFILES: dict[str, UpdateCheckProfile] = {
     EXTENSION_ID_WRITERAGENT: UpdateCheckProfile(
-        display_name="WriterAgent",
+        display_name="OfficeAgent",
         update_xml_url=f"{_GITHUB_RAW}/update.xml",
         config_key_epoch="extension_update_check_epoch",
     ),

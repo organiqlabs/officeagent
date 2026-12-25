@@ -47,7 +47,7 @@ def is_kokoro_voice_id(voice: str) -> bool:
 
 def tts_test_sample() -> str:
     """Localized sample sentence for Settings → Speech → Test voice."""
-    return _("Hello, I'm your LibreOffice WriterAgent.")
+    return _("Hello, I'm your LibreOffice OfficeAgent.")
 
 
 def clean_provider_name(provider_or_label: str) -> str:

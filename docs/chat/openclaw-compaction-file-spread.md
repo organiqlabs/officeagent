@@ -1,14 +1,14 @@
-# Why OpenClaw compaction is 107 files and WriterAgent's is one module
+# Why OpenClaw compaction is 107 files and OfficeAgent's is one module
 
 **Date**: 2026-09-09
-**Scope**: File layout of conversation compaction in [OpenClaw](https://github.com/openclaw/openclaw) vs the WriterAgent v1 design in [`compaction-dev-plan.md`](compaction-dev-plan.md). Numbers measured from a local OpenClaw tree (`Desktop/Python/openclaw`).
+**Scope**: File layout of conversation compaction in [OpenClaw](https://github.com/openclaw/openclaw) vs the OfficeAgent v1 design in [`compaction-dev-plan.md`](compaction-dev-plan.md). Numbers measured from a local OpenClaw tree (`Desktop/Python/openclaw`).
 **Status**: analysis only — no code changes. The development plan is being edited separately; this document does not replace it.
 
-This is the "why so many files" companion to the compaction plan. It does **not** restate the 8-step algorithm, the 70% trigger, or the WriterAgent call-site recipe. Those live in the plan.
+This is the "why so many files" companion to the compaction plan. It does **not** restate the 8-step algorithm, the 70% trigger, or the OfficeAgent call-site recipe. Those live in the plan.
 
-> **TL;DR:** The 107-file figure is a `*compact*` filename glob over a multi-runtime product, not the size of the algorithm. Half of those hits are tests. The portable algorithm is one 988-line file. The rest is product surface WriterAgent does not have (Gateway RPC, Telegram `/compact`, Codex native harness, safeguard quality audits, successor transcripts, plugin providers, Anthropic/OpenAI _server-side_ compact) plus TypeScript file-per-phase layering and compatibility barrels. WriterAgent already has one session, one HTTP client, and one send path, and it has a written rule against splitting those. So the same algorithm lands as **one new UNO-free module plus ~4 call sites**.
+> **TL;DR:** The 107-file figure is a `*compact*` filename glob over a multi-runtime product, not the size of the algorithm. Half of those hits are tests. The portable algorithm is one 988-line file. The rest is product surface OfficeAgent does not have (Gateway RPC, Telegram `/compact`, Codex native harness, safeguard quality audits, successor transcripts, plugin providers, Anthropic/OpenAI _server-side_ compact) plus TypeScript file-per-phase layering and compatibility barrels. OfficeAgent already has one session, one HTTP client, and one send path, and it has a written rule against splitting those. So the same algorithm lands as **one new UNO-free module plus ~4 call sites**.
 
-The same pattern showed up in the framework audit ([`openclaw-framework-debt-analysis.md`](../openclaw-framework-debt-analysis.md) §3.2): OpenClaw is disciplined, not sloppy. It pays for extra runtimes and extra indirection. WriterAgent has spent years putting related things in the same file so a feature like this does not have to invent a new tree.
+The same pattern showed up in the framework audit ([`openclaw-framework-debt-analysis.md`](../openclaw-framework-debt-analysis.md) §3.2): OpenClaw is disciplined, not sloppy. It pays for extra runtimes and extra indirection. OfficeAgent has spent years putting related things in the same file so a feature like this does not have to invent a new tree.
 
 ---
 
@@ -56,7 +56,7 @@ So: the 107 number is a search artifact. The question is why the _production_ ha
 
 ## 2. The algorithm is already one file
 
-`packages/agent-core/src/harness/compaction/compaction.ts` (988 lines) is the portable essence. Its public surface is the whole feature WriterAgent is porting:
+`packages/agent-core/src/harness/compaction/compaction.ts` (988 lines) is the portable essence. Its public surface is the whole feature OfficeAgent is porting:
 
 | Export                                                                | Job                                               |
 | --------------------------------------------------------------------- | ------------------------------------------------- |
@@ -70,7 +70,7 @@ So: the 107 number is a search artifact. The question is why the _production_ ha
 
 `shouldCompact` is 9 lines (267–275). The rest of that file is estimator + cut-point + prompts + apply.
 
-WriterAgent v1 maps that file onto `plugin/chatbot/compaction.py`. Odysseus already did the same job in one Python file (`odysseus/src/context_compactor.py`, 527 lines). The 53-file remainder is **not more algorithm**. It is OpenClaw wrapping that file for every runtime it ships.
+OfficeAgent v1 maps that file onto `plugin/chatbot/compaction.py`. Odysseus already did the same job in one Python file (`odysseus/src/context_compactor.py`, 527 lines). The 53-file remainder is **not more algorithm**. It is OpenClaw wrapping that file for every runtime it ships.
 
 ---
 
@@ -104,7 +104,7 @@ flowchart TB
   harness --> codex
 ```
 
-WriterAgent has **one** of those boxes: a LibreOffice sidebar `ChatSession` that already owns `messages`, already talks to `LlmClient`, and already spawns `spawn_llm_worker`. There is no Gateway, no channel `/compact`, no native Codex/Claude CLI session to compact, no plugin summarizer registry, no server-side compact transport.
+OfficeAgent has **one** of those boxes: a LibreOffice sidebar `ChatSession` that already owns `messages`, already talks to `LlmClient`, and already spawns `spawn_llm_worker`. There is no Gateway, no channel `/compact`, no native Codex/Claude CLI session to compact, no plugin summarizer registry, no server-side compact transport.
 
 Each extra runtime is not a re-export. It brings real constraints:
 
@@ -117,7 +117,7 @@ Each extra runtime is not a re-export. It brings real constraints:
 | Plugin provider          | A third-party can replace `generateSummary`                                                                                                                                                              |
 | `packages/ai` transports | Anthropic `context_management` and OpenAI `/responses/compact` are _server_ compact, a different algorithm, still named `*compact*`                                                                      |
 
-WriterAgent v1 does none of that. The plan's non-goals list is almost a directory listing of OpenClaw's extra files.
+OfficeAgent v1 does none of that. The plan's non-goals list is almost a directory listing of OpenClaw's extra files.
 
 ### 3.2 File-per-phase TypeScript
 
@@ -133,9 +133,9 @@ Inside `src/agents/embedded-agent-runner/` alone there are **21 production compa
 | Product extras                      | `compaction-hooks.ts`, `compaction-successor.ts`, `compaction-duplicate-user-messages.ts`, `post-compaction-loop-guard.ts`, `server-endpoint-compaction.ts`                                                  |         384 + 369 + 97 + 195 + 121 |
 | Pre-prompt / overflow inside `run/` | `preemptive-compaction.ts` + `.types.ts`, `compaction-runtime.ts`, `compaction-timeout.ts`, `compaction-retry-aggregate-timeout.ts`, `compaction-live-model-selection.ts`, `compaction-accounting-bridge.ts` | 544 + 8 + 554 + 122 + 73 + 40 + 24 |
 
-`direct-compaction.ts` is a 30-line coordinator that calls prepare → build runtime → execute → dispose. `compact.runtime.ts` is a 20-line lazy `import("./compact.js")` so the Gateway can load compaction on demand. `preemptive-compaction.types.ts` is 8 lines. Those would be functions — or a `from .compaction import compact_session` — in WriterAgent.
+`direct-compaction.ts` is a 30-line coordinator that calls prepare → build runtime → execute → dispose. `compact.runtime.ts` is a 20-line lazy `import("./compact.js")` so the Gateway can load compaction on demand. `preemptive-compaction.types.ts` is 8 lines. Those would be functions — or a `from .compaction import compact_session` — in OfficeAgent.
 
-The planning cluster next door is the same pattern: four files to optionally move summarizer chunking onto `worker_threads` so a 64-message history does not starve Node's event loop (`compaction-planning.ts`, `compaction-planning-projection.ts`, `compaction-planning-worker.ts`, `compaction-planning.worker.ts`, `compaction-planning-worker-runtime.ts`). WriterAgent estimates tokens with `len(text) // 4` on the existing LLM worker thread. There is no event loop to starve.
+The planning cluster next door is the same pattern: four files to optionally move summarizer chunking onto `worker_threads` so a 64-message history does not starve Node's event loop (`compaction-planning.ts`, `compaction-planning-projection.ts`, `compaction-planning-worker.ts`, `compaction-planning.worker.ts`, `compaction-planning-worker-runtime.ts`). OfficeAgent estimates tokens with `len(text) // 4` on the existing LLM worker thread. There is no event loop to starve.
 
 This is the same diffusion the framework audit measured for `src/process/` (15 files for what `worker_pool.py` does in one). Compaction is that pattern applied to a feature instead of to subprocesses.
 
@@ -147,13 +147,13 @@ OpenClaw extracted `packages/agent-core` as a library that returns `Result<T, Er
 
 Then `agent-session-compaction.ts` (497) is an abstract mixin that talks to that bridge. Then `embedded-agent-runner/compact.ts` (504) is another facade that decides native-CLI vs direct vs queued. Then `compact.runtime.ts` lazy-loads _that_. Then `auto-reply/commands-compact.ts` and `gateway/server-methods/sessions-compact.ts` are two more entry facades.
 
-WriterAgent does not have a library/app split inside the extension, does not have a historic throwing API to preserve, and does not lazy-load chatbot modules (LibreOffice already paid the import cost at sidebar create). There is nothing for those barrels to do.
+OfficeAgent does not have a library/app split inside the extension, does not have a historic throwing API to preserve, and does not lazy-load chatbot modules (LibreOffice already paid the import cost at sidebar create). There is nothing for those barrels to do.
 
-### 3.4 Features WriterAgent explicitly deferred
+### 3.4 Features OfficeAgent explicitly deferred
 
 The plan's non-goals are not "we might do these later as extra functions in `compaction.py`." In OpenClaw each one is already a file cluster:
 
-| OpenClaw cluster                                                                      | Prod files (named `*compact*`) |                  LOC | WriterAgent v1                                                                                                                                           |
+| OpenClaw cluster                                                                      | Prod files (named `*compact*`) |                  LOC | OfficeAgent v1                                                                                                                                           |
 | ------------------------------------------------------------------------------------- | -----------------------------: | -------------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Safeguard mode + quality-audit retries (`agent-hooks/compaction-safeguard*.ts`)       |                              4 |                2,081 | Deferred. Default in OpenClaw is now `"safeguard"`; `compaction-safeguard.ts` is 1,485 lines with an `oxlint-disable max-lines` TODO to split it further |
 | `/compact` slash + notices (`auto-reply/commands-compact.ts`, `compaction-notice.ts`) |                             2+ |                 ~536 | Slash commands are stubs; v1 is silent except a drain `STATUS` line                                                                                      |
@@ -167,27 +167,27 @@ The plan's non-goals are not "we might do these later as extra functions in `com
 | Context-engine watchdog                                                               |                              1 |                   34 | No context engine                                                                                                                                        |
 | Codex extension compact                                                               |                              3 |                1,225 | No Codex app-server                                                                                                                                      |
 
-Turning `chat_compaction_enabled` off in WriterAgent also disables overflow retry. OpenClaw keeps preflight/overflow when `compaction.enabled` is false, which is why disable-logic is scattered across runner, auto-reply, and gateway instead of one `if not enabled: return`.
+Turning `chat_compaction_enabled` off in OfficeAgent also disables overflow retry. OpenClaw keeps preflight/overflow when `compaction.enabled` is false, which is why disable-logic is scattered across runner, auto-reply, and gateway instead of one `if not enabled: return`.
 
-### 3.5 Node-only machinery WriterAgent does not need
+### 3.5 Node-only machinery OfficeAgent does not need
 
 Several compact files exist because OpenClaw runs on Node's single-threaded event loop plus a Gateway process:
 
-- **Command-lane queueing** (`compact.queued.ts` 687, `compact.queued-execution.ts` 560) — compaction is a job that must not race other session work. WriterAgent already has `llm_request_lane` (a `threading.Lock`); the plan puts `compact_session` _inside_ that existing `with` block.
-- **`worker_threads` planning** — see §3.2. WriterAgent's estimator is cheap and already off the UI thread.
-- **AbortSignal / aggregate timeout** (`compaction-timeout.ts`, `compaction-retry-aggregate-timeout.ts`, `compaction-safety-timeout.ts`) — Node cancellation tokens. WriterAgent already has `SendCancellation`.
+- **Command-lane queueing** (`compact.queued.ts` 687, `compact.queued-execution.ts` 560) — compaction is a job that must not race other session work. OfficeAgent already has `llm_request_lane` (a `threading.Lock`); the plan puts `compact_session` _inside_ that existing `with` block.
+- **`worker_threads` planning** — see §3.2. OfficeAgent's estimator is cheap and already off the UI thread.
+- **AbortSignal / aggregate timeout** (`compaction-timeout.ts`, `compaction-retry-aggregate-timeout.ts`, `compaction-safety-timeout.ts`) — Node cancellation tokens. OfficeAgent already has `SendCancellation`.
 - **Plugin generation scope** (`withPluginRuntimeGenerationScope` in `compact.ts`) — hot-reload safety for a plugin host. The extension does not hot-reload chatbot code.
-- **Transcript file + SQLite session store** — OpenClaw persists a compaction _entry_ into a session file (`type: "compaction"`). WriterAgent keeps originals in `session.messages` and history_db; the compacted view is a cache. That choice deletes the successor / checkpoint / transcript-writer files from the design.
+- **Transcript file + SQLite session store** — OpenClaw persists a compaction _entry_ into a session file (`type: "compaction"`). OfficeAgent keeps originals in `session.messages` and history_db; the compacted view is a cache. That choice deletes the successor / checkpoint / transcript-writer files from the design.
 
 The framework audit's punchline applies here too: OpenClaw does not have a UNO thread-affinity problem, so it spends its complexity budget on product topology instead.
 
 ---
 
-## 4. What WriterAgent already has (so the new code stays small)
+## 4. What OfficeAgent already has (so the new code stays small)
 
-OpenClaw's compact files keep re-solving session identity, HTTP, concurrency, stop, and config because those concerns are spread across Gateway / auto-reply / harness / agent-core. WriterAgent already clustered them:
+OpenClaw's compact files keep re-solving session identity, HTTP, concurrency, stop, and config because those concerns are spread across Gateway / auto-reply / harness / agent-core. OfficeAgent already clustered them:
 
-| Concern            | WriterAgent (already exists)                                                                                                                | OpenClaw compact files that re-bind it                                                                                  |
+| Concern            | OfficeAgent (already exists)                                                                                                                | OpenClaw compact files that re-bind it                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Session + messages | `ChatSession` in `chat_session.py`. Plan adds one field, `self.compaction`                                                                  | `agent-session-compaction.ts`, `compaction-session-agent.ts`, `compaction-session-execution.ts`, successor, checkpoints |
 | Send / tool loop   | `tool_loop.py` (775) + `tool_loop_state.py` (581) + `tool_loop_actions.py` (325). One spawn path: `spawn_llm_worker` / `spawn_final_stream` | `run/preemptive-compaction.ts`, `run/compaction-runtime.ts`, post-compaction loop guard                                 |
@@ -210,7 +210,7 @@ No new session type, no new HTTP client, no new queue kind, no new FSM event. Th
 
 ---
 
-## 5. WriterAgent's written "put it together" rule
+## 5. OfficeAgent's written "put it together" rule
 
 This is not an accident of a smaller product. The repo tells agents not to split these files.
 
@@ -232,9 +232,9 @@ OpenClaw's equivalent rule, in practice, is the opposite: extract a package (`ag
 
 ---
 
-## 6. Mapping: OpenClaw cluster → WriterAgent destination
+## 6. Mapping: OpenClaw cluster → OfficeAgent destination
 
-| OpenClaw (prod `*compact*` unless noted)                                                         | Files / LOC | WriterAgent v1                                                                                                                     |
+| OpenClaw (prod `*compact*` unless noted)                                                         | Files / LOC | OfficeAgent v1                                                                                                                     |
 | ------------------------------------------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/agent-core/.../compaction.ts` + `utils.ts` + `cjk-chars.ts` + `tool-result-pairing.ts` | ~1,700      | **`plugin/chatbot/compaction.py`** (estimator, cut, summary, `sanitize_tool_pairs`, CJK fast path)                                 |
 | `agent-compaction-constants.ts`                                                                  | 1 / 30      | Constants at top of that module (`MAX_OVERFLOW_COMPACTION_ATTEMPTS = 3`, keep-recent caps)                                         |
@@ -255,7 +255,7 @@ OpenClaw's equivalent rule, in practice, is the opposite: extract a package (`ag
 | Doctor SQLite `*compact*`                                                                        | 3+ / ~700   | Unrelated; ignore                                                                                                                  |
 | Tests in the 107 glob                                                                            | 54 / 31,925 | `tests/chatbot/test_compaction.py` plus a few cases in `test_chat_session.py` / `test_tool_loop_errors.py` (~300–500 LOC, not 32k) |
 
-The plan's "portable essence = 8 files / 2,503 LOC" is the right _read_ list for implementing `compaction.py`. It is not the right _file budget_ for WriterAgent. After you drop the Result bridge, the planning workers, and memory-flush, the essence that must exist in Python is the agent-core 988 + CJK 52 + pairing sanitizer ~20 + overflow predicates ~80.
+The plan's "portable essence = 8 files / 2,503 LOC" is the right _read_ list for implementing `compaction.py`. It is not the right _file budget_ for OfficeAgent. After you drop the Result bridge, the planning workers, and memory-flush, the essence that must exist in Python is the agent-core 988 + CJK 52 + pairing sanitizer ~20 + overflow predicates ~80.
 
 ---
 
@@ -268,16 +268,16 @@ OpenClaw does not need 107 files to compact a conversation. It needs 107 filenam
 3. Inside the embedded runner, TypeScript style splits each lifecycle phase into its own file, including 8-line type files and 20-line lazy-import barrels.
 4. Compatibility barrels exist to preserve a throwing API after `agent-core` moved to `Result`.
 
-WriterAgent can implement the same algorithm in one module because the surrounding machinery is already clustered (`ChatSession`, `LlmClient`, `tool_loop`, `llm_request_lane`, `history_db`, Stop, config), because v1 refuses the extra product surfaces, and because the project has an explicit rule not to invent `session.py` / `send.py` / a second HTTP client for a feature that already has a home.
+OfficeAgent can implement the same algorithm in one module because the surrounding machinery is already clustered (`ChatSession`, `LlmClient`, `tool_loop`, `llm_request_lane`, `history_db`, Stop, config), because v1 refuses the extra product surfaces, and because the project has an explicit rule not to invent `session.py` / `send.py` / a second HTTP client for a feature that already has a home.
 
-Do not "fix" WriterAgent toward OpenClaw's file count. The 1-module design is the feature. If compaction later needs `/compact` or a Settings checkbox, add a function and a call site — not a `plugin/chatbot/compaction/` package.
+Do not "fix" OfficeAgent toward OpenClaw's file count. The 1-module design is the feature. If compaction later needs `/compact` or a Settings checkbox, add a function and a call site — not a `plugin/chatbot/compaction/` package.
 
 ---
 
 ## References
 
-- WriterAgent design: [`compaction-dev-plan.md`](compaction-dev-plan.md) (do not treat this analysis as a substitute).
+- OfficeAgent design: [`compaction-dev-plan.md`](compaction-dev-plan.md) (do not treat this analysis as a substitute).
 - OpenClaw user docs: `openclaw/docs/concepts/compaction.md`, `openclaw/docs/reference/session-management-compaction.md`.
 - Same diffusion pattern, different subsystem: [`openclaw-framework-debt-analysis.md`](../openclaw-framework-debt-analysis.md) §3.2 (`src/process/` vs `worker_pool.py`).
-- WriterAgent clustering rules: [`AGENTS.md`](../../AGENTS.md) (least complexity), [`plugin/chatbot/AGENTS.md`](../../plugin/chatbot/AGENTS.md) (file ownership).
+- OfficeAgent clustering rules: [`AGENTS.md`](../../AGENTS.md) (least complexity), [`plugin/chatbot/AGENTS.md`](../../plugin/chatbot/AGENTS.md) (file ownership).
 - In-tree 1-file prior art: `odysseus/src/context_compactor.py` (527).

@@ -66,7 +66,7 @@ def test_undo_stops_at_the_users_accept_or_reject(resolve_title):
 
     um = MagicMock()
     um.isUndoPossible.return_value = True
-    um.getCurrentUndoActionTitle.side_effect = ["WriterAgent edit#3", resolve_title]
+    um.getCurrentUndoActionTitle.side_effect = ["OfficeAgent edit#3", resolve_title]
     ctx = MagicMock()
     ctx.doc.getUndoManager.return_value = um
     res = Undo().execute(ctx, steps=3)

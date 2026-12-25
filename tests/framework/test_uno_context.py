@@ -118,7 +118,7 @@ def test_product_display_name_follows_extension_id():
     assert product_display_name() == "LibrePy"
 
     set_package_extension_id(EXTENSION_ID_WRITERAGENT)
-    assert product_display_name() == "WriterAgent"
+    assert product_display_name() == "OfficeAgent"
     with patch("plugin.framework.uno_context.is_libreharper", return_value=True):
         assert product_display_name() == "LibreHarper"
 
@@ -485,9 +485,9 @@ def test_product_registry_declares_each_product_once() -> None:
     assert _KNOWN_EXTENSION_IDS == tuple(p.extension_id for p in _PRODUCTS)
     assert len({p.extension_id for p in _PRODUCTS}) == len(_PRODUCTS)
     assert [p for p in _PRODUCTS if p.is_default] == [_DEFAULT_PRODUCT]
-    assert _DEFAULT_PRODUCT.display_name == "WriterAgent"
+    assert _DEFAULT_PRODUCT.display_name == "OfficeAgent"
     assert _LIBREHARPER_PRODUCT.display_name == "LibreHarper"
-    assert {p.display_name for p in _PRODUCTS} == {"LibrePy", "WriterAgent", "LibreHarper"}
+    assert {p.display_name for p in _PRODUCTS} == {"LibrePy", "OfficeAgent", "LibreHarper"}
 
 def test_get_package_info_returns_none_when_ctx_none():
     from plugin.framework.uno_context import get_package_info

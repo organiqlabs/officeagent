@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate focused Tool Loop state machine diagram for WriterAgent.
+Generate focused Tool Loop state machine diagram for OfficeAgent.
 Extracted from the full super-unified diagram to show only tool loop states and transitions.
 """
 
@@ -245,7 +245,7 @@ class ToolLoopStateMachine:
         lines = []
         lines.append("# Tool Loop State Machine")
         lines.append("")
-        lines.append("Focused diagram showing the tool loop component from WriterAgent.")
+        lines.append("Focused diagram showing the tool loop component from OfficeAgent.")
         lines.append("")
 
         # Component legend

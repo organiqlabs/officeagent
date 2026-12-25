@@ -753,7 +753,7 @@ def test_calc_form_create_control_is_one_undo_step_uno(ctx, doc):
     res = tool.execute(tctx, control="checkbox", name="c2", label="L")
     assert res["status"] == "ok", res
     assert page.getCount() == 2
-    assert um.getAllUndoActionTitles() == (_("WriterAgent: Form Control"), "Input")
+    assert um.getAllUndoActionTitles() == (_("OfficeAgent: Form Control"), "Input")
     # Pin that the per-document close registry really attached to this live Calc document
     # (over URP, close safety comes from the harness release; the listener path itself is
     # pinned by test_add_undo_action_releases_callbacks_on_prepare_unload_and_close).
@@ -808,7 +808,7 @@ def test_calc_form_create_control_first_control_and_locked_undo_uno(ctx, doc):
     assert res["status"] == "ok", res
     assert page.getCount() == 1
     assert page.Forms.getCount() == 1
-    assert um.getAllUndoActionTitles() == (_("WriterAgent: Form Control"),)
+    assert um.getAllUndoActionTitles() == (_("OfficeAgent: Form Control"),)
     reg = _UNDO_ACTION_REGISTRIES.get(uid)
     assert reg is not None and len(reg._actions) == 1
 

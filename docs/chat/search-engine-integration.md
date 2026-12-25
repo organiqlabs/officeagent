@@ -1,9 +1,9 @@
 # Search Engine Integration Guide
 
 ** Not implemented yet, just a plan **
-**For Developers: Extending WriterAgent with Custom Search Engines**
+**For Developers: Extending OfficeAgent with Custom Search Engines**
 
-This document covers how to configure and extend WriterAgent's search capabilities using JSON-based engine definitions. Designed for developers who want to integrate private/enterprise search engines or customize existing ones.
+This document covers how to configure and extend OfficeAgent's search capabilities using JSON-based engine definitions. Designed for developers who want to integrate private/enterprise search engines or customize existing ones.
 
 ---
 
@@ -29,7 +29,7 @@ This document covers how to configure and extend WriterAgent's search capabiliti
 
 ## Overview
 
-WriterAgent's search system is designed to be **extensible without requiring code changes**. Instead of writing Python plugins, you define search engines in JSON and let the built-in dispatcher handle execution. This approach:
+OfficeAgent's search system is designed to be **extensible without requiring code changes**. Instead of writing Python plugins, you define search engines in JSON and let the built-in dispatcher handle execution. This approach:
 
 - **Eliminates security risks** (no arbitrary code execution)
 - **Simplifies maintenance** (all logic lives in the core plugin)
@@ -183,7 +183,7 @@ The schema is defined in `search_schema.json` and validates all engine configura
 ```json
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "WriterAgent Search Engine Config",
+  "title": "OfficeAgent Search Engine Config",
   "type": "object",
   "properties": {
     "engines": {
@@ -448,6 +448,6 @@ def _meilisearch_search(self, query):
 
 ## Conclusion
 
-WriterAgent's search system is designed for **flexibility without complexity**. By using JSON configs and a built-in dispatcher, you can integrate almost any search engine without writing Python code. This approach keeps the plugin **secure, maintainable, and extensible** while empowering users to customize their experience.
+OfficeAgent's search system is designed for **flexibility without complexity**. By using JSON configs and a built-in dispatcher, you can integrate almost any search engine without writing Python code. This approach keeps the plugin **secure, maintainable, and extensible** while empowering users to customize their experience.
 
 For questions or contributions, open an issue on [GitHub](https://github.com/KeithCu/writeragent).

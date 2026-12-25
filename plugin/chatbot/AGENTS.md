@@ -24,7 +24,7 @@ the area gotchas.
 - `chat_sidebar_mode.py` — mode dropdown constants, combobox helpers, `SidebarMode`, `release_sticky_session`, and `SidebarModeController` (finish is `on_mode_finished`; the panel does not forward per-mode methods). `chat_sidebar_mode` does not import `panel`.
 - `send_handlers.py` / `tool_loop.py` / `tool_loop_actions.py` — `SendHandlersMixin` and `ToolCallingMixin` composed onto `SendButtonListener`, plus `TurnController` and `ToolLoopActionHost` in `tool_loop_actions.py`. Route send / mid-loop refresh through `ChatSession.refresh_document_context`. No `session.py` / `send.py`.
 - `dialogs.py` — shared XDL / msgbox / checkbox / translate kit. LibrePy Settings and Run Python Script import this.
-- `dialog_views.py` — WriterAgent Settings pages, provider buttons, venv probe UI. `input_box` (Edit/Extend selection) stays here; it is not a generic XDL helper.
+- `dialog_views.py` — OfficeAgent Settings pages, provider buttons, venv probe UI. `input_box` (Edit/Extend selection) stays here; it is not a generic XDL helper.
 - `eval_dashboard_ui.py` — prompt-optimization eval dashboard XDL (`show_eval_dashboard`).
 - `bug_report.py` — GitHub issue URL builder / browser launcher (`msgbox_with_report`, Report bug menu). LibrePy bundles this.
 - `agent_manual.py` — `manual_read` topic map + `full_manual` (agent-backend prompt and MCP).

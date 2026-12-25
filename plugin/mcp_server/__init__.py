@@ -245,7 +245,7 @@ class McpModule(ModuleBase):
         detail = self._formatted_start_failure()
         body = detail or _("Check writeragent_debug.log in your LibreOffice user config folder")
         message = _("MCP server failed to start") + "\n" + body
-        msgbox_with_report(ctx, "WriterAgent", message, reportable=self._start_failure_reportable(), report_title="MCP server failed to start", report_extra=detail)
+        msgbox_with_report(ctx, "OfficeAgent", message, reportable=self._start_failure_reportable(), report_title="MCP server failed to start", report_extra=detail)
 
     def _start_server(self, services: Any) -> bool:
         if main.policy is Policy.test_inline:
@@ -455,7 +455,7 @@ class McpModule(ModuleBase):
         b = self.server
         status = b.get_status() if b else None
         if not status or not status.get("running"):
-            msgbox(ctx, "WriterAgent", self._not_running_status_message())
+            msgbox(ctx, "OfficeAgent", self._not_running_status_message())
             return
 
         local_url = status.get("mcp_url", status.get("url", "?"))
@@ -479,7 +479,7 @@ class McpModule(ModuleBase):
         try:
             dlg = load_writeragent_dialog("ServerStatusDialog", ctx)
             if dlg is None:
-                msgbox(ctx, "WriterAgent", fallback_msg)
+                msgbox(ctx, "OfficeAgent", fallback_msg)
                 return
 
             def set_ctl(name: str, *, label: str | None = None, text: str | None = None, visible: bool | None = None) -> None:
@@ -522,7 +522,7 @@ class McpModule(ModuleBase):
             dlg.dispose()
         except Exception:
             log.exception("Status dialog error")
-            msgbox(ctx, "WriterAgent", fallback_msg)
+            msgbox(ctx, "OfficeAgent", fallback_msg)
 
     # ---- Built-in route handlers ----
 
@@ -531,7 +531,7 @@ class McpModule(ModuleBase):
             200,
             {
                 "status": "healthy",
-                "server": "WriterAgent",
+                "server": "OfficeAgent",
                 "version": EXTENSION_VERSION,
                 "tool_catalog_generation": mcp_session.tool_catalog_generation(),
             },
@@ -540,7 +540,7 @@ class McpModule(ModuleBase):
     def _handle_info(self, body: Any, headers: Any, query: Any) -> tuple[int, dict[str, Any]]:
         log.info("Request: GET / (info) from %s", headers.get("User-Agent"))
         routes = self._registry.list_routes()
-        info = {"name": "WriterAgent", "version": EXTENSION_VERSION, "description": "WriterAgent HTTP server", "routes": ["%s %s" % (m, p) for m, p in sorted(routes)]}
+        info = {"name": "OfficeAgent", "version": EXTENSION_VERSION, "description": "OfficeAgent HTTP server", "routes": ["%s %s" % (m, p) for m, p in sorted(routes)]}
         if self._mcp_routes_registered():
             info["mcp_endpoint"] = mcp_endpoint_url(
                 client_connect_host(get_config("mcp.host")),

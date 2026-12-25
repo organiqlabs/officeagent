@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - Merge Benchmark Results Utility
+# OfficeAgent - Merge Benchmark Results Utility
 # Copyright (c) 2026 KeithCu
 # SPDX-License-Identifier: GPL-3.0-or-later
 """

@@ -1,9 +1,9 @@
 # Why LibreOffice Should Not Copy Microsoft’s `=PY()` Design
 
 **Audience:** Collabora and LibreOffice engineers who want Excel compatibility, plus product people who need the short version.  
-**Scope:** What Microsoft’s Python-in-Excel formula model actually requires of a spreadsheet engine, compared to the local `=PY(code, data?)` design already shipping in WriterAgent / LibrePy, and what would have to change in LibreOffice core (`sc/`, `formula/`, OOXML filters) to match Excel.
+**Scope:** What Microsoft’s Python-in-Excel formula model actually requires of a spreadsheet engine, compared to the local `=PY(code, data?)` design already shipping in OfficeAgent / LibrePy, and what would have to change in LibreOffice core (`sc/`, `formula/`, OOXML filters) to match Excel.
 
-**Recommendation up front:** Keep **`=PY(code, data?)`** (explicit range arguments + Calc’s dependency DAG) as the native, first-class design. Do **not** make Microsoft’s `xl()` + co-volatility model the default Calc API. Excel workbook interchange is a **file conversion** problem: WriterAgent already ships a bidirectional OOXML rewriter ([§5.8](#58-ooxml--xlfnpy-import)) that maps formula-static `xl(%Pn%)` / `_xlws.PY` onto native `=PY(…; ranges)`. That is not “run Excel’s calc model inside Calc.”
+**Recommendation up front:** Keep **`=PY(code, data?)`** (explicit range arguments + Calc’s dependency DAG) as the native, first-class design. Do **not** make Microsoft’s `xl()` + co-volatility model the default Calc API. Excel workbook interchange is a **file conversion** problem: OfficeAgent already ships a bidirectional OOXML rewriter ([§5.8](#58-ooxml--xlfnpy-import)) that maps formula-static `xl(%Pn%)` / `_xlws.PY` onto native `=PY(…; ranges)`. That is not “run Excel’s calc model inside Calc.”
 
 Related: [Enabling NumPy in LibreOffice](../enabling_numpy_in_libreoffice.md) (shipped design), [Collabora Online / jail-safe compute](numpy-jailsafe.md) (thin C++ Add-In + remote service), [Calc UX backlog](../enabling_numpy_in_libreoffice.md#calc-ux-backlog).
 
@@ -11,7 +11,7 @@ Related: [Enabling NumPy in LibreOffice](../enabling_numpy_in_libreoffice.md) (s
 
 ## 1. Short version (for everyone)
 
-|                                               | Microsoft Excel `=PY`                                                                                                                                            | LibreOffice / WriterAgent `=PY` today                                                                                                    |
+|                                               | Microsoft Excel `=PY`                                                                                                                                            | LibreOffice / OfficeAgent `=PY` today                                                                                                    |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | How you pass sheet data into Python           | **UI:** `xl("A1:B10", headers=True)` literals in the editor. **Package:** script bank has `xl(%P2%,headers=True)`; cell is `_xlws.PY(i, returnType, A1:B10, …)`  | As a formula argument: `=PY("…"; A1:B10)` → variable `data`                                                                              |
 | How the spreadsheet knows what to recalculate | **Excel→PY (static):** trailing `_xlws.PY` deps are normal formula precedents. **PY↔PY / globals:** **co-volatility** re-runs all PY cells (not a DAG among PY). | Calc already knows: the `data` arguments are normal precedents                                                                           |
@@ -43,11 +43,11 @@ Those bullets are the compatibility target. Matching Autocomplete text `=PY` wit
 
 ---
 
-## 3. What LibreOffice / WriterAgent has today
+## 3. What LibreOffice / OfficeAgent has today
 
 ### 3.1 Extension path (desktop)
 
-Shipped in WriterAgent / LibrePy (Python Add-In, not in stock LibreOffice):
+Shipped in OfficeAgent / LibrePy (Python Add-In, not in stock LibreOffice):
 
 - **Signature:** `=PY(code, data…)` / `=PYTHON(...)` — IDL `any python([in] string code, [in] sequence<any> data)`.
 - **Ingress:** Calc resolves ranges **before** the Add-In runs; host packs values; warm **user venv** subprocess executes; injects `data` (and `ranges` for varargs).
@@ -94,7 +94,7 @@ flowchart TB
     PS --> Cloud
     CoVol --> Cloud
   end
-  subgraph lo [Native LO / WriterAgent model]
+  subgraph lo [Native LO / OfficeAgent model]
     F2["=PY(code, A1:B10, ...)"]
     Dag["Token precedents in ScTokenArray"]
     Local["Local or service Python"]
@@ -162,9 +162,9 @@ So: **“just add `xl()`” is true for data ingress; false as a complete Calc d
 #### Why dynamic `xl()` deps (C) are still unpleasant in LibreOffice
 
 1. **Add-In API surface:** Stock UNO Add-Ins get args Calc already resolved. There is no supported “during this external call, add precedent X to my formula cell” used by normal spreadsheet functions. You invent broadcast/listener bookkeeping next to `ScFormulaCell`.
-2. **Worker / Online split:** Desktop WriterAgent runs Python **out of process**; Collabora Online runs it in a **compute service**. Every `xl()` is a **synchronous round-trip** (worker→host or service→wsd→kit) unless you prefetch. Excel’s cloud container has a purpose-built bridge; we do not.
+2. **Worker / Online split:** Desktop OfficeAgent runs Python **out of process**; Collabora Online runs it in a **compute service**. Every `xl()` is a **synchronous round-trip** (worker→host or service→wsd→kit) unless you prefetch. Excel’s cloud container has a purpose-built bridge; we do not.
 3. **Branching / dynamic refs:** `xl("A1")` if flag else `xl("Z1")` — dependency set is data-dependent. Static scan cannot win; dynamic registration must replace the previous set each run. Excel itself rejects `xl(variable)` / f-string addresses.
-4. **Re-entrancy:** Formula interpretation on the Solar/main path cannot casually pump events while `xl()` waits on kit I/O (WriterAgent already avoids UI drain on `=PY` to prevent `#VALUE!`).
+4. **Re-entrancy:** Formula interpretation on the Solar/main path cannot casually pump events while `xl()` waits on kit I/O (OfficeAgent already avoids UI drain on `=PY` to prevent `#VALUE!`).
 
 #### Effort (realistic)
 
@@ -193,7 +193,7 @@ Excel later added Partial/Manual modes for Python specifically because automatic
 
 #### What Calc does today
 
-Calc’s pride is the **dependency DAG** and partial recalc: edit one input, recompute the dirty subgraph. Shared-kernel `=PY` in WriterAgent **deliberately does not** co-volatile; authors pass upstream cells as `data` so the DAG orders precedents:
+Calc’s pride is the **dependency DAG** and partial recalc: edit one input, recompute the dirty subgraph. Shared-kernel `=PY` in OfficeAgent **deliberately does not** co-volatile; authors pass upstream cells as `data` so the DAG orders precedents:
 
 ```calc
 =PY("result = x + 1"; A1)
@@ -237,7 +237,7 @@ From `formulacell.cxx` (InterpretTail, matrix result handling):
 
 So a matrix-returning Add-In in a normal cell **does not spill**. CSE / `ScMatrixMode::Formula` covers a fixed block. Excel dynamic arrays (`FILTER`, etc.) are implemented as matrix-returning opcodes with `ForceArrayReturn`, but Calc still lacks Excel’s full **spill range ownership** model (spill as a first-class area that grows/shrinks and participates in deps).
 
-WriterAgent’s auto-spill:
+OfficeAgent’s auto-spill:
 
 - Returns UL value from the formula function.
 - Later (`threading.Timer` ~0.1s) writes other cells and records coordinates in `WriterAgentSpillRegistry`.
@@ -284,7 +284,7 @@ Excel shows busy/connect errors while the cloud kernel runs. LibreOffice already
 
 ### 5.5 Last-expression egress vs `result =` (already aligned)
 
-Excel: last expression wins (notebook style). WriterAgent / LibrePy already do the same when `result` is not assigned:
+Excel: last expression wins (notebook style). OfficeAgent / LibrePy already do the same when `result` is not assigned:
 
 1. If the sandbox namespace was assigned `result` during that run, that value is the cell egress (and `result` is popped so it does not linger in shared-kernel state).
 2. Otherwise, the **last expression** from the executed code (`code_output.output` from `SandboxExecutor`) is used. When the code ends in an `if`, `for`, `with` or `try`, that is the last inner statement whose value is not `None` (a `finally` block does not count).
@@ -299,7 +299,7 @@ So `=PY("np.sum(data)"; A1:A10)` works without `result =`. Explicit `result = �
 
 Excel’s `return_type` and object cards keep a live Python object (e.g. DataFrame) with a compact cell label and a preview UI.
 
-**Difficulty:** Mostly **extension / session** work (WriterAgent Phase 5): object handles in the shared kernel, inspect RPC, dialog. Core might only need to allow a non-scalar sentinel string/value. **Do not** couple this to co-volatility.
+**Difficulty:** Mostly **extension / session** work (OfficeAgent Phase 5): object handles in the shared kernel, inspect RPC, dialog. Core might only need to allow a non-scalar sentinel string/value. **Do not** couple this to co-volatility.
 
 ---
 
@@ -386,7 +386,7 @@ There is **no** new menu item.
 
 **Package guards and atomic writes:** Export ensures `xl/pythonScripts.xml` has an explicit workbook relationship (`http://schemas.microsoft.com/office/2022/relationships/pythonScript`), drops obsolete `xl/calcChain.xml` (part, content-type override, and relationship) to prevent Excel repair prompts, scans for unwritten `_xlws.PY` formulas to avoid orphan script indices, and uses atomic temporary file replacement on disk. Spill clearing visits stored cells inside the bounding rectangle without enumerating large coordinate ranges.
 
-The converter is intentionally not sound for computed references such as `xl(f"A1:A{n}")` or `xl(name)`. Microsoft does not productize those forms either; WriterAgent reports them as unresolved instead of pretending they are DAG-safe. Supported formula-static shapes include fixed ranges, scalar cells, tables, and spill anchors.
+The converter is intentionally not sound for computed references such as `xl(f"A1:A{n}")` or `xl(name)`. Microsoft does not productize those forms either; OfficeAgent reports them as unresolved instead of pretending they are DAG-safe. Supported formula-static shapes include fixed ranges, scalar cells, tables, and spill anchors.
 
 CLI:
 
@@ -412,14 +412,14 @@ What actually fails today:
 | Symptom   | Cause                                                                                                                                                                                                                          |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `#NAME?`  | **Unquoted** `float(` / unknown name treated as a spreadsheet function (`=PY(float(1))`, `=float(1)`)                                                                                                                          |
-| `Err:513` | Formula **symbol** longer than Calc’s `MAXSTRLEN` (**1024**) — hits a single literal over 1,022 UTF-16 units typed in the formula bar (WriterAgent writes joined literals `"…"&"…"` from the editor, converter, and AI writes) |
+| `Err:513` | Formula **symbol** longer than Calc’s `MAXSTRLEN` (**1024**) — hits a single literal over 1,022 UTF-16 units typed in the formula bar (OfficeAgent writes joined literals `"…"&"…"` from the editor, converter, and AI writes) |
 | `Err:508` | Wrong arg separator (`,` vs `;`), **or** curly/smart quotes `“…”` used as delimiters (not `CharString` seps)                                                                                                                   |
 
 Microsoft-length Python in a single formula literal makes **`MAXSTRLEN` and curly quotes** more painful, not “float inside ASCII quotes.”
 
 Emitted Calc formulas are quote-escaped (`"` → `""`) and split into joined literals over 1,022 UTF-16 units ([`quote_code_for_formula`](../../plugin/calc/python/formula_edit.py)). There is no `float(`/`int(`/`str(` rewrite. Same quote-escape for Excel export. That is not a core lexer fix.
 
-**Upstream (deferred):** see [Future LibreOffice formula-string work](../enabling_numpy_in_libreoffice.md#future-libreoffice-formula-string-work) for the concrete Calc compiler plan (`MAXSTRLEN` / curly quotes / tests). Do **not** treat this as WriterAgent scope right now.
+**Upstream (deferred):** see [Future LibreOffice formula-string work](../enabling_numpy_in_libreoffice.md#future-libreoffice-formula-string-work) for the concrete Calc compiler plan (`MAXSTRLEN` / curly quotes / tests). Do **not** treat this as OfficeAgent scope right now.
 
 ---
 
@@ -498,7 +498,7 @@ Registering a name is the easy 5%. Co-volatility, spill, and object cards are th
 - Param / array return classes: `sc/source/core/tool/parclass.cxx`
 - OOXML function maps: `sc/source/filter/oox/formulabase.cxx` (no PY)
 
-### WriterAgent / LibrePy
+### OfficeAgent / LibrePy
 
 - [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md) — shipped `=PY`, session modes, MS comparison table
 - [numpy-jailsafe.md](numpy-jailsafe.md) — Online compute service + core Add-In
@@ -516,7 +516,7 @@ Registering a name is the easy 5%. Co-volatility, spill, and object cards are th
 
 ## 11. One-paragraph summary for a mail thread
 
-Microsoft’s `=PY` is not “Python in a cell.” Authors type `xl("…")` literals; the package stores `pythonScripts.xml` with `xl(%Pn%)` and `_xlws.PY(scriptIndex, returnType, …deps)` so **static Excel→PY edges are normal formula precedents**. The expensive half is **workbook-global co-volatility**, **Excel↔PY flip-flop**, **engine spill**, **object cards**, and a **cloud** runtime—not inventing deps for well-formed static bridges. LibreOffice does **not** need to parse Python for those static edges; a naive string-only Calc `=PY` _would_ go stale without lifting ranges onto formula args. WriterAgent’s `=PY(code, data?)` keeps deps as real tokens and matches Collabora Online’s jail-safe compute shape. **Ship native `=PY`.** Excel Python **files** are a separate, shipped **high-fidelity formula-static** migration path ([§5.8](#58-ooxml--xlfnpy-import)): rewrite `xl(%Pn%)` onto formula args; do **not** make Excel’s PY↔PY scheduler the default Calc API. Defer runtime `PY_XL` / co-volatility.
+Microsoft’s `=PY` is not “Python in a cell.” Authors type `xl("…")` literals; the package stores `pythonScripts.xml` with `xl(%Pn%)` and `_xlws.PY(scriptIndex, returnType, …deps)` so **static Excel→PY edges are normal formula precedents**. The expensive half is **workbook-global co-volatility**, **Excel↔PY flip-flop**, **engine spill**, **object cards**, and a **cloud** runtime—not inventing deps for well-formed static bridges. LibreOffice does **not** need to parse Python for those static edges; a naive string-only Calc `=PY` _would_ go stale without lifting ranges onto formula args. OfficeAgent’s `=PY(code, data?)` keeps deps as real tokens and matches Collabora Online’s jail-safe compute shape. **Ship native `=PY`.** Excel Python **files** are a separate, shipped **high-fidelity formula-static** migration path ([§5.8](#58-ooxml--xlfnpy-import)): rewrite `xl(%Pn%)` onto formula args; do **not** make Excel’s PY↔PY scheduler the default Calc API. Defer runtime `PY_XL` / co-volatility.
 
 ## Open
 

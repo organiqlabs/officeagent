@@ -4,26 +4,26 @@
 
 The Responses API is the successor shape to Chat Completions for OpenAI-style models. It keeps the familiar idea of "send input, receive model output", but replaces chat `messages` and `choices[0].message` with typed `input` and `output` items. A message, a function call, a function-call output, reasoning metadata, and built-in tool results are all separate items.
 
-For WriterAgent, the product opportunity is not just "support another endpoint". The useful opportunity is cheaper and more reliable long-running chat:
+For OfficeAgent, the product opportunity is not just "support another endpoint". The useful opportunity is cheaper and more reliable long-running chat:
 
-- OpenAI Responses can reuse prior turns through `previous_response_id` or the Conversations API, so WriterAgent does not need to resend the whole conversation and all intermediate tool-call items every round.
+- OpenAI Responses can reuse prior turns through `previous_response_id` or the Conversations API, so OfficeAgent does not need to resend the whole conversation and all intermediate tool-call items every round.
 - OpenAI reports better cache utilization for Responses, especially with reasoning models and stable tool schemas.
-- Responses has a cleaner tool-call item model than Chat Completions, which maps well to WriterAgent's existing multi-round tool loop.
+- Responses has a cleaner tool-call item model than Chat Completions, which maps well to OfficeAgent's existing multi-round tool loop.
 - OpenRouter's Responses API is currently beta and explicitly stateless. It is useful for early compatibility testing, but it will not provide the server-side state/cost benefit until OpenRouter implements stateful continuation or equivalent caching.
 
-This plan keeps the implementation small: preserve WriterAgent's current session, tool registry, FSM, smolagents wrapper, streaming UI, cancellation, and provider auth. Add a Responses transport below `LlmClient` that normalizes Responses wire data back into the same return shape the rest of WriterAgent already consumes.
+This plan keeps the implementation small: preserve OfficeAgent's current session, tool registry, FSM, smolagents wrapper, streaming UI, cancellation, and provider auth. Add a Responses transport below `LlmClient` that normalizes Responses wire data back into the same return shape the rest of OfficeAgent already consumes.
 
 ## Audience Primer
 
 ### Chat Completions Today
 
-WriterAgent currently sends this shape to OpenAI-compatible providers:
+OfficeAgent currently sends this shape to OpenAI-compatible providers:
 
 ```json
 {
   "model": "openai/gpt-oss-120b",
   "messages": [
-    { "role": "system", "content": "You are WriterAgent..." },
+    { "role": "system", "content": "You are OfficeAgent..." },
     { "role": "user", "content": "Make the intro shorter" }
   ],
   "tools": [
@@ -43,7 +43,7 @@ WriterAgent currently sends this shape to OpenAI-compatible providers:
 }
 ```
 
-The response is centered on `choices[0].message`. If the model wants a tool, `message.tool_calls` contains OpenAI-style calls. WriterAgent executes those tools, appends `role: "tool"` messages with `tool_call_id`, and sends the full updated message list again.
+The response is centered on `choices[0].message`. If the model wants a tool, `message.tool_calls` contains OpenAI-style calls. OfficeAgent executes those tools, appends `role: "tool"` messages with `tool_call_id`, and sends the full updated message list again.
 
 ### Responses API
 
@@ -52,7 +52,7 @@ Responses moves the same workflow to typed items:
 ```json
 {
   "model": "gpt-5",
-  "instructions": "You are WriterAgent...",
+  "instructions": "You are OfficeAgent...",
   "input": [
     {
       "type": "message",
@@ -126,7 +126,7 @@ There are two relevant operating modes:
 
 Important nuance: `previous_response_id` does not mean old tokens become free. OpenAI still bills input represented by the chain, but server-side state and cache utilization can reduce cost and latency. It also avoids large request payloads and makes reasoning/tool context easier to preserve.
 
-## Current WriterAgent Architecture
+## Current OfficeAgent Architecture
 
 The existing boundaries are favorable:
 
@@ -137,7 +137,7 @@ The existing boundaries are favorable:
 - `plugin/chatbot/panel.py` keeps `ChatSession.messages` as OpenAI-style `system` / `user` / `assistant` / `tool` messages. Persistent history currently stores only clean text messages; tool calls and tool results are intentionally not persisted.
 - `plugin/chatbot/smol_agent.py` already routes smolagents through `LlmClient.request_with_tools(...)`, so smol can inherit Responses support if `LlmClient` keeps its public return shape stable.
 
-That means the plan should not rewrite the chat loop or the tool execution model. The transport should adapt Responses to WriterAgent's current normalized internal shape.
+That means the plan should not rewrite the chat loop or the tool execution model. The transport should adapt Responses to OfficeAgent's current normalized internal shape.
 
 ## Product Plan
 
@@ -152,7 +152,7 @@ That means the plan should not rewrite the chat loop or the tool execution model
 ### Non-Goals
 
 - Do not replace the main chat FSM with the OpenAI Agents SDK.
-- Do not adopt OpenAI built-in tools as a first milestone. WriterAgent already has document, web, image, Python, and MCP-like local tools with LibreOffice-specific permission and UI semantics.
+- Do not adopt OpenAI built-in tools as a first milestone. OfficeAgent already has document, web, image, Python, and MCP-like local tools with LibreOffice-specific permission and UI semantics.
 - Do not introduce a second smolagents HTTP path.
 - Do not make OpenRouter beta look stateful. Its documentation says each `/responses` request is independent and must include full history.
 - Do not attempt a broad history database redesign in the first milestone.
@@ -180,7 +180,7 @@ Recommended behavior:
 
 Add explanatory helper text:
 
-> Responses API is experimental. OpenAI can continue conversations by response id for better cache behavior and smaller requests. OpenRouter's beta Responses API is currently stateless, so WriterAgent must send full history there.
+> Responses API is experimental. OpenAI can continue conversations by response id for better cache behavior and smaller requests. OpenRouter's beta Responses API is currently stateless, so OfficeAgent must send full history there.
 
 > Compaction can shrink a long Responses context when the provider supports it. It is an optimization for long chats, not a way to erase or edit prior provider-side state.
 
@@ -199,7 +199,7 @@ Add explanatory helper text:
 - OpenRouter Responses beta can be selected and receives valid `/api/v1/responses` bodies.
 - OpenAI Responses can continue a chat using `previous_response_id` after the first turn.
 - Clear Chat starts a genuinely fresh Responses conversation: no `previous_response_id`, no conversation id, no retained stateless item ledger, and no reused synthetic history ids.
-- A future edited-history flow can intentionally fork/rebuild Responses context from WriterAgent's edited local transcript instead of accidentally continuing provider-side state that still contains deleted text.
+- A future edited-history flow can intentionally fork/rebuild Responses context from OfficeAgent's edited local transcript instead of accidentally continuing provider-side state that still contains deleted text.
 - OpenAI compaction can be enabled as an optional optimization, and the returned compacted context becomes the canonical next Responses input window.
 - Disabling Responses returns the app to the current Chat Completions behavior with no transcript migration.
 - Existing smolagents flows continue to work through `WriterAgentSmolModel`.
@@ -214,8 +214,8 @@ Add explanatory helper text:
 ### Risks
 
 - OpenRouter beta may change item requirements, especially around assistant message `id` / `status` and streaming event names.
-- Responses tools are internally tagged, while current WriterAgent tools are Chat Completions tagged under `function`.
-- Responses defaults tools toward strict mode. WriterAgent's schemas are normalized for strict-ish providers, but not all tools necessarily meet strict mode requirements. The first implementation should explicitly set `strict: false` on converted Responses function tools.
+- Responses tools are internally tagged, while current OfficeAgent tools are Chat Completions tagged under `function`.
+- Responses defaults tools toward strict mode. OfficeAgent's schemas are normalized for strict-ish providers, but not all tools necessarily meet strict mode requirements. The first implementation should explicitly set `strict: false` on converted Responses function tools.
 - Stateful OpenAI continuation can break if the previous response id is expired, unavailable, belongs to another model, or was produced before a settings/tool-schema change.
 - Document context changes every send. If the system/document prompt changes while using `previous_response_id`, the next request must include the new instructions or intentionally reset the chain.
 
@@ -236,7 +236,7 @@ client.request_with_tools(...) -> {
 }
 ```
 
-Everything above `LlmClient` should continue to think in WriterAgent's current internal chat shape. Responses support belongs below that boundary.
+Everything above `LlmClient` should continue to think in OfficeAgent's current internal chat shape. Responses support belongs below that boundary.
 
 ### Proposed Layers
 
@@ -299,7 +299,7 @@ Create a small adapter module, for example `plugin/framework/client/responses_ad
 
 Responsibilities:
 
-- Convert WriterAgent chat messages to Responses `input` items.
+- Convert OfficeAgent chat messages to Responses `input` items.
 - Convert Responses `output` items to the existing normalized assistant dict.
 - Convert Responses streaming events into the existing delta shape consumed by `accumulate_delta(...)`, or bypass `accumulate_delta` with a Responses-specific accumulator that returns the same final dict.
 
@@ -363,13 +363,13 @@ Clear Chat behavior:
 
 - Treat Clear Chat as a hard local boundary. `ChatSession.clear()` must clear `session.messages`, `ResponsesSessionState.previous_response_id`, any future `conversation_id`, `output_items_by_turn`, synthetic id counters, hashes, and any provider-state metadata stored in memory.
 - The next send after Clear Chat must omit `previous_response_id` / `conversation` and build a new first Responses request from the fresh system/document context plus the new user message.
-- For OpenAI, no provider API call is required to "clear" the old response chain for correctness. The old stored response objects may still exist on the provider side until their retention policy expires, but WriterAgent will not reference them again.
+- For OpenAI, no provider API call is required to "clear" the old response chain for correctness. The old stored response objects may still exist on the provider side until their retention policy expires, but OfficeAgent will not reference them again.
 - For OpenRouter stateless mode, clearing the local message/item ledger is sufficient because OpenRouter does not persist Responses conversation state.
 - If a future Conversations API mode is added, Clear Chat should either create a new conversation id for the next send or omit the old one. Deleting the old provider conversation can be offered as a privacy cleanup, but correctness must not depend on deletion succeeding.
 
 Document context handling:
 
-- WriterAgent updates `[DOCUMENT CONTENT]` every send. Since document content is short and changes constantly, having stale document text cached in the provider-side conversation history under old response chains would be highly confusing.
+- OfficeAgent updates `[DOCUMENT CONTENT]` every send. Since document content is short and changes constantly, having stale document text cached in the provider-side conversation history under old response chains would be highly confusing.
 - To ensure the model always sees a completely fresh, accurate view of the document, we will always pass the latest document context fresh in every request.
 - In practice, this means when using the stateful Responses API (`previous_response_id`), we must supply the fresh document context either by overriding the `instructions` system prompt parameter in the `/responses` request block (which is updated dynamically on each turn), or by appending it as a new system-role message item in the current turn's `input` ledger.
 - This ensures the model receives a fresh, up-to-date document snapshot on every turn without relying on outdated cached context.
@@ -378,7 +378,7 @@ Edited-history complication:
 
 - `previous_response_id` is append/fork oriented, not an editable transcript. There is no provider-agnostic API that rewrites an existing response chain so deleted local text disappears from prior provider state.
 - OpenAI can fork from an earlier response id, but that only helps if the edit is "drop everything after this old turn". It does not edit the content of that earlier response chain.
-- The canonical transcript must therefore remain WriterAgent's local chat history. If the user later edits history to remove excess text, WriterAgent should invalidate `previous_response_id` and rebuild the next Responses request from the edited local transcript in stateless form.
+- The canonical transcript must therefore remain OfficeAgent's local chat history. If the user later edits history to remove excess text, OfficeAgent should invalidate `previous_response_id` and rebuild the next Responses request from the edited local transcript in stateless form.
 - After the rebuild request succeeds, store the new response id as the start of a new provider-side chain. From that point forward, `previous_response_id` can be used again.
 - If OpenAI `/responses/compact` is adopted later, use it only after constructing the edited transcript locally. Compaction can shrink a chosen context window, but it is not a safe substitute for deleting or rewriting provider-side history.
 
@@ -495,7 +495,7 @@ Recommended first implementation:
 - When standalone `/responses/compact` succeeds, replace the replay ledger with the returned compacted window. Do not prune or reinterpret the compaction output.
 - When server-side automatic compaction returns a compaction item, retain it in `ResponsesSessionState` with the rest of the raw output items so future stateless/rebuild requests can include it.
 - Do not use compaction while sending only `previous_response_id` plus new input unless OpenAI documents how the returned compaction item should be combined with that stateful chain. The safe first path is compaction for stateless/rebuilt windows.
-- If `previous_response_id` fails and WriterAgent falls back to stateless full context, compaction may run before the fallback request if the full rebuilt window is large.
+- If `previous_response_id` fails and OfficeAgent falls back to stateless full context, compaction may run before the fallback request if the full rebuilt window is large.
 - If the user edits history, rebuild from the edited local transcript first, then optionally compact the rebuilt window. Compaction is never the source of truth for what the user wanted deleted.
 - If the user clears chat, discard all compaction items and compacted windows.
 
@@ -707,15 +707,15 @@ Exit criteria:
 
 ### Hosted cloud APIs
 
-| Provider                              | `/v1/responses`        | Status (May 2026) | Stateful                                                           | Tools                                                   | Streaming | Compaction                                               | WriterAgent notes                                                                 | Docs                                                                                                                                                                               |
+| Provider                              | `/v1/responses`        | Status (May 2026) | Stateful                                                           | Tools                                                   | Streaming | Compaction                                               | OfficeAgent notes                                                                 | Docs                                                                                                                                                                               |
 | ------------------------------------- | ---------------------- | ----------------- | ------------------------------------------------------------------ | ------------------------------------------------------- | --------- | -------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **OpenAI**                            | Yes                    | GA (reference)    | Yes — `previous_response_id`, `store`, Conversations               | Yes                                                     | Yes       | Yes — `context_management`, `POST /v1/responses/compact` | Primary target for cost savings and compaction phases                             | [Migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses), [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state) |
 | **Azure OpenAI / Microsoft Foundry**  | Yes                    | GA                | Yes — OpenAI-compatible state                                      | Yes                                                     | Yes       | Likely yes (OpenAI parity on supported models)           | Same adapter as OpenAI with Azure base URL                                        | [Azure Responses](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/responses)                                                                                      |
 | **Amazon Bedrock** (Mantle / GPT-OSS) | Yes                    | GA (Dec 2025+)    | Yes — stateful conversation rebuild                                | Yes — client-side + server-side custom tools (Jan 2026) | Yes       | Unknown                                                  | Only on OpenAI-compatible Mantle endpoints; model coverage limited vs OpenAI      | [Bedrock Responses API](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-bedrock-responses-api-from-openai/)                                                              |
-| **xAI (Grok)**                        | Yes                    | GA                | Yes — `previous_response_id`, `store` (~30d)                       | Yes — native server-side tools (web/X search, code)     | Yes       | No documented `/compact`                                 | Strong stateful story; native tools differ from WriterAgent client-side tool loop | [xAI API](https://docs.x.ai/docs)                                                                                                                                                  |
+| **xAI (Grok)**                        | Yes                    | GA                | Yes — `previous_response_id`, `store` (~30d)                       | Yes — native server-side tools (web/X search, code)     | Yes       | No documented `/compact`                                 | Strong stateful story; native tools differ from OfficeAgent client-side tool loop | [xAI API](https://docs.x.ai/docs)                                                                                                                                                  |
 | **Fireworks AI**                      | Yes                    | GA                | Yes — `previous_response_id`, `store`                              | Yes — MCP / SSE tools                                   | Yes       | No documented `/compact`                                 | Good stateful alternative for open-weight models                                  | [Responses API guide](https://docs.fireworks.ai/guides/response-api)                                                                                                               |
 | **Groq**                              | Yes                    | Beta              | **No** — `previous_response_id`, `store`, `truncation` unsupported | Yes                                                     | Yes       | No                                                       | Responses-shaped but **stateless**; send full history each turn (like OpenRouter) | [Groq Responses API](https://console.groq.com/docs/responses-api)                                                                                                                  |
-| **OpenRouter**                        | Yes                    | Beta              | **No** — explicitly stateless                                      | Yes                                                     | Yes       | No                                                       | WriterAgent’s likely first Responses endpoint; no token savings from chaining     | [OpenRouter Responses Beta](https://openrouter.ai/docs/api/reference/responses/overview)                                                                                           |
+| **OpenRouter**                        | Yes                    | Beta              | **No** — explicitly stateless                                      | Yes                                                     | Yes       | No                                                       | OfficeAgent’s likely first Responses endpoint; no token savings from chaining     | [OpenRouter Responses Beta](https://openrouter.ai/docs/api/reference/responses/overview)                                                                                           |
 | **NVIDIA NIM** (hosted)               | Yes                    | Experimental      | Unknown                                                            | Partial                                                 | Yes       | No                                                       | Also exposes Anthropic-shaped `/v1/messages`; verify per deployment               | [NIM API reference](https://docs.nvidia.com/nim/large-language-models/latest/api-reference.html)                                                                                   |
 | **Together AI**                       | **No**                 | N/A               | N/A                                                                | Via `/v1/chat/completions`                              | Via chat  | N/A                                                      | Docs explicitly: use `chat.completions.create`; `responses.create` → n/a          | [OpenAI compatibility](https://docs.together.ai/docs/inference/openai-compatibility)                                                                                               |
 | **Mistral AI**                        | **No**                 | N/A               | N/A                                                                | Via chat                                                | Via chat  | N/A                                                      | `/v1/chat/completions` only                                                       | [Mistral API](https://docs.mistral.ai/api/)                                                                                                                                        |
@@ -727,7 +727,7 @@ Exit criteria:
 
 ### Gateways, routers, and proxies
 
-| Provider                             | `/v1/responses` | Status (May 2026)     | Stateful                                           | Tools | Streaming | Compaction | WriterAgent notes                                                                                      | Docs                                                                                                                                                             |
+| Provider                             | `/v1/responses` | Status (May 2026)     | Stateful                                           | Tools | Streaming | Compaction | OfficeAgent notes                                                                                      | Docs                                                                                                                                                             |
 | ------------------------------------ | --------------- | --------------------- | -------------------------------------------------- | ----- | --------- | ---------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Hugging Face Inference Providers** | Yes             | Early access / router | **Stateless** at router (full history per request) | Yes   | Yes       | No         | `https://router.huggingface.co/v1/responses`; provider suffix on model id (`:groq`, `:together`, etc.) | [HF Responses guide](https://huggingface.co/docs/inference-providers/en/guides/responses-api), [Open Responses blog](https://huggingface.co/blog/open-responses) |
 | **LiteLLM** (proxy)                  | Yes             | GA (translator)       | Bridges — depends on upstream                      | Yes   | Yes       | Upstream   | Useful for custom endpoints: translates Responses ↔ Chat Completions when backend lacks native support | [LiteLLM Responses](https://docs.litellm.ai/docs/response_api)                                                                                                   |
@@ -735,7 +735,7 @@ Exit criteria:
 
 ### Local and self-hosted inference
 
-| Provider             | `/v1/responses` | Status (May 2026)  | Stateful                                                               | Tools   | Streaming         | Compaction | WriterAgent notes                                                                                                                                                                                           | Docs                                                                                       |
+| Provider             | `/v1/responses` | Status (May 2026)  | Stateful                                                               | Tools   | Streaming         | Compaction | OfficeAgent notes                                                                                                                                                                                           | Docs                                                                                       |
 | -------------------- | --------------- | ------------------ | ---------------------------------------------------------------------- | ------- | ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **Ollama**           | Yes             | GA (≥ **v0.13.3**) | **No** — non-stateful Open Responses flavor                            | Yes     | Yes               | No         | Common local endpoint; always rebuild `input` from local history                                                                                                                                            | [Ollama OpenAI compatibility](https://github.com/ollama/ollama/blob/main/docs/openai.md)   |
 | **llama.cpp server** | Partial         | Active development | Partial — LRU `item_reference` / `store` in open PRs, not fully merged | Partial | Partial           | No         | Base Responses merged Jan 2026 ([PR #18486](https://github.com/ggml-org/llama.cpp/pull/18486)); Codex compliance work ongoing ([PR #21174](https://github.com/ggml-org/llama.cpp/pull/21174) open May 2026) | [llama.cpp server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)         |
@@ -743,7 +743,7 @@ Exit criteria:
 | **LM Studio**        | Yes             | GA                 | Check version — Open Responses compliant                               | Yes     | Yes               | No         | Local `/v1/responses` for compatible builds                                                                                                                                                                 | [LM Studio docs](https://lmstudio.ai/docs)                                                 |
 | **LocalAI**          | Yes             | GA (Jan 2026)      | **Yes** — response IDs for continuation                                | Yes     | Yes (+ WebSocket) | No         | Strongest local stateful option if self-hosting                                                                                                                                                             | [LocalAI blog](https://localai.io/blog/)                                                   |
 
-### Summary for WriterAgent rollout
+### Summary for OfficeAgent rollout
 
 | Priority tier                                | Providers                                                                 | Implication                                                                                                      |
 | -------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -759,7 +759,7 @@ Exit criteria:
 ## Open Questions
 
 - Should the first UI expose Responses only for OpenAI/OpenRouter, or allow custom endpoints with a warning?
-- Should OpenAI `store` default to true for cost/state benefits, or should WriterAgent add an explicit privacy setting before enabling stateful mode?
+- Should OpenAI `store` default to true for cost/state benefits, or should OfficeAgent add an explicit privacy setting before enabling stateful mode?
 - How much raw Responses item history should be persisted, given that tool outputs may include document excerpts or generated content?
 - Should smolagents use stateful Responses within a single run, or stay stateless until the main chat path proves the value?
 - Does OpenRouter accept `strict: false`, or does it require `strict: null` as shown in examples?

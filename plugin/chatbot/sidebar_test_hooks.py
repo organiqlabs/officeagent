@@ -1323,7 +1323,7 @@ def _controls_from_window(window: Any) -> dict[str, Any] | None:
 
 
 def chat_dialog_controls(ctx: Any, doc: Any, *, fallback_index: bool = True) -> dict[str, Any] | None:
-    """Controls on the live WriterAgent chat panel dialog (out-of-process URP).
+    """Controls on the live OfficeAgent chat panel dialog (out-of-process URP).
 
     ``fallback_index`` false skips ``XPanels.getByIndex`` when ``ChatPanel``
     is not a current name. ``wait_for_chat_dialog_controls`` passes false so a
@@ -1434,7 +1434,7 @@ def adopt_runtime_send_listeners() -> int:
 
 
 def _writeragent_deck(provider: Any) -> Any:
-    """Return the WriterAgent XDeck from *provider*, or None."""
+    """Return the OfficeAgent XDeck from *provider*, or None."""
     if provider is None:
         return None
 
@@ -1447,7 +1447,7 @@ def _writeragent_deck(provider: Any) -> Any:
             return decks.getByName(name)
         names = list(decks.getElementNames()) if hasattr(decks, "getElementNames") else []
         for deck_name in names:
-            if "WriterAgent" in str(deck_name):
+            if "OfficeAgent" in str(deck_name):
                 return decks.getByName(deck_name)
         return None
 
@@ -1497,7 +1497,7 @@ def _writeragent_panel_named(doc: Any) -> tuple[bool, bool]:
 
 
 def show_writeragent_chat_deck(ctx: Any, doc: Any) -> None:
-    """Make the WriterAgent sidebar deck visible on *doc* (debug tests).
+    """Make the OfficeAgent sidebar deck visible on *doc* (debug tests).
 
     Does nothing when WriterAgentDeck is already showing, so a poll does not
     take the focus again. Otherwise ``open_writeragent_deck`` opens the sidebar

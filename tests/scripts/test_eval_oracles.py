@@ -553,7 +553,7 @@ def test_good_fixtures_pass(task_id: str, doc: str) -> None:
         ),
         ("data_sorting", _SORT_BAD, "sort order"),
         ("tax_column", _TAX_BAD, "wrong Tax"),
-        ("logical_rewriting", _LOGICAL_REWRITING.replace("WriterAgent", "LocalWriter"), "LocalWriter"),
+        ("logical_rewriting", _LOGICAL_REWRITING.replace("OfficeAgent", "LocalWriter"), "LocalWriter"),
         ("flowchart_gen", json.dumps({"status": "ok", "tree": [{"text": "Start"}]}), "login"),
         (
             "flowchart_gen",
@@ -723,7 +723,7 @@ def test_empty_doc_fails_structural() -> None:
         "<p>Final thoughts and call to action.</p>"
         '<p data-lo-style="Heading1">Body</p>'
         "<p>Main content goes here. See the Goal for next steps.</p>", "section_refactor", id="test_section_refactor_accepts_heading1_paragraph"),
-        pytest.param("<p>WriterAgent 2.0 Dual-Mode uses G\u2011Eval and Prometheus.</p>", "logical_rewriting", id="test_logical_rewriting_accepts_unicode_hyphen"),
+        pytest.param("<p>OfficeAgent 2.0 Dual-Mode uses G\u2011Eval and Prometheus.</p>", "logical_rewriting", id="test_logical_rewriting_accepts_unicode_hyphen"),
         pytest.param("<p>• Pack the crate.</p>"
         "<p>• Ship to Oslo.</p>"
         "<p>• Call the depot.</p>"
@@ -1390,7 +1390,7 @@ def test_compact_writer_html_smart_summarization_counts_single_rendering() -> No
 
 def test_compact_writer_html_logical_rewriting_counts_single_rendering() -> None:
     short_doc = tl._compact_writer_html(
-        '<p data-lo-style="TextBody"><b>WriterAgent 2.0</b> uses Dual-Mode evaluation '
+        '<p data-lo-style="TextBody"><b>OfficeAgent 2.0</b> uses Dual-Mode evaluation '
         "combining G-Eval and Prometheus judges to deliver accurate document scoring "
         "across Writer, Calc, and Draw workflows without extra bloat or noise.</p>"
     )
@@ -1398,7 +1398,7 @@ def test_compact_writer_html_logical_rewriting_counts_single_rendering() -> None
 
     long_words = " ".join(f"word{i}" for i in range(66))
     long_doc = tl._compact_writer_html(
-        f'<p data-lo-style="TextBody">WriterAgent 2.0 Dual-Mode G-Eval Prometheus {long_words}</p>'
+        f'<p data-lo-style="TextBody">OfficeAgent 2.0 Dual-Mode G-Eval Prometheus {long_words}</p>'
     )
     fails = check_oracle("logical_rewriting", long_doc)
     assert any("exceeds 70 words" in f for f in fails), fails

@@ -55,7 +55,7 @@ For truly arbitrary shapes that don't fit into the predefined custom shape types
 
 These require specifying the `Polygon` or `PolyPolygon` properties, which expect an array of `com.sun.star.awt.Point` structures. _(Supported in `shape_upsert` via `shape_type='polygon'`—or explicit `PolyPolygonShape` / `PolyLineShape`—with `points: [[x, y], ...]`; see [Polygons and Presets](#polygons-and-presets))._
 
-## WriterAgent Shape Implementation
+## OfficeAgent Shape Implementation
 
 The `shape_upsert` tool unifies the simple and CustomShape UNO APIs into a single interface. Its results carry `action` (`"create"` or `"edit"`) and the read-back `name` (`""` when unnamed), while `shape_connect`, `shape_group`, and `shape_delete` results carry the resolved `page` index. `shape_connect` and `shape_create_diagram` connections accept `line_start` and `line_end` (`"arrow"` or `"none"`) like `shape_upsert`.
 

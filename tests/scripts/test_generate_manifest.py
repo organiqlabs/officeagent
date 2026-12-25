@@ -519,7 +519,7 @@ def test_patch_addons_xcu_titles_updates_menubar_toolbar_nested_and_preserves_fo
         '    <node oor:name="OfficeMenuBar">\n'
         '      <node oor:name="org.extension.writeragent.menubar" oor:op="replace">\n'
         '        <prop oor:name="Title" oor:type="xs:string">\n'
-        '          <value xml:lang="en-US">WriterAgent</value>\n'
+        '          <value xml:lang="en-US">OfficeAgent</value>\n'
         '        </prop>\n'
         '        <!-- Node names M01… control order. -->\n'
         '        <node oor:name="Submenu">\n'
@@ -593,7 +593,7 @@ def test_patch_addons_xcu_titles_updates_menubar_toolbar_nested_and_preserves_fo
     patched = xcu.read_text(encoding="utf-8")
     assert "<!-- Node names M01… control order. -->" in patched
     assert "<value />" in patched
-    assert '<value xml:lang="en-US">WriterAgent</value>' in patched
+    assert '<value xml:lang="en-US">OfficeAgent</value>' in patched
     assert '<value xml:lang="en-US">Untouched Custom</value>' in patched
     assert '<value xml:lang="en-US">OCR &amp; Vision...</value>' in patched
     assert '<value xml:lang="en-US">Debug</value>' in patched

@@ -29,7 +29,7 @@ def test_build_github_issue_url_truncates_long_body():
 
 
 def test_compose_issue_body_keeps_environment_header_when_traceback_is_long():
-    header = "### Environment\n- WriterAgent: 0.8.33\n- OS: Linux\n- Chat model: test-model"
+    header = "### Environment\n- OfficeAgent: 0.8.33\n- OS: Linux\n- Chat model: test-model"
     rest = "### Debug log\n" + ("instructions " * 50)
     extra = ("frame\n" * 4000) + "ValueError: sidebar send failed uniquely"
     body = br._compose_issue_body(header, rest, extra)
@@ -74,10 +74,10 @@ def test_collect_environment_block_includes_endpoint_and_model():
                             block = f"{header}\n\n{rest}"
     assert "Endpoint: https://api.example.com" in block
     assert "Chat model: test-model" in block
-    assert "WriterAgent: 0.8.33" in block
+    assert "OfficeAgent: 0.8.33" in block
     # Production uses os.path.join; Windows CI failed on a hardcoded POSIX slash.
     expected_log = os.path.join("/tmp/lo-user", "writeragent_debug.log")
-    assert f"WriterAgent debug log: `{expected_log}`" in block
+    assert f"OfficeAgent debug log: `{expected_log}`" in block
 
 
 def test_collect_environment_block_librepy_uses_venv_path():
@@ -105,7 +105,7 @@ def test_collect_environment_block_prefers_debug_log_path():
                         with patch("plugin.version.EXTENSION_VERSION", "0.8.33"):
                             header, rest = br._issue_sections(ctx=None)
                             block = f"{header}\n\n{rest}"
-    assert "WriterAgent debug log: `/custom/path/writeragent_debug.log`" in block
+    assert "OfficeAgent debug log: `/custom/path/writeragent_debug.log`" in block
     assert "/tmp/lo-user" not in block
 
 

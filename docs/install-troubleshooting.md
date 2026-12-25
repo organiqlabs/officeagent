@@ -10,7 +10,7 @@ Download from [Release Assets](https://github.com/KeithCu/writeragent/releases/l
 
 | File                | What you get                                                                                                                                                           |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **WriterAgent.oxt** | Full product: menubar menu, sidebar chat, Settings, Calc `=PROMPT()` / `=PY()`, and grammar (Harper / LanguageTool / LLM). Use this unless you want a slimmer package. |
+| **OfficeAgent.oxt** | Full product: menubar menu, sidebar chat, Settings, Calc `=PROMPT()` / `=PY()`, and grammar (Harper / LanguageTool / LLM). Use this unless you want a slimmer package. |
 | **LibrePy.oxt**     | Python / `=PY()` only. **No** chat menu and **no** settings dialog.                                                                                                    |
 | **LibreHarper.oxt** | Grammar checker only. Integrates directly into **Languages → Writing Aids**.                                                                                           |
 
@@ -20,10 +20,10 @@ Download from [Release Assets](https://github.com/KeithCu/writeragent/releases/l
 ![Extension Manager with extension installed](images/extension-manager.png)
 
 3. Open a document (**File → New → Text Document**):
-   - With the full extension, the **WriterAgent** menu appears on the menubar (Calc, Draw, and Impress too).
+   - With the full extension, the **OfficeAgent** menu appears on the menubar (Calc, Draw, and Impress too).
    - With standalone grammar checking (**LibreHarper**), proofreading is available directly in Writer with no extra menus.
 
-![WriterAgent menubar with Settings](images/writeragent-menu.png)
+![OfficeAgent menubar with Settings](images/writeragent-menu.png)
 
 ---
 
@@ -31,20 +31,20 @@ Download from [Release Assets](https://github.com/KeithCu/writeragent/releases/l
 
 For the full extension, open a document to configure AI features:
 
-- **Settings:** **WriterAgent → Settings** (or click the `⚙` gear icon at the top of the sidebar panel). Set an OpenAI-compatible **endpoint** and **model**. Local example: `http://localhost:11434` for [Ollama](https://ollama.com/). Cloud (OpenRouter, Together.AI, …): paste an API key in the same dialog.
-- **Sidebar:** **View → Sidebar**, then choose the **WriterAgent** sidebar deck.
+- **Settings:** **OfficeAgent → Settings** (or click the `⚙` gear icon at the top of the sidebar panel). Set an OpenAI-compatible **endpoint** and **model**. Local example: `http://localhost:11434` for [Ollama](https://ollama.com/). Cloud (OpenRouter, Together.AI, …): paste an API key in the same dialog.
+- **Sidebar:** **View → Sidebar**, then choose the **OfficeAgent** sidebar deck.
 
 ### LibreOffice UI Modes (Classic vs Tabbed / Ribbon)
 
 LibreOffice supports multiple user interface modes (**View → User Interface**):
 
-- **Classic (Standard Toolbar):** The top menubar includes the full **WriterAgent** menu with all tools and submenus.
-- **Tabbed (Notebookbar / Ribbon):** In tabbed interfaces where the standard menubar is hidden, all features are readily available from the **sidebar header**. WriterAgent chat and the **Python** deck (Writer + Calc) both expose Settings, Run Python, LaTeX / Edit cell, and the hamburger. LibrePy uses the Python deck only.
+- **Classic (Standard Toolbar):** The top menubar includes the full **OfficeAgent** menu with all tools and submenus.
+- **Tabbed (Notebookbar / Ribbon):** In tabbed interfaces where the standard menubar is hidden, all features are readily available from the **sidebar header**. OfficeAgent chat and the **Python** deck (Writer + Calc) both expose Settings, Run Python, LaTeX / Edit cell, and the hamburger. LibrePy uses the Python deck only.
   - `[⚙]` **Settings:** Open configuration dialog.
   - `[🐍]` **Run Python Script...:** Run Python scripts.
   - `[√x]` / `[⊞🐍]` **Insert LaTeX Math...** (Writer) / **Edit Python in Cell...** (Calc).
   - `[🔍]` **Search Nearby Files...:** Search embedding indexes.
-  - `[☰]` **More Actions (Hamburger Menu):** Pops up the full native WriterAgent menu, giving instant access to selection tools, MCP server controls, debug suites, and secondary utilities without needing the top menubar.
+  - `[☰]` **More Actions (Hamburger Menu):** Pops up the full native OfficeAgent menu, giving instant access to selection tools, MCP server controls, debug suites, and secondary utilities without needing the top menubar.
 
 **No GPU?** Use [OpenRouter free models](https://openrouter.ai/collections/free-models) or [Together.AI](https://www.together.ai/)’s free tier.
 
@@ -60,7 +60,7 @@ LibreOffice supports multiple user interface modes (**View → User Interface**)
 
 ### In Settings (Full extension)
 
-In **WriterAgent → Settings → Doc** (grammar / proofreader), verify **Enable grammar checker (Writer)** is set to **Harper**. LanguageTool and LLM proofreading are also available.
+In **OfficeAgent → Settings → Doc** (grammar / proofreader), verify **Enable grammar checker (Writer)** is set to **Harper**. LanguageTool and LLM proofreading are also available.
 
 ![Harper selected in Settings](images/settings-harper.png)
 
@@ -99,7 +99,7 @@ If the file does not exist, the extension probably never started (wrong `.oxt`, 
 
 **Reporting issues:**
 
-- In the full extension, **WriterAgent → Report bug…** opens a prefilled GitHub issue form with version, LibreOffice version, OS, endpoint, model, and the log path.
+- In the full extension, **OfficeAgent → Report bug…** opens a prefilled GitHub issue form with version, LibreOffice version, OS, endpoint, model, and the log path.
 - Alternatively, open an issue on the [GitHub repository](https://github.com/KeithCu/writeragent/issues).
 
 Paste a **short snippet** of the log if you can. Do not attach API keys, full documents, or the entire log if it contains private text. Details: [bug-reporting.md](bug-reporting.md).

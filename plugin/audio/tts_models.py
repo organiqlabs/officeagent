@@ -98,7 +98,7 @@ def _read_response(
     read returns, and ``timeout`` bounds each read.
     """
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "WriterAgent/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "OfficeAgent/1.0"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             items.put(resp.headers)
             while wanted.get():

@@ -1311,7 +1311,7 @@ def _fetch_remote_image(url: str, *, timeout: float) -> bytes | None:
     t0 = time.monotonic()
     sock_timeout = min(1.0, timeout)
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "WriterAgent-notebook-import"})
+        req = urllib.request.Request(url, headers={"User-Agent": "OfficeAgent-notebook-import"})
         chunks: list[bytes] = []
         total_bytes = 0
         with urllib.request.urlopen(req, timeout=sock_timeout) as resp:

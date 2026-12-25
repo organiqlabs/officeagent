@@ -279,7 +279,7 @@ class FrameSetProperties(ToolWriterTextFramesBase):
 
         err = commit_or_rollback_mutation(
             ctx.doc,
-            _("WriterAgent: Set text frame properties"),
+            _("OfficeAgent: Set text frame properties"),
             _apply,
             "this text frame change",
             "Failed to set text frame properties; the change was rolled back",
@@ -378,7 +378,7 @@ class FrameInsert(ToolWriterTextFramesBase):
             kwargs,
             mutate,
             what="the text frame",
-            undo_title=_("WriterAgent: Insert text frame"),
+            undo_title=_("OfficeAgent: Insert text frame"),
             code="INSERT_FRAME_FAILED",
         )
         if err is not None:
@@ -448,7 +448,7 @@ class FrameDelete(ToolWriterTextFramesBase):
 
         err = commit_or_rollback_mutation(
             doc,
-            _("WriterAgent: Delete text frame"),
+            _("OfficeAgent: Delete text frame"),
             mutate,
             "this text frame deletion",
             "Failed to delete text frame; the change was rolled back",

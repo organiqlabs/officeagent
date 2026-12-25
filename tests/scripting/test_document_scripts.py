@@ -512,7 +512,7 @@ def test_resolve_run_script_name_config_key():
 def test_resolve_run_script_selection_uses_config_default():
     doc = MagicMock()
     saved = {
-        "Hello WriterAgent": "result = 'hello'",
+        "Hello OfficeAgent": "result = 'hello'",
         "Prime Numbers": "result = 'gaps'",
     }
     with patch("plugin.framework.config.get_config", return_value="Prime Numbers"), patch(

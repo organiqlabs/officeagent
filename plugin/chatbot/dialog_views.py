@@ -212,7 +212,7 @@ def input_box(ctx: Any, message: str, title: str = "", default: str = "") -> tup
 
 
 class SettingsDialog:
-    """Manages the lifecycle of the WriterAgent Settings dialog."""
+    """Manages the lifecycle of the OfficeAgent Settings dialog."""
 
     _ctx: Any
     _dlg: Any

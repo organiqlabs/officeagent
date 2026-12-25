@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Simple file logging for WriterAgent. Single debug log in the LO user config dir (writeragent_debug.log).
+"""Simple file logging for OfficeAgent. Single debug log in the LO user config dir (writeragent_debug.log).
 
 Paths are set via init_logging(ctx). No file logging when the config dir is unavailable.
 The debug-log handler masks secret key/value pairs in every record (log_redaction).
@@ -424,7 +424,7 @@ def init_logging(ctx: Any | None = None) -> None:
 
         if config_exc is not None:
             if first_init:
-                print(f"WriterAgent: init_logging config unavailable: {config_exc}", file=sys.stderr)
+                print(f"OfficeAgent: init_logging config unavailable: {config_exc}", file=sys.stderr)
         elif has_real_dir:
             shared["debug_log_path"] = prefetched_path
             shared["enable_agent_log"] = prefetched_enable_agent_log
@@ -463,7 +463,7 @@ def init_logging(ctx: Any | None = None) -> None:
                             logging.FileHandler.flush(handler)
         except OSError as exc:
             if first_init:
-                print(f"WriterAgent: init_logging file handler failed: {exc}", file=sys.stderr)
+                print(f"OfficeAgent: init_logging file handler failed: {exc}", file=sys.stderr)
 
     if first_init:
         _install_global_exception_hooks()
@@ -527,7 +527,7 @@ def _install_global_exception_hooks() -> None:
     process_global("excepthook", _install)
 
 
-def log_exception(ex: BaseException, context: str = "WriterAgent") -> None:
+def log_exception(ex: BaseException, context: str = "OfficeAgent") -> None:
     """Log an exception with traceback to the unified debug log."""
     try:
         log.error(f"[{context}] Exception", exc_info=ex)

@@ -88,7 +88,7 @@ Raw `apply_content` is **not** exposed to the brainstorming sub-agent.
 
 Adapted from [superpowers brainstorming](../superpowers/skills/brainstorming/SKILL.md) (not runtime-imported). The skill file is not loaded at runtime; excerpts are vendored into constants and few-shots.
 
-| Superpowers section             | WriterAgent adaptation                                                                                    |
+| Superpowers section             | OfficeAgent adaptation                                                                                    |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | HARD-GATE                       | No document drafting/rewriting until `brainstorming_save_design_spec`                                     |
 | Anti-pattern “too simple”       | Short designs still require approval                                                                      |

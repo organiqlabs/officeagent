@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# WriterAgent — prune vendored websockets for OXT (client-only CDP)
+# OfficeAgent — prune vendored websockets for OXT (client-only CDP)
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Remove unused websockets subpackages before shipping in plugin/lib/.
 
-WriterAgent CDP (browser_cdp_tool) uses the asyncio client
+OfficeAgent CDP (browser_cdp_tool) uses the asyncio client
 (``websockets.connect``, ``WebSocketException``), and the
 Firefox WebDriver BiDi client (web_research_firefox) uses
 ``websockets.sync.client``. The full PyPI tree includes legacy, trio, and

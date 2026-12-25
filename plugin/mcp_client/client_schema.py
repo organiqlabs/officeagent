@@ -556,7 +556,7 @@ def _sanitize_node(node: Any, path: str) -> Any:
     """Recursively sanitize a JSON-Schema fragment for strict providers.
 
     llama.cpp's grammar converter fails on ``{"type": "object"}`` without ``properties`` and on
-    bare-string schemas. WriterAgent sends ``type`` arrays as they are
+    bare-string schemas. OfficeAgent sends ``type`` arrays as they are
     (``tool_schema.normalize_schema_for_strict_providers``), so ``type`` lists are copied
     literally.
     """
@@ -715,7 +715,7 @@ def _collapse_parameter_union(prop: dict[str, Any]) -> dict[str, Any]:
 
     The vendored ``get_tool_json_schema`` in ``plugin/contrib/smolagents/models.py`` flattens
     top-level ``anyOf`` to ``type: [...]`` and drops every branch's ``items`` and ``properties``,
-    which causes Gemini 400s. WriterAgent's convention for multi-type parameters is a ``type``
+    which causes Gemini 400s. OfficeAgent's convention for multi-type parameters is a ``type``
     list with ``items`` on the same node (see ``apply_document_content.py`` ``content``), matching
     Hermes's principle that every branch survives (``tools/schema_sanitizer.py:_normalize_type_array``)
     and Gemini's rule that ``items`` sits on the node declaring ``array``

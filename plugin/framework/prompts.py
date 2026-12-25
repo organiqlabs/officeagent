@@ -293,7 +293,7 @@ def python_specialized_sub_agent_hint(agent_label: str) -> str:
         domain_examples = "shapes, footnotes, tables"
     domain_rule = (
         " Do Python, venv scripts, symbolic math, and helpers already on this domain yourself"
-        " when the task does not need other WriterAgent specialized tools, then call workflow_finished."
+        " when the task does not need other OfficeAgent specialized tools, then call workflow_finished."
         " Computing coordinates, JSON, or a matplotlib figure does not place Writer/Calc/Draw domain objects in the document."
         " If the user needs those objects in the document"
         f" ({domain_examples}, and the other specialized domains for this document),"
@@ -415,7 +415,7 @@ TOOL_USAGE_PATTERNS = f"""TOOL USAGE PATTERNS:
 WRITER_REVIEW_MODES_RULES = """TRACKED CHANGES / REVIEW MODES:
 - The user picks the review mode (off, record, wait); you never pick or switch it. off: edits apply directly (they become the user's own tracked changes if the user is recording). record: tracked changes pending accept/reject; you are not told the outcome. wait: tracked changes; blocks until the user reviews, and the result's review field reports what was accepted or rejected.
 - Trust each edit's latest result, not the mode (modes can change mid-session, and off records when the user is recording): pending_review and tracked: true mean it left a tracked change. For apply_content, no pending_review means no new tracked change (except in wait, where a result that waited carries review instead).
-- In every mode, accept or reject tracked changes only when the user explicitly asks, never on your own initiative (also not through the tracking sub-agent). tracking_manage refuses WriterAgent's own tracked changes; the user resolves those in LibreOffice.
+- In every mode, accept or reject tracked changes only when the user explicitly asks, never on your own initiative (also not through the tracking sub-agent). tracking_manage refuses OfficeAgent's own tracked changes; the user resolves those in LibreOffice.
 - get_content lists pending changes under tracked_changes; they are pending review, not errors to fix.
 - [tracked deletion] in the document text marks a paragraph covered by a pending deletion (get_content omits it; offsets still count one break). Do not tidy, fill, or delete it, and leave it out of content you write. The marker is not document text."""
 

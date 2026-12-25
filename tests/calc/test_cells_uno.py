@@ -1539,7 +1539,7 @@ def test_multi_range_refusal_after_unchanged_range_gives_no_undo_advice_uno(ctx,
         _mutate_ranges(
             doc,
             ["A1:A2", "D1:D2"],
-            "WriterAgent: Write formulas",
+            "OfficeAgent: Write formulas",
             lambda r: manipulator.commit_write(manipulator.plan_write(r, [1, 2])),
             bridge=bridge,
         )

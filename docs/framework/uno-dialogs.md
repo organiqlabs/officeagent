@@ -1,6 +1,6 @@
 # UNO Dialog & Wizard Development Reference
 
-This document is the single reference for building, loading, wiring, and extending **UNO XDL Dialogs, Wizards, and Custom Window Controls** in WriterAgent and LibrePy.
+This document is the single reference for building, loading, wiring, and extending **UNO XDL Dialogs, Wizards, and Custom Window Controls** in OfficeAgent and LibrePy.
 
 ---
 
@@ -79,7 +79,7 @@ LibreOffice controls often differ in method vs model property names across OS bu
 | `show_text_input_dialog(ctx, message, title="", default="")` | `plugin.chatbot.dialogs`      | Simple single-line text input dialog (`ShortTextInputDialog.xdl`).                                                                                                                                                  |
 | `ask_save_discard_cancel(ctx, *, title, message, log_label)` | `plugin.chatbot.dialogs`      | Yes / No / Cancel query box for unsaved editor buffers; returns `save`, `discard`, or `cancel` (no frame window or a failure is `cancel`).                                                                          |
 
-These helpers show _title_ and _message_ as given. Callers translate catalog strings with `_()` first; runtime text (exception text, file names) and brand titles such as `"WriterAgent"` or `product_display_name(ctx)` are passed without `_()`.
+These helpers show _title_ and _message_ as given. Callers translate catalog strings with `_()` first; runtime text (exception text, file names) and brand titles such as `"OfficeAgent"` or `product_display_name(ctx)` are passed without `_()`.
 
 ### 3.4 Combobox & Dropdown Populators
 

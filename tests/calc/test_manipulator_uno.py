@@ -134,7 +134,7 @@ def test_range_sort_reorders_visible_rows(ctx, doc):
     assert col_b == ["Revenue", 9.0, 7.0, 4.0, 4.0, 1.0]
 
     undo_mgr = doc.getUndoManager()
-    assert list(undo_mgr.getAllUndoActionTitles())[0] == "WriterAgent: Sort range"
+    assert list(undo_mgr.getAllUndoActionTitles())[0] == "OfficeAgent: Sort range"
 
     undo_mgr.undo()
     col_a_restored = [row[0] for row in sheet.getCellRangeByName("A1:A6").getDataArray()]
@@ -465,7 +465,7 @@ def test_range_sort_then_by_breaks_ties(ctx, doc):
     assert col_a() == ["Product", "Tool", "Bolt", "Device", "Widget", "Gadget"]
 
     undo_mgr = doc.getUndoManager()
-    assert undo_mgr.getCurrentUndoActionTitle() == "WriterAgent: Sort range"
+    assert undo_mgr.getCurrentUndoActionTitle() == "OfficeAgent: Sort range"
     undo_mgr.undo()
     assert col_a() == ["Product", "Widget", "Gadget", "Tool", "Device", "Bolt"]
 

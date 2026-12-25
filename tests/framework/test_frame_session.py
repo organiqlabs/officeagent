@@ -147,9 +147,9 @@ def test_factory_opens_one_session_per_frame():
         patch("plugin.chatbot.panel_factory.document_id_for_frame", side_effect=_doc_id),
         patch("plugin.framework.uno_context.get_active_document", side_effect=AssertionError("current component")),
     ):
-        element_a = factory.createUIElement("private:resource/toolpanel/WriterAgent/ChatPanel", _args(frame_a))
-        element_b = factory.createUIElement("private:resource/toolpanel/WriterAgent/ChatPanel", _args(frame_b))
-        element_a_again = factory.createUIElement("private:resource/toolpanel/WriterAgent/ChatPanel", _args(frame_a))
+        element_a = factory.createUIElement("private:resource/toolpanel/OfficeAgent/ChatPanel", _args(frame_a))
+        element_b = factory.createUIElement("private:resource/toolpanel/OfficeAgent/ChatPanel", _args(frame_b))
+        element_a_again = factory.createUIElement("private:resource/toolpanel/OfficeAgent/ChatPanel", _args(frame_a))
     el_a: Any = element_a
     el_b: Any = element_b
     el_a_again: Any = element_a_again

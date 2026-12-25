@@ -1,4 +1,4 @@
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -853,7 +853,7 @@ def goal_seek_solver_layout() -> list[GoalSeekSolverBlock]:
                 "target_value=100 apply_result=true"
             ),
             expected="|x| ≈ 10",
-            notes="Use WriterAgent chat with domain=analysis or MCP calc_goal_seek",
+            notes="Use OfficeAgent chat with domain=analysis or MCP calc_goal_seek",
         ),
         GoalSeekSolverBlock(
             id="solver_lp",

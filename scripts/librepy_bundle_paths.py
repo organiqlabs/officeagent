@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-# vendor/ package dirs copied into plugin/lib/ (WriterAgent ships full requirements-vendor.txt).
+# vendor/ package dirs copied into plugin/lib/ (OfficeAgent ships full requirements-vendor.txt).
 # Excluded from LibrePy: snowballstemmer (grammar/embeddings), websockets (CDP), defusedxml (embeddings).
 LIBREPY_VENDOR_PACKAGES: frozenset[str] = frozenset(
     {"isodate", "json_repair", "latex2mathml", "mathml_to_latex"}
@@ -15,7 +15,7 @@ LIBREPY_PLUGIN_DIRS: dict[str, tuple[str, ...]] = {
     "plugin/scripting/": (
         "duckdb_sql.py",
         "venv/duckdb_sql.py",
-        # WriterAgent grammar engines; LibrePy leaves these domains dead if invoked.
+        # OfficeAgent grammar engines; LibrePy leaves these domains dead if invoked.
         "venv/vale.py",
         "venv/languagetool.py",
         "writeragent_api.py",
@@ -28,7 +28,7 @@ LIBREPY_PLUGIN_DIRS: dict[str, tuple[str, ...]] = {
     "plugin/contrib/calc_formula_parser/": (),
     "plugin/notebook/": (),
     # Excel Python-in-Excel → DAG =PY auto-convert on open and export on save (stdlib OOXML only).
-    # The command-line converter (cli.py and the __main__.py that imports it) is WriterAgent-only for now.
+    # The command-line converter (cli.py and the __main__.py that imports it) is OfficeAgent-only for now.
     "plugin/calc/excel_py_convert/": ("cli.py", "__main__.py"),
     "plugin/calc/spreadsheet_import/": (),
     "plugin/calc/vba_import/": (),
@@ -125,7 +125,7 @@ LIBREPY_PLUGIN_FILES: tuple[str, ...] = (
     "plugin/writer/math/math_mml_export.py",
     "plugin/writer/math/html_math_segment.py",
     "plugin/writer/images/__init__.py",
-    "plugin/writer/images/image_tools.py",  # graphic insert; image_utils.py is LLM gen (WriterAgent only)
+    "plugin/writer/images/image_tools.py",  # graphic insert; image_utils.py is LLM gen (OfficeAgent only)
     "plugin/chatbot/bug_report.py",
     "plugin/chatbot/dialogs.py",
     "plugin/chatbot/extension_update_check.py",

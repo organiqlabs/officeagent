@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-setup.sh — Verify the WriterAgent development stack.
+# check-setup.sh — Verify the OfficeAgent development stack.
 #
 # Usage:
 #   ./scripts/check-setup.sh          Check everything
@@ -27,7 +27,7 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 source "$SCRIPT_DIR/lo_paths.sh"
 
 echo ""
-echo -e "${BOLD}WriterAgent — Development Stack Check${NC}"
+echo -e "${BOLD}OfficeAgent — Development Stack Check${NC}"
 echo "======================================"
 echo ""
 
@@ -207,9 +207,9 @@ else
     warn "vendor/ empty — run: make vendor"
 fi
 
-if [[ -f "$PROJECT_ROOT/build/WriterAgent.oxt" ]]; then
-    OXT_SIZE=$(stat -c%s "$PROJECT_ROOT/build/WriterAgent.oxt" 2>/dev/null || stat -f%z "$PROJECT_ROOT/build/WriterAgent.oxt" 2>/dev/null || echo "?")
-    ok "build/WriterAgent.oxt exists ($OXT_SIZE bytes)"
+if [[ -f "$PROJECT_ROOT/build/OfficeAgent.oxt" ]]; then
+    OXT_SIZE=$(stat -c%s "$PROJECT_ROOT/build/OfficeAgent.oxt" 2>/dev/null || stat -f%z "$PROJECT_ROOT/build/OfficeAgent.oxt" 2>/dev/null || echo "?")
+    ok "build/OfficeAgent.oxt exists ($OXT_SIZE bytes)"
 else
     warn "No .oxt built yet — run: make build"
 fi

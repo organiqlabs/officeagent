@@ -541,7 +541,7 @@ def insert_content_at_position(
                 else replaced_range
             )
     with (
-        UndoStepOrRollback(model, _("WriterAgent: Insert result"), what="this insert"),
+        UndoStepOrRollback(model, _("OfficeAgent: Insert result"), what="this insert"),
         TablesKeptApart(model, content),
         image_placeholders.keep_placeholder_images(
             model,

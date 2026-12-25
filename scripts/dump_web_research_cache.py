@@ -38,7 +38,7 @@ def _libreoffice_user_dirs() -> list[Path]:
 
 
 def _cache_db_path(user_dir: Path) -> Path:
-    """WriterAgent cache lives next to writeragent.json under user/config/."""
+    """OfficeAgent cache lives next to writeragent.json under user/config/."""
     return user_dir / "config" / "writeragent_web_cache.db"
 
 
@@ -99,7 +99,7 @@ def dump_cache(db_path: Path, *, kind: str | None, preview_chars: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Dump WriterAgent web cache entries.")
+    parser = argparse.ArgumentParser(description="Dump OfficeAgent web cache entries.")
     parser.add_argument(
         "--db",
         help="Path to writeragent_web_cache.db (default: auto-detect under LibreOffice user profile)",

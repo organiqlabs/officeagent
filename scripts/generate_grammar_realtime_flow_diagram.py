@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate Realtime Grammar Checker Flow Diagram for WriterAgent.
+Generate Realtime Grammar Checker Flow Diagram for OfficeAgent.
 
 Focuses on: async queue, debouncing, sentence handling, and caching flow.
 
@@ -454,7 +454,7 @@ class GrammarRealtimeFlowchart:
         lines = []
         lines.append("flowchart TB")
         lines.append("    %% Realtime Grammar Checker - Async Queue, Debouncing, Sentence Handling, Caching")
-        lines.append("    %% WriterAgent AI Grammar Proofreader Architecture")
+        lines.append("    %% OfficeAgent AI Grammar Proofreader Architecture")
         lines.append("")
 
         # High-resolution settings with larger font
@@ -503,7 +503,7 @@ class GrammarRealtimeFlowchart:
         lines = []
         lines.append("# Realtime Grammar Checker - Async Architecture")
         lines.append("")
-        lines.append("Flowchart showing the **async queue, debouncing, sentence handling, and caching flow** in WriterAgent's AI grammar proofreader.")
+        lines.append("Flowchart showing the **async queue, debouncing, sentence handling, and caching flow** in OfficeAgent's AI grammar proofreader.")
         lines.append("")
         return "\n".join(lines)
 

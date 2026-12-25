@@ -569,7 +569,7 @@ def test_small_numpy_button_rerun_stays_in_cell_and_counts_from_one(ctx, doc):
 @native_test
 @with_native_doc("writer", hidden=not current_office().options.show_window)
 def test_run_cell_execution_error_no_msgbox(ctx, doc):
-    """Failed ▶ writes traceback under the cell; no WriterAgent modal."""
+    """Failed ▶ writes traceback under the cell; no OfficeAgent modal."""
     from plugin.notebook.notebook_runner import run_cell_for_doc_hex
 
     ipynb = _tiny_failing_ipynb_path()

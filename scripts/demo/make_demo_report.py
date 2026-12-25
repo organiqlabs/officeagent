@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the demo Writer report for the WriterAgent Enterprises video.
+"""Build the demo Writer report for the OfficeAgent Enterprises video.
 
 Numbers come from ``get_sales_dataset()`` in the showcase workbook generator,
 so the report and ``python_showcase_demo.ods`` always agree. The palette is
@@ -68,7 +68,7 @@ def build_html() -> str:
     return f"""<html><head><meta charset="utf-8"><style>
 body{{font-family:{FONT}}}</style></head><body>
 <table width="100%" cellspacing="0"><tr><td style="background:#{P["hero_bg"]};padding:16pt">
-<p style="font-size:22pt;font-weight:bold;color:#{P["hero_fg"]};margin:0">WriterAgent Enterprises</p>
+<p style="font-size:22pt;font-weight:bold;color:#{P["hero_fg"]};margin:0">OfficeAgent Enterprises</p>
 <p style="font-size:11pt;color:#94A3B8;margin:2pt 0 0 0">Quarterly Business Review &middot; January&ndash;May 2024</p>
 </td></tr></table>
 
@@ -118,14 +118,14 @@ def _simple_doc(title: str, subtitle: str, paras: list[str]) -> str:
 # distinctive on purpose ("90 days", "Pacific Components") so the answer is checkable on camera.
 SIBLINGS = {
     "West_Supplier_Contract": _simple_doc(
-        "Supplier Agreement &mdash; Pacific Components", "WriterAgent Enterprises &middot; West region electronics", [
+        "Supplier Agreement &mdash; Pacific Components", "OfficeAgent Enterprises &middot; West region electronics", [
             "Pacific Components supplies electronics inventory for the West region under a 24-month term.",
             "Volume discount: 8% on any single order above 500 units.",
             "Renewal: either party must give 90 days written notice before the term ends, "
             "otherwise the agreement renews automatically for 12 months.",
         ]),
     "Board_Meeting_Notes": _simple_doc(
-        "Board Meeting Notes", "WriterAgent Enterprises &middot; April 2024", [
+        "Board Meeting Notes", "OfficeAgent Enterprises &middot; April 2024", [
             "Decision: renew the Pacific Components supplier agreement before the end of June.",
             "Decision: open a second West office and hire two sales engineers for Enterprise accounts.",
             "Action: finance to confirm Furniture pricing for Consumer customers in the South.",

@@ -80,7 +80,7 @@ That writes the ODS/XLSX and copies `zip_income.csv` next to them. Happy-path pr
 - Limitations: no write-back, default first sheet for office files when `#SheetName` is omitted. Sibling `.xlsx`/`.ods` now read the sheet **used range** (same `createCursor` / `gotoStartOfUsedArea` / `gotoEndOfUsedArea` path as `SheetAnalyzer` / ingest) — open / missing-sheet / empty-range failures are tool errors. Sibling `.xlsx`/`.xls` reuse `writeragent_ods_cache/` (mtime+size key; `calc.ods_cache_enabled`, default true). Native `.ods` and the live workbook are not cached. Result grids cap at **200 rows** (`MAX_TABLE_ROWS`); `truncated` / `warning` / `flags` / `message` are set when the query returned more.
 - Usage: Mix tables + files for joins, e.g. live sheet identity + sibling CSVs. See [Table source identity](#table-source-identity).
 
-**Audience:** Product, senior engineers, and future implementers. This doc captures why DuckDB fits WriterAgent, what users get, and how to build on existing Calc↔venv infrastructure without a new architectural pillar.
+**Audience:** Product, senior engineers, and future implementers. This doc captures why DuckDB fits OfficeAgent, what users get, and how to build on existing Calc↔venv infrastructure without a new architectural pillar.
 
 ---
 
@@ -98,7 +98,7 @@ That writes the ODS/XLSX and copies `zip_income.csv` next to them. Happy-path pr
 
 **Policy:** For Excel files (`.xlsx`, `.xls`) in the scoped folder, use **LibreOffice’s native Calc import filter** — not DuckDB’s spreadsheet extension and not zip/XML shortcuts ([`embeddings_ooxml_extract.py`](../../plugin/embeddings/venv/embeddings_ooxml_extract.py) is for text FTS only).
 
-**Rationale:** LO’s import produces **high-fidelity** evaluated sheet semantics (types, dates, locale, merged cells, used range) aligned with what users see when they open the file in Calc. DuckDB `read_xlsx` and lightweight parsers are acceptable for quick analytics elsewhere; WriterAgent already depends on UNO for live Calc and should **one-path** sibling spreadsheets through the same bridge.
+**Rationale:** LO’s import produces **high-fidelity** evaluated sheet semantics (types, dates, locale, merged cells, used range) aligned with what users see when they open the file in Calc. DuckDB `read_xlsx` and lightweight parsers are acceptable for quick analytics elsewhere; OfficeAgent already depends on UNO for live Calc and should **one-path** sibling spreadsheets through the same bridge.
 
 **Mechanism (host, main thread):**
 
@@ -110,7 +110,7 @@ CSV / Parquet / JSON remain **direct DuckDB file reads** in the venv (no UNO).
 
 ### ODS cache directory {#ods-cache-directory}
 
-**Question:** Should WriterAgent maintain an `ods_cache` (or `writeragent_ods_cache/`) beside the document folder and reuse converted ODS files instead of re-importing XLSX every time?
+**Question:** Should OfficeAgent maintain an `ods_cache` (or `writeragent_ods_cache/`) beside the document folder and reuse converted ODS files instead of re-importing XLSX every time?
 
 **Recommendation: yes, with mtime invalidation.** Shipped in Phase A+ (`plugin/calc/ods_cache.py`).
 

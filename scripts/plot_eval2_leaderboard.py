@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - eval-2 headed leaderboard plots
+# OfficeAgent - eval-2 headed leaderboard plots
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

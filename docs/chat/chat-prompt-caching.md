@@ -11,7 +11,7 @@ about a tenth of normal input on Anthropic and is processed faster everywhere. T
 matches exact bytes from the start of the request. The first changed byte ends the cache
 hit, so everything from that byte on is read at full price.
 
-WriterAgent puts its most volatile content at byte 0:
+OfficeAgent puts its most volatile content at byte 0:
 
 - `ChatSession.set_system_context` (`plugin/chatbot/chat_session.py`) stores the base
   system prompt plus `[DOCUMENT CONTENT]…[END DOCUMENT]` as `messages[0]`.
@@ -94,7 +94,7 @@ messages:   user / assistant / tool history          append-only, never rewritte
      system prompt covers tools and system instructions, while the subsequent 5-minute
      ephemeral marker covers prior conversational turns.
    - **Why top-level automatic caching is not sent:** Anthropic automatic caching
-     places the cache breakpoint on the very last block of the request. In WriterAgent,
+     places the cache breakpoint on the very last block of the request. In OfficeAgent,
      the trailing block is the dynamic document snapshot, so automatic caching would
      write the volatile snapshot and miss on every document change or cursor movement.
    - **OpenRouter exact allow-list:** explicit cache markers are sent only for

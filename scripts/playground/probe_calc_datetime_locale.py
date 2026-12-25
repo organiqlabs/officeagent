@@ -5,7 +5,7 @@ Q1 Locale — parse ISO/near-miss strings under several locales WITHOUT touching
    global settings, using XNumberFormatter.detectNumberFormat /
    convertStringToNumber, which parse in the locale of the key passed in.
 Q2 Pristine cells — does auto-format apply when NumberFormat was never set?
-Q3 Round trip — what does WriterAgent's own CellInspector return for cells
+Q3 Round trip — what does OfficeAgent's own CellInspector return for cells
    written each candidate way?
 Q4 DURATION — do elapsed-time formats report TIME (4) or DURATION (8196)?
 
@@ -217,7 +217,7 @@ def q2_pristine(doc, sheet):
 
 
 def q3_roundtrip(doc, sheet):
-    hr("Q3  Round trip through WriterAgent CellInspector.read_range(include_format_info=True)")
+    hr("Q3  Round trip through OfficeAgent CellInspector.read_range(include_format_info=True)")
     try:
         from plugin.calc.bridge import CalcBridge
         from plugin.calc.inspector import CellInspector

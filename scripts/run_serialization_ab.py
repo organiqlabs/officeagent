@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - manual A/B serialization round-trip runner (outside LibreOffice).
+# OfficeAgent - manual A/B serialization round-trip runner (outside LibreOffice).
 """Compare force=always (split_grid) vs force=never (nested list).
 
 Example:

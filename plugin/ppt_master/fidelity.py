@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Compare ppt-master PPTX slides to WriterAgent PPTX→ODP import (PDF/PNG diff + structure)."""
+"""Compare ppt-master PPTX slides to OfficeAgent PPTX→ODP import (PDF/PNG diff + structure)."""
 
 from __future__ import annotations
 

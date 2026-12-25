@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Text-to-Speech (TTS) synthesis and playback service for WriterAgent."""
+"""Text-to-Speech (TTS) synthesis and playback service for OfficeAgent."""
 
 from __future__ import annotations
 

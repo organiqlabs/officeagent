@@ -23,7 +23,7 @@ process score). The mixed scheduler lives in `eval_scheduler.py`. The
 2026-09-11 boards were a 17-task string snapshot; the 2026-09-28 board completes the dual-lane splice
 (flag + org_chart_gen for all 26 catalog models, `n_examples=19`).
 
-Plan that shipped: make `--backend string` a real WriterAgent eval —
+Plan that shipped: make `--backend string` a real OfficeAgent eval —
 same core tool catalog as chat, honest document worlds, and a second
 score for how the agent worked. **`--backend lo` is in scope for
 eval-1** (headless UNO path); this upgrade doc simply does not re-derive

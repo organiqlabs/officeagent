@@ -1,6 +1,6 @@
 # Static type checking (`ty`)
 
-WriterAgent uses [Astral’s `ty`](https://docs.astral.sh/ty/) on the `plugin/` tree. This document covers **what changed in the code** (especially UNO and extension patterns), **where** it landed, and the **minimum tooling** needed to run the checker. Quick-reference annotation rules are in [Other recurring fixes](#other-recurring-fixes-non-uno) below.
+OfficeAgent uses [Astral’s `ty`](https://docs.astral.sh/ty/) on the `plugin/` tree. This document covers **what changed in the code** (especially UNO and extension patterns), **where** it landed, and the **minimum tooling** needed to run the checker. Quick-reference annotation rules are in [Other recurring fixes](#other-recurring-fixes-non-uno) below.
 
 ---
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -172,7 +172,7 @@ def install_fizzbee() -> int:
 
     print(f"Detecting latest FizzBee release for {plat}...")
     api_url = "https://api.github.com/repos/fizzbee-io/fizzbee/releases/latest"
-    req = urllib.request.Request(api_url, headers={"User-Agent": "WriterAgent-Installer"})
+    req = urllib.request.Request(api_url, headers={"User-Agent": "OfficeAgent-Installer"})
 
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:

@@ -518,9 +518,9 @@ class TestImageCompoundUndo:
             )
 
         assert events == ([
-                ("enter", "WriterAgent: Insert image"),
+                ("enter", "OfficeAgent: Insert image"),
                 "insert",
-                ("close", "WriterAgent: Insert image"),
+                ("close", "OfficeAgent: Insert image"),
                 "gallery",
             ])
 
@@ -556,8 +556,8 @@ class TestImageCompoundUndo:
 
         assert ok
         assert events == ([
-                ("enter", "WriterAgent: Replace image"),
-                ("close", "WriterAgent: Replace image"),
+                ("enter", "OfficeAgent: Replace image"),
+                ("close", "OfficeAgent: Replace image"),
             ])
 
 

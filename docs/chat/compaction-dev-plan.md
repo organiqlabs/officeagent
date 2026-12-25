@@ -1,4 +1,4 @@
-# Auto-compact conversation history (WriterAgent Compaction v1)
+# Auto-compact conversation history (OfficeAgent Compaction v1)
 
 | Field                 | Value                                                                                                                                                      |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -6,14 +6,14 @@
 | **Date**              | 2026-09-10                                                                                                                                                 |
 | **Status**            | Implemented (v1)                                                                                                                                           |
 | **Location**          | `docs/chat/compaction-dev-plan.md`                                                                                                                         |
-| **Scope**             | WriterAgent sidebar `ChatSession` (Chat, Web Research, Librarian) in Writer / Calc / Draw. Not LibrePy, not `=PROMPT()`, not smol ReAct (`smol_agent.py`). |
+| **Scope**             | OfficeAgent sidebar `ChatSession` (Chat, Web Research, Librarian) in Writer / Calc / Draw. Not LibrePy, not `=PROMPT()`, not smol ReAct (`smol_agent.py`). |
 | **Reference designs** | **OpenClaw** client-side compaction essence and **Hermes Agent** policy knobs. (Full research in Appendix).                                                |
 
 ---
 
 ## Overview
 
-WriterAgent sidebar chat sends conversational history along with a freshly rebuilt `[DOCUMENT CONTENT]` system message on each turn. In long editing sessions—especially against local Ollama or `llama.cpp` instances running with small or VRAM-constrained context windows (4k–8k `num_ctx`)—prompt history quickly fills the context window and triggers errors. On `llama.cpp`, this frequently manifests as an HTTP 500 (`llama-server process has terminated` or `truncating input prompt`) rather than a clean 400 error.
+OfficeAgent sidebar chat sends conversational history along with a freshly rebuilt `[DOCUMENT CONTENT]` system message on each turn. In long editing sessions—especially against local Ollama or `llama.cpp` instances running with small or VRAM-constrained context windows (4k–8k `num_ctx`)—prompt history quickly fills the context window and triggers errors. On `llama.cpp`, this frequently manifests as an HTTP 500 (`llama-server process has terminated` or `truncating input prompt`) rather than a clean 400 error.
 
 **Compaction v1** solves this problem by automatically summarizing older conversation turns into a structured summary when prompt tokens cross a tiered threshold, while preserving a recent tail verbatim.
 
@@ -155,7 +155,7 @@ class CompactResult:
 
 ### 3. Cached View Model (`messages_for_llm`)
 
-WriterAgent does not mutate `session.messages` in-place and does not rewrite SQLite history. Instead, `messages_for_llm(session)` constructs the compacted view on the fly:
+OfficeAgent does not mutate `session.messages` in-place and does not rewrite SQLite history. Instead, `messages_for_llm(session)` constructs the compacted view on the fly:
 
 ```
 [session.messages[0]]                       # Base system prompt only
@@ -353,7 +353,7 @@ Compaction v1 is covered by comprehensive unit, error, and integration tests:
 
 ## Appendix: Research & Prior Art (OpenClaw, Hermes, Odysseus)
 
-This section archives the research, external codebase analyses, and design comparisons that informed WriterAgent Compaction v1.
+This section archives the research, external codebase analyses, and design comparisons that informed OfficeAgent Compaction v1.
 
 ### 1. Dual Reference: OpenClaw Design
 
@@ -376,7 +376,7 @@ OpenClaw prevents small-context models from triggering on token 1 by clamping re
 - Preserves full transcript on disk; compaction only alters what the model sees.
 - Tool-call / result pairs kept together via `findCutPoint` and `isCutPointMessage`.
 - `IMAGE_BLOCK_TOKENS = 2000`.
-- Ceiling vs. Floor: OpenClaw's `findCutPoint` walks until `accumulated >= keepRecentTokens` (a floor). WriterAgent inverted this into a ceiling (`tail_sum <= keep`) so small 4k windows are guaranteed to fit.
+- Ceiling vs. Floor: OpenClaw's `findCutPoint` walks until `accumulated >= keepRecentTokens` (a floor). OfficeAgent inverted this into a ceiling (`tail_sum <= keep`) so small 4k windows are guaranteed to fit.
 
 ### 2. Dual Reference: Hermes Agent Design
 
@@ -394,7 +394,7 @@ Hermes uses a multi-layered trigger system:
 #### Tail Modes & Last-User Preservation
 
 - Lean tail mode uses `clamp(W * 0.025, 10000, 25000)` tokens. On a 4k window, a 10k token floor is unusable (2.4x the entire window).
-- `_ensure_last_user_message_in_tail` (`#10896`): Guarantees the last real user prompt is preserved in the tail, winning over token budget in Hermes. WriterAgent adapted this snap but enforces the ceiling to prevent 4k overflows.
+- `_ensure_last_user_message_in_tail` (`#10896`): Guarantees the last real user prompt is preserved in the tail, winning over token budget in Hermes. OfficeAgent adapted this snap but enforces the ceiling to prevent 4k overflows.
 
 #### Pruning & Stubs
 
@@ -403,11 +403,11 @@ Hermes uses a multi-layered trigger system:
 
 #### Rough Token Estimator
 
-Hermes avoided `tiktoken` in favor of `estimate_tokens_rough`: ASCII at 4 chars/token, CJK codepoints at 1 token each, and non-ASCII at UTF-8 bytes / 4. WriterAgent adopted this algorithm under MIT license compliance.
+Hermes avoided `tiktoken` in favor of `estimate_tokens_rough`: ASCII at 4 chars/token, CJK codepoints at 1 token each, and non-ASCII at UTF-8 bytes / 4. OfficeAgent adopted this algorithm under MIT license compliance.
 
 ### 3. Three-Way Comparison & Folklore Analysis
 
-| Topic / Knob               | OpenClaw                                                        | Hermes Agent                                                           | WriterAgent v1                                                                                        |
+| Topic / Knob               | OpenClaw                                                        | Hermes Agent                                                           | OfficeAgent v1                                                                                        |
 | -------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | **Client trigger**         | `tokens > window - reserve` (reserve 16k–20k; small window cap) | Config 50%, raised to 75% for W < 512k, capped at 85% for small models | **Tiered ratio:** 70% (W <= 8k), 75% (8k < W < 512k), 50% (W >= 512k)                                 |
 | **Small contexts (4k/8k)** | Reserve capped at 50%                                           | Rejects models < 64k; 10k tail blows 4k                                | Tail clamped to remainder after `GEN_RESERVE`; 70% trigger; tail-pressure stubs                       |
@@ -430,7 +430,7 @@ Hermes avoided `tiktoken` in favor of `estimate_tokens_rough`: ASCII at 4 chars/
 | ---------------------------------------------- | ------------: | ------------------- | ----------------------------------------------------------------------- |
 | `estimate_tokens_rough` + `_CJK_DENSE_RE`      |           ~25 | **Steal Function**  | Superior to chars/4 for Cyrillic/Arabic. MIT copyright retained.        |
 | `_effective_threshold_percent`                 |            ~5 | **Steal Algorithm** | Window-tiered ratio concept adapted; dropped 64k model rejection.       |
-| `_ensure_last_user_message_in_tail` (`#10896`) |           ~15 | **Steal Algorithm** | Snaps last user into tail; WriterAgent enforces ceiling check.          |
+| `_ensure_last_user_message_in_tail` (`#10896`) |           ~15 | **Steal Algorithm** | Snaps last user into tail; OfficeAgent enforces ceiling check.          |
 | `_prune_old_tool_results` (> 200 chars)        |           ~40 | **Steal Algorithm** | Stubs large tool bodies in summarizer serialization.                    |
 | `_pressure_demote_tail`                        |           ~40 | **Steal Algorithm** | Adapted into ~15 lines to stub newest tool group in model view.         |
 | `_temporal_anchoring_rule`                     |           ~20 | **Steal Prompt**    | Current date injection into summarizer prompt; fails gracefully.        |
@@ -438,7 +438,7 @@ Hermes avoided `tiktoken` in favor of `estimate_tokens_rough`: ASCII at 4 chars/
 | Overflow 5% shrink gate                        |           ~30 | **Steal Gate**      | Disallows retry if `after >= before * 0.95` (exact 5% is not a shrink). |
 | `ContextCompressor` class                      |         4,931 | **Omit**            | Monolithic class with complex session locks and aux clients.            |
 | `conversation_compression.py`                  |         4,028 | **Omit**            | Database commit fences and thread managers unnecessary for WA.          |
-| `hermes_state_compression.py`                  |           669 | **Omit**            | In-place SQLite lineage rewriting rejected for WriterAgent.             |
+| `hermes_state_compression.py`                  |           669 | **Omit**            | In-place SQLite lineage rewriting rejected for OfficeAgent.             |
 | Micro-compaction                               |           419 | **Omit**            | Per-turn LLM calls introduce unacceptable sidebar latency.              |
 | Lean 10k tail                                  |           ~50 | **Omit**            | Incompatible with 4k/8k local models.                                   |
 | 256k fallback window                           |           ~10 | **Omit**            | Catastrophic for 4k local models; WA uses safe `None`.                  |
@@ -452,7 +452,7 @@ Hermes avoided `tiktoken` in favor of `estimate_tokens_rough`: ASCII at 4 chars/
 | **Hermes Agent** Live Compactor      |     18 files |   21,928 LOC | Plus 127 test files                                |
 | **Hermes** `ContextCompressor` alone |       1 file |    4,931 LOC | Core compression engine                            |
 | **Odysseus** Prior Art               |       1 file |      527 LOC | `context_compactor.py`                             |
-| **WriterAgent Compaction v1**        | **1 module** | **~824 LOC** | Complete implementation in `compaction.py` + tests |
+| **OfficeAgent Compaction v1**        | **1 module** | **~824 LOC** | Complete implementation in `compaction.py` + tests |
 
 ### 6. PR Rollout History (Archive)
 

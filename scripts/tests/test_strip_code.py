@@ -1,4 +1,4 @@
-# WriterAgent tests — AST-based release stripping
+# OfficeAgent tests — AST-based release stripping
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -253,18 +253,18 @@ def test_strip_print_keeps_logging_fallback_path(tmp_path: Path) -> None:
         "import sys\n"
         "\n"
         "def init_logging():\n"
-        "    print('WriterAgent: init_logging failed', file=sys.stderr)\n"
+        "    print('OfficeAgent: init_logging failed', file=sys.stderr)\n"
         "    log.debug('still stripped by log strip')\n"
     )
     test_file.write_text(original_code, encoding="utf-8")
 
     strip_print_calls(str(tmp_path), dry_run=False)
     after_print = test_file.read_text(encoding="utf-8")
-    assert "print('WriterAgent: init_logging failed'" in after_print
+    assert "print('OfficeAgent: init_logging failed'" in after_print
 
     strip_log_debug_info_calls(str(tmp_path), dry_run=False)
     after_log = test_file.read_text(encoding="utf-8")
-    assert "print('WriterAgent: init_logging failed'" in after_log
+    assert "print('OfficeAgent: init_logging failed'" in after_log
     assert "log.debug" not in after_log
 
 

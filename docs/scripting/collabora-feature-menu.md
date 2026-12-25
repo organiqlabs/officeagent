@@ -1,4 +1,4 @@
-# LibrePy & WriterAgent Python Ecosystem — Feature Menu & Roadmap for Collabora
+# LibrePy & OfficeAgent Python Ecosystem — Feature Menu & Roadmap for Collabora
 
 **Audience:** Collabora Product Managers & Engineers  
 **Companion architecture doc:** [Collabora Online and jail-safe execution](numpy-jailsafe.md) (thin C++ hooks + out-of-kit Python compute service)  
@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-**`=PY()` is only the tip of the iceberg.** In LibrePy and WriterAgent, that same out-of-process Python runtime powers a broad suite of productivity, scientific, document-automation, and search capabilities across **Calc, Writer, and Draw**. This document serves as a **high-level menu of choices** for Collabora PMs and developers—explaining what exists today, how `=PY()` and its data marshalling work, why `wa.*` exists, and which capabilities fit **Collabora Online** vs. **Collabora Office Classic**.
+**`=PY()` is only the tip of the iceberg.** In LibrePy and OfficeAgent, that same out-of-process Python runtime powers a broad suite of productivity, scientific, document-automation, and search capabilities across **Calc, Writer, and Draw**. This document serves as a **high-level menu of choices** for Collabora PMs and developers—explaining what exists today, how `=PY()` and its data marshalling work, why `wa.*` exists, and which capabilities fit **Collabora Online** vs. **Collabora Office Classic**.
 
 ### At-a-Glance Feature Menu
 
@@ -20,7 +20,7 @@
 | **2. Excel `xl()` OOXML Interop**           | Calc                        | Bidirectional `.xlsx` `_xlws.PY` / `xl()` conversion on open and save                                                                                |
 | **3. Geometric Recalc Order**               | Calc                        | Opt-in row-major ordering for Shared Kernel `=PY()` cells; proposed dual-layer C++ DAG + inhibit gate for Online                                     |
 | **4. Local OCR & Layout Extraction**        | Writer, Calc, Draw, Impress | Docling/PaddleOCR extracts text & structured HTML tables from embedded images (`plugin/vision/`)                                                     |
-| **5. Document Scripts & Scripting API**     | Calc, Writer, Draw          | Attach scripts to documents (`wa.doc` / `wa.scripts`), run document scripts, and opt-in non-UNO WriterAgent tools (`wa.web`, `wa.image.generate`, …) |
+| **5. Document Scripts & Scripting API**     | Calc, Writer, Draw          | Attach scripts to documents (`wa.doc` / `wa.scripts`), run document scripts, and opt-in non-UNO OfficeAgent tools (`wa.web`, `wa.image.generate`, …) |
 | **6. Trusted Domain Helpers**               | Calc, Writer                | 40+ curated helpers for EDA, Viz, Forecasting, Optimization, Quant, SymPy, Pint Units, NLP, DuckDB SQL                                               |
 | **7. Calc → `=PY()` Conversion & `calc.*`** | Calc                        | Convert existing spreadsheet formulas to `=PY()`, backed by 381 Calc-parity helpers (`calc.sumif`, `calc.xlookup`, …)                                |
 | **8. Jupyter `.ipynb` Import & Run**        | Writer                      | `File → Open` `.ipynb` into Writer with editable code fields, in-flow ▶ buttons, and shared kernel                                                   |
@@ -37,7 +37,7 @@ The CodeMirror editor (**1c**), the Python diagnostic sidebar (**1b**), and OCR 
 
 ### Execution Model
 
-In LibrePy/WriterAgent, **`=PY(code; [data1; data2; ...])`** (aliased as `=PYTHON()`) runs user Python in an isolated **separate interpreter**—never inside LibreOffice's embedded Python, avoiding C-extension ABI crashes and keeping the `coolkit` jail clean.
+In LibrePy/OfficeAgent, **`=PY(code; [data1; data2; ...])`** (aliased as `=PYTHON()`) runs user Python in an isolated **separate interpreter**—never inside LibreOffice's embedded Python, avoiding C-extension ABI crashes and keeping the `coolkit` jail clean.
 
 - **Collabora Office Classic / Desktop:** A persistent warm subprocess (`PythonWorkerManager`) talks length-prefixed **Pickle5** over pipes to a user venv.
 - **Collabora Online / Web Desktop:** A thin C++ AddIn (`libpythoncomputelo.so`) queues volatile `#BUSY!` requests through `coolwsd` via outbound HTTP (`POST /v1/execute`, JSON or `multipart/form-data`) to a containerised **Python Compute Service**.
@@ -118,7 +118,7 @@ LibrePy defaults to a prebuilt, vendored **CodeMirror 6** frontend (`plugin/cont
 
 Microsoft Excel's Python integration stores scripts in `pythonScripts.xml` and uses `_xlws.PY(index, returnType, deps...)` with runtime `xl("A1:C100", headers=True)` callbacks.
 
-WriterAgent's **OOXML rewriter** (`plugin/calc/excel_py_convert/`) bridges this cleanly without needing a live `xl()` callback inside the compute sandbox:
+OfficeAgent's **OOXML rewriter** (`plugin/calc/excel_py_convert/`) bridges this cleanly without needing a live `xl()` callback inside the compute sandbox:
 
 - **On open:** Rewrites `_xlws.PY` / `xl()` references into native `=PY(code; A1:C100)` formulas with real Calc precedents (`xl("%P2%", headers=True)`); scripts stay inline; long code is written as joined string literals.
 - **On save:** Exports back to native Excel `_xlws.PY` + `pythonScripts.xml` format for round-trip fidelity.
@@ -182,15 +182,15 @@ Separately from `=PY()` and its required editor/sidebar UI (**1a–1c**), Collab
 - **Calc Workbook Initialization Script:** A per-workbook script stored in document properties—ideal for defining custom functions, constants, and imports used across `=PY()` cells. It runs once to seed the starting namespace in both **isolated** and **shared** session modes. _(Collabora Online already has a Gerrit patchset in progress: https://gerrit.collaboraoffice.com/c/online/+/21287.)_
 - **Run Python Script…:** Runs ad-hoc or saved scripts against the active Writer, Calc, or Draw document for multi-step automation that does not belong inside a single cell formula.
 
-### What the Scripting API Exposes Today (Including Non-UNO WriterAgent Features)
+### What the Scripting API Exposes Today (Including Non-UNO OfficeAgent Features)
 
-For document manipulation over the out-of-process boundary, scripts call the `wa.*` proxy API (`writeragent_api.py`, detailed in **Section 9**). Because `wa.*` is generated from WriterAgent's tool schemas, **today it also exposes several non-UNO, WriterAgent-powered capabilities** alongside direct document operations:
+For document manipulation over the out-of-process boundary, scripts call the `wa.*` proxy API (`writeragent_api.py`, detailed in **Section 9**). Because `wa.*` is generated from OfficeAgent's tool schemas, **today it also exposes several non-UNO, OfficeAgent-powered capabilities** alongside direct document operations:
 
-- **Web research (`wa.web.research`):** Runs WriterAgent's web-research workflow from Python and returns synthesized findings and citations.
+- **Web research (`wa.web.research`):** Runs OfficeAgent's web-research workflow from Python and returns synthesized findings and citations.
 - **AI image generation & web image fetch (`wa.image.generate`, `wa.image.download`):** Generates images from a prompt or downloads remote images directly into the document, alongside local vision/OCR helpers (`wa.image.extract_structure`, `wa.image.crop_and_highlight`).
 - **Folder-wide DuckDB SQL (`wa.sql.query_folder`):** Queries sibling CSV, Parquet, XLSX, and ODS files in the active document's folder via DuckDB.
 - **Symbolic math (`wa.math.run_symbolic`):** Runs SymPy symbolic evaluation through the compute worker.
-- **Curated design presets (`wa.design.list`, `wa.design.apply`):** Applies WriterAgent's built-in slide and document design themes.
+- **Curated design presets (`wa.design.list`, `wa.design.apply`):** Applies OfficeAgent's built-in slide and document design themes.
 - **Agent memory, review workflows & help (`wa.memory.upsert`, `wa.comment.scan_tasks` / `set_workflow`, `wa.manual.read`, `wa.tool.find`):** Persists notes across sessions, drives comment-based review workflows, and inspects built-in docs/tools.
 
 **Menu choice / gating:** None of these non-UNO capabilities are mandatory. Because host RPC is gated by a tool-domain allowlist (`DOMAIN_TOOLS` in `plugin/scripting/host_rpc.py`), a Collabora deployment can cleanly choose any tier.
@@ -235,12 +235,12 @@ A few helpers are short on purpose (`format_currency`, `symbolic_simplify`, `dif
 
 ## 7. Calc → `=PY()` Spreadsheet Conversion & `calc.*` Parity Library
 
-**WriterAgent → Convert Sheet to Python…** rewrites the formulas of a sheet or selection as `=PY()` cells, on a copy of the sheet at the end of the workbook or in place. The details are in [spreadsheet-to-python-import.md](../calc/spreadsheet-to-python-import.md).
+**OfficeAgent → Convert Sheet to Python…** rewrites the formulas of a sheet or selection as `=PY()` cells, on a copy of the sheet at the end of the workbook or in place. The details are in [spreadsheet-to-python-import.md](../calc/spreadsheet-to-python-import.md).
 
 - **What it does:** `=ROUND(B2*C2;2)` becomes `=PY("calc.round_(data[0] * data[1], 2)";B2;C2)`. The ranges are arguments of `=PY()`, so Calc still recalculates in the right order.
 - **Readable output:** the code has no parentheses it does not need, and a long formula goes over several lines with each `IF` branch on its own.
 - **Safety net:** by default every converted cell is compared with Calc's own value, and a cell that differs gets its Calc formula back. It checks today's values only, ignores differences below 0.000000001 or in the last digits, and does not tell one error from another.
-- **`calc.*` helpers:** 381 functions with Calc's own rules (`calc.sumif`, `calc.xlookup`, `calc.pmt`, …). Any `=PY()` cell or script in WriterAgent can use them.
+- **`calc.*` helpers:** 381 functions with Calc's own rules (`calc.sumif`, `calc.xlookup`, `calc.pmt`, …). Any `=PY()` cell or script in OfficeAgent can use them.
 
 ### Current Status (December 2026)
 
@@ -272,7 +272,7 @@ Jupyter notebooks are linear, flow-based documents—making **LibreOffice Writer
 
 **Why a new API is required:** Because NumPy and the scientific stack run in a **separate Python process** (a local user venv on desktop, or the out-of-kit Compute Service container in Online), LibreOffice's existing in-process **PyUNO** APIs (`XTextDocument`, etc.) do not exist in the NumPy process so cannot be exposed to user scripts.
 
-**Where this API came from:** Rather than inventing a second document model from scratch, `plugin/scripting/writeragent_api.py` (`import writeragent as wa`) is **auto-generated from the tool schemas that WriterAgent exposes to LLMs** (`scripts/generate_tool_proxies.py`). Because LLM tools are already designed as coarse-grained, JSON/dict-friendly, document-intent operations (e.g. `wa.calc.write_range`, `wa.chart.upsert`, `wa.table.create`) rather than chatty UNO property calls, they map cleanly onto an out-of-process RPC pipe—and give Python developers a much friendlier, Pythonic API than raw UNO.
+**Where this API came from:** Rather than inventing a second document model from scratch, `plugin/scripting/writeragent_api.py` (`import writeragent as wa`) is **auto-generated from the tool schemas that OfficeAgent exposes to LLMs** (`scripts/generate_tool_proxies.py`). Because LLM tools are already designed as coarse-grained, JSON/dict-friendly, document-intent operations (e.g. `wa.calc.write_range`, `wa.chart.upsert`, `wa.table.create`) rather than chatty UNO property calls, they map cleanly onto an out-of-process RPC pipe—and give Python developers a much friendlier, Pythonic API than raw UNO.
 
 _(Note: `wa.*` document mutation is intentionally disabled inside `=PY()` formula recalculation so formulas remain pure and deterministic. In Collabora Online, `wa.*` calls would route through `coolwsd`/kit document commands rather than desktop UNO.)_
 
@@ -286,13 +286,13 @@ _(Note: `wa.*` document mutation is intentionally disabled inside `=PY()` formul
 | **Calc Objects**                              | `wa.named_range`, `wa.pivot_table`, `wa.conditional_formatting`, `wa.cell_comment`, `wa.sql`                            | Create named ranges from titles, build pivot tables, conditional formatting rules, cell notes                             |
 | **Visuals & Math**                            | `wa.chart`, `wa.image`, `wa.shape`, `wa.math`, `wa.color`                                                               | Upsert native LO charts, insert/resize images & shapes, insert math formulas, colour math (`lerp`, `ramp`)                |
 | **Review & Forms**                            | `wa.comment`, `wa.page_comment`, `wa.tracking`, `wa.form`, `wa.placeholder`, `wa.embedded`                              | List/resolve comments, track changes, form controls, embedded objects                                                     |
-| **Utilities & WriterAgent Extras _(opt-in)_** | `wa.design`, `wa.manual`, `wa.memory`, `wa.tool`, `wa.web`                                                              | Design presets, built-in manual/help, persistent memory, tool lookup, web research (see **Section 5** for non-UNO gating) |
+| **Utilities & OfficeAgent Extras _(opt-in)_** | `wa.design`, `wa.manual`, `wa.memory`, `wa.tool`, `wa.web`                                                              | Design presets, built-in manual/help, persistent memory, tool lookup, web research (see **Section 5** for non-UNO gating) |
 
 ---
 
 ## 10. Cross-File Search: Hybrid FTS5 + Embeddings
 
-Beyond Python execution, WriterAgent includes a local **Cross-File Search** engine (`plugin/embeddings/`, [embeddings.md](../embeddings.md)) that indexes sibling documents in the active file's folder (`.odt`, `.ods`, `.odp`, `.docx`, `.xlsx`, `.pptx`, legacy `.doc`/`.xls`/`.ppt`, `.csv`, `.md`, `.txt`, `.rtf`):
+Beyond Python execution, OfficeAgent includes a local **Cross-File Search** engine (`plugin/embeddings/`, [embeddings.md](../embeddings.md)) that indexes sibling documents in the active file's folder (`.odt`, `.ods`, `.odp`, `.docx`, `.xlsx`, `.pptx`, legacy `.doc`/`.xls`/`.ppt`, `.csv`, `.md`, `.txt`, `.rtf`):
 
 - **Hybrid retrieval:** Stores chunked text in a folder-local `corpus.db` combining **SQLite FTS5** (BM25 keyword search) and **`sqlite-vec`** (384-dim `sentence-transformers` embeddings), merged via **Reciprocal Rank Fusion (RRF)** with optional cross-encoder reranking.
 - **Surfaces:** Exposes a **Search Nearby Files…** dialog for users and powers AI document-research workflows without opening every file in the directory.
@@ -303,9 +303,9 @@ Beyond Python execution, WriterAgent includes a local **Cross-File Search** engi
 
 <a id="11-vba-functions--python-not-implemented"></a>
 
-> **Status:** WriterAgent can read a workbook's VBA functions, translate the ones that qualify, and convert the cells that call them. The plan and the measurements behind the numbers below are in [vba-functions-to-python-plan.md](../calc/vba-functions-to-python-plan.md).
+> **Status:** OfficeAgent can read a workbook's VBA functions, translate the ones that qualify, and convert the cells that call them. The plan and the measurements behind the numbers below are in [vba-functions-to-python-plan.md](../calc/vba-functions-to-python-plan.md).
 
-Some Excel workbooks carry their own functions, written in VBA and called from cells like built-in ones. WriterAgent translates those functions into Python that `=PY()` can call. It is the companion to **Section 7**, which converts Calc's built-in formulas but not functions people wrote themselves.
+Some Excel workbooks carry their own functions, written in VBA and called from cells like built-in ones. OfficeAgent translates those functions into Python that `=PY()` can call. It is the companion to **Section 7**, which converts Calc's built-in formulas but not functions people wrote themselves.
 
 ### What it does
 
@@ -340,7 +340,7 @@ def commission(sales):
 - **Ranges:** A function that only reads the range it was given starts with `r = vba.cells(r)`. Reading past the end of that range is an error, because VBA would read the neighbouring cells and `=PY()` does not have them.
 - **Four worksheet functions:** `Application.NormSDist(h)` becomes `statistics.NormalDist().cdf(h)`, `Ln` becomes `math.log`, `Max` of calculated numbers becomes `max`, and `IsNumber` becomes `type(x) in (int, float)`. `Max` of a whole range, or of an argument passed on as it is, stays VBA.
 
-The helper module ships in WriterAgent, LibrePy, and the compute bundle. The menu item ships in WriterAgent and LibrePy.
+The helper module ships in OfficeAgent, LibrePy, and the compute bundle. The menu item ships in OfficeAgent and LibrePy.
 
 ### Unconverted cells
 

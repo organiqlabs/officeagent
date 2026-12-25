@@ -160,7 +160,7 @@ def _reset_main_thread_policy_for_tests():
 
 @pytest.fixture(autouse=True)
 def _writeragent_bootstrap_isolation(request):
-    """Save/restore bootstrap flag, app registries and event-bus subscriptions; bind WriterAgent for headless pytest."""
+    """Save/restore bootstrap flag, app registries and event-bus subscriptions; bind OfficeAgent for headless pytest."""
     mod_file = getattr(request.module, "__file__", "") or ""
     if mod_file.endswith("_uno.py"):
         yield

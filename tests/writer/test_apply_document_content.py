@@ -729,7 +729,7 @@ def test_shape_edit_rolls_back_when_replace_returns_false():
     ctx = _edit_ctx()
     mgr = ctx.doc.getUndoManager.return_value
     mgr.isLocked.return_value = False
-    mgr.getAllUndoActionTitles.side_effect = [(), ("WriterAgent edit#1",)]
+    mgr.getAllUndoActionTitles.side_effect = [(), ("OfficeAgent edit#1",)]
     shape = MagicMock()
     shape.Name = "Box"
     with patch("plugin.writer.search_find.find_literal_ranges", return_value=([], MatchMode(False, False))), \
@@ -737,7 +737,7 @@ def test_shape_edit_rolls_back_when_replace_returns_false():
          patch("plugin.writer.apply_document_content.review_recording_enabled", return_value=False), \
          patch("plugin.writer.apply_document_content.get_agent_edit_review_mode", return_value="off"), \
          patch("plugin.writer.apply_document_content.replace_text_in_shape", return_value=False), \
-         patch("plugin.writer.apply_document_content.next_agent_edit_undo_title", return_value="WriterAgent edit#1"):
+         patch("plugin.writer.apply_document_content.next_agent_edit_undo_title", return_value="OfficeAgent edit#1"):
         res = ApplyDocumentContent().execute(
             ctx, target="search", old_content="foo", content="bar")
     assert res["status"] == "error"

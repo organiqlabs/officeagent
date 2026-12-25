@@ -885,7 +885,7 @@ class TableSetCell(ToolWriterTableBase):
                 ctx.doc,
                 session,
                 _apply,
-                title=_("WriterAgent: Set table cell"),
+                title=_("OfficeAgent: Set table cell"),
                 what="this table cell edit",
             )
             write_report.apply_formatting_outcome(result, outcome)
@@ -1027,7 +1027,7 @@ class ManageTableStructure(ToolWriterTableBase):
                         )
                     return False
 
-                undo_title = _("WriterAgent: Delete row") if axis_arg == "row" else _("WriterAgent: Delete column")
+                undo_title = _("OfficeAgent: Delete row") if axis_arg == "row" else _("OfficeAgent: Delete column")
                 tracked, _recorded = _mutate_or_rollback(ctx.doc, uno_ctx, undo_title, _apply)
             rows, cols = table_dims(table)
             result: dict[str, Any] = {"status": "ok", "table_name": name, "rows": rows, "cols": cols}
@@ -1383,7 +1383,7 @@ class TableDelete(ToolWriterTableBase):
                 # be recorded, not silently applied.
                 return delete_writer_table(ctx.doc, uno_ctx, table, name)
 
-            tracked, _recorded = _mutate_or_rollback(ctx.doc, uno_ctx, _("WriterAgent: Delete table"), _apply)
+            tracked, _recorded = _mutate_or_rollback(ctx.doc, uno_ctx, _("OfficeAgent: Delete table"), _apply)
             result = {
                 "status": "ok",
                 "message": "Table deleted",

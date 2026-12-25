@@ -1,6 +1,6 @@
 # Source
 
-This directory is a **WriterAgent variant stub**, not a gold rewrite.
+This directory is a **OfficeAgent variant stub**, not a gold rewrite.
 
 **PARKED for headed use** — gold tree is in-repo for materials, but do not wire a headed template trial until letterhead / first-page-header fidelity is unlocked ([#634](https://github.com/KeithCu/writeragent/pull/634)).
 
@@ -13,7 +13,7 @@ This directory is a **WriterAgent variant stub**, not a gold rewrite.
 
 Gold materials landed as an untouched tree under `docs/eval/gdpval/a46d5cd2-55fe-48fa-a4c6-6aaf6b9991b5/`.
 Light copies here (`prompt.gdpval.txt`, optional `gold/` deliverable names) mirror
-prior ports (GMP / cadaver). Fixtures, WriterAgent prompt delta, and oracle remain TBD.
+prior ports (GMP / cadaver). Fixtures, OfficeAgent prompt delta, and oracle remain TBD.
 
 ## Gold files (HF names)
 

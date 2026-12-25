@@ -192,24 +192,24 @@ def test_writeragent_oxt_in_uno_packages(monkeypatch, tmp_path: Path, _not_a_wor
     assert not (dest_empty / "user" / "uno_packages").exists()
 
     packed_profile = tmp_path / "packed_profile"
-    packed = packed_profile / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "WriterAgent.oxt"
+    packed = packed_profile / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "OfficeAgent.oxt"
     packed.mkdir(parents=True)
     (packed / "plugin").mkdir()
     monkeypatch.setattr(tr, "_libreoffice_user_lock_path", lambda: packed_profile / ".lock")
     dest_packed = tmp_path / "throwaway_packed"
     tr._seed_throwaway_profile(dest_packed)
-    assert (dest_packed / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "WriterAgent.oxt").exists()
+    assert (dest_packed / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "OfficeAgent.oxt").exists()
 
 
 def test_seed_throwaway_copies_user_uno_packages(monkeypatch, tmp_path: Path, _not_a_worktree) -> None:
     src = tmp_path / "user-profile" / "user" / "uno_packages"
-    oxt = src / "cache" / "uno_packages" / "lu9.tmp_" / "WriterAgent.oxt"
+    oxt = src / "cache" / "uno_packages" / "lu9.tmp_" / "OfficeAgent.oxt"
     oxt.mkdir(parents=True)
     (oxt / "addin.py").write_text("ok", encoding="utf-8")
     monkeypatch.setattr(tr, "_libreoffice_user_lock_path", lambda: tmp_path / "user-profile" / ".lock")
     dest_root = tmp_path / "throwaway"
     tr._seed_throwaway_profile(dest_root)
-    copied = dest_root / "user" / "uno_packages" / "cache" / "uno_packages" / "lu9.tmp_" / "WriterAgent.oxt" / "addin.py"
+    copied = dest_root / "user" / "uno_packages" / "cache" / "uno_packages" / "lu9.tmp_" / "OfficeAgent.oxt" / "addin.py"
     assert copied.read_text(encoding="utf-8") == "ok"
     seeded_cfg = dest_root / "user" / "config" / "writeragent.json"
     seeded_text = seeded_cfg.read_text(encoding="utf-8")
@@ -253,7 +253,7 @@ def test_worktree_root_is_a_git_file_checkout(monkeypatch, tmp_path: Path) -> No
 
 
 def test_seed_in_worktree_never_uses_user_oxt(monkeypatch, tmp_path: Path) -> None:
-    user_oxt = tmp_path / "user-profile" / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "WriterAgent.oxt"
+    user_oxt = tmp_path / "user-profile" / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "OfficeAgent.oxt"
     user_oxt.mkdir(parents=True)
     (user_oxt / "addin.py").write_text("stale", encoding="utf-8")
     monkeypatch.setattr(tr, "_libreoffice_user_lock_path", lambda: tmp_path / "user-profile" / ".lock")
@@ -275,7 +275,7 @@ def test_seed_in_worktree_never_uses_user_oxt(monkeypatch, tmp_path: Path) -> No
     def fake_run(cmd: list[str], **kwargs: object) -> tr.subprocess.CompletedProcess[str]:
         calls.append((cmd, kwargs.get("env")))
         seed_dir = Path(cmd[cmd.index("--profile") + 1])
-        oxt_dir = seed_dir / "user" / "uno_packages" / "cache" / "uno_packages" / "lu2.tmp_" / "WriterAgent.oxt"
+        oxt_dir = seed_dir / "user" / "uno_packages" / "cache" / "uno_packages" / "lu2.tmp_" / "OfficeAgent.oxt"
         oxt_dir.mkdir(parents=True)
         (oxt_dir / "addin.py").write_text("branch", encoding="utf-8")
         return tr.subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
@@ -283,7 +283,7 @@ def test_seed_in_worktree_never_uses_user_oxt(monkeypatch, tmp_path: Path) -> No
     monkeypatch.setattr(tr.subprocess, "run", fake_run)
 
     tr._seed_throwaway_profile(first_profile)
-    copied = first_profile / "user" / "uno_packages" / "cache" / "uno_packages" / "lu2.tmp_" / "WriterAgent.oxt" / "addin.py"
+    copied = first_profile / "user" / "uno_packages" / "cache" / "uno_packages" / "lu2.tmp_" / "OfficeAgent.oxt" / "addin.py"
     assert copied.read_text(encoding="utf-8") == "branch"
     assert not list(first_profile.rglob("lu1.tmp_"))
     cfg = first_profile / "user" / "config" / "writeragent.json"
@@ -298,12 +298,12 @@ def test_seed_in_worktree_never_uses_user_oxt(monkeypatch, tmp_path: Path) -> No
     assert "seed-tree" in cmd
     assert cmd[cmd.index("--tree") + 1] == str(tree)
     assert isinstance(env, dict) and "PYTHONPATH" not in env
-    copied2 = second_profile / "user" / "uno_packages" / "cache" / "uno_packages" / "lu2.tmp_" / "WriterAgent.oxt" / "addin.py"
+    copied2 = second_profile / "user" / "uno_packages" / "cache" / "uno_packages" / "lu2.tmp_" / "OfficeAgent.oxt" / "addin.py"
     assert copied2.read_text(encoding="utf-8") == "branch"
 
 
 def test_seed_in_worktree_build_failure_raises(monkeypatch, tmp_path: Path) -> None:
-    user_oxt = tmp_path / "user-profile" / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "WriterAgent.oxt"
+    user_oxt = tmp_path / "user-profile" / "user" / "uno_packages" / "cache" / "uno_packages" / "lu1.tmp_" / "OfficeAgent.oxt"
     user_oxt.mkdir(parents=True)
     (user_oxt / "addin.py").write_text("stale", encoding="utf-8")
     monkeypatch.setattr(tr, "_libreoffice_user_lock_path", lambda: tmp_path / "user-profile" / ".lock")

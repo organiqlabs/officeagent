@@ -1,6 +1,6 @@
 # Source
 
-This directory is a **WriterAgent-native** headed experiment, not a
+This directory is a **OfficeAgent-native** headed experiment, not a
 GDPval gold rewrite. There is **no** task id and **no** new tree under
 [`docs/eval/gdpval/`](../../gdpval/). Do not invent a fake GDPval id.
 Do **not** download from Hugging Face for this slot — decision used
@@ -8,7 +8,7 @@ only the nine gold trees already in this repo.
 
 | Field               | Value                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------- |
-| Gold task id        | none — WriterAgent-native fixture                                                     |
+| Gold task id        | none — OfficeAgent-native fixture                                                     |
 | Untouched gold tree | none (no in-repo tree is a TOC + styles + comments pack; add-only if one lands later) |
 | Upstream            | n/a — harness debug pack for TOC + named styles + comments                            |
 
@@ -36,8 +36,8 @@ Do not invent a fake GDPval id. Do not download from Hugging Face.
 
 | File                                            | Provenance                                                                        |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `fixtures/Northhaven Library Program Facts.odt` | WriterAgent-native research note (site, project code, budget, hours)              |
-| `fixtures/Northhaven Decision Log.odt`          | WriterAgent-native open decisions (annex siting, funding split, weekend staffing) |
+| `fixtures/Northhaven Library Program Facts.odt` | OfficeAgent-native research note (site, project code, budget, hours)              |
+| `fixtures/Northhaven Decision Log.odt`          | OfficeAgent-native open decisions (annex siting, funding split, weekend staffing) |
 
 `--launch` stages **only** those two research ODTs into a clean trial
 dir and writes a blank `Northhaven Civic Library Capital Brief.odt`.

@@ -848,7 +848,7 @@ def test_off_main_failure_annotates_and_does_not_raise():
         assert len(posted_calls) == 1
         posted_calls[0]()
 
-    assert any("WriterAgent image: test egress failure" in t for t in inserted_annotations + ann_text)
+    assert any("OfficeAgent image: test egress failure" in t for t in inserted_annotations + ann_text)
 
 
 def test_off_main_later_success_keeps_earlier_failure_note():
@@ -913,7 +913,7 @@ def test_off_main_later_success_keeps_earlier_failure_note():
         posted_calls[1]()
 
     # Revert target: the clear after every successful slot. Slot 1 would erase this note.
-    assert note["text"].startswith("WriterAgent image: ")
+    assert note["text"].startswith("OfficeAgent image: ")
     assert "bad image" in note["text"]
 
     posted_calls.clear()
@@ -1020,7 +1020,7 @@ def test_off_main_failure_does_not_replace_user_annotation():
 
 
 def test_off_main_failure_updates_existing_writeragent_annotation():
-    """An existing WriterAgent image: note is updated in place via setString without calling insertNew."""
+    """An existing OfficeAgent image: note is updated in place via setString without calling insertNew."""
     doc = MagicMock()
     sheet = MagicMock()
     cell = CalcCellStub(col=0, row=0)
@@ -1091,7 +1091,7 @@ def test_off_main_annotation_requires_cell_address():
 
 
 def test_off_main_success_clears_only_writeragent_annotation():
-    """Success clears only annotations starting with WriterAgent image:, leaving user notes intact."""
+    """Success clears only annotations starting with OfficeAgent image:, leaving user notes intact."""
     doc = MagicMock()
     sheet = MagicMock()
     cell = CalcCellStub(col=2, row=5)

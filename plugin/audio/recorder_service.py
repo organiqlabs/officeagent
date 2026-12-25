@@ -47,7 +47,7 @@ _RECORDING_REAP_TIMEOUT_SEC = 2.0
 _RECORDING_MONITOR_JOIN_SEC = 1.0
 _RECORDING_EOF_WAIT_SEC = 0.5
 
-_VENV_NOT_CONFIGURED = "Set the Python venv path in WriterAgent Settings → Python, then run 'uv pip install sounddevice' in that venv."
+_VENV_NOT_CONFIGURED = "Set the Python venv path in OfficeAgent Settings → Python, then run 'uv pip install sounddevice' in that venv."
 _UNEXPECTED_EXIT_MESSAGE = "Recording subprocess exited unexpectedly."
 
 

@@ -201,7 +201,7 @@ def test_fizzbee_calc_trace_initialize(calc_mcp_setup):
         },
     })
     assert "result" in init_res
-    assert init_res["result"]["serverInfo"]["name"] == "WriterAgent MCP"
+    assert init_res["result"]["serverInfo"]["name"] == "OfficeAgent MCP"
 
 
 def test_full_layout_all_calc_tools_executable_dispatch(calc_mcp_setup):

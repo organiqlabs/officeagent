@@ -154,7 +154,7 @@ def _block_redline_spans(
     into *bookmark_offsets*: every bookmark while recording (*segments* given), with each
     offset's portion kinds (``point``, ``start``, ``end``) added to *bookmark_kinds* (so its keys
     equal *bookmark_offsets*) for ``_bookmark_forces_whole``; when untracked, all except those
-    ``edit_locks.is_exempt_bookmark_name`` accepts (WriterAgent's ``_mcp_`` locators and Word's
+    ``edit_locks.is_exempt_bookmark_name`` accepts (OfficeAgent's ``_mcp_`` locators and Word's
     ``_GoBack``), for ``_trim_bookmark_sub_edit``.
     ``lcl_FillBookmarkArray`` (``unoportenum.cxx``) reports user and cross-reference bookmarks.
     ``SwXTextCursor::createEnumeration`` (``unoobj.cxx``) and ``lcl_ExportRedline``

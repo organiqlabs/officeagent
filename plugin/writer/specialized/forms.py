@@ -453,7 +453,7 @@ class FormCreateControl(ToolWriterFormBase):
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
         doc = ctx.doc
-        undo_title = _("WriterAgent: Form Control") if is_calc(doc) else None
+        undo_title = _("OfficeAgent: Form Control") if is_calc(doc) else None
         return record_write(doc, ctx.ctx, lambda: _create_control(ctx, undo_title=undo_title, **kwargs))[0]
 
 
@@ -680,7 +680,7 @@ class FormCreate(ToolWriterFormBase):
 
         batch_err = _commit_form_batch(
             ctx,
-            _("WriterAgent: Form Create"),
+            _("OfficeAgent: Form Create"),
             mutate,
             "this form creation",
             "Could not create the form fields; the change was rolled back",
@@ -811,7 +811,7 @@ Output ONLY the HTML content. No explanations. No Markdown like # Header.
 
         batch_err = _commit_form_batch(
             ctx,
-            _("WriterAgent: Form Generate"),
+            _("OfficeAgent: Form Generate"),
             mutate,
             "this form generation",
             "Could not generate the form; the change was rolled back",
@@ -1048,7 +1048,7 @@ class FormEditControl(ToolWriterFormBase):
 
         batch_err = commit_or_rollback_mutation(
             ctx.doc,
-            _("WriterAgent: Edit form control"),
+            _("OfficeAgent: Edit form control"),
             mutate,
             "this form control edit",
             "Could not edit form control",
@@ -1103,7 +1103,7 @@ class FormDeleteControl(ToolWriterFormBase):
 
         batch_err = commit_or_rollback_mutation(
             ctx.doc,
-            _("WriterAgent: Delete form control"),
+            _("OfficeAgent: Delete form control"),
             mutate,
             "this form control deletion",
             "Could not delete form control",

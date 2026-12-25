@@ -178,7 +178,7 @@ def test_paragraph_redline_author_uses_agent_in_review_and_office_when_off():
         patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=True),
         patch("plugin.writer.recorded_edit.review_authors.office_author", return_value="Alice Smith"),
     ):
-        assert paragraph_redline_author(ctx) == "WriterAgent"
+        assert paragraph_redline_author(ctx) == "OfficeAgent"
 
     with (
         patch("plugin.writer.recorded_edit.review_recording_enabled", return_value=False),

@@ -430,7 +430,7 @@ class SectionCreate(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Create section"),
+            _("OfficeAgent: Create section"),
             "create the section",
             "CREATE_SECTION_FAILED",
             mutate,
@@ -465,7 +465,7 @@ class SectionDelete(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Delete section"),
+            _("OfficeAgent: Delete section"),
             "delete the section",
             "DELETE_SECTION_FAILED",
             mutate,
@@ -521,7 +521,7 @@ class SectionSetColumns(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Set section columns"),
+            _("OfficeAgent: Set section columns"),
             "set section columns",
             "SET_SECTION_COLUMNS_FAILED",
             mutate,
@@ -563,7 +563,7 @@ class SectionSetProtection(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Set section protection"),
+            _("OfficeAgent: Set section protection"),
             "set section protection",
             "SET_SECTION_PROTECTION_FAILED",
             mutate,
@@ -622,7 +622,7 @@ class SectionSetVisibility(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Set section visibility"),
+            _("OfficeAgent: Set section visibility"),
             "set section visibility",
             "SET_SECTION_VISIBILITY_FAILED",
             mutate,
@@ -672,7 +672,7 @@ class SectionSetPassword(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Set section password"),
+            _("OfficeAgent: Set section password"),
             "set section password",
             "SET_SECTION_PASSWORD_FAILED",
             mutate,
@@ -727,7 +727,7 @@ class SectionRename(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Rename section"),
+            _("OfficeAgent: Rename section"),
             "rename the section",
             "RENAME_SECTION_FAILED",
             mutate,
@@ -783,7 +783,7 @@ class SectionSetMargins(ToolWriterSectionBase):
 
         return _commit(
             ctx,
-            _("WriterAgent: Set section margins"),
+            _("OfficeAgent: Set section margins"),
             "set section margins",
             "SET_SECTION_MARGINS_FAILED",
             mutate,

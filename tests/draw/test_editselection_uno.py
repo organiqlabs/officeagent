@@ -57,7 +57,7 @@ def test_impress_text_shape_selection_target(ctx: Any, doc: Any) -> None:
     assert len(targets) == 1
     assert targets[0][0].getString() == "Hello"
 
-    title = _("WriterAgent: Edit Selection (Draw)")
+    title = _("OfficeAgent: Edit Selection (Draw)")
     with patch("plugin.draw.editselection.get_config", side_effect=_config), patch(
         "plugin.draw.editselection.create_validated_client", return_value=object()
     ), patch(

@@ -968,14 +968,14 @@ def run_cell_for_doc_hex(ctx: Any, doc: Any, hex_id: str) -> None:
         return
     cell = find_cell_by_hex(state, hex_id)
     if cell is None:
-        msgbox(ctx, "WriterAgent", _("Could not find notebook cell for this control."))
+        msgbox(ctx, "OfficeAgent", _("Could not find notebook cell for this control."))
         return
     # Execution errors (sandbox, syntax, traceback) already land under the cell
     # via apply_run_result. A modal here blocked the document and would make
     # Run All unusable. Keep msgbox only for the setup failures above.
     result = run_cell(ctx, doc, cell.cell_id)
     if result.status == "error" and not result.cells_run:
-        msgbox(ctx, "WriterAgent", result.message)
+        msgbox(ctx, "OfficeAgent", result.message)
 
 
 def find_run_from_here_index(doc: Any, state: NotebookDocState) -> int:
@@ -1108,14 +1108,14 @@ def run_cells(ctx: Any, doc: Any, *, start_index: int = 0) -> RunResult:
 def _notebook_doc_or_msgbox(ctx: Any, doc: Any) -> NotebookDocState | None:
     """Shared setup for Run All / Run From Here. Msgbox only for setup failures."""
     if doc is None:
-        msgbox(ctx, "WriterAgent", _("Open a Writer document first."))
+        msgbox(ctx, "OfficeAgent", _("Open a Writer document first."))
         return None
     if not is_writer(doc):
-        msgbox(ctx, "WriterAgent", _("Notebook run is only supported in LibreOffice Writer."))
+        msgbox(ctx, "OfficeAgent", _("Notebook run is only supported in LibreOffice Writer."))
         return None
     state = load_registry(doc)
     if state is None or not state.code_cells:
-        msgbox(ctx, "WriterAgent", _("This document has no imported notebook. File → Open a Jupyter notebook (.ipynb) first."))
+        msgbox(ctx, "OfficeAgent", _("This document has no imported notebook. File → Open a Jupyter notebook (.ipynb) first."))
         return None
     return state
 

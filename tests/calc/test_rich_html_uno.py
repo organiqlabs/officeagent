@@ -110,7 +110,7 @@ def test_insert_cell_html_is_one_undo_step_uno(ctx, doc):
     after = undo_titles(doc)
     assert after is not None
     delta = after[: len(after) - len(before)]
-    assert delta == ("WriterAgent: Insert HTML",)
+    assert delta == ("OfficeAgent: Insert HTML",)
 
     doc.getUndoManager().undo()
     assert d5.getString() == "old"

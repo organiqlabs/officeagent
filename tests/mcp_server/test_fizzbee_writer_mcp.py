@@ -202,7 +202,7 @@ def test_fizzbee_trace_initialize_and_session_handshake(writer_mcp_setup):
         },
     })
     assert "result" in init_res
-    assert init_res["result"]["serverInfo"]["name"] == "WriterAgent MCP"
+    assert init_res["result"]["serverInfo"]["name"] == "OfficeAgent MCP"
 
     # 3. Resources list (empty) and prompts list (writer manual topics)
     res_list = _call_rpc(handler, {"jsonrpc": "2.0", "id": 3, "method": "resources/list"})

@@ -47,7 +47,7 @@ ALWAYS_INCLUDE_EXTENSION = [
     "extension/assets/",
 ]
 
-# Top-level plugin/*.py shipped in WriterAgent OXT (LibrePy-only and test runner excluded).
+# Top-level plugin/*.py shipped in OfficeAgent OXT (LibrePy-only and test runner excluded).
 _EXCLUDE_TOP_LEVEL_PLUGIN_PY = frozenset({"testing_runner.py", "main_core.py"})
 
 
@@ -609,10 +609,10 @@ def zip_bundle(base_dir, output, bundle_dir=BUNDLE_DIR):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build WriterAgent .oxt extension")
+    parser = argparse.ArgumentParser(description="Build OfficeAgent .oxt extension")
     parser.add_argument(
-        "--output", default="build/WriterAgent.oxt",
-        help="Output file (default: build/WriterAgent.oxt)")
+        "--output", default="build/OfficeAgent.oxt",
+        help="Output file (default: build/OfficeAgent.oxt)")
     parser.add_argument(
         "--repack", action="store_true",
         help="Only re-zip the bundle dir (skip assembly; see --bundle-dir)")

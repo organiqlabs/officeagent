@@ -1,4 +1,4 @@
-"""WriterAgent extension state and bootstrap entry (import-only; no plugin.main).
+"""OfficeAgent extension state and bootstrap entry (import-only; no plugin.main).
 
 ``bind_writeragent`` stores the finish hook from the pythonloader exec module.
 ``plugin.main.bind()`` runs at pythonloader import and from the pytest autouse
@@ -47,7 +47,7 @@ def bind_writeragent(
     finish: Callable[[Any], None],
     register_prompt_hooks: Callable[[], None] | None = None,
 ) -> None:
-    """Register WriterAgent finish hooks from the pythonloader module (first call wins)."""
+    """Register OfficeAgent finish hooks from the pythonloader module (first call wins)."""
     global _finish, _prompt_hooks
     if _finish is not None:
         return
@@ -182,7 +182,7 @@ def bootstrap(ctx: Any | None = None, *, config_path: str | Path | None = None) 
     """
     if _finish is None:
         raise WriterAgentException(
-            "WriterAgent bootstrap is not bound to a finish handler.",
+            "OfficeAgent bootstrap is not bound to a finish handler.",
             code="BOOTSTRAP_FAILED",
         )
     bootstrap_extension(
@@ -315,7 +315,7 @@ def dispatch_command(command: str) -> None:
     bootstrap_error = bootstrap_mod.bootstrap_error()
     if bootstrap_error is not None:
         raise WriterAgentException(
-            f"WriterAgent did not finish starting: {bootstrap_error}",
+            f"OfficeAgent did not finish starting: {bootstrap_error}",
             code="BOOTSTRAP_FAILED",
         ) from bootstrap_error
 

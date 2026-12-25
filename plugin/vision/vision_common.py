@@ -282,7 +282,7 @@ OCR_BACKENDS: dict[str, OcrBackend] = {
         programs=TESSERACT_PROGRAMS,
         install_hint=(
             "Install the Tesseract OCR program with its eng and osd language data (Linux: your package manager; "
-            "macOS: Homebrew or MacPorts; Windows: the UB Mannheim installer). WriterAgent looks for tesseract "
+            "macOS: Homebrew or MacPorts; Windows: the UB Mannheim installer). OfficeAgent looks for tesseract "
             "on PATH and in its default install folder."
         ),
         startup_errors=("Tesseract is not available",),

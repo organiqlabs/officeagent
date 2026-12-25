@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - one-shot save of writeragent_debug.log for eval-2
+# OfficeAgent - one-shot save of writeragent_debug.log for eval-2
 """Copy the live LibreOffice-user debug log into DEST_DIR.
 
 Use this mid-stall, *before* restarting LibreOffice for the next trial.

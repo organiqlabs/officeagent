@@ -626,7 +626,7 @@ def test_scan_redline_view_property_read_counts():
             self.reads[name] += 1
             return super().getPropertyValue(name)
 
-    agent_rl = CountingFakeRedline(TOKEN_PREFIX + "s:1", 0, 5, author="WriterAgent")
+    agent_rl = CountingFakeRedline(TOKEN_PREFIX + "s:1", 0, 5, author="OfficeAgent")
     model_agent = FakeModel(FakeRedlines([agent_rl]))
     view_agent = scan_redline_view(model_agent)
     assert view_agent.reliable is True

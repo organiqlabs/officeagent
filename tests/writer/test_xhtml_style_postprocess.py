@@ -502,7 +502,7 @@ def test_expand_tracked_deletions_ignores_change_comment():
     commented = (
         '<office:body><office:text><text:tracked-changes>'
         '<text:changed-region text:id="ct1"><text:deletion><office:change-info>'
-        '<dc:creator>WriterAgent</dc:creator><dc:date>2026-11-27T10:00:00</dc:date>'
+        '<dc:creator>OfficeAgent</dc:creator><dc:date>2026-11-27T10:00:00</dc:date>'
         '<text:p>wa-review:s1:0</text:p></office:change-info>'
         '<text:p>one two</text:p></text:deletion></text:changed-region>'
         '</text:tracked-changes>'

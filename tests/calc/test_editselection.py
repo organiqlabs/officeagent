@@ -431,7 +431,7 @@ def test_calc_extend_multi_cell_is_one_undo_context():
         do_calc_extend_edit(MagicMock(), model, is_edit=False)
         _pump_idle()
 
-    assert um.enters == [_("WriterAgent: Extend Selection (Calc)")]
+    assert um.enters == [_("OfficeAgent: Extend Selection (Calc)")]
     assert um.leaves == 1
     assert all(ev[3] is True for ev in events if ev[0] == "setFormula")
     assert sheet.getCellByPosition(0, 0).getFormula() == "=A1+1+2"
@@ -471,7 +471,7 @@ def test_calc_edit_error_closes_undo_after_cell_restore():
         do_calc_extend_edit(MagicMock(), model, is_edit=True)
         _pump_idle()
 
-    assert um.enters == [_("WriterAgent: Edit Selection (Calc)")]
+    assert um.enters == [_("OfficeAgent: Edit Selection (Calc)")]
     assert um.leaves == 1
     assert sheet.getCellByPosition(0, 0).getString() == "ONE"
     assert sheet.getCellByPosition(0, 1).getString() == "two"

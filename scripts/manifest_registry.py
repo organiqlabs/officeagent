@@ -485,7 +485,7 @@ def patch_addons_xcu_titles(addons_path: str, menu_titles: dict[str, str], proto
 
 
 def generate_update_xml(root_dir, feed="update.xml"):
-    """Generate WriterAgent / LibrePy / LibreHarper update.xml feeds from .tpl files."""
+    """Generate OfficeAgent / LibrePy / LibreHarper update.xml feeds from .tpl files."""
     from plugin.version import EXTENSION_VERSION
 
     feed_map = {

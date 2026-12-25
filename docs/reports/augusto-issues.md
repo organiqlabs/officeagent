@@ -49,7 +49,7 @@ Assessment of open issues #1–#7 on [`Augusto-Zolet/writeragent`](https://githu
 - **Upstream issue:** `Augusto-Zolet/writeragent#4`
 - **Status:** **fixed** (by `document_open(path, as_template=True)` and `document_save` in `plugin/doc/document_file_tools.py`)
 - **Evidence:**
-  - As with Issue #2, WriterAgent has no tool to copy a template file or open a `.docx` file into an editable LibreOffice window (`plugin/doc/document_research_tools.py`, `plugin/doc/document_research.py`).
+  - As with Issue #2, OfficeAgent has no tool to copy a template file or open a `.docx` file into an editable LibreOffice window (`plugin/doc/document_research_tools.py`, `plugin/doc/document_research.py`).
   - In the Python sandbox, `python_allow_files` (`plugin/scripting/module.yaml:124-130`, `plugin/scripting/sandbox.py:400`) defaults to `false`, blocking `open`, `io`, `shutil`, `pathlib`, and `os` file operations unless the user explicitly enables `python_allow_files` in settings.
   - (`get_device_info` / `device_bash` mentioned in the issue belong to the external MCP host/client environment, not `plugin/`.)
 - **What remains:** Add a safe file-copy/template-instantiation and open-document tool (or document the opt-in `python_allow_files` setting if scripting is intended for file copies, paired with a document-open tool).

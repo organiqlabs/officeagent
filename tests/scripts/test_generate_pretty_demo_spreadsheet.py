@@ -704,7 +704,7 @@ def test_ods_overview_spans_emit_covered_cells_for_eight_columns(tmp_path: Path)
     labels = next(r for r in rows if "TOTAL REVENUE" in r)
     values = next(r for r in rows if "$119,142.00" in r)
     headers = next(r for r in rows if "Capability Domain" in r)
-    hero = next(r for r in rows if "LibrePy / WriterAgent" in r)
+    hero = next(r for r in rows if "LibrePy / OfficeAgent" in r)
     assert _ods_row_slot_count(hero) == 8
     assert _ods_row_slot_count(labels) == 8
     assert _ods_row_slot_count(values) == 8

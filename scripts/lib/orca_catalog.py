@@ -1,4 +1,4 @@
-# WriterAgent - Orca / OpenRouter catalog normalization (build-time + runtime helpers)
+# OfficeAgent - Orca / OpenRouter catalog normalization (build-time + runtime helpers)
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

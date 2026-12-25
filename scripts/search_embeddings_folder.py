@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - offline folder search (embeddings default, or SQLite FTS5).
+# OfficeAgent - offline folder search (embeddings default, or SQLite FTS5).
 """Search writeragent_embeddings for a document folder (no LibreOffice).
 
 Embeddings (default) requires the same venv packages as index maintenance:
@@ -196,7 +196,7 @@ def search_folder_fts_cli(
     if index_is_empty(meta_path, db_path):
         raise SearchFolderError(
             f"No FTS index under {listing_root / 'writeragent_embeddings'}. "
-            f"Enable folder FTS in WriterAgent or build with: "
+            f"Enable folder FTS in OfficeAgent or build with: "
             f".venv/bin/python -c \"from plugin.embeddings.venv.embeddings_folder_maintain import maintain_folder_corpus; "
             f"maintain_folder_corpus({listing_root!r}, search_mode='fts')\""
         )
@@ -265,7 +265,7 @@ def format_hits(result: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Search a WriterAgent per-folder cache (hybrid FTS+embeddings default; --fts or --vec for single leg)",
+        description="Search a OfficeAgent per-folder cache (hybrid FTS+embeddings default; --fts or --vec for single leg)",
     )
     parser.add_argument(
         "--fts",

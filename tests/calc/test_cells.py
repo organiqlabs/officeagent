@@ -1738,7 +1738,7 @@ def test_write_formula_range_disposal_propagates():
 
 
 def test_empty_new_group_does_not_undo_older_action():
-    fake_undo = FakeUndoManager(titles=["WriterAgent: Write formulas"], locked=True)
+    fake_undo = FakeUndoManager(titles=["OfficeAgent: Write formulas"], locked=True)
     doc = _editable_doc()
     doc.getUndoManager.return_value = fake_undo
     ctx = SimpleNamespace(doc=doc)
@@ -2409,7 +2409,7 @@ def test_mutate_ranges_rolls_back_at_full_undo_stack():
 def test_mutate_ranges_empty_group_keeps_older_same_title():
     from plugin.calc.cells import WriteCellRange
 
-    fake_undo = FakeUndoManager(titles=["WriterAgent: Write formulas"], drop_empty=True)
+    fake_undo = FakeUndoManager(titles=["OfficeAgent: Write formulas"], drop_empty=True)
     doc = _editable_doc()
     doc.getUndoManager.return_value = fake_undo
     ctx = SimpleNamespace(doc=doc)
@@ -2422,7 +2422,7 @@ def test_mutate_ranges_empty_group_keeps_older_same_title():
     assert res["status"] == "error"
     assert "Nothing was kept." not in res["message"]
     assert fake_undo.undone == 0
-    assert fake_undo.titles == ["WriterAgent: Write formulas"]
+    assert fake_undo.titles == ["OfficeAgent: Write formulas"]
 
 
 @pytest.mark.parametrize("nested", [False, True])
@@ -2613,7 +2613,7 @@ def test_mutate_ranges_failed_rollback_reports_rollback_failed():
         _mutate_ranges(
             doc,
             ["A1", "B1"],
-            undo_title="WriterAgent: Write ranges",
+            undo_title="OfficeAgent: Write ranges",
             apply_one=_apply,
             done_message="done",
             bridge=CalcBridge(doc),
@@ -2647,7 +2647,7 @@ def test_mutate_ranges_leaked_undo_context_propagates():
         _mutate_ranges(
             doc,
             ["A1", "B1"],
-            undo_title="WriterAgent: Write ranges",
+            undo_title="OfficeAgent: Write ranges",
             apply_one=_apply,
             bridge=CalcBridge(doc),
         )

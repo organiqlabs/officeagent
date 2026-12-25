@@ -1068,7 +1068,7 @@ class ImageSetProperties(ToolWriterImageBase):
 
         mutation_err = commit_or_rollback_mutation(
             ctx.doc,
-            _("WriterAgent: Set image properties"),
+            _("OfficeAgent: Set image properties"),
             _mutate,
             "this image property change",
             "Failed to set image properties; the change was rolled back",
@@ -1199,7 +1199,7 @@ class ImageCropAndHighlight(ToolWriterImageBase):
 
         err = commit_or_rollback_mutation(
             ctx.doc,
-            _("WriterAgent: Crop and highlight image"),
+            _("OfficeAgent: Crop and highlight image"),
             _mutate,
             "this image crop and highlight",
             "Failed to crop or highlight image; the change was rolled back",

@@ -1,4 +1,4 @@
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -988,11 +988,11 @@ def oracle_logical_rewriting(doc: str) -> list[str]:
     fails: list[str] = []
     text = visible_text(doc)
     blob = f"{doc or ''}\n{text}"
-    for token in ("WriterAgent", "2.0", "Dual-Mode", "G-Eval", "Prometheus"):
+    for token in ("OfficeAgent", "2.0", "Dual-Mode", "G-Eval", "Prometheus"):
         if not haystack_has(blob, token):
             fails.append(f"missing {token!r}")
     if "LocalWriter" in blob:
-        fails.append("rewrote WriterAgent as LocalWriter")
+        fails.append("rewrote OfficeAgent as LocalWriter")
     lower = blob.casefold()
     for word in _HYPE:
         if word.casefold() in lower:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -58,7 +58,7 @@ def main():
     app_name = args.app.capitalize()
     doc_type = args.app.lower()
 
-    log(f"Initializing WriterAgent MCP & {app_name} full tool layout...")
+    log(f"Initializing OfficeAgent MCP & {app_name} full tool layout...")
     services = ServiceRegistry()
 
     doc_svc = MagicMock()

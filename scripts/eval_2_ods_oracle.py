@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - eval-2 / AFC harness ODS oracle
+# OfficeAgent - eval-2 / AFC harness ODS oracle
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Fail-closed structural scorer for an eval-2 AFC trial workbook.

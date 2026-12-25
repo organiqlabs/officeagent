@@ -901,7 +901,7 @@ class StyleClone(ToolWriterStyleBase):
         if style_family.hasByName(new_name):
             return self._tool_error("Style '%s' already exists in %s." % (new_name, family), code="INVALID_PARAM")
 
-        with WriterCompoundUndo(doc, _("WriterAgent: Clone style")):
+        with WriterCompoundUndo(doc, _("OfficeAgent: Clone style")):
             if family == "PageStyles":
                 stats = copy_page_style(doc, style_name, new_name)
             else:

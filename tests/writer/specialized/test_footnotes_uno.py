@@ -225,7 +225,7 @@ def test_footnote_delete_in_record_mode_is_a_tagged_agent_change_uno(ctx, doc):
     rls = list_redlines(doc)
     assert len(rls) == 1
     assert rls[0]["type"] == "Delete"
-    assert rls[0]["RedlineAuthor"] == "WriterAgent"
+    assert rls[0]["RedlineAuthor"] == "OfficeAgent"
     assert rls[0]["RedlineComment"].startswith("wa-review:")
     assert doc.getPropertyValue("RecordChanges") is False
 
@@ -254,7 +254,7 @@ def test_footnote_insert_in_record_mode_rejects_to_no_note_uno(ctx, doc):
     assert res["status"] == "ok", res
     assert res.get("tracked") is True
     rls = list_redlines(doc)
-    assert rls and all(rl["RedlineAuthor"] == "WriterAgent" for rl in rls), rls
+    assert rls and all(rl["RedlineAuthor"] == "OfficeAgent" for rl in rls), rls
 
     reject_all_changes(doc, ctx)
     assert _supplier(doc, "footnote").getCount() == 0

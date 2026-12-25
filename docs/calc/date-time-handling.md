@@ -502,11 +502,11 @@ Tools → Options → Language Settings has separate axes ([forum: document lang
 
 | Axis                      | Typical source                                                                                | What it controls                                        | Use for M2?                       |
 | :------------------------ | :-------------------------------------------------------------------------------------------- | :------------------------------------------------------ | :-------------------------------- |
-| UI language               | `/org.openoffice.Setup/L10N` → `ooLocale` ([`get_lo_locale`](../../plugin/framework/i18n.py)) | Menus / WriterAgent gettext                             | **No** — UI ≠ spreadsheet numbers |
+| UI language               | `/org.openoffice.Setup/L10N` → `ooLocale` ([`get_lo_locale`](../../plugin/framework/i18n.py)) | Menus / OfficeAgent gettext                             | **No** — UI ≠ spreadsheet numbers |
 | Locale setting (“Locale”) | same node → `ooSetupSystemLocale` (empty ⇒ system)                                            | Global defaults for interactive number/date recognition | Named alternate (below)           |
 | Document language         | document property `CharLocale`                                                                | Spelling / Western text language                        | **Adopted v1**                    |
 
-These can diverge: German document language + English Options Locale + French UI is a real setup. No production Calc code in WriterAgent reads Options Locale for formats today. [`set_style`](../../plugin/calc/manipulator.py) already uses document `CharLocale` for `getStandardFormat` / `addNewConverted` (`number_format_key`).
+These can diverge: German document language + English Options Locale + French UI is a real setup. No production Calc code in OfficeAgent reads Options Locale for formats today. [`set_style`](../../plugin/calc/manipulator.py) already uses document `CharLocale` for `getStandardFormat` / `addNewConverted` (`number_format_key`).
 
 Important honesty: `CharLocale` is **document text language**, not the Options axis labeled “Locale.” Using it for number formats is an **intentional v1 display policy** (consistency + simplicity), not a claim that it is Calc’s authoritative number-recognition locale.
 
@@ -753,7 +753,7 @@ The gate regexes live in [`datetime_wire.py`](../../plugin/calc/datetime_wire.py
 
 Evaluate datetime, date, then time; the first match records `input_category`. Duration is checked independently before the clock/date path on write. The anchors make the regexes non-overlapping today, but the explicit order prevents a future grammar expansion from silently reclassifying a datetime.
 
-Under this design date/time gates are a **shape filter only**. Calendar validity, epoch arithmetic, and format selection for those belong to Calc. `2026-02-30` passes the regex and then fails `detectNumberFormat`, which is the intended fallback to text. Duration conversion is WriterAgent arithmetic (Calc does not parse `PT…`).
+Under this design date/time gates are a **shape filter only**. Calendar validity, epoch arithmetic, and format selection for those belong to Calc. `2026-02-30` passes the regex and then fails `detectNumberFormat`, which is the intended fallback to text. Duration conversion is OfficeAgent arithmetic (Calc does not parse `PT…`).
 
 What the gate deliberately rejects, and what Calc would otherwise do with it (§8):
 

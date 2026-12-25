@@ -24,9 +24,9 @@ Faithful one-task package from [openai/gdpval](https://huggingface.co/datasets/o
 
 Source: Hugging Face `openai/gdpval`. See the [dataset card](https://huggingface.co/datasets/openai/gdpval)
 and OpenAI GDPval terms before redistributing or scoring. This tree is a
-straight copy of one gold item for WriterAgent eval experimentation.
+straight copy of one gold item for OfficeAgent eval experimentation.
 
 ## Next (not in this PR)
 
-Eval-2 WriterAgent variant (prompt delta, fixtures, oracle), peer/Draw multi-doc
+Eval-2 OfficeAgent variant (prompt delta, fixtures, oracle), peer/Draw multi-doc
 port, and headed trials will be separate work.

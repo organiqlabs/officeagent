@@ -42,7 +42,7 @@ Usage from modules::
 
 Callers translate catalog titles and messages with ``_()`` before calling a
 helper here; the helpers show both strings as given. Runtime text (exception
-text, tracebacks, file names) and brand names such as "WriterAgent" never go
+text, tracebacks, file names) and brand names such as "OfficeAgent" never go
 through ``_()``.
 """
 

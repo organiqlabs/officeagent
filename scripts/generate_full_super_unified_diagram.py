@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate FULL super-unified state machine diagram for WriterAgent.
+Generate FULL super-unified state machine diagram for OfficeAgent.
 Includes ALL components: Send Button, Send Handler, Tool Loop, Web Search, AND Streaming Deltas.
 """
 
@@ -692,9 +692,9 @@ class FullSuperUnifiedStateMachine:
     def to_markdown(self) -> str:
         """Generate comprehensive markdown documentation"""
         lines = []
-        lines.append("# Full Super-Unified WriterAgent State Machine")
+        lines.append("# Full Super-Unified OfficeAgent State Machine")
         lines.append("")
-        lines.append("This diagram integrates ALL 5 state machines from WriterAgent:")
+        lines.append("This diagram integrates ALL 5 state machines from OfficeAgent:")
         lines.append("- Send Button State Machine")
         lines.append("- Send Handler State Machine")
         lines.append("- Tool Loop State Machine")

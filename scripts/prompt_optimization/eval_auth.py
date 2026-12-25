@@ -1,4 +1,4 @@
-# WriterAgent - eval CLI credential resolution (no writeragent.json).
+# OfficeAgent - eval CLI credential resolution (no writeragent.json).
 # Copyright (c) 2026 KeithCu
 # SPDX-License-Identifier: GPL-3.0-or-later
 """

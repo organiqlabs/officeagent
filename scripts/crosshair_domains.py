@@ -1,4 +1,4 @@
-# WriterAgent — finite input domains and mock stubs for CrossHair concolic execution
+# OfficeAgent — finite input domains and mock stubs for CrossHair concolic execution
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

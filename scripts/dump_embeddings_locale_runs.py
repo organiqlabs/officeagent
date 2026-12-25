@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - inspect embeddings locale run parsing on disk.
+# OfficeAgent - inspect embeddings locale run parsing on disk.
 """Print locale-tagged text runs used for prose sentence breaking.
 
 Uses the same extract path as folder indexing (ODF/OOXML span parsing,

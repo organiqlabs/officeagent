@@ -105,7 +105,7 @@ class _MockUndoManager:
         self.entered = True
         self._open = True
         self.current_title = title
-        assert "WriterAgent" in title
+        assert "OfficeAgent" in title
         self.titles.insert(0, title)
 
     def leaveUndoContext(self) -> None:

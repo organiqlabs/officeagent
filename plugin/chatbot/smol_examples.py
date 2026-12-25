@@ -60,7 +60,7 @@ Observation: {"status": "ok"}
 Action:
 {
   "name": "reply_to_user",
-  "arguments": {"answer": "Great, Joe! Would you like to learn more about WriterAgent?"}
+  "arguments": {"answer": "Great, Joe! Would you like to learn more about OfficeAgent?"}
 }
 Observation: {"status": "ok"}
 

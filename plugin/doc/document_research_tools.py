@@ -104,14 +104,14 @@ class ListOpenDocuments(ToolBase):
 
 
 _MANUAL_READ_LEAD = (
-    "Read WriterAgent's how-to-use manual on demand. Call with no topic to get the list of topics; "
+    "Read OfficeAgent's how-to-use manual on demand. Call with no topic to get the list of topics; "
     "call with a topic to read just that section (so you don't load everything). "
 )
 _MANUAL_READ_TAIL = "Use this when unsure how an edit, the review modes, search, or image ops work."
 
 
 class GetGuidance(ToolBase):
-    """On-demand how-to-use manual for the WriterAgent tools (agent pulls one topic at a time)."""
+    """On-demand how-to-use manual for the OfficeAgent tools (agent pulls one topic at a time)."""
 
     name: str | None = "manual_read"
     description: str = (

@@ -8,7 +8,7 @@
 
 ## Overview
 
-WriterAgent can index the **sibling files in your document folder** and answer “which file has this?” without opening every `.odt`, `.ods`, or `.docx` in the directory.
+OfficeAgent can index the **sibling files in your document folder** and answer “which file has this?” without opening every `.odt`, `.ods`, or `.docx` in the directory.
 
 When **Cross-file search** is enabled, retrieval is **hybrid**: every query runs **keyword search (FTS5 BM25/NEAR)** and **semantic vector search** in parallel, then **Reciprocal Rank Fusion (RRF)** merges the ranked lists. Users and agents call **`research_search_nearby_files` once** — there is no per-query choice between grep and embeddings.
 
@@ -41,7 +41,7 @@ The first search may return **“index building in the background — retry shor
 
 ### Search Nearby Files menu
 
-**WriterAgent → Search Nearby Files…** opens a modeless dialog ([`search_ui.py`](../plugin/embeddings/search_ui.py), [`SearchDialog.xdl`](../extension/Dialogs/SearchDialog.xdl)) that runs the same hybrid path as the agent tool. It shows cache status, ranked hits, and a **Rebuild** button to cold-reindex the folder.
+**OfficeAgent → Search Nearby Files…** opens a modeless dialog ([`search_ui.py`](../plugin/embeddings/search_ui.py), [`SearchDialog.xdl`](../extension/Dialogs/SearchDialog.xdl)) that runs the same hybrid path as the agent tool. It shows cache status, ranked hits, and a **Rebuild** button to cold-reindex the folder.
 
 ### What gets indexed
 
@@ -161,7 +161,7 @@ Without an index, the outer `document_research` agent lists siblings, guesses fi
 - **Code** is literal and structured — function names, symbols, and `grep` are usually enough. Paraphrase is rare.
 - **Office documents** (Writer prose, Calc labels, policy files, research notes) use natural language, unhelpful filenames, and varied wording for the same idea.
 
-WriterAgent’s ODF files are ZIP archives; opening and grepping every sibling repeats unzip + XML parse cost. A folder index ranks files **before** that cost. Industry pattern for large corpora: **combine keyword and semantic retrieval** — which is exactly what hybrid RRF does.
+OfficeAgent’s ODF files are ZIP archives; opening and grepping every sibling repeats unzip + XML parse cost. A folder index ranks files **before** that cost. Industry pattern for large corpora: **combine keyword and semantic retrieval** — which is exactly what hybrid RRF does.
 
 ### What hybrid solves
 
@@ -724,7 +724,7 @@ Cross-file hybrid search is **shipped** (schema v3 `corpus.db`, `research_search
 
 This option subclasses LlamaIndex core interfaces to map them directly to the existing unified SQLite database (`corpus.db`), keeping on-disk schema compatibility. Switching from **Embeddings + FTS** to LlamaIndex requires **no re-index** — same `corpus.db`, different retrieval stack.
 
-**What stays custom (WriterAgent-owned):**
+**What stays custom (OfficeAgent-owned):**
 
 - `corpus.db` schema, FTS5 `passages`, sqlite-vec `vec0`, incremental `indexed_*` tables ([`embeddings_sqlite.py`](../plugin/embeddings/venv/embeddings_sqlite.py))
 - ODF/folder extraction, cache paths, background maintain loop ([`embeddings_folder_maintain.py`](../plugin/embeddings/venv/embeddings_folder_maintain.py))
@@ -797,11 +797,11 @@ Embeddings stay on **Embedding Model** (default multilingual MiniLM). Rerank is 
 
 **Offline note:** `QueryFusionRetriever` must receive `MockLLM()` when `num_queries=1`; otherwise LlamaIndex resolves `Settings.llm` (OpenAI) at init even though query expansion is disabled — see [`embeddings_llama_index.py`](../plugin/embeddings/venv/embeddings_llama_index.py).
 
-### Query expansion (disabled in WriterAgent) {#llamaindex-query-expansion}
+### Query expansion (disabled in OfficeAgent) {#llamaindex-query-expansion}
 
 LlamaIndex’s [`QueryFusionRetriever`](https://developers.llamaindex.ai/python/framework/integrations/retrievers/reciprocal_rerank_fusion/) can optionally **expand the query** before retrieval: with `num_queries > 1`, it uses a **chat LLM** to generate alternate phrasings, runs each query against the retrievers, then fuses all result lists with RRF.
 
-**WriterAgent sets `num_queries=1`** in [`build_writer_agent_hybrid_retriever`](../plugin/embeddings/venv/embeddings_llama_index.py) — only the user’s original query is used. No LLM call, no extra API cost, fully offline after models are cached.
+**OfficeAgent sets `num_queries=1`** in [`build_writer_agent_hybrid_retriever`](../plugin/embeddings/venv/embeddings_llama_index.py) — only the user’s original query is used. No LLM call, no extra API cost, fully offline after models are cached.
 
 | Setting                       | Behavior                                                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -895,7 +895,7 @@ These are the reasons to **keep** LlamaIndex after Phase 1 — capabilities the 
 | --- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | C1  | **Ingestion pipeline with transform cache** | Faster incremental folder refresh; declarative split → metadata → embed; less duplicate custom ingest logic      | [`IngestionPipeline`](https://developers.llamaindex.ai/python/framework/module_guides/loading/ingestion_pipeline/) + cache keyed by chunk hash     |
 | C2  | **Eval harness as LlamaIndex lab**          | Same `corpus.db`, swap **presets** (hybrid-RRF, li-RRF+rerank, li+hierarchical) without rewriting SQL            | Preset configs in eval scripts; compare on fixed query suite                                                                                       |
-| C3  | **Interop / community path**                | Homelab users reuse WriterAgent as **LO extract + SQLite storage** while owning retrieval composition externally | Adapter boundary (`WriterAgentVectorStore`, `WriterAgentFTSRetriever`); see [community integration strategy](../community_integration_strategy.md) |
+| C3  | **Interop / community path**                | Homelab users reuse OfficeAgent as **LO extract + SQLite storage** while owning retrieval composition externally | Adapter boundary (`WriterAgentVectorStore`, `WriterAgentFTSRetriever`); see [community integration strategy](../community_integration_strategy.md) |
 
 ##### Tier D — Only if eval proves clear wins
 
@@ -942,7 +942,7 @@ These are the reasons to **keep** LlamaIndex after Phase 1 — capabilities the 
 
 zvec stores data in `writeragent_embeddings/zvec/` — a first-class zvec collection **independent of `corpus.db`**. Both can coexist for the same listing folder; flip modes without data loss for the other store.
 
-**What stays custom (WriterAgent-owned):**
+**What stays custom (OfficeAgent-owned):**
 
 - ODF / OOXML / text extraction and paragraph-level chunking (same `guess_indexable_paths`, `indexable_chunks_from_path`, `chunk_to_index_row`, etc. as hybrid and LlamaIndex)
 - Background indexing heartbeat, enqueue, stale detection ([`embeddings_folder_maintain.py`](../plugin/embeddings/venv/embeddings_folder_maintain.py) dispatches to `maintain_folder_zvec` when mode is `zvec`)

@@ -5,7 +5,7 @@
 """Discover ``=PY()`` / ``=PYTHON()`` formula cells on a Calc sheet.
 
 Used by the LibrePy Python sidebar (cell list + click-to-navigate). Handles short
-formulas, WriterAgent / LibrePy fully qualified add-in forms, and Collabora
+formulas, OfficeAgent / LibrePy fully qualified add-in forms, and Collabora
 ``GETPY`` OriginalNames (prefix-rewritten for parse; open-rewrite evaluates them).
 """
 

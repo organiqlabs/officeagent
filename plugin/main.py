@@ -165,7 +165,7 @@ def _run_test_suite(module_name: str, test_name: str) -> None:
     from plugin.framework.i18n import _
 
     if not app.tests_bundled():
-        msgbox(get_ctx(), test_name, _("This WriterAgent build was packaged without the optional `plugin.tests` test modules."))
+        msgbox(get_ctx(), test_name, _("This OfficeAgent build was packaged without the optional `plugin.tests` test modules."))
         return
 
     ctx = get_ctx()
@@ -329,7 +329,7 @@ class MainBootstrapJob(BaseMainBootstrapJob):
 
 
 class DispatchHandler(ExtensionProtocolHandler):
-    """Protocol handler for WriterAgent dispatch URLs.
+    """Protocol handler for OfficeAgent dispatch URLs.
 
     Handles menu dispatch and supports dynamic menu text via
     FeatureStateEvent / addStatusListener.
@@ -381,7 +381,7 @@ g_ImplementationHelper.addImplementation(
 g_ImplementationHelper.addImplementation(DispatchHandler, DispatchHandler.IMPL_NAME, DispatchHandler.SERVICE_NAMES)
 
 def bind() -> None:
-    """Register WriterAgent finish hooks (first call wins).
+    """Register OfficeAgent finish hooks (first call wins).
 
     Out-of-office hosts must call this before ``plugin.app.bootstrap`` or ``get_tools()``.
     """

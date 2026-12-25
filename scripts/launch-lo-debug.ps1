@@ -14,17 +14,19 @@ param(
     [switch]$Calc,
     [switch]$Draw,
     [switch]$Impress,
+    [switch]$Math,
     [switch]$Help
 )
 
 if ($Help) {
-    Write-Host "Usage: .\scripts\launch-lo-debug.ps1 [-Full] [-Restore] [-Writer|-Calc|-Draw|-Impress]"
+    Write-Host "Usage: .\scripts\launch-lo-debug.ps1 [-Full] [-Restore] [-Writer|-Calc|-Draw|-Impress|-Math]"
     Write-Host "  -Full    : verbose SAL_LOG (+INFO, slow startup)"
     Write-Host "  -Restore : enable document recovery on startup"
     Write-Host "  -Writer  : start LibreOffice Writer (default)"
     Write-Host "  -Calc    : start LibreOffice Calc"
     Write-Host "  -Draw    : start LibreOffice Draw"
     Write-Host "  -Impress : start LibreOffice Impress"
+    Write-Host "  -Math    : start LibreOffice Math"
     exit 0
 }
 
@@ -57,6 +59,7 @@ if ($Writer) { $loArgs += "--writer" }
 elseif ($Calc) { $loArgs += "--calc" }
 elseif ($Draw) { $loArgs += "--draw" }
 elseif ($Impress) { $loArgs += "--impress" }
+elseif ($Math) { $loArgs += "--math" }
 else {
     $loArgs += "--writer"
 }

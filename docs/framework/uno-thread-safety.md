@@ -4,7 +4,7 @@
 
 LibreOffice's internal architecture is written in C++ and relies heavily on VCL (Visual Class Library) and the UNO (Universal Network Objects) component model. **LibreOffice's VCL/UNO layer is strictly single-threaded.**
 
-When Python code running in the WriterAgent extension touches a PyUNO object from a background worker thread, catastrophic and erratic failures occur:
+When Python code running in the OfficeAgent extension touches a PyUNO object from a background worker thread, catastrophic and erratic failures occur:
 
 - **C++ Memory Corruption & Crashes**: Concurrent invocation of UNO interfaces corrupts internal reference counters and dispatch tables.
 - **Visual Glitches**: Concurrent UI operations cause the VCL rendering pipeline to draw black menus, blank sidebars, or freeze desktop windows.
@@ -96,7 +96,7 @@ A Blue context may transition to Red across an explicit recoloring boundary (`ma
 ### The Two Foundational Facts That Make Enforcement Tractable
 
 1. **Background threads have a single birthplace**:
-   All background work in WriterAgent is spawned through [`run_in_background`](../../plugin/framework/worker_pool.py) (or a strictly allowlisted set of dedicated server/reader loops: `AsyncProcess` pipes, MCP server daemon, venv worker).
+   All background work in OfficeAgent is spawned through [`run_in_background`](../../plugin/framework/worker_pool.py) (or a strictly allowlisted set of dedicated server/reader loops: `AsyncProcess` pipes, MCP server daemon, venv worker).
 2. **UNO objects have a finite set of sources**:
    All PyUNO objects originate from factory getters in [`plugin/framework/uno_context.py`](../../plugin/framework/uno_context.py) (`get_ctx`, `get_desktop`, `get_toolkit`, `get_active_document`, `get_package_info`, `resolve_document_by_url`, `get_document_from_frame`).
 

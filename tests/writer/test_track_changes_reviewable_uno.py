@@ -222,7 +222,7 @@ def test_streamed_edit_tagged_as_agent_change_uno(ctx, doc):
         "streamed edit redlines must carry a session token, got %r" % comments
     assert len(set(comments)) == 1, "the streamed edit is ONE agent change (one token), got %r" % comments
     authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
-    assert authors == {"WriterAgent"}, "the streamed change is authored as the agent, got %r" % authors
+    assert authors == {"OfficeAgent"}, "the streamed change is authored as the agent, got %r" % authors
     reject_all_changes(doc, ctx)
 
 
@@ -241,8 +241,8 @@ def test_split_authors_insert_vs_delete_uno(ctx, doc):
             native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         by_type = {r["type"]: r["RedlineAuthor"] for r in list_redlines(doc)}
-        assert by_type.get("Insert") == "WriterAgent", "insertions authored WriterAgent: %r" % by_type
-        assert by_type.get("Delete") == "WriterAgent (deletions)", "deletions authored distinctly: %r" % by_type
+        assert by_type.get("Insert") == "OfficeAgent", "insertions authored OfficeAgent: %r" % by_type
+        assert by_type.get("Delete") == "OfficeAgent (deletions)", "deletions authored distinctly: %r" % by_type
     finally:
         save({_FLAG: prev})
         reject_all_changes(doc, ctx)
@@ -276,8 +276,8 @@ def test_split_authors_whole_block_on_two_colors_uno(ctx, doc):
             native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         by_type = {r["type"]: r["RedlineAuthor"] for r in list_redlines(doc)}
-        assert by_type.get("Insert") == "WriterAgent", "insert authored WriterAgent: %r" % by_type
-        assert by_type.get("Delete") == "WriterAgent (deletions)", \
+        assert by_type.get("Insert") == "OfficeAgent", "insert authored OfficeAgent: %r" % by_type
+        assert by_type.get("Delete") == "OfficeAgent (deletions)", \
             "whole-block deletion must be authored distinctly (two colors): %r" % by_type
         accept_all_changes(doc, ctx)
         assert _para_text(doc) == "New clause body here.", \
@@ -299,7 +299,7 @@ def test_split_authors_whole_block_off_one_color_uno(ctx, doc):
             native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
-        assert authors == {"WriterAgent"}, "toggle off -> one author / one color, got %r" % authors
+        assert authors == {"OfficeAgent"}, "toggle off -> one author / one color, got %r" % authors
         accept_all_changes(doc, ctx)
         assert _para_text(doc) == "New clause body here.", \
             "accept must reconstruct exactly the new text, got %r" % _para_text(doc)
@@ -308,7 +308,7 @@ def test_split_authors_whole_block_off_one_color_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_split_authors_off_one_color_html_and_full_document_uno(ctx, doc):
-    """Toggle OFF: HTML block search replace and full_document both use one author (WriterAgent)."""
+    """Toggle OFF: HTML block search replace and full_document both use one author (OfficeAgent)."""
     for target, kwargs, expected in (
         ("search", {"old_content": "Old clause body here.", "content": ["<p>New clause body here.</p>"]}, "New clause body here."),
         ("full_document", {"content": ["<p>Full replacement.</p>"]}, "Full replacement."),
@@ -323,7 +323,7 @@ def test_split_authors_off_one_color_html_and_full_document_uno(ctx, doc):
             )
             assert res.get("status") == "ok", (target, res)
             authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
-            assert authors == {"WriterAgent"}, (target, authors)
+            assert authors == {"OfficeAgent"}, (target, authors)
             accept_all_changes(doc, ctx)
             assert _para_text(doc).strip() == expected, (target, _para_text(doc))
 
@@ -370,7 +370,7 @@ def test_split_authors_surgical_off_one_color_uno(ctx, doc):
             native_writer_tool_context(doc, ctx), target="search", old_content="Old clause body here.", content=["New clause body here."])
         assert res.get("status") == "ok", res
         authors = {r["RedlineAuthor"] for r in list_redlines(doc)}
-        assert authors == {"WriterAgent"}, "surgical toggle off -> one author, got %r" % authors
+        assert authors == {"OfficeAgent"}, "surgical toggle off -> one author, got %r" % authors
         accept_all_changes(doc, ctx)
         assert _para_text(doc) == "New clause body here.", "accept must yield the new text, got %r" % _para_text(doc)
 
@@ -1374,7 +1374,7 @@ def test_format_of_agent_insertion_rejects_to_original_uno(ctx, doc):
         reds = [redlines.getByIndex(i) for i in range(redlines.getCount())]
         assert any(
             r.getPropertyValue("RedlineType") == "Insert"
-            and r.getPropertyValue("RedlineAuthor") == "WriterAgent"
+            and r.getPropertyValue("RedlineAuthor") == "OfficeAgent"
             and str(r.getPropertyValue("RedlineComment")).startswith("wa-review:")
             for r in reds
         )
@@ -1477,7 +1477,7 @@ def test_format_of_user_insertion_keeps_it_rejectable_uno(ctx, doc):
 @native_test
 @with_native_doc("writer")
 def test_format_redline_author_uno(ctx, doc):
-    """Format redlines are authored WriterAgent in record mode, and office author when review is off."""
+    """Format redlines are authored OfficeAgent in record mode, and office author when review is off."""
     from plugin.writer.style_apply import StyleFormatText
 
     def _read_office_author():
@@ -1505,7 +1505,7 @@ def test_format_redline_author_uno(ctx, doc):
         assert res_rec["status"] == "ok", res_rec
         reds_rec = list_redlines(doc)
         assert len(reds_rec) == 1
-        assert reds_rec[0]["RedlineAuthor"] == "WriterAgent"
+        assert reds_rec[0]["RedlineAuthor"] == "OfficeAgent"
 
         assert _read_office_author() == (prior_given, prior_sn)
 
@@ -1522,7 +1522,7 @@ def test_format_redline_author_uno(ctx, doc):
         assert res_off["status"] == "ok", res_off
         reds_off = list_redlines(doc)
         assert len(reds_off) == 1
-        assert reds_off[0]["RedlineAuthor"] != "WriterAgent"
+        assert reds_off[0]["RedlineAuthor"] != "OfficeAgent"
     finally:
         doc.setPropertyValue("RecordChanges", False)
         save({_FLAG: prev})

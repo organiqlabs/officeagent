@@ -11,7 +11,7 @@
 
 Writer tables are deprioritized for MVP: they are messy to extract reliably (merged cells, complex formatting, tracked changes, varying structures), and users rarely keep primary analytic data in Writer tables. Data lives in Calc. (We will support Writer tables later as a first-class data source.)
 
-This is the focused evolution of the high-level analysis ideas previously sketched in [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md) (now condensed with a pointer here) and builds directly on existing patterns. Later phases may expand Writer "cleanup" / presentation support. We aim to copy useful _features_ from Microsoft Python-in-Excel (see comparison below) while keeping WriterAgent's superior local/offline/explicit architecture.
+This is the focused evolution of the high-level analysis ideas previously sketched in [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md) (now condensed with a pointer here) and builds directly on existing patterns. Later phases may expand Writer "cleanup" / presentation support. We aim to copy useful _features_ from Microsoft Python-in-Excel (see comparison below) while keeping OfficeAgent's superior local/offline/explicit architecture.
 
 **Cross-document note (MVP):** Analysis execution always runs in a **Calc context**. A Writer-side main agent can be made aware of an open Calc document's analysis capabilities (via prompt descriptions or delegation) and can surface the Calc file (via `document_research`), but the actual data extraction + numpy work happens against the Calc model. Users can copy/paste compact results into Writer, or in supported cases the system can perform "cleanup" (nicely formatting and inserting results into the active Writer doc). See the dedicated Cross-Document Workflows section below.
 
@@ -24,7 +24,7 @@ This is the focused evolution of the high-level analysis ideas previously sketch
 - [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md): trusted extension code pattern (e.g. `embeddings_index.py`), payload_codec / split-grid for efficient numeric handoff, full venv stack without AST sandbox for shipped modules.
 - [../chat/smol-tool-architecture.md](../chat/smol-tool-architecture.md): sub-agents (librarian, specialized) often run via smol/ ReAct for focused tasks.
 - Chat / tool loop for main agent coordination.
-- [../enabling_numpy_in_libreoffice.md — Microsoft Python in Excel vs WriterAgent](../enabling_numpy_in_libreoffice.md#microsoft-python-in-excel-vs-writeragent) and [Calc UX backlog](../enabling_numpy_in_libreoffice.md#calc-ux-backlog): Mapping of Microsoft Python-in-Excel features (we copy useful _features_ such as curated init-script helpers, rich object previews, strong data handoff for tables/named ranges/headers, AI-assisted workflows, etc., while keeping our local venv + explicit `data`/`result` architecture).
+- [../enabling_numpy_in_libreoffice.md — Microsoft Python in Excel vs OfficeAgent](../enabling_numpy_in_libreoffice.md#microsoft-python-in-excel-vs-writeragent) and [Calc UX backlog](../enabling_numpy_in_libreoffice.md#calc-ux-backlog): Mapping of Microsoft Python-in-Excel features (we copy useful _features_ such as curated init-script helpers, rich object previews, strong data handoff for tables/named ranges/headers, AI-assisted workflows, etc., while keeping our local venv + explicit `data`/`result` architecture).
 - **TaskWeaver** (`taskweaver/`, [microsoft/TaskWeaver](https://github.com/microsoft/TaskWeaver)): agent orchestration reference (plugin-only mode, eval harness, plugin selection)—**not** analysis math; shipped plugins are weak demos. See [External code sources §7](#7-agent-orchestration--microsoft-taskweaver-taskweaver).
 
 ---
@@ -252,7 +252,7 @@ Existing Calc analysis (Goal Seek/Solver in `analysis-tools.md`) can be exposed 
 
 ### External code sources — FOSS implementations
 
-Trusted helpers in [`plugin/scripting/venv/analysis.py`](../../plugin/scripting/venv/analysis.py) delegate numeric and EDA work to standard libraries in the user venv (pandas, SciPy, scikit-learn, statsmodels, and targeted packages below; see [`sandbox.py`](../../plugin/scripting/sandbox.py)) while keeping a thin WriterAgent wrapper layer (coercion, size limits, LLM-friendly JSON).
+Trusted helpers in [`plugin/scripting/venv/analysis.py`](../../plugin/scripting/venv/analysis.py) delegate numeric and EDA work to standard libraries in the user venv (pandas, SciPy, scikit-learn, statsmodels, and targeted packages below; see [`sandbox.py`](../../plugin/scripting/sandbox.py)) while keeping a thin OfficeAgent wrapper layer (coercion, size limits, LLM-friendly JSON).
 
 #### 1. Core foundation (pandas / SciPy / scikit-learn / statsmodels — shipped)
 
@@ -319,11 +319,11 @@ Useful FOSS to pull grouping/KPI/pipeline patterns into future helpers.
 
 [TaskWeaver](https://github.com/microsoft/TaskWeaver) (MIT; local checkout under `taskweaver/`) is a **code-first data analytics agent**: Planner decomposes tasks, Code Interpreter runs Python or calls registered plugins, and a **stateful kernel** keeps DataFrames in memory across turns. Treat it as **orchestration reference**, not as a source of analysis implementations.
 
-**Analysis plugins are not worth porting.** Shipped plugins under `taskweaver/project/plugins/` are thin demos—not production-grade FOSS stats/EDA. Example: [`anomaly_detection.py`](../taskweaver/project/plugins/anomaly_detection.py) is ~50 lines of 3σ z-score on a time series; that is **weaker** than our interim `detect_outliers` (IQR, z-score, `IsolationForest`). Other plugins (`sql_pull_data`, `paper_summary`, …) lean on LangChain + cloud LLMs and do not match WriterAgent’s local-first Calc/UNO model. **Do not** substitute TaskWeaver plugins for the FOSS targets in sections 1–6 above.
+**Analysis plugins are not worth porting.** Shipped plugins under `taskweaver/project/plugins/` are thin demos—not production-grade FOSS stats/EDA. Example: [`anomaly_detection.py`](../taskweaver/project/plugins/anomaly_detection.py) is ~50 lines of 3σ z-score on a time series; that is **weaker** than our interim `detect_outliers` (IQR, z-score, `IsolationForest`). Other plugins (`sql_pull_data`, `paper_summary`, …) lean on LangChain + cloud LLMs and do not match OfficeAgent’s local-first Calc/UNO model. **Do not** substitute TaskWeaver plugins for the FOSS targets in sections 1–6 above.
 
 **Orchestration patterns worth studying or porting** (maps to analysis sub-agent + trusted helpers):
 
-| TaskWeaver piece                                                                     | WriterAgent analogue                                               | Why it matters                                                                                   |
+| TaskWeaver piece                                                                     | OfficeAgent analogue                                               | Why it matters                                                                                   |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | **Plugin-only mode** (`code_interpreter_plugin_only/`)                               | `run_analysis(spec, …)` + “prefer helpers over raw Python”         | LLM calls registered functions only—same reliability goal as trusted analysis helpers            |
 | **Plugin `.py` + `.yaml` schema** (`project/plugins/*.yaml`)                         | Tool schemas + `spec.helper` / `params`                            | Typed parameters, return docs, and **`examples:`** one-liners for prompts                        |
@@ -473,7 +473,7 @@ Table rows capped at 50 (`MAX_TABLE_ROWS`). Errors use `code` + `message` (e.g. 
 
 This plan reuses almost everything that already exists (delegation, smol sub-agents, python venv execution + data injection, calc_addin_data shaping, SheetAnalyzer, document_research cross-doc, trusted module pattern, init scripts). The new surface area is mainly the trusted analysis helper module (the "standard functions" layer) + a few high-level spec-driven tools, plus the "analysis" domain wiring, Writer cleanup awareness, and targeted adoption of useful Excel Python features (curated helpers, better data ergonomics, rich previews, cross-workbook agentic analysis) while preserving our architectural advantages (local/offline, explicit `data` for native DAG, no cloud lock-in, deterministic `result` assignment).
 
-We will copy _features_ from Microsoft Python-in-Excel (initialization-script helpers and classes, rich object/data handling, strong support for tables/named ranges/headers, agentic data workflows across files, etc.) but implement them on top of WriterAgent's local venv + explicit signature model rather than copying their formula-static `%Pn%` / `_xlws.PY` package shape or row-major co-volatility ([ms-py §5.8](../scripting/ms-py-compatibility.md#58-ooxml--xlfnpy-import)).
+We will copy _features_ from Microsoft Python-in-Excel (initialization-script helpers and classes, rich object/data handling, strong support for tables/named ranges/headers, agentic data workflows across files, etc.) but implement them on top of OfficeAgent's local venv + explicit signature model rather than copying their formula-static `%Pn%` / `_xlws.PY` package shape or row-major co-volatility ([ms-py §5.8](../scripting/ms-py-compatibility.md#58-ooxml--xlfnpy-import)).
 
 ---
 

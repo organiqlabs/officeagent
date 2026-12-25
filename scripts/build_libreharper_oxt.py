@@ -327,7 +327,7 @@ def assemble_libreharper_bundle(base_dir: str, *, strip: bool = True) -> int:
     ]
     if leaked:
         raise LibreHarperBuildError(
-            "LibreHarper bundle must not include WriterAgent ChatPanel UI: %s"
+            "LibreHarper bundle must not include OfficeAgent ChatPanel UI: %s"
             % ", ".join(leaked)
         )
 

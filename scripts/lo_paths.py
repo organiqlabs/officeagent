@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — locate LibreOffice programs and build profile URLs
+# OfficeAgent — locate LibreOffice programs and build profile URLs
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

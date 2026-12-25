@@ -92,7 +92,7 @@ def collapse_starmath_newline_tokens_for_writer_embed(starmath: str) -> str:
     formulas in Writer often draw each ``newline`` node as a missing-glyph
     placeholder (``?``) on the page, while the Math editor still shows the word
     ``newline`` in the command text. Users never authored ``<mtable>``; this
-    comes entirely from LO's internal representation, not from WriterAgent.
+    comes entirely from LO's internal representation, not from OfficeAgent.
 
     For our HTML→Math insert path we only need single-line, in-flow formulas, so
     we collapse each ``newline`` token (and surrounding whitespace) to a single
@@ -179,7 +179,7 @@ def insert_writer_math_formula(model: Any, cursor: Any, starmath: str, *, displa
     para_adjust = cursor.getPropertyValue("ParaAdjust") if display_block else None
     # The breaks, alignment writes, object insert and formula write are separate undo actions;
     # group them so one Ctrl+Z removes the formula in every review mode.
-    with WriterCompoundUndo(model, _("WriterAgent: Insert formula")):
+    with WriterCompoundUndo(model, _("OfficeAgent: Insert formula")):
         # insertControlCharacter already advances past the display-block paragraph break;
         # an extra goRight(1) mid-paragraph consumes the next character and splits the
         # following run ("AAA|BBB" → "AAA" / "B[F]" / "BB" instead of "AAA" / "[F]" / "BBB").

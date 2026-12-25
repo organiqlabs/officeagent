@@ -5,7 +5,7 @@
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
-"""WriterAgent's import rule for sandboxed scripts: public plugin modules, writeragent.X aliases, python_extra_modules parsing, and the AliasImporter authorizer."""
+"""OfficeAgent's import rule for sandboxed scripts: public plugin modules, writeragent.X aliases, python_extra_modules parsing, and the AliasImporter authorizer."""
 
 from __future__ import annotations
 

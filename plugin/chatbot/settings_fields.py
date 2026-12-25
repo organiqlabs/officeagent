@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Shared module.yaml → settings field-spec builders (WriterAgent + LibrePy)."""
+"""Shared module.yaml → settings field-spec builders (OfficeAgent + LibrePy)."""
 
 from __future__ import annotations
 

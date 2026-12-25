@@ -4,7 +4,7 @@
 
 The LibreOffice Writer Track Changes functionality (also known internally as "Redlines") allows users to record, review, accept, and reject modifications made to a document by various authors over time.
 
-This document details the relevant UNO services, interfaces, properties, and Dispatch commands that WriterAgent uses to manage track changes.
+This document details the relevant UNO services, interfaces, properties, and Dispatch commands that OfficeAgent uses to manage track changes.
 
 ## Document Properties
 
@@ -26,9 +26,9 @@ Document-level properties controlling how tracked changes markup is rendered in 
 | 2 `INSERTED_AND_REMOVED` | `IsShowChanges`                                               | sticks                                                   | `True`                  |
 | 3 `REMOVED`              | `IsShowOriginal` (show original, hide insertions)             | sticks                                                   | `False`                 |
 
-WriterAgent show/hide writes `2` (`INSERTED_AND_REMOVED` / `IsShowChanges`) and `1` (`INSERTED` / `IsHideChanges`). Note that `0` cannot be stored on LO 26.8.1.1 (it stores as `1`), and `3` is show-original (`REMOVED` / `IsShowOriginal`).
+OfficeAgent show/hide writes `2` (`INSERTED_AND_REMOVED` / `IsShowChanges`) and `1` (`INSERTED` / `IsHideChanges`). Note that `0` cannot be stored on LO 26.8.1.1 (it stores as `1`), and `3` is show-original (`REMOVED` / `IsShowOriginal`).
 
-On LibreOffice 26.8.1.1, the boolean `ShowChanges` property setter is one-way: from type 1, setting `ShowChanges = True` moves to type 2 and `ShowChanges` reads `True`. Setting `ShowChanges = False` while type is 2 does nothing (stays `True` and type 2). Therefore, WriterAgent sets `RedlineDisplayType` directly.
+On LibreOffice 26.8.1.1, the boolean `ShowChanges` property setter is one-way: from type 1, setting `ShowChanges = True` moves to type 2 and `ShowChanges` reads `True`. Setting `ShowChanges = False` while type is 2 does nothing (stays `True` and type 2). Therefore, OfficeAgent sets `RedlineDisplayType` directly.
 
 Types 1 and 3 hide one side of every change in the document model, not only in the layout: type 1
 hides deletions, type 3 hides insertions and any Delete stacked on one (`SwRangeRedline::Hide` /
@@ -64,7 +64,7 @@ When enumerating the collection returned by `getRedlines()`, each element repres
 
 ## Comments / Annotations
 
-In LibreOffice Writer, "Comments" are internally referred to as `Annotation` text fields. They are a different UNO subsystem from redlines. WriterAgent exposes them as core `comment_add` plus the comments domain (`comment_list`, `comment_delete`, `comment_resolve`, workflow tools) — not as `track_changes_*` tools.
+In LibreOffice Writer, "Comments" are internally referred to as `Annotation` text fields. They are a different UNO subsystem from redlines. OfficeAgent exposes them as core `comment_add` plus the comments domain (`comment_list`, `comment_delete`, `comment_resolve`, workflow tools) — not as `track_changes_*` tools.
 
 ### Inserting an Annotation
 

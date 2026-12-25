@@ -1,7 +1,7 @@
 # Collabora Online Calc — Single-Cell `=PY()` Dynamic Array Spill
 
 > **Status:** Revised draft, 2026-09-25. Design for **F7** / checklist row **G11** in [`docs/scripting/numpy-jailsafe.md`](../scripting/numpy-jailsafe.md).  
-> **Codebase:** Collabora engine tree on this machine: `collabofficefull/engine` (Calc core) and `collabofficefull/kit` (Online). This design note lives in WriterAgent; the engine implementation is in the C++ engine tree.
+> **Codebase:** Collabora engine tree on this machine: `collabofficefull/engine` (Calc core) and `collabofficefull/kit` (Online). This design note lives in OfficeAgent; the engine implementation is in the C++ engine tree.
 
 ---
 
@@ -9,9 +9,9 @@
 
 To understand where this work fits, it is essential to distinguish between what is already in production today, what is introduced by the pending Collabora Online MVP patches, and how native Calc handles dynamic arrays.
 
-### 1.1 What WriterAgent / LibrePy Does Today (Production)
+### 1.1 What OfficeAgent / LibrePy Does Today (Production)
 
-WriterAgent / LibrePy is already shipped and running in production as a desktop extension for LibreOffice:
+OfficeAgent / LibrePy is already shipped and running in production as a desktop extension for LibreOffice:
 
 1. **Local Python Execution:** LibrePy runs Python scripts directly in a local virtual environment (venv) on the user's desktop, communicating with Calc over UNO.
 2. **1D List Normalization:** When a Python formula returns a 1D list (e.g. `[1, 2, 3]`), LibrePy’s `result_as_spill_grid` ([`plugin/calc/python/addin_values.py`](file:///home/keithcu/Desktop/Python/writeragent/plugin/calc/python/addin_values.py)) normalizes it to a column vector `[[1], [2], [3]]`, matching Microsoft Excel's `=PY()` behavior.
@@ -157,7 +157,7 @@ The core spill engine changes described in this document operate at **Step 5**. 
 There is a notable difference in how 1D lists are shaped today between LibrePy, Microsoft Excel, and Collabora Online:
 
 - **Microsoft Excel Python (`=PY()`):** When Python code in Excel returns a 1D Python `list` `[1, 2, 3]`, a 1D NumPy array `np.array([1, 2, 3])`, or a Pandas `Series`, **Excel spills it vertically down a column** (rows A1:A3). To spill across a row, Excel requires an explicit 2D structure: `[[1, 2, 3]]` or `arr.reshape(1, -1)`.
-- **WriterAgent / LibrePy:** LibrePy’s desktop extension (`result_as_spill_grid` in [`plugin/calc/python/addin_values.py`](file:///home/keithcu/Desktop/Python/writeragent/plugin/calc/python/addin_values.py)) also converts a 1D list `[1, 2, 3]` into a column `[[1], [2], [3]]`, matching Excel.
+- **OfficeAgent / LibrePy:** LibrePy’s desktop extension (`result_as_spill_grid` in [`plugin/calc/python/addin_values.py`](file:///home/keithcu/Desktop/Python/writeragent/plugin/calc/python/addin_values.py)) also converts a 1D list `[1, 2, 3]` into a column `[[1], [2], [3]]`, matching Excel.
 - **Collabora Online's `anyjson.cxx`:** Today, Online’s C++ AddIn (`promoteFlatNumeric` and `elemsToAny`) converts a flat JSON array `[1, 2, 3]` into a 1×N row matrix (`Sequence<Sequence<double>>` of length 1, containing $N$ elements).
 
 **Conclusion:** LibrePy’s column-oriented design is **not wrong**—it adheres to Microsoft Excel’s `=PY()` behavior and matches standard spreadsheet conventions (data sequences and records populate rows down a column; `=SEQUENCE(5)` defaults to a column).

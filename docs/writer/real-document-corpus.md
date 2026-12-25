@@ -95,7 +95,7 @@ Keep the files out of the repository unless their license allows it. Public sour
 
 ## Headed LibreOffice pass on a real contract (brief only, not queued)
 
-Not run as of Nov 28, 2026. Needs a headed LibreOffice with the current WriterAgent master installed, driven over MCP. First written for the Nov 24 audit; steps updated on Nov 28 for master `9bd6a6b49` and for the state the office works in.
+Not run as of Nov 28, 2026. Needs a headed LibreOffice with the current OfficeAgent master installed, driven over MCP. First written for the Nov 24 audit; steps updated on Nov 28 for master `9bd6a6b49` and for the state the office works in.
 
 ### Document
 

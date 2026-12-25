@@ -2,7 +2,7 @@
 
 **Goal:** Apply the formal verification approach from [`../framework/formal-verification.md`](../framework/formal-verification.md) to the split_grid serialization code in [`plugin/scripting/payload_codec.py`](../../plugin/scripting/payload_codec.py).
 
-This is the reference implementation for Tier-0 (pure Python) contract + CrossHair verification in WriterAgent.
+This is the reference implementation for Tier-0 (pure Python) contract + CrossHair verification in OfficeAgent.
 
 ---
 

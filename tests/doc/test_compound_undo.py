@@ -38,7 +38,7 @@ class _MockUndoManager:
     def enterUndoContext(self, title: str) -> None:
         self.entered = True
         self.current_title = title
-        assert "WriterAgent" in title
+        assert "OfficeAgent" in title
 
     def leaveUndoContext(self) -> None:
         self.left = True
@@ -78,7 +78,7 @@ class _MockDoc:
 
 def test_writer_compound_undo_enter_close_and_idempotent():
     doc = _MockDoc(recording=True)
-    cu = WriterCompoundUndo(doc, "WriterAgent: test")
+    cu = WriterCompoundUndo(doc, "OfficeAgent: test")
     assert doc.undo.entered is True
     assert doc.undo.left is False
     cu.close()
@@ -89,7 +89,7 @@ def test_writer_compound_undo_enter_close_and_idempotent():
 
 def test_writer_compound_undo_context_manager_closes_on_success_and_error():
     doc = _MockDoc(recording=True)
-    with WriterCompoundUndo(doc, "WriterAgent: with-ok") as cu:
+    with WriterCompoundUndo(doc, "OfficeAgent: with-ok") as cu:
         assert cu is not None
         assert doc.undo.entered is True
         assert doc.undo.left is False
@@ -97,7 +97,7 @@ def test_writer_compound_undo_context_manager_closes_on_success_and_error():
 
     doc2 = _MockDoc(recording=True)
     try:
-        with WriterCompoundUndo(doc2, "WriterAgent: with-err"):
+        with WriterCompoundUndo(doc2, "OfficeAgent: with-err"):
             assert doc2.undo.entered is True
             raise RuntimeError("boom")
     except RuntimeError:
@@ -108,7 +108,7 @@ def test_writer_compound_undo_context_manager_closes_on_success_and_error():
 def test_writer_compound_undo_locked_manager_never_enters_or_leaves():
     doc = _MockDoc()
     doc.undo.locked = True
-    cu = WriterCompoundUndo(doc, "WriterAgent: locked")
+    cu = WriterCompoundUndo(doc, "OfficeAgent: locked")
     assert cu.entered is False
     assert doc.undo.entered is False
     cu.close()
@@ -121,7 +121,7 @@ def test_writer_compound_undo_reraises_disposal_from_enter():
             raise DisposedException("gone")
 
     with pytest.raises(DocumentDisposedError):
-        WriterCompoundUndo(_DisposedDoc(), "WriterAgent: disposed")
+        WriterCompoundUndo(_DisposedDoc(), "OfficeAgent: disposed")
 
 
 def test_writer_compound_undo_reraises_disposal_from_leave():
@@ -131,7 +131,7 @@ def test_writer_compound_undo_reraises_disposal_from_leave():
         raise DisposedException("gone")
 
     setattr(doc.undo, "leaveUndoContext", _leave)
-    cu = WriterCompoundUndo(doc, "WriterAgent: disposed")
+    cu = WriterCompoundUndo(doc, "OfficeAgent: disposed")
     with pytest.raises(DocumentDisposedError):
         cu.close()
 
@@ -151,7 +151,7 @@ class _FlakyLeaveUndoManager(_MockUndoManager):
 def test_writer_compound_undo_close_can_retry_after_failed_leave():
     doc = _MockDoc()
     doc.undo = _FlakyLeaveUndoManager()
-    cu = WriterCompoundUndo(doc, "WriterAgent: flaky")
+    cu = WriterCompoundUndo(doc, "OfficeAgent: flaky")
     assert cu.close() is False
     assert doc.undo.left is False
     assert cu.close() is True
@@ -185,7 +185,7 @@ def test_writer_compound_undo_enters_when_islocked_returns_one():
         return 1
 
     setattr(doc.undo, "isLocked", _locked_one)
-    cu = WriterCompoundUndo(doc, "WriterAgent: truthy-not-true")
+    cu = WriterCompoundUndo(doc, "OfficeAgent: truthy-not-true")
     assert cu.entered is True
     assert doc.undo.entered is True
     cu.close()
@@ -196,9 +196,9 @@ def test_writer_compound_undo_magicmock_islocked_enters():
     mgr = MagicMock()
     assert mgr.isLocked() is not True
     doc.getUndoManager.return_value = mgr
-    cu = WriterCompoundUndo(doc, "WriterAgent: mock")
+    cu = WriterCompoundUndo(doc, "OfficeAgent: mock")
     assert cu.entered is True
-    mgr.enterUndoContext.assert_called_once_with("WriterAgent: mock")
+    mgr.enterUndoContext.assert_called_once_with("OfficeAgent: mock")
     cu.close()
 
 
@@ -206,30 +206,30 @@ def test_writer_compound_undo_try_enter_returns_none_when_unavailable():
     # Locked
     doc_locked = MagicMock()
     doc_locked.getUndoManager.return_value.isLocked.return_value = True
-    assert WriterCompoundUndo.try_enter(doc_locked, "WriterAgent: locked") is None
+    assert WriterCompoundUndo.try_enter(doc_locked, "OfficeAgent: locked") is None
 
     # Non-disposal enter error
     doc_err = MagicMock()
     doc_err.getUndoManager.return_value.isLocked.return_value = False
     doc_err.getUndoManager.return_value.enterUndoContext.side_effect = RuntimeError("enter failed")
-    assert WriterCompoundUndo.try_enter(doc_err, "WriterAgent: err") is None
+    assert WriterCompoundUndo.try_enter(doc_err, "OfficeAgent: err") is None
 
 
 def test_writer_compound_undo_try_enter_reraises_disposal():
     doc_disp = MagicMock()
     doc_disp.getUndoManager.side_effect = DisposedException("doc disposed")
     with pytest.raises(DocumentDisposedError):
-        WriterCompoundUndo.try_enter(doc_disp, "WriterAgent: disp")
+        WriterCompoundUndo.try_enter(doc_disp, "OfficeAgent: disp")
 
 
 def test_writer_compound_undo_rollback_if_top():
     doc = MagicMock()
     mgr = MagicMock()
     mgr.isLocked.return_value = False
-    mgr.getAllUndoActionTitles.side_effect = [(), ("WriterAgent: test",)]
+    mgr.getAllUndoActionTitles.side_effect = [(), ("OfficeAgent: test",)]
     doc.getUndoManager.return_value = mgr
 
-    cu = WriterCompoundUndo.try_enter(doc, "WriterAgent: test")
+    cu = WriterCompoundUndo.try_enter(doc, "OfficeAgent: test")
     assert cu is not None
     # Still open -> returns False, does not undo
     assert cu.rollback_if_top() is False
@@ -245,7 +245,7 @@ def test_writer_compound_undo_rollback_if_top():
     # Never entered -> returns False
     doc_locked = MagicMock()
     doc_locked.getUndoManager.return_value.isLocked.return_value = True
-    cu_unentered = WriterCompoundUndo(doc_locked, "WriterAgent: unentered")
+    cu_unentered = WriterCompoundUndo(doc_locked, "OfficeAgent: unentered")
     assert cu_unentered.entered is False
     assert cu_unentered.rollback_if_top() is False
 
@@ -253,9 +253,9 @@ def test_writer_compound_undo_rollback_if_top():
     doc_unchanged = MagicMock()
     mgr2 = MagicMock()
     mgr2.isLocked.return_value = False
-    mgr2.getAllUndoActionTitles.side_effect = [("WriterAgent: test",), ("WriterAgent: test", "WriterAgent: test"), ("WriterAgent: test",)]
+    mgr2.getAllUndoActionTitles.side_effect = [("OfficeAgent: test",), ("OfficeAgent: test", "OfficeAgent: test"), ("OfficeAgent: test",)]
     doc_unchanged.getUndoManager.return_value = mgr2
-    cu_unchanged = WriterCompoundUndo.try_enter(doc_unchanged, "WriterAgent: test")
+    cu_unchanged = WriterCompoundUndo.try_enter(doc_unchanged, "OfficeAgent: test")
     assert cu_unchanged is not None
     assert cu_unchanged.close() is True
     assert cu_unchanged.rollback_if_top() is False
@@ -288,10 +288,10 @@ def test_writer_compound_undo_unreadable_titles_refuses_rollback():
     doc = MagicMock()
     mgr = MagicMock()
     mgr.isLocked.return_value = False
-    mgr.getAllUndoActionTitles.side_effect = [RuntimeError("read failed"), ("WriterAgent: test",)]
+    mgr.getAllUndoActionTitles.side_effect = [RuntimeError("read failed"), ("OfficeAgent: test",)]
     doc.getUndoManager.return_value = mgr
 
-    cu = WriterCompoundUndo.try_enter(doc, "WriterAgent: test")
+    cu = WriterCompoundUndo.try_enter(doc, "OfficeAgent: test")
     assert cu is not None
     assert cu.entered is True
     assert cu._titles_before is None
@@ -309,7 +309,7 @@ def _doc_with_undo(undo_mgr):
 def test_undo_step_or_rollback_undoes_own_group_on_error():
     fake = FakeUndoManager(titles=["Earlier"], drop_empty=True)
     doc = _doc_with_undo(fake)
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with pytest.raises(RuntimeError, match="boom"):
         with step:
@@ -324,20 +324,20 @@ def test_undo_step_or_rollback_undoes_own_group_on_error():
 def test_undo_step_or_rollback_keeps_group_on_success():
     fake = FakeUndoManager(titles=["Earlier"], drop_empty=True)
     doc = _doc_with_undo(fake)
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with step:
         fake.record()
 
     assert step.rolled_back is False
     assert fake.undone == 0
-    assert fake.titles == ["WriterAgent: test", "Earlier"]
+    assert fake.titles == ["OfficeAgent: test", "Earlier"]
 
 
 def test_undo_step_or_rollback_empty_group_keeps_older_same_title():
-    fake = FakeUndoManager(titles=["WriterAgent: test"], drop_empty=True)
+    fake = FakeUndoManager(titles=["OfficeAgent: test"], drop_empty=True)
     doc = _doc_with_undo(fake)
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with pytest.raises(RuntimeError, match="boom"):
         with step:
@@ -346,7 +346,7 @@ def test_undo_step_or_rollback_empty_group_keeps_older_same_title():
     assert step.rolled_back is False
     assert step.rollback_reason is None
     assert fake.undone == 0
-    assert fake.titles == ["WriterAgent: test"]
+    assert fake.titles == ["OfficeAgent: test"]
 
 
 def test_undo_step_or_rollback_leaves_foreign_top_entry():
@@ -357,7 +357,7 @@ def test_undo_step_or_rollback_leaves_foreign_top_entry():
 
     fake = _ForeignLeaveFake()
     doc = _doc_with_undo(fake)
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
     body_exc = RuntimeError("boom")
 
     with pytest.raises(RollbackFailedError, match="boom") as exc_info:
@@ -373,7 +373,7 @@ def test_undo_step_or_rollback_leaves_foreign_top_entry():
 def test_undo_step_or_rollback_failed_undo_raises_rollback_failed():
     fake = FakeUndoManager(titles=["Earlier"], drop_empty=True, undo_error=RuntimeError("undo broke"))
     doc = _doc_with_undo(fake)
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with pytest.raises(RollbackFailedError) as exc_info:
         with step:
@@ -389,7 +389,7 @@ def test_undo_step_or_rollback_failed_undo_raises_rollback_failed():
 def test_undo_step_or_rollback_failed_leave_raises_rollback_failed():
     doc, mgr = _mock_undo_doc()
     mgr.leaveUndoContext.side_effect = RuntimeError("leave failed")
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with pytest.raises(RollbackFailedError) as exc_info:
         with step:
@@ -405,7 +405,7 @@ def test_undo_step_or_rollback_failed_leave_after_success_raises_leak():
     doc, mgr = _mock_undo_doc()
     leave_err = RuntimeError("leave failed")
     mgr.leaveUndoContext.side_effect = leave_err
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with pytest.raises(UndoContextLeakError) as exc_info:
         with step:
@@ -438,7 +438,7 @@ def test_undo_step_or_rollback_inside_open_group_defers_to_outer():
     fake.enterUndoContext("Outer")
     try:
         with pytest.raises(RuntimeError, match="inner boom"):
-            with UndoStepOrRollback(doc, "WriterAgent: inner") as step:
+            with UndoStepOrRollback(doc, "OfficeAgent: inner") as step:
                 fake.record()
                 raise RuntimeError("inner boom")
         assert step.rolled_back is False
@@ -459,7 +459,7 @@ def test_rollback_failed_error_keeps_writer_agent_exception_details():
 def test_undo_step_or_rollback_rolls_back_at_full_stack():
     fake = FakeUndoManager(titles=["c", "b", "a"], limit=3, drop_empty=True)
     doc = _doc_with_undo(fake)
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with pytest.raises(RuntimeError, match="boom"):
         with step:
@@ -472,9 +472,9 @@ def test_undo_step_or_rollback_rolls_back_at_full_stack():
 
 
 def test_undo_step_or_rollback_rolls_back_at_full_stack_of_same_title():
-    fake_nonempty = FakeUndoManager(titles=["WriterAgent: test"] * 3, limit=3, drop_empty=True)
+    fake_nonempty = FakeUndoManager(titles=["OfficeAgent: test"] * 3, limit=3, drop_empty=True)
     doc_nonempty = _doc_with_undo(fake_nonempty)
-    step_nonempty = UndoStepOrRollback(doc_nonempty, "WriterAgent: test")
+    step_nonempty = UndoStepOrRollback(doc_nonempty, "OfficeAgent: test")
 
     with pytest.raises(RuntimeError, match="boom"):
         with step_nonempty:
@@ -483,11 +483,11 @@ def test_undo_step_or_rollback_rolls_back_at_full_stack_of_same_title():
 
     assert step_nonempty.rolled_back is True
     assert fake_nonempty.undone == 1
-    assert fake_nonempty.titles == ["WriterAgent: test"] * 2
+    assert fake_nonempty.titles == ["OfficeAgent: test"] * 2
 
-    fake_empty = FakeUndoManager(titles=["WriterAgent: test"] * 3, limit=3, drop_empty=True)
+    fake_empty = FakeUndoManager(titles=["OfficeAgent: test"] * 3, limit=3, drop_empty=True)
     doc_empty = _doc_with_undo(fake_empty)
-    step_empty = UndoStepOrRollback(doc_empty, "WriterAgent: test")
+    step_empty = UndoStepOrRollback(doc_empty, "OfficeAgent: test")
 
     with pytest.raises(RuntimeError, match="boom"):
         with step_empty:
@@ -496,11 +496,11 @@ def test_undo_step_or_rollback_rolls_back_at_full_stack_of_same_title():
     assert step_empty.rolled_back is False
     assert step_empty.rollback_reason is None
     assert fake_empty.undone == 0
-    assert fake_empty.titles == ["WriterAgent: test"] * 2
+    assert fake_empty.titles == ["OfficeAgent: test"] * 2
 
 
 def test_undo_step_or_rollback_nested_same_title_defers_to_outer():
-    title = "WriterAgent: test"
+    title = "OfficeAgent: test"
     fake = FakeUndoManager(titles=[title] * 2, limit=3, drop_empty=True)
     doc = _doc_with_undo(fake)
     outer = UndoStepOrRollback(doc, title)
@@ -520,7 +520,7 @@ def test_undo_step_or_rollback_nested_same_title_defers_to_outer():
 
 
 def test_undo_step_or_rollback_refuses_when_eviction_check_read_fails():
-    title = "WriterAgent: test"
+    title = "OfficeAgent: test"
     mgr = MagicMock()
     mgr.isLocked.return_value = False
     mgr.isUndoPossible.return_value = True
@@ -539,7 +539,7 @@ def test_undo_step_or_rollback_refuses_when_eviction_check_read_fails():
 def test_undo_step_or_rollback_skips_rollback_on_disposal():
     fake = FakeUndoManager()
     doc = _doc_with_undo(fake)
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with pytest.raises(DisposedException):
         with step:
@@ -553,7 +553,7 @@ def test_undo_step_or_rollback_locked_runs_body_without_group():
     fake = FakeUndoManager(locked=True)
     doc = _doc_with_undo(fake)
     ran = []
-    step = UndoStepOrRollback(doc, "WriterAgent: test")
+    step = UndoStepOrRollback(doc, "OfficeAgent: test")
 
     with step:
         ran.append("ok")

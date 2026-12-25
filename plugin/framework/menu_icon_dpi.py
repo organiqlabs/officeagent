@@ -444,7 +444,7 @@ _DECK_ICONS: dict[str, dict[int, str]] = {
 
 
 def apply_deck_icons(ctx: Any) -> None:
-    """Off macOS, store each installed WriterAgent-family deck's IconURL sized for the DPI bucket (24, 32 or 48 px).
+    """Off macOS, store each installed OfficeAgent-family deck's IconURL sized for the DPI bucket (24, 32 or 48 px).
 
     VCL draws a URL-loaded deck icon at its bitmap size (``sfx2/source/sidebar/Tools.cxx``
     ``GetImage``, ``vcl/source/image/Image.cxx`` ``Image(XGraphic)``). The tab slot is
@@ -458,7 +458,7 @@ def apply_deck_icons(ctx: Any) -> None:
     Using ``vnd.sun.star.extension://`` keeps any versioned cache path out of the profile.
 
     Call on the main thread (the panel's ``_create_panel`` hop): off main
-    ``resolve_package_extension_id`` falls back to the WriterAgent id, which is a
+    ``resolve_package_extension_id`` falls back to the OfficeAgent id, which is a
     broken URL in LibrePy and persists in the profile.
     """
     if sys.platform == "darwin":

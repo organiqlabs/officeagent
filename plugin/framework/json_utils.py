@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-"""JSON repair and robust parsing utilities for WriterAgent."""
+"""JSON repair and robust parsing utilities for OfficeAgent."""
 
 from __future__ import annotations
 

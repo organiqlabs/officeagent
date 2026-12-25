@@ -1,6 +1,6 @@
 # Plan: CodeMirror 6 Python editor alongside Monaco
 
-**Goal:** add a CodeMirror 6 (CM6) frontend to the existing Python editor (Edit Python in Cell, Run Python Script, Edit Init Script, LaTeX). One config option picks the editor. CodeMirror is the default; Monaco is the alternative choice. No other settings and no debug-only paths. Shared by WriterAgent and LibrePy: LibrePy is not a separate repo. It's built from this tree (`plugin/librepy/`, `extension-core/`, and `scripts/librepy_bundle_paths.py`, which already includes `plugin/contrib/scripting/assets/editor/`).
+**Goal:** add a CodeMirror 6 (CM6) frontend to the existing Python editor (Edit Python in Cell, Run Python Script, Edit Init Script, LaTeX). One config option picks the editor. CodeMirror is the default; Monaco is the alternative choice. No other settings and no debug-only paths. Shared by OfficeAgent and LibrePy: LibrePy is not a separate repo. It's built from this tree (`plugin/librepy/`, `extension-core/`, and `scripts/librepy_bundle_paths.py`, which already includes `plugin/contrib/scripting/assets/editor/`).
 
 ## 1. How the editor works today
 

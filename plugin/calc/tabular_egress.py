@@ -162,6 +162,6 @@ def insert_tabular_result_into_calc(
     refuse_occupied_cells(sheet, start_col, start_row, end_col, end_row)
 
     # Group the entire grid into one Ctrl+Z step so a failed write removes any partial cells.
-    with UndoStepOrRollback(doc, _("WriterAgent: Insert result")):
+    with UndoStepOrRollback(doc, _("OfficeAgent: Insert result")):
         manipulator.write_formula_range(addr, grid, data_text=True)
     return len(grid)

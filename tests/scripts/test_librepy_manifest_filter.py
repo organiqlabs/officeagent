@@ -1,4 +1,4 @@
-"""LibrePy manifest generation filters WriterAgent-only config keys."""
+"""LibrePy manifest generation filters OfficeAgent-only config keys."""
 
 from __future__ import annotations
 

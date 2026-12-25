@@ -60,14 +60,14 @@ def test_deletion_author_swaps_and_restores(clean_state: None, fake_profile: tup
     ctx = object()
 
     prior = review_authors.begin(ctx)
-    assert store["givenname"] == "WriterAgent"
+    assert store["givenname"] == "OfficeAgent"
 
     with review_authors.deletion_author(object(), object(), strict=False):
-        assert store["givenname"] == "WriterAgent (deletions)"
-        assert getattr(review_authors._state, "last", None) == "WriterAgent (deletions)"
+        assert store["givenname"] == "OfficeAgent (deletions)"
+        assert getattr(review_authors._state, "last", None) == "OfficeAgent (deletions)"
 
-    assert store["givenname"] == "WriterAgent"
-    assert getattr(review_authors._state, "last", None) == "WriterAgent"
+    assert store["givenname"] == "OfficeAgent"
+    assert getattr(review_authors._state, "last", None) == "OfficeAgent"
 
     review_authors.end(ctx, prior)
 
@@ -83,8 +83,8 @@ def test_deletion_author_keeps_insert_author_inside_own_insertion(
 
     prior = review_authors.begin(ctx)
     with review_authors.deletion_author(object(), object(), strict=False):
-        assert store["givenname"] == "WriterAgent"
-    assert store["givenname"] == "WriterAgent"
+        assert store["givenname"] == "OfficeAgent"
+    assert store["givenname"] == "OfficeAgent"
     review_authors.end(ctx, prior)
 
 
@@ -145,17 +145,17 @@ def test_deletion_author_failed_restore_is_swallowed(
     review_authors.begin(ctx)
 
     def _failing_restore_access(c: Any) -> Any:
-        return FakeAuthorAccess(store, fail_commit_value="WriterAgent")
+        return FakeAuthorAccess(store, fail_commit_value="OfficeAgent")
 
     monkeypatch.setattr(review_authors, "_author_access", _failing_restore_access)
 
     ran = False
     with review_authors.deletion_author(object(), object(), strict=False):
         ran = True
-        assert store["givenname"] == "WriterAgent (deletions)"
+        assert store["givenname"] == "OfficeAgent (deletions)"
     assert ran
     # Restore failed and was caught by set_office_author, so store is still deletions
-    assert store["givenname"] == "WriterAgent (deletions)"
+    assert store["givenname"] == "OfficeAgent (deletions)"
 
 
 def test_end_none_prior_never_calls_author_access(clean_state: None, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,7 +179,7 @@ def test_end_does_not_overwrite_external_author_change(
 
     prior = review_authors.begin(ctx)
     assert prior == ("OriginalGiven", "OriginalSn", "")
-    assert store["givenname"] == "WriterAgent"
+    assert store["givenname"] == "OfficeAgent"
 
     # External change during edit
     store["givenname"] = "Alice"
@@ -254,7 +254,7 @@ def test_office_author(
 @pytest.mark.parametrize(
     ("active", "store", "expected"),
     [
-        ("WriterAgent", {"givenname": "Alice", "sn": "Smith"}, "WriterAgent"),
+        ("OfficeAgent", {"givenname": "Alice", "sn": "Smith"}, "OfficeAgent"),
         (None, {"givenname": "Alice", "sn": "Smith"}, "Alice Smith"),
         (None, {}, None),
     ],

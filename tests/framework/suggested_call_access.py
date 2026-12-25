@@ -18,7 +18,7 @@ _TEST_TOOL_REGISTRY: ToolRegistry | None = None
 
 
 def get_test_tool_registry() -> ToolRegistry:
-    """Return a ToolRegistry populated with WriterAgent tools for test validation.
+    """Return a ToolRegistry populated with OfficeAgent tools for test validation.
 
     Loads the writer tool package so schema verification tests can look up
     tools such as apply_style without initializing a live LibreOffice instance.

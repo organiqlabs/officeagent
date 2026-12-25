@@ -218,7 +218,7 @@ def render_config_schema_markdown(
         "This is the full configuration schema for `writeragent.json`",
         "(LibreOffice user profile). **Only keys whose values differ from the",
         "defaults below are written to the file.** Omitted keys pick up the",
-        "current default, so changing a default in a new WriterAgent release",
+        "current default, so changing a default in a new OfficeAgent release",
         "applies automatically unless you already overrode that key.",
         "",
         f"Canonical copy: [{SCHEMA_DOC_URL}]({SCHEMA_DOC_URL})",

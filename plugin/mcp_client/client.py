@@ -16,7 +16,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """MCP client: lets the sidebar chat call tools on other MCP servers.
 
-WriterAgent's own MCP server (``server.py``) lets outside agents drive
+OfficeAgent's own MCP server (``server.py``) lets outside agents drive
 LibreOffice. This module is the other direction: the built-in chat calls tools
 on servers configured under Settings > Integrations (``mcp_client.servers``;
 see ``docs/mcp-client.md``).
@@ -242,7 +242,7 @@ class McpServerConnection:
         if unresolved:
             refs = ", ".join(f"${{{ref}}}" for ref in unresolved)
             raise McpClientError(
-                f"MCP server '{self.name}': {refs} in url/headers cannot be used because WriterAgent does not expand "
+                f"MCP server '{self.name}': {refs} in url/headers cannot be used because OfficeAgent does not expand "
                 f"environment variables. Paste the value directly, or put the token in the server's Token field.",
                 code="MCP_CLIENT_CONFIG",
             )
@@ -532,7 +532,7 @@ class McpServerConnection:
             {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "WriterAgent", "version": EXTENSION_VERSION},
+                "clientInfo": {"name": "OfficeAgent", "version": EXTENSION_VERSION},
             },
             timeout=self.connect_timeout,
             cancel=cancel,
@@ -803,7 +803,7 @@ def render_call_result(result: dict[str, Any]) -> dict[str, Any]:
 class RemoteMcpTool(ToolBase):
     """Native function tool for one remote MCP tool.
 
-    Built per delegation from ``tools/list``; never registered, so WriterAgent's
+    Built per delegation from ``tools/list``; never registered, so OfficeAgent's
     MCP server, scripts and the main chat list cannot see it.
     """
 

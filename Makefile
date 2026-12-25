@@ -1,4 +1,4 @@
-# Makefile — WriterAgent extension build & dev tools.
+# Makefile — OfficeAgent extension build & dev tools.
 # Copyright (c) 2024 John Balis
 # Copyright (c) 2025-2026 quazardous (registries, build system)
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
@@ -29,13 +29,13 @@
 # Info:
 #   make help                      Show this help
 
-EXTENSION_NAME = WriterAgent
+EXTENSION_NAME = OfficeAgent
 LIBREPY_EXTENSION_ID = org.extension.librepy
 LIBREPY_OXT = build/LibrePy.oxt
 LIBREHARPER_EXTENSION_ID = org.extension.libreharper
 LIBREHARPER_OXT = build/LibreHarper.oxt
 LO_DEBUG_LOG = $(LO_CONF)/user/config/writeragent_debug.log
-COMPONENTS := writer calc draw impress
+COMPONENTS := writer calc draw impress math
 SELECTED_COMPONENT := $(filter $(COMPONENTS),$(MAKECMDGOALS))
 
 
@@ -182,7 +182,7 @@ endif
 
 help:
 	@echo ""
-	@echo "WriterAgent — build & dev targets"
+	@echo "OfficeAgent — build & dev targets"
 	@echo "================================="
 	@echo ""
 	@echo "Build:"
@@ -197,16 +197,16 @@ help:
 	@echo "  make build-no-recording     Build .oxt without voice recording (no Record button)"
 	@echo "  make build-core             Build standalone LibrePy.oxt (scientific Python)"
 	@echo "  make build-compute          Build standalone compute_service bundle (build/bundle-compute/)"
-	@echo "  make deploy-core            Build + install LibrePy (removes WriterAgent if present)"
+	@echo "  make deploy-core            Build + install LibrePy (removes OfficeAgent if present)"
 	@echo "  make build-harper           Build standalone LibreHarper.oxt (Harper grammar only)"
-	@echo "  make deploy-harper          Build + install LibreHarper (does not remove WriterAgent)"
+	@echo "  make deploy-harper          Build + install LibreHarper (does not remove OfficeAgent)"
 	@echo "  make xcu                    Generate XCS/XCU from config schemas"
 	@echo "  make schema-docs            Generate docs/writeragent-config-schema.md from module.yaml"
 	@echo "  make clean                  Remove build artifacts"
 	@echo ""
 	@echo "Install:"
-	@echo "  make deploy                 Build + register (first time only) + hot-sync; add writer/calc/draw/impress to also launch LO"
-	@echo "  make register-built-oxt     Register build/WriterAgent.oxt via unopkg only (after make build)"
+	@echo "  make deploy                 Build + register (first time only) + hot-sync + launch LO (all apps available; add writer/calc/draw/impress/math to launch a specific app)"
+	@echo "  make register-built-oxt     Register build/OfficeAgent.oxt via unopkg only (after make build)"
 	@echo "  make install                Build + install via unopkg"
 	@echo "  make install-force          Build + install (no prompts)"
 	@echo "  make uninstall              Remove extension via unopkg"
@@ -396,7 +396,7 @@ repack-deploy: repack register-built-oxt
 	@$(if $(SELECTED_COMPONENT),$(MAKE) lo-start-log COMPONENT=$(SELECTED_COMPONENT))
 
 # Stop LibreOffice if running, then unopkg remove + add build/$(EXTENSION_NAME).oxt.
-# Does not start LO (use ``make deploy`` with writer/calc/draw/impress, or ``make lo-start``).
+# Does not start LO (use ``make deploy`` with writer/calc/draw/impress/math, or ``make lo-start``).
 # Also removes LibrePy: both OXTs register org.extension.writeragent.PythonFunction,
 # so leaving LibrePy installed makes unopkg fail with "enabling: addin.py".
 REGISTER_LOGS = --log "$(HOME_DIR)/writeragent.log" --log "$(HOME_DIR)/writeragent_agent.log" --log "$(HOME_DIR)/writeragent_debug.log" --log "$(LO_DEBUG_LOG)" --log "$(LO_CONF)/user/writeragent_debug.log" --log "$(LO_CONF)/user/writeragent_agent.log"
@@ -450,7 +450,7 @@ build-harper: update-xml-harper
 register-libreharper-oxt:
 	@echo "Registering $(LIBREHARPER_OXT)..."
 	"$(PYTHON)" scripts/lo_profile.py register --oxt $(LIBREHARPER_OXT) --profile "$(LO_CONF)" --remove $(LIBREHARPER_EXTENSION_ID)
-	@echo "Registered $(LIBREHARPER_EXTENSION_ID) (WriterAgent left installed if present)."
+	@echo "Registered $(LIBREHARPER_EXTENSION_ID) (OfficeAgent left installed if present)."
 
 deploy-harper: build-harper register-libreharper-oxt
 	@$(if $(SELECTED_COMPONENT),$(MAKE) lo-start-log COMPONENT=$(SELECTED_COMPONENT))
@@ -635,9 +635,9 @@ endif
 
 deploy: build
 	$(RUN_SH) $(SCRIPTS)/dev-deploy$(EXT) $(DEPLOY_CACHE_FLAGS)
-	@$(if $(SELECTED_COMPONENT),$(MAKE) lo-start-log COMPONENT=$(SELECTED_COMPONENT))
+	@$(MAKE) lo-start-log $(if $(SELECTED_COMPONENT),COMPONENT=$(SELECTED_COMPONENT))
 
-writer calc draw impress:
+writer calc draw impress math:
 	@$(if $(filter deploy repack-deploy,$(MAKECMDGOALS)),,@echo "Stand-alone 'make $@' is disabled. Use 'make deploy $@' to build and launch.")
 
 log:

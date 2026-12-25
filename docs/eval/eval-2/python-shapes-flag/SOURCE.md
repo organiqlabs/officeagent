@@ -1,12 +1,12 @@
 # Source
 
-This directory is a **WriterAgent-native** headed experiment, not a
+This directory is a **OfficeAgent-native** headed experiment, not a
 GDPval gold rewrite. There is **no** task id and **no** new tree under
 [`docs/eval/gdpval/`](../../gdpval/). Do not invent a fake GDPval id.
 
 | Field               | Value                                                     |
 | ------------------- | --------------------------------------------------------- |
-| Gold task id        | none — WriterAgent-native Ask                             |
+| Gold task id        | none — OfficeAgent-native Ask                             |
 | Untouched gold tree | none                                                      |
 | Upstream            | n/a — short Ask for python domain → shapes via `run_venv` |
 

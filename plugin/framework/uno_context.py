@@ -87,7 +87,7 @@ class _Product(NamedTuple):
 
 _PRODUCTS: tuple[_Product, ...] = (
     _Product(EXTENSION_ID_LIBREPY, "LibrePy", "LibrePy"),
-    _Product(EXTENSION_ID_WRITERAGENT, "WriterAgent", "WriterAgent", is_default=True),
+    _Product(EXTENSION_ID_WRITERAGENT, "OfficeAgent", "OfficeAgent", is_default=True),
     _Product(EXTENSION_ID_LIBREHARPER, "LibreHarper", "LibreHarper"),
 )
 _KNOWN_EXTENSION_IDS = tuple(product.extension_id for product in _PRODUCTS)
@@ -201,7 +201,7 @@ def set_fallback_ctx(ctx: Any) -> Any | None:
 
 
 def set_package_extension_id(extension_id: str) -> None:
-    """Pin the OXT package id used by get_extension_url() (LibrePy vs WriterAgent)."""
+    """Pin the OXT package id used by get_extension_url() (LibrePy vs OfficeAgent)."""
     global _package_extension_id
     _package_extension_id = extension_id
 
@@ -213,11 +213,11 @@ def reset_package_extension_id_for_tests() -> None:
 
 
 def resolve_package_extension_id(ctx: Any | None = None) -> str:
-    """Return the installed WriterAgent-family extension id (LibrePy or WriterAgent).
+    """Return the installed OfficeAgent-family extension id (LibrePy or OfficeAgent).
 
     Cache is pinned at bootstrap (``set_package_extension_id``).
     ``get_package_info`` is main-thread only, so off-main without a cache
-    returns the WriterAgent default (same as the last-resort below).
+    returns the OfficeAgent default (same as the last-resort below).
     """
     global _package_extension_id
     if _package_extension_id:
@@ -234,12 +234,12 @@ def resolve_package_extension_id(ctx: Any | None = None) -> str:
                 _package_extension_id = extension_id
                 return extension_id
 
-    # Last resort: default to WriterAgent when no package location matches.
+    # Last resort: default to OfficeAgent when no package location matches.
     return _DEFAULT_PRODUCT.extension_id
 
 
 def product_display_name(ctx: Any | None = None) -> str:
-    """User-visible product name for dialog titles (LibrePy vs WriterAgent)."""
+    """User-visible product name for dialog titles (LibrePy vs OfficeAgent)."""
     resolved = resolve_package_extension_id(ctx)
     for product in _PRODUCTS:
         if product.extension_id == resolved and product is not _DEFAULT_PRODUCT and product is not _LIBREHARPER_PRODUCT:

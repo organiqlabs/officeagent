@@ -15,7 +15,7 @@ LIBREHARPER_DOC_INIT = '''\
 """Slim doc package init for LibreHarper (udprops only; no CommonModule tools)."""
 '''
 
-# WriterAgent owns the chat sidebar. LibreHarper must never ship or register
+# OfficeAgent owns the chat sidebar. LibreHarper must never ship or register
 # ChatPanelFactory / WriterAgentDeck / ChatPanelDialog (headed Impress QA:
 # LO resolved XDL into LibreHarper.oxt which has no ChatPanelDialog.xdl).
 LIBREHARPER_FORBIDDEN_CHAT_UI_MARKERS: tuple[str, ...] = (
@@ -29,7 +29,7 @@ LIBREHARPER_FORBIDDEN_CHAT_UI_MARKERS: tuple[str, ...] = (
 
 
 def is_libreharper_forbidden_chat_ui(path: str) -> bool:
-    """True if *path* would register or ship WriterAgent ChatPanel UI."""
+    """True if *path* would register or ship OfficeAgent ChatPanel UI."""
     norm = _norm(path)
     return any(marker in norm for marker in LIBREHARPER_FORBIDDEN_CHAT_UI_MARKERS)
 
@@ -52,8 +52,8 @@ LIBREHARPER_PLUGIN_FILES: tuple[str, ...] = (
     "plugin/framework/event_bus.py",
     "plugin/framework/url_utils.py",
     "plugin/framework/thread_guard.py",
-    # chatbot/__init__.py (WriterAgent, dual-install via plugin.extend_path) imports
-    # ModuleBase. make deploy-harper leaves WriterAgent installed, and
+    # chatbot/__init__.py (OfficeAgent, dual-install via plugin.extend_path) imports
+    # ModuleBase. make deploy-harper leaves OfficeAgent installed, and
     # plugin.framework is a regular package — LibreHarper's copy wins if it is
     # first on plugin.__path__. Omitting this file is the
     # "No module named 'plugin.framework.module_base'" update-check miss.
@@ -186,7 +186,7 @@ def slim_libreharper_package_inits(bundle_plugin_dir: str) -> None:
     with open(doc_init, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(LIBREHARPER_DOC_INIT)
 
-    # scripting/venv stays a package so optional empty package layout matches WriterAgent.
+    # scripting/venv stays a package so optional empty package layout matches OfficeAgent.
     venv_init = os.path.join(bundle_plugin_dir, "scripting", "venv", "__init__.py")
     if not os.path.isfile(venv_init):
         with open(venv_init, "w", encoding="utf-8", newline="\n") as fh:

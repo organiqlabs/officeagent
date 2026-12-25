@@ -130,7 +130,7 @@ def _node_char_span(source: str, node: ast.AST) -> tuple[int, int]:
 
 
 def fetch_json(url: str, timeout: float = 60.0) -> dict[str, Any]:
-    req = urllib.request.Request(url, headers={"User-Agent": "WriterAgent-orca-sync/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "OfficeAgent-orca-sync/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8")
     data = json.loads(raw)

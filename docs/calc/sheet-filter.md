@@ -31,7 +31,7 @@ Implementation: [`plugin/calc/sheet_filter.py`](../../plugin/calc/sheet_filter.p
   - **`IsNumeric`**, **`NumericValue`**, **`StringValue`**: value payload as appropriate for the operator.
 - Descriptor **`ContainsHeader`**: when `true`, the **first row** of `range` is treated as headers (not filtered as a data row).
 
-Wildcards (`*`, `?`) in string conditions follow Calc’s usual rules when **`UseRegularExpressions`** / case options are set on the descriptor; the WriterAgent tools currently expose **`has_header`** only—extend the implementation if you need those properties explicitly.
+Wildcards (`*`, `?`) in string conditions follow Calc’s usual rules when **`UseRegularExpressions`** / case options are set on the descriptor; the OfficeAgent tools currently expose **`has_header`** only—extend the implementation if you need those properties explicitly.
 
 ---
 
@@ -51,7 +51,7 @@ Each element of **`criteria`** is an object:
 
 **Does UNO support AND and OR?** Yes. Each `TableFilterField2` after the first carries a **`Connection`** (`FilterConnection.AND` or `FilterConnection.OR`) that specifies how **this** row combines with the **immediately previous** row. That is the full Standard Filter / AutoFilter boolean model exposed to UNO—there is no separate “expression tree” API for sheet filters.
 
-**How WriterAgent maps JSON:** On the **first** criterion, any `connection` value is **ignored**; the implementation always sets AND (LibreOffice still expects a connection on every struct). From the **second** criterion onward, omitting `connection` defaults to **AND**. Values are case-insensitive (`"and"` / `"or"` are fine).
+**How OfficeAgent maps JSON:** On the **first** criterion, any `connection` value is **ignored**; the implementation always sets AND (LibreOffice still expects a connection on every struct). From the **second** criterion onward, omitting `connection` defaults to **AND**. Values are case-insensitive (`"and"` / `"or"` are fine).
 
 **How conditions combine:** Criteria form a **single linear chain**, combined **left to right** (same as **Data → Standard Filter** in Calc). So three rows with connections `c2`, `c3` mean:
 
@@ -96,7 +96,7 @@ Future scope, pass-through ideas, and out-of-scope workflows are in **§5** belo
 
 ## 5. Future development and roadmap
 
-Audience: maintainers of WriterAgent’s Calc **standard filter** tools (`sheet_apply_filter`, `sheet_get_filter`, `sheet_clear_filter`). This is **not** a product roadmap for end users; it records **intentional scope**, **UNO facts**, and **candidate extensions** with risk notes.
+Audience: maintainers of OfficeAgent’s Calc **standard filter** tools (`sheet_apply_filter`, `sheet_get_filter`, `sheet_clear_filter`). This is **not** a product roadmap for end users; it records **intentional scope**, **UNO facts**, and **candidate extensions** with risk notes.
 
 ### 5.1 Design constraint (current)
 

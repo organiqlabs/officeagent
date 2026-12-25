@@ -52,7 +52,7 @@ def test_image_search_requests_direct_urls_with_writeragent_user_agent():
     assert params["gsrsearch"] == ['"PC Koubou" Akihabara']
     assert params["prop"] == ["imageinfo"]
     assert captured["headers"]["User-Agent"] == USER_AGENT
-    assert USER_AGENT == "WriterAgent (https://github.com/KeithCu/writeragent)"
+    assert USER_AGENT == "OfficeAgent (https://github.com/KeithCu/writeragent)"
 
     # Search rank order, direct URLs without tracking query, non-images dropped.
     first = result.index("File:PC Koubou Higashi-Osaka.jpg")

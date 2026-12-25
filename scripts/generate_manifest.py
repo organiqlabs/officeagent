@@ -247,7 +247,7 @@ def _check_finite(obj, path=""):
 
 
 def _filter_librepy_config(config):
-    """Drop WriterAgent-only settings keys from LibrePy manifest/XDL generation."""
+    """Drop OfficeAgent-only settings keys from LibrePy manifest/XDL generation."""
     if not isinstance(config, dict):
         return config
     return {

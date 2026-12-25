@@ -132,7 +132,7 @@ The Solver is used for more complex optimization problems involving multiple var
 
 ## 5. Environment Notes
 
-- **Headless Mode**: Evolutionary/NLP solvers often require an active controller/frame. WriterAgent prioritizes native linear solvers in headless tests.
+- **Headless Mode**: Evolutionary/NLP solvers often require an active controller/frame. OfficeAgent prioritizes native linear solvers in headless tests.
 - **Goal Seek Accuracy**: Returns both `result` and `divergence`; non-zero divergence means the target was approached but not met exactly.
 - **Venv**: `analyze_data` requires a configured user Python venv with the scientific stack (see [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md)).
 

@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """LibrePy-safe sidebar header buttons and hamburger popup.
 
-Must not import plugin.main, plugin.app, llm_client, embeddings, or MCP. WriterAgent
+Must not import plugin.main, plugin.app, llm_client, embeddings, or MCP. OfficeAgent
 chat hamburger keeps those extras in hamburger_menu.py.
 """
 
@@ -120,7 +120,7 @@ def execute_popup_under_button(popup: Any, button_ctrl: Any) -> int:
 
 
 def show_python_sidebar_hamburger(ctx: Any, frame: Any, button_ctrl: Any) -> None:
-    """WriterAgent: same popup as chat. LibrePy: registered-actions subset only."""
+    """OfficeAgent: same popup as chat. LibrePy: registered-actions subset only."""
     from plugin.framework.constants import EXTENSION_ID_WRITERAGENT
     from plugin.framework.uno_context import resolve_package_extension_id
 

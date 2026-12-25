@@ -13,7 +13,7 @@ file with the venv interpreter::
 Stdout is one JSON object. ``WhisperModel`` is constructed without
 ``download_root``, so Systran weights follow Hugging Face's own cache on
 first use: ``~/.cache/huggingface`` (Windows: ``%USERPROFILE%\\.cache\\huggingface``),
-or ``HF_HOME`` / ``HF_HUB_CACHE`` when those are already set. WriterAgent does
+or ``HF_HOME`` / ``HF_HUB_CACHE`` when those are already set. OfficeAgent does
 not invent a private Hugging Face root.
 """
 

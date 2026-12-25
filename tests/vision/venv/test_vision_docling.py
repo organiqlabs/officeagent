@@ -270,7 +270,7 @@ def test_build_pipeline_options_real_docling_layout_has_get_engine_config():
     """Requires a supported installed Docling; skips otherwise. No importlib mock.
 
     Catches issue 587 on a real install: OD layout model_spec must expose
-    get_engine_config after WriterAgent builds pipeline options.
+    get_engine_config after OfficeAgent builds pipeline options.
     """
     _require_supported_docling()
     opts = docling_mod._build_pipeline_options(

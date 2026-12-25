@@ -61,7 +61,7 @@ def test_health_endpoint(mcp_server):
         assert "status" in data
         assert data["status"] == "healthy"
         assert "server" in data
-        assert data["server"] == "WriterAgent"
+        assert data["server"] == "OfficeAgent"
         assert "version" in data
         assert isinstance(data["tool_catalog_generation"], int)
 

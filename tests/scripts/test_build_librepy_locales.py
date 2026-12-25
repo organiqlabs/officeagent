@@ -151,4 +151,4 @@ def test_merge_librepy_yaml_into_pot_includes_menu_titles_without_manifest(tmp_p
         "Report bug...",
     ):
         assert expected in msgids, f"missing menu title {expected!r} in LibrePy pot"
-    assert "WriterAgent global settings" not in msgids
+    assert "OfficeAgent global settings" not in msgids

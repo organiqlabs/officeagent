@@ -17,10 +17,10 @@
 # The macOS Keychain backend (_MacKeychain) is ported from keyring
 # (keyring/backends/macOS/api.py, keyring 25.7.0):
 # Copyright Jason R. Coombs, keyring, MIT License.
-"""OS keystore integration for WriterAgent secrets.
+"""OS keystore integration for OfficeAgent secrets.
 
 Secrets (LLM API keys and ``widget: password`` config values) are stored in
-the platform's native credential store under service ``"WriterAgent"`` when
+the platform's native credential store under service ``"OfficeAgent"`` when
 available, and replaced in ``writeragent.json`` with a reference token of the
 form ``keystore:<8 hex>`` (``REF_PREFIX``). When no OS store is available or
 a write fails, secrets remain in plain text in ``writeragent.json``.
@@ -50,7 +50,7 @@ Troubleshooting unreadable stores:
   locked.
 - macOS (Keychain): click Allow / Always Allow on the Keychain access prompt
   (a LibreOffice update changes the code signature and may re-prompt).
-- Windows (Credential Manager): verify the ``WriterAgent/<name>`` generic
+- Windows (Credential Manager): verify the ``OfficeAgent/<name>`` generic
   credential exists under the current Windows user account.
 """
 
@@ -78,7 +78,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-SERVICE = "WriterAgent"
+SERVICE = "OfficeAgent"
 REF_PREFIX = "keystore:"
 _REF_RE = re.compile(rf"{re.escape(REF_PREFIX)}[0-9a-f]{{8}}")
 

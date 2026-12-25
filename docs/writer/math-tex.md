@@ -1,8 +1,8 @@
-# Math, LaTeX, and TeX in WriterAgent
+# Math, LaTeX, and TeX in OfficeAgent
 
 ## Purpose
 
-Canonical design and execution reference for **editable math** in WriterAgent: HTML/LaTeX/TeX import into LibreOffice Writer, shipped implementation status, reverse extraction roadmap, and TexMaths interop ideas. Consolidated from the former proposal, dev plan, and extraction plan (2026-05).
+Canonical design and execution reference for **editable math** in OfficeAgent: HTML/LaTeX/TeX import into LibreOffice Writer, shipped implementation status, reverse extraction roadmap, and TexMaths interop ideas. Consolidated from the former proposal, dev plan, and extraction plan (2026-05).
 
 ## Current status (read this first)
 
@@ -14,13 +14,13 @@ Canonical design and execution reference for **editable math** in WriterAgent: H
 | **Phase 3** (robustness)   | **Not started** | See [Phase 3](#phase-3-robustness-and-quality).                                                                                                                                                                                                                                                                                                          |
 | **MathML → LaTeX export**  | **Done** (core) | StarMath → LO filter `MathML XML (Math)` → vendored **`mathml-to-latex`**; enumerator + splice into `document_to_content` / chat. Not a bit-identical TeX round-trip. Edit-in-place tool still backlog.                                                                                                                                                  |
 
-**Shipped modules (WriterAgent):** `plugin/writer/math/html_math_segment.py` (MathML + TeX segmentation), `plugin/writer/math/math_mml_convert.py` (MathML + LaTeX→MathML→StarMath, OLE insert), `plugin/writer/math/math_mml_export.py` (StarMath→MathML→LaTeX), `plugin/writer/math/latex_dialog.py` (LaTeX dialog); orchestration in `html_import.py` (`html_fragment_contains_mixed_math`, `content_has_markup` TeX patterns), `plugin/writer/math/math_mml_export.py` (`inject_exported_math_tex`); trusted SymPy helpers (`math_run_symbolic` tool, Run Python Script **[Math]**) insert via `plugin/scripting/symbolic.py` (`insert_symbolic_result_into_writer`) → `convert_latex_to_starmath` → `insert_writer_math_formula`; vendored **`latex2mathml`** and **`mathml-to-latex`** via `requirements-vendor.txt` (see `pyproject.toml` dev group for typecheck); tests under `tests/` (including collocated `*_uno.py`); agent context in `AGENTS.md`; model hints in `plugin/framework/prompts.py` (`WRITER_APPLY_DOCUMENT_HTML_RULES`) and `plugin/writer/apply_document_content.py` (`ApplyDocumentContent`).
+**Shipped modules (OfficeAgent):** `plugin/writer/math/html_math_segment.py` (MathML + TeX segmentation), `plugin/writer/math/math_mml_convert.py` (MathML + LaTeX→MathML→StarMath, OLE insert), `plugin/writer/math/math_mml_export.py` (StarMath→MathML→LaTeX), `plugin/writer/math/latex_dialog.py` (LaTeX dialog); orchestration in `html_import.py` (`html_fragment_contains_mixed_math`, `content_has_markup` TeX patterns), `plugin/writer/math/math_mml_export.py` (`inject_exported_math_tex`); trusted SymPy helpers (`math_run_symbolic` tool, Run Python Script **[Math]**) insert via `plugin/scripting/symbolic.py` (`insert_symbolic_result_into_writer`) → `convert_latex_to_starmath` → `insert_writer_math_formula`; vendored **`latex2mathml`** and **`mathml-to-latex`** via `requirements-vendor.txt` (see `pyproject.toml` dev group for typecheck); tests under `tests/` (including collocated `*_uno.py`); agent context in `AGENTS.md`; model hints in `plugin/framework/prompts.py` (`WRITER_APPLY_DOCUMENT_HTML_RULES`) and `plugin/writer/apply_document_content.py` (`ApplyDocumentContent`).
 
 **Next priorities (pick from):** Phase 3 quality; Phase 1 backlog (test matrix, reviewer examples); optional `"".join` for `apply_content` list `content`; policy for true multi-line / `mtable` vs global `newline` stripping; trim DEBUG logging; upstream LO Writer OLE + `newline` rendering; optional KaTeX annotation fallback; TexMaths-inspired UX/interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates)); dedicated `get_math_in_range` / replace-in-place edit loop.
 
 ## Problem statement
 
-WriterAgent already has a working HTML import path for normal rich text. That path is good for prose, lists, headings, and tables, but it is not a reliable way to preserve math as editable equation objects.
+OfficeAgent already has a working HTML import path for normal rich text. That path is good for prose, lists, headings, and tables, but it is not a reliable way to preserve math as editable equation objects.
 
 For math-heavy content, we want this behavior:
 
@@ -31,7 +31,7 @@ For math-heavy content, we want this behavior:
 
 ## Product goal
 
-When WriterAgent receives HTML containing supported math, the user should get a normal Writer document with:
+When OfficeAgent receives HTML containing supported math, the user should get a normal Writer document with:
 
 - paragraphs, headings, tables, and formatting preserved as they are today
 - inline equations inserted as inline LibreOffice Math objects
@@ -50,7 +50,7 @@ These are explicitly out of scope for the first implementation:
 
 ## Background and rationale
 
-WriterAgent's HTML import uses LibreOffice's HTML filter (`insertDocumentFromURL(..., FilterName="HTML (StarWriter)")`). That works for prose, headings, lists, and tables, but **not** for turning HTML-embedded math into editable LibreOffice Math objects.
+OfficeAgent's HTML import uses LibreOffice's HTML filter (`insertDocumentFromURL(..., FilterName="HTML (StarWriter)")`). That works for prose, headings, lists, and tables, but **not** for turning HTML-embedded math into editable LibreOffice Math objects.
 
 > Do not try to make HTML import "understand equations".
 > Instead, extract math from the HTML, convert it to StarMath, and insert real LibreOffice formula objects.
@@ -82,7 +82,7 @@ The task is **detect math islands inside HTML**, then convert through a math-awa
 
 **Fallback if UNO MathML import is brittle:** Small internal MathML→StarMath subset (identifiers, operators, scripts, fractions, roots, fences, rows, matrices, simple integrals/sums) — **not built**; LO path proved sufficient.
 
-### Why this fits WriterAgent
+### Why this fits OfficeAgent
 
 Math is a **specialized preprocessor** in front of `html_import.py` HTML import — not a rewrite of the whole stack. Math has its own representation, failure modes, and insertion semantics (see also [specialized-toolsets.md](specialized-toolsets.md); equations ship on core `apply_content`, not a separate specialized domain).
 
@@ -238,7 +238,7 @@ Support the most structured and realistic first wave of HTML math inputs.
 | Headings / paragraphs / tables without math unchanged | **Done** (regression via existing + new tests) |
 | Unsupported math not silently dropped                 | **Done** (visible fallback string)             |
 
-### Code map (WriterAgent)
+### Code map (OfficeAgent)
 
 | Area                                                                                            | Module                                                                                                                                                                                                                                                                                                             |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -737,7 +737,7 @@ Acceptance: golden UNO tests on documents created via existing HTML math import 
 
 ## Python libraries for reverse conversion and codebases to consider
 
-Everything here is **outside** WriterAgent’s tree unless noted. Use for **MathML → TeX** (after you obtain MathML from LO or elsewhere), **testing**, or **spikes** — not as decisions to bundle without license, size, and LO-runtime Python reviews.
+Everything here is **outside** OfficeAgent’s tree unless noted. Use for **MathML → TeX** (after you obtain MathML from LO or elsewhere), **testing**, or **spikes** — not as decisions to bundle without license, size, and LO-runtime Python reviews.
 
 | Name                          | PyPI / source                                                                                                                  | Role                                                                                                           | Typical deps                                                  | Extension fit                                                                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -746,13 +746,13 @@ Everything here is **outside** WriterAgent’s tree unless noted. Use for **Math
 | **bowang/mathml2latex**       | [GitHub bowang/mathml2latex](https://github.com/bowang/mathml2latex)                                                           | OneNote to Markdown script using `lxml` + 2003 `mmltex.xsl` XSLT 1.0 + unicode regex map.                      | **`lxml`**.                                                   | **Unusable:** Dormant since 2021, not a PyPI package, hardcoded for OneNote `<!--[if mathML]>` markup.                                                                |
 | **mathml2latex** (KiaismAgre) | [PyPI](https://pypi.org/project/mathml2latex/), [KiaismAgre/mathml2latex](https://github.com/KiaismAgre/mathml2latex)          | BS4-based Presentation MathML → LaTeX.                                                                         | **beautifulsoup4**.                                           | **Reference / narrow cases:** Dormant (last release 2019); superseded by `mathml-to-latex`.                                                                           |
 | **mathml2tex** (davidchern)   | [GitHub davidchern/mathml2tex](https://github.com/davidchern/mathml2tex)                                                       | Rule / BS-style MathML → TeX subset.                                                                           | Usually **bs4**-class stack.                                  | Treat like **mathml2latex**: useful ideas, verify license + tests.                                                                                                    |
-| **latex2mathml** (upstream)   | [roniemartinez/latex2mathml](https://github.com/roniemartinez/latex2mathml)                                                    | **Forward only** (TeX → MathML). No inverse API.                                                               | Pure Python (already a WriterAgent dependency on **import**). | Use **`tests/` fixtures** as **golden pairs** for round-trip experiments (`TeX → MathML → ? → TeX′`), not as reverse engine.                                          |
+| **latex2mathml** (upstream)   | [roniemartinez/latex2mathml](https://github.com/roniemartinez/latex2mathml)                                                    | **Forward only** (TeX → MathML). No inverse API.                                                               | Pure Python (already a OfficeAgent dependency on **import**). | Use **`tests/` fixtures** as **golden pairs** for round-trip experiments (`TeX → MathML → ? → TeX′`), not as reverse engine.                                          |
 | **SymPy**                     | [sympy](https://pypi.org/project/sympy/)                                                                                       | `latex(expr)` and MathML **printers** from symbolic expressions.                                               | Large package.                                                | **Wrong primary tool:** not a general “parse arbitrary `<math>` document fragment → LaTeX” pipeline; only if you already have a **SymPy** `Expr`.                     |
 
 ### Evaluated Alternatives & Trade-offs (Research Notes)
 
 - **`asnunes/py-mathml-to-latex` (`mathml-to-latex` v1.0.0 on PyPI):**
-  - **Status:** Shipped in WriterAgent (`requirements-vendor.txt`).
+  - **Status:** Shipped in OfficeAgent (`requirements-vendor.txt`).
   - **Design:** Pure Python port of Alexandre Nunes' popular JavaScript `mathml-to-latex` library. It walks the MathML AST and emits standard LaTeX commands for Presentation MathML tags (`<mfrac>`, `<msqrt>`, `<mfenced>`, `<msub>`, `<mtable>`, etc.).
   - **Pros:** Completely self-contained, zero binary dependencies, cross-platform, negligible footprint (~32 KiB). Crucial for running seamlessly across Linux, macOS, and Windows inside LibreOffice's embedded Python interpreter.
   - **Cons:** Covers common Presentation MathML constructs well, but does not cover every rare publishing edge case.
@@ -831,13 +831,13 @@ Exact service names vary by LO version; **verify against the versions you ship f
 
 ## TexMaths feature review (porting candidates)
 
-**Reference tree:** local copy at `/home/keithcu/Desktop/Python/TexMaths` (upstream [SourceForge](https://sourceforge.net/projects/texmaths/), [homepage](http://roland65.free.fr/texmaths/)). **Implementation language:** LibreOffice **StarBasic** (`.xba`) + dialog XML (`.xdl`), not Python — any “port” means **reimplement in WriterAgent’s Python/UNO stack**, not wrapping the extension.
+**Reference tree:** local copy at `/home/keithcu/Desktop/Python/TexMaths` (upstream [SourceForge](https://sourceforge.net/projects/texmaths/), [homepage](http://roland65.free.fr/texmaths/)). **Implementation language:** LibreOffice **StarBasic** (`.xba`) + dialog XML (`.xdl`), not Python — any “port” means **reimplement in OfficeAgent’s Python/UNO stack**, not wrapping the extension.
 
-This section records which TexMaths ideas are worth adopting given WriterAgent’s **chosen math model**: **editable LibreOffice Math objects** (StarMath via `latex2mathml` + LO MathML import), not external LaTeX → PNG/SVG images.
+This section records which TexMaths ideas are worth adopting given OfficeAgent’s **chosen math model**: **editable LibreOffice Math objects** (StarMath via `latex2mathml` + LO MathML import), not external LaTeX → PNG/SVG images.
 
 ### Architecture comparison
 
-| Aspect          | TexMaths                                                                                                                          | WriterAgent (today)                                                                                                         |
+| Aspect          | TexMaths                                                                                                                          | OfficeAgent (today)                                                                                                         |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Equation output | PNG or SVG **graphics** (`latex` / `xelatex` → `dvipng` / `dvisvgm`)                                                              | **Native** `TextEmbeddedObject` (Math CLSID)                                                                                |
 | Source storage  | LaTeX + params in shape `Title`/`Description` or `TexMathsArgs` (`TexMaths/TexMathsTools.xba` `ReadAttributes` / `SetAttributes`) | Original TeX/MathML **discarded** after insert; only StarMath remains                                                       |
@@ -854,7 +854,7 @@ flowchart TB
     T2 --> T3[PNG or SVG image in doc]
     T3 --> T4[LaTeX stored on image metadata]
   end
-  subgraph writeragent [WriterAgent]
+  subgraph writeragent [OfficeAgent]
     W1[TeX or MathML in HTML / dialog] --> W2[latex2mathml + LO MathML import]
     W2 --> W3[Editable LO Math object]
     W3 --> W4[StarMath only in document]
@@ -867,7 +867,7 @@ flowchart TB
 
 #### High — aligns with agent math roadmap
 
-| TexMaths feature                           | Where in TexMaths                                                          | WriterAgent gap                                                                                                                                                     | Suggested port                                                                                                                                                                                  |
+| TexMaths feature                           | Where in TexMaths                                                          | OfficeAgent gap                                                                                                                                                     | Suggested port                                                                                                                                                                                  |
 | ------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Persist LaTeX source on insert**         | `SetAttributes` stores `sEqCode` in shape metadata                         | TeX lost after insert ([Optional: preserving original model TeX](#optional-preserving-original-model-tex))                                                          | On `insert_writer_math_formula`, write optional `UserDefinedAttributes` / doc property: original TeX + `display_block`. Enables edit rounds without StarMath→TeX guesswork.                     |
 | **Edit selected equation**                 | Select image → Equations macro loads LaTeX                                 | Menu **Insert LaTeX Math...**; one selected formula prefills TeX and **Update** sets `Formula` in place (no second OLE — that crashed LO). Multi-select is refused. | Done for single selection.                                                                                                                                                                      |
@@ -901,12 +901,12 @@ flowchart TB
 | **LaTeX / XeLaTeX / LuaLaTeX compiler choice**    | Image-path only.                                                             |
 | **MS Word vertical-align compatibility**          | Export niche; maintenance burden.                                            |
 | **`\input` / `\include` of sibling `.tex` files** | Agent can read files via tools; no macro special case.                       |
-| **NotebookBar toolbar buttons**                   | WriterAgent uses sidebar/MCP; register actions only if users ask.            |
-| **StarBasic `makepkg` / `.oxt` packaging**        | Irrelevant — WriterAgent OXT already ships Python math stack.                |
+| **NotebookBar toolbar buttons**                   | OfficeAgent uses sidebar/MCP; register actions only if users ask.            |
+| **StarBasic `makepkg` / `.oxt` packaging**        | Irrelevant — OfficeAgent OXT already ships Python math stack.                |
 
 ### Already covered (do not re-port)
 
-| Capability                  | WriterAgent                                                                                                                     |
+| Capability                  | OfficeAgent                                                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | LaTeX entry UI              | [`latex_dialog.py`](../../plugin/writer/math/latex_dialog.py) + `writer.insert_latex_dialog`                                    |
 | TeX in HTML → editable math | [`html_math_segment.py`](../../plugin/writer/math/html_math_segment.py), [`html_import.py`](../../plugin/writer/html_import.py) |

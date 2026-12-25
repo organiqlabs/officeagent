@@ -1,4 +1,4 @@
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -40,7 +40,7 @@ def _stub_draw() -> Any:
 
 
 def ensure_eval_prompt_hooks() -> None:
-    """Idempotent WriterAgent prompt catalog/blocks registration for eval harness entry points."""
+    """Idempotent OfficeAgent prompt catalog/blocks registration for eval harness entry points."""
     from plugin.writeragent_hooks import register_writeragent_prompt_hooks
 
     register_writeragent_prompt_hooks()

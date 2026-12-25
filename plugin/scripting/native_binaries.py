@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Host-side download + sys.path for Cython pack binaries (and audio natives).
 
-LibrePy Settings → Python downloads only the vec_pack accelerator. WriterAgent
+LibrePy Settings → Python downloads only the vec_pack accelerator. OfficeAgent
 also uses this directory for microphone recording binaries. The on-disk folder
 stays ``audio_binaries`` so existing installs keep working.
 """

@@ -1,1 +1,1 @@
-"""Audio and speech synthesis module for WriterAgent."""
+"""Audio and speech synthesis module for OfficeAgent."""

@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-FORMULA_UNDO_TITLE = N_("WriterAgent: Formula")
+FORMULA_UNDO_TITLE = N_("OfficeAgent: Formula")
 
 
 class SlashFormulaPromptError(Exception):

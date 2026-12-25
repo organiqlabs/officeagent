@@ -213,7 +213,7 @@ def _refuse_edits_over_pending_insertions(ctx: ToolContext, params: EditParams, 
     """Refuse recorded replaces of cell matches over another author's pending table or row insertion.
 
     Runs before the review session opens, so a refusal leaves no undo step and no author switch
-    behind; the recording author is therefore decided here the way the session will: WriterAgent
+    behind; the recording author is therefore decided here the way the session will: OfficeAgent
     in Record/Wait, the user's own name while the user records.
     """
     if not edit_is_recorded(ctx.doc, review=params.track_reviewable):

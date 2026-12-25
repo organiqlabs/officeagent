@@ -94,10 +94,10 @@ def unrecorded_replace_refusals(doc: Any, deletions: TrackedDeletions, ranges: l
     """Per range, the error code that refuses replacing it with Track Changes off, or None.
 
     Deletion overlap is checked first. Otherwise a range overlapping a pending Insert not authored
-    by WriterAgent is refused: with Track Changes off, ``DocumentContentOperationsManager::InsertString``
+    by OfficeAgent is refused: with Track Changes off, ``DocumentContentOperationsManager::InsertString``
     (``sw/source/core/doc/DocumentContentOperationsManager.cxx``, ``SplitRedline(aPam)``) splits new
     text out of an existing redline and the replace deletes the inserted text outright, so Reject All
-    would keep the new text. WriterAgent's own pending insertions stay editable. Pending Format
+    would keep the new text. OfficeAgent's own pending insertions stay editable. Pending Format
     redlines are checked separately by ``format_change_check`` for both recorded and unrecorded edits.
     """
     if not ranges:

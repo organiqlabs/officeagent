@@ -42,7 +42,7 @@ def _data_root_ready(root: Path) -> bool:
 
 
 def load_skill_context(*, cap: int = _DEFAULT_SKILL_CAP) -> dict[str, Any]:
-    """Build system-prompt block from WriterAgent SKILL fork + data-root routing files."""
+    """Build system-prompt block from OfficeAgent SKILL fork + data-root routing files."""
     root = resolve_data_root_from_env()
     skill_path = resolve_writeragent_skill_md()
     if not skill_path.is_file():
@@ -64,7 +64,7 @@ def load_skill_context(*, cap: int = _DEFAULT_SKILL_CAP) -> dict[str, Any]:
             ),
         }
 
-    label = "WriterAgent fork" if skill_path.resolve() == bundled_skill_md_path().resolve() else str(skill_path.parent)
+    label = "OfficeAgent fork" if skill_path.resolve() == bundled_skill_md_path().resolve() else str(skill_path.parent)
     parts: list[str] = [
         f"[PPT-MASTER SKILL — {label}]\n",
         f"[scripts/data root: {root}]\n",

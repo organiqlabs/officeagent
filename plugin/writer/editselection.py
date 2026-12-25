@@ -167,7 +167,7 @@ def do_extend_selection(
     *,
     host: Any | None = None,
 ) -> None:
-    title = _("WriterAgent: Extend Selection")
+    title = _("OfficeAgent: Extend Selection")
     target = _selection_target(ctx, model, title)
     if target is None:
         return
@@ -229,7 +229,7 @@ def do_edit_selection(
     sidebar_notify: Callable[[str], None] | None = None,
     host: Any | None = None,
 ) -> None:
-    title = _("WriterAgent: Edit Selection")
+    title = _("OfficeAgent: Edit Selection")
     extra_instructions = ""
     client: Any | None = None
     if preset_instruction is not None:

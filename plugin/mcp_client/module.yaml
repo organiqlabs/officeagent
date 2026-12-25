@@ -38,7 +38,7 @@ config:
     default: false
     widget: checkbox
     label: Use this MCP server in chat
-    helper: Sidebar chat only (mcp domain); never exposed to WriterAgent's MCP server or to scripts.
+    helper: Sidebar chat only (mcp domain); never exposed to OfficeAgent's MCP server or to scripts.
     settings_persist: false
     inline: true
     width: 168

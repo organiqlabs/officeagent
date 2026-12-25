@@ -197,7 +197,7 @@ def _dispatch_insert_image(
     y_mm: int | float | None = None,
 ) -> Any:
     inside = visual_helpers.get_visual_doc_type(model)
-    with WriterCompoundUndo(model, _("WriterAgent: Insert image")):
+    with WriterCompoundUndo(model, _("OfficeAgent: Insert image")):
         if visual_helpers.is_writer_like(inside):
             if add_frame:
                 _insert_frame(
@@ -372,7 +372,7 @@ def insert_image_into_header_footer(
         raise ToolExecutionError(mirrored_region_message(region), code="INVALID_PARAM")
 
     # Enable region + auto-height + embed are separate UNO steps; group them.
-    with WriterCompoundUndo(model, _("WriterAgent: Insert image in header/footer")):
+    with WriterCompoundUndo(model, _("OfficeAgent: Insert image in header/footer")):
         before = header_footer_layout(style, region)
         is_on_prop, text_prop = REGION_PROPS[region]
         # Every page-style write empties the undo stack (set_header_footer_auto_height), so the
@@ -756,7 +756,7 @@ def replace_graphic_source(
     Passing None or "" for title leaves the current title unchanged. Same for
     description.
     """
-    with WriterCompoundUndo(model, _("WriterAgent: Replace image")):
+    with WriterCompoundUndo(model, _("OfficeAgent: Replace image")):
         file_url = _file_url_for_path(img_path)
         if not _assign_graphic_source(graphic, file_url, ctx=ctx):
             return False

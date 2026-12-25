@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Locale and grammar checking subsystem for WriterAgent / LibreHarper.
+"""Locale and grammar checking subsystem for OfficeAgent / LibreHarper.
 
 Contains:
 - Grammar proofreading pipeline (ai_grammar_proofreader, harper, grammar_worker,

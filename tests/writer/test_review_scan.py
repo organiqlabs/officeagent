@@ -181,9 +181,9 @@ def test_new_redlines_since_catches_a_delete_stacked_on_the_same_redline():
     identifier); an identifier-only diff never saw it as new, so it was never tagged."""
     from plugin.writer.review_scan import new_redlines_since
 
-    before, ok = snapshot_redline_ids(_KeyedDoc([_KeyedRl("1", author="WriterAgent", comment=TOKEN_PREFIX + "s:0")]))
+    before, ok = snapshot_redline_ids(_KeyedDoc([_KeyedRl("1", author="OfficeAgent", comment=TOKEN_PREFIX + "s:0")]))
     assert ok
-    stacked = _KeyedRl("1", rtype="Delete", author="WriterAgent (deletions)", stamp=_Later)
+    stacked = _KeyedRl("1", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
     new, ok = new_redlines_since(_KeyedDoc([stacked]), before)
     assert ok and new == [stacked]
 
@@ -194,7 +194,7 @@ def test_new_redlines_since_skips_a_piece_split_off_a_foreign_insert():
     from plugin.writer.review_scan import new_redlines_since
 
     before, _ok = snapshot_redline_ids(_KeyedDoc([_KeyedRl("1")]))
-    ours = _KeyedRl("2", rtype="Delete", author="WriterAgent (deletions)", stamp=_Later)
+    ours = _KeyedRl("2", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
     piece = _KeyedRl("3")
     new, ok = new_redlines_since(_KeyedDoc([_KeyedRl("1"), ours, piece]), before)
     assert ok and new == [ours]
@@ -211,11 +211,11 @@ def test_new_redlines_since_leaves_a_stack_on_a_user_change_untagged():
     from plugin.writer.review_scan import new_redlines_since
 
     before, _ok = snapshot_redline_ids(_KeyedDoc([_KeyedRl("1")]))
-    stacked = _KeyedRl("1", rtype="Delete", author="WriterAgent (deletions)", stamp=_Later)
+    stacked = _KeyedRl("1", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
     stacked._props["RedlineSuccessorData"] = (_Layer("RedlineAuthor", "Outro"), _Layer("RedlineComment", ""))
-    on_agent = _KeyedRl("2", rtype="Delete", author="WriterAgent (deletions)", stamp=_Later)
+    on_agent = _KeyedRl("2", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
     on_agent._props["RedlineSuccessorData"] = (
-        _Layer("RedlineAuthor", "WriterAgent"),
+        _Layer("RedlineAuthor", "OfficeAgent"),
         _Layer("RedlineComment", TOKEN_PREFIX + "s:0"),
     )
     new, ok = new_redlines_since(_KeyedDoc([stacked, on_agent]), before)
@@ -288,9 +288,9 @@ def test_agent_change_presence_stop_at_first():
 
         def createEnumeration(self):
             return _Enum([
-                _KeyedRl("1", author="WriterAgent", comment=TOKEN_PREFIX + "s:0"),
-                _KeyedRl("2", author="WriterAgent", comment=TOKEN_PREFIX + "s:1"),
-                _KeyedRl("3", author="WriterAgent", comment=TOKEN_PREFIX + "s:2"),
+                _KeyedRl("1", author="OfficeAgent", comment=TOKEN_PREFIX + "s:0"),
+                _KeyedRl("2", author="OfficeAgent", comment=TOKEN_PREFIX + "s:1"),
+                _KeyedRl("3", author="OfficeAgent", comment=TOKEN_PREFIX + "s:2"),
             ])
 
     class _Doc:
@@ -353,7 +353,7 @@ def test_agent_change_presence_unreadable_comment_after_agent_token():
     class _Doc:
         def getRedlines(self):
             return _KeyedDoc([
-                _KeyedRl("1", author="WriterAgent", comment=TOKEN_PREFIX + "s:0"),
+                _KeyedRl("1", author="OfficeAgent", comment=TOKEN_PREFIX + "s:0"),
                 _BadRl("2"),
             ]).getRedlines()
 
@@ -378,10 +378,10 @@ def test_new_redlines_since_skips_old_untagged_agent_split_piece():
     from plugin.writer.review_scan import new_redlines_since
 
     old_stamp = _now_stamp(-3600)
-    old_untagged = _KeyedRl("1", rtype="Insert", author="WriterAgent", stamp=old_stamp, comment="")
+    old_untagged = _KeyedRl("1", rtype="Insert", author="OfficeAgent", stamp=old_stamp, comment="")
     before, ok = snapshot_redline_ids(_KeyedDoc([old_untagged]))
     assert ok
-    tail_piece = _KeyedRl("2", rtype="Insert", author="WriterAgent", stamp=old_stamp, comment="")
+    tail_piece = _KeyedRl("2", rtype="Insert", author="OfficeAgent", stamp=old_stamp, comment="")
     new, ok = new_redlines_since(_KeyedDoc([old_untagged, tail_piece]), before)
     assert ok and new == []
 
@@ -390,10 +390,10 @@ def test_new_redlines_since_skips_future_untagged_agent_split_piece():
     from plugin.writer.review_scan import new_redlines_since
 
     future_stamp = _now_stamp(+3600)
-    future_untagged = _KeyedRl("1", rtype="Insert", author="WriterAgent", stamp=future_stamp, comment="")
+    future_untagged = _KeyedRl("1", rtype="Insert", author="OfficeAgent", stamp=future_stamp, comment="")
     before, ok = snapshot_redline_ids(_KeyedDoc([future_untagged]))
     assert ok
-    tail_piece = _KeyedRl("2", rtype="Insert", author="WriterAgent", stamp=future_stamp, comment="")
+    tail_piece = _KeyedRl("2", rtype="Insert", author="OfficeAgent", stamp=future_stamp, comment="")
     new, ok = new_redlines_since(_KeyedDoc([future_untagged, tail_piece]), before)
     assert ok and new == []
 
@@ -415,7 +415,7 @@ def test_new_redlines_since_leaves_stack_on_forged_user_token_untagged():
 
     before, ok = snapshot_redline_ids(_KeyedDoc([_KeyedRl("1", author="Alice", comment=TOKEN_PREFIX + "s:0")]))
     assert ok
-    stacked = _KeyedRl("1", rtype="Delete", author="WriterAgent (deletions)", stamp=_Later)
+    stacked = _KeyedRl("1", rtype="Delete", author="OfficeAgent (deletions)", stamp=_Later)
     stacked._props["RedlineSuccessorData"] = (
         _Layer("RedlineAuthor", "Alice"),
         _Layer("RedlineComment", TOKEN_PREFIX + "s:0"),
@@ -428,7 +428,7 @@ def test_agent_change_presence_author_and_include_untagged():
     from plugin.writer.review_scan import agent_change_presence
 
     forged = _KeyedRl("1", author="Alice", comment=TOKEN_PREFIX + "s:0")
-    untagged = _KeyedRl("2", rtype="Delete", author="WriterAgent (deletions)", comment="")
+    untagged = _KeyedRl("2", rtype="Delete", author="OfficeAgent (deletions)", comment="")
     doc = _KeyedDoc([forged, untagged])
     assert agent_change_presence(doc) == (0, True)
     assert agent_change_presence(doc, include_untagged=True) == (1, True)

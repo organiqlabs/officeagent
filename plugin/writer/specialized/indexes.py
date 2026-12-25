@@ -336,7 +336,7 @@ class IndexesUpdateAll(ToolWriterIndexBase):
             )
         refreshed = []
         # Each update() adds its own undo actions; one group keeps the rebuild one Ctrl+Z.
-        with WriterCompoundUndo(doc, _("WriterAgent: Update indexes")):
+        with WriterCompoundUndo(doc, _("OfficeAgent: Update indexes")):
             for idx, name in entries:
                 idx.update()
                 refreshed.append(name)

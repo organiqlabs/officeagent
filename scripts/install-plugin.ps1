@@ -1,4 +1,4 @@
-# Build and install the WriterAgent extension (.oxt).
+# Build and install the OfficeAgent extension (.oxt).
 #
 # Adapted from mcp-libre/scripts/install-plugin.sh.
 #
@@ -27,7 +27,7 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = Split-Path -Parent $ScriptDir
 $BuildDir = Join-Path $ProjectRoot "build"
-$OxtFile = Join-Path $BuildDir "WriterAgent.oxt"
+$OxtFile = Join-Path $BuildDir "OfficeAgent.oxt"
 $ExtensionId = "org.extension.writeragent"
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ function Confirm-LOStopped {
 
 function Build-Oxt {
     Write-Host ""
-    Write-Host "=== Building WriterAgent.oxt ==="
+    Write-Host "=== Building OfficeAgent.oxt ==="
     Write-Host ""
 
     if (-not (Test-Path $BuildDir)) {
@@ -225,7 +225,7 @@ function Install-ToCache {
         if (Test-Path $packagesDir) {
             $tmpDirs = Get-ChildItem -Path $packagesDir -Directory -Filter "*.tmp_" -ErrorAction SilentlyContinue
             foreach ($d in $tmpDirs) {
-                $oxtDir = Join-Path $d.FullName "WriterAgent.oxt"
+                $oxtDir = Join-Path $d.FullName "OfficeAgent.oxt"
                 if (Test-Path $oxtDir) {
                     $extDir = $oxtDir
                     break
@@ -257,7 +257,7 @@ function Install-ToCache {
             $packagesDir = Join-Path $cacheDir "cache\uno_packages"
             $tmpDirs = Get-ChildItem -Path $packagesDir -Directory -Filter "*.tmp_" -ErrorAction SilentlyContinue
             foreach ($d in $tmpDirs) {
-                $oxtDir = Join-Path $d.FullName "WriterAgent.oxt"
+                $oxtDir = Join-Path $d.FullName "OfficeAgent.oxt"
                 if (Test-Path $oxtDir) {
                     $extDir = $oxtDir
                     break
@@ -345,7 +345,7 @@ function Install-ToCache {
 
 Write-Host ""
 Write-Host "========================================"
-Write-Host "  WriterAgent Plugin Installer"
+Write-Host "  OfficeAgent Plugin Installer"
 Write-Host "========================================"
 Write-Host ""
 

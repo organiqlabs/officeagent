@@ -110,7 +110,7 @@ def _fetch_commons_json(
     cancel: SendCancellation | None,
     label: str,
 ) -> tuple[Any, str | None]:
-    """GET the Commons API with the WriterAgent user agent, retrying a busy CirrusSearch.
+    """GET the Commons API with the OfficeAgent user agent, retrying a busy CirrusSearch.
 
     HTTP 429/503 are retried inside ``sync_request`` by the shared transport
     (bounded attempts with backoff that honors Retry-After). Returns

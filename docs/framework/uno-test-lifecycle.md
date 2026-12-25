@@ -3,7 +3,7 @@
 **Not a product fix.** This page is the diagnostic contract for intermittent
 `DisposedException` on `desktop.loadComponentFromURL` in the native runner
 (`plugin/testing_runner.py`, `make test-uno` / `make test-uno-full`). Do not treat a green soak as
-proof that LibreOffice or WriterAgent is healthy.
+proof that LibreOffice or OfficeAgent is healthy.
 
 Related: [archive/test_architecture_analysis.md](../archive/test_architecture_analysis.md)
 (TEST start/end lines, Darwin URP abort, keeper document). Windows
@@ -883,7 +883,7 @@ an empty value sets none. `LO_PYTHON` picks the interpreter itself.
 
 `*_uno.py` tests run in a separate Python process over URP. For code that soffice runs itself—for example `=PY()` / `=PROMPT()` during `setFormula` or `calculateAll`, add-in calls, document event or modify listeners, and dispatches—soffice runs its own installed copy in another process: `_seed_throwaway_profile` seeds a build of the worktree when running in a linked git worktree (a failed worktree build ends the run), and copies the user-level installed OXT in the main checkout, CI, and release verification. `unittest.mock.patch` and monkeypatching in the test process therefore do nothing there. Drive real inputs instead (failing code, real tokens, or a real over-limit sleep). When soffice must see a setting, use `profile_setting(key, value)` (it waits out soffice's 2 s config cache on entry and exit, so the value does not leak into the next test), `patch_profile_config` (then `settle_soffice_config`), or `repo_venv_in_profile` from `tests/harness/uno_profile_config.py`. To exercise a timeout, lower the setting instead of waiting out the default; the `=PY()` timeout test in `tests/calc/python/test_function_uno.py` sets `scripting.python_exec_timeout` to its 1 s minimum. Put pure mapping checks in pytest (`tests/calc/python/test_function.py`). Client `save()` also reaches the live profile, including after a recycle, and needs the same `settle_soffice_config` wait. A patch in a UNO test is fine when the test calls the patched module's function directly in-process, for example `PythonFunction(ctx).py(doc, …)`.
 
-A UNO test that calls `perform_deferred_spill` or `cleanup_orphans` itself, on a spillable `=PY()` formula, shares the cells with the spill that soffice's own WriterAgent copy (separate `WorkbookState`) performs for that formula. Such a test turns AutoCalc off first (`_spill_calc_test` in `tests/calc/python/test_spill_uno.py`), so soffice never interprets the formula (`ScFormulaCell::NeedsInterpret`, `sc/inc/formulacell.hxx`); the pooled-doc reset turns AutoCalc back on.
+A UNO test that calls `perform_deferred_spill` or `cleanup_orphans` itself, on a spillable `=PY()` formula, shares the cells with the spill that soffice's own OfficeAgent copy (separate `WorkbookState`) performs for that formula. Such a test turns AutoCalc off first (`_spill_calc_test` in `tests/calc/python/test_spill_uno.py`), so soffice never interprets the formula (`ScFormulaCell::NeedsInterpret`, `sc/inc/formulacell.hxx`); the pooled-doc reset turns AutoCalc back on.
 
 ### Use only the standard library and LibreOffice
 
@@ -932,7 +932,7 @@ the next soak iter dies at the check before each suite.
 **This is not a Draw assertion flake.** Python finished the killer; soffice
 did not.
 
-The exact string is **not** a WriterAgent message. LibreOffice VCL
+The exact string is **not** a OfficeAgent message. LibreOffice VCL
 `SalAbort` (`vcl/source/app/salplug.cxx`) prints it when the abort text is
 empty, then `abort()` or `_exit(1)`:
 

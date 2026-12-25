@@ -6,7 +6,7 @@
 
 Registers under ``org.extension.writeragent.PythonFunction`` so spreadsheets saved with
 fully qualified ``ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.*`` formulas work when opened
-under WriterAgent. Extension id / menus remain ``org.extension.librepy``.
+under OfficeAgent. Extension id / menus remain ``org.extension.librepy``.
 """
 
 from __future__ import annotations

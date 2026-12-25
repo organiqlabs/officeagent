@@ -54,7 +54,7 @@ All sizes are guesses from the size of the code, not from a plan.
 
 **Not measured.** Security. The prototype has no operation limit, no guard on string-based attribute access (`getattr`, `str.format`) and no escape testing. The finished engine will be slower than the prototype.
 
-**Who benefits.** Anyone whose `=PY()` cell or script loops in Python instead of using whole-array NumPy, in WriterAgent, LibrePy and the compute service.
+**Who benefits.** Anyone whose `=PY()` cell or script loops in Python instead of using whole-array NumPy, in OfficeAgent, LibrePy and the compute service.
 
 **Main risk.** A hole in the sandbox. Keep the current engine as the default until the new one passes every existing sandbox test plus a set of escape attempts written for it, and as a fallback after that.
 

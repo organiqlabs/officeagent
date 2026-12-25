@@ -428,7 +428,7 @@ class TrackChangesShow(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # type
         return {
             "status": "ok",
             "message": (
-                "Calc: showing or hiding tracked-change markup from WriterAgent is not supported yet—use Edit - Track Changes - Show (or Review in the tabbed UI) in LibreOffice. tracking_start / tracking_stop still control recording."
+                "Calc: showing or hiding tracked-change markup from OfficeAgent is not supported yet—use Edit - Track Changes - Show (or Review in the tabbed UI) in LibreOffice. tracking_start / tracking_stop still control recording."
             ),
             "calc_track_changes_show_unsupported": True,
         }
@@ -554,7 +554,7 @@ class ManageTrackedChanges(ToolWriterTrackingBase, ToolCalcSpecialTracking):  # 
             )
         if is_agent:
             return self._tool_error(
-                "This is an agent edit awaiting your review (WriterAgent tracked change). The "
+                "This is an agent edit awaiting your review (OfficeAgent tracked change). The "
                 "agent must not accept or reject its own edits -- resolve it in the review popup "
                 "or Edit > Track Changes > Manage."
             )

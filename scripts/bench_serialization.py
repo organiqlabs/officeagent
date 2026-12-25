@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - benchmark asymmetric serialization (host stdlib vs child NumPy).
+# OfficeAgent - benchmark asymmetric serialization (host stdlib vs child NumPy).
 # Run outside LibreOffice: python scripts/bench_serialization.py
 """Compare json_list, json+sg, pickle5, and pickle5+sg for host→venv and venv→host paths.
 

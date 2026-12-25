@@ -107,7 +107,7 @@ def bookmark_rename(doc, old_name, new_name):
 - **Uniqueness:** Bookmark names _must_ be unique within the document. Trying to rename a bookmark to a name that already exists will cause an error or overwrite. Creating a bookmark with a duplicate name might fail or throw an exception during insertion.
 - **Internal Bookmarks:** LibreOffice and external integrations (like MCP) often prefix internal bookmarks with an underscore or specific string (e.g., `_mcp_`). Tools manipulating user-facing bookmarks might need to filter these out.
 
-## Heading `_mcp_` bookmarks (WriterAgent)
+## Heading `_mcp_` bookmarks (OfficeAgent)
 
 `BookmarkService.ensure_heading_bookmarks` inserts `_mcp_<hex>` point bookmarks on headings so agents can address sections after edits. It also removes `_mcp_` bookmarks whose paragraph is no longer a heading, so a demoted heading does not keep a stale locator. They are always session-only: created in memory, omitted from the saved file, and restored with the same names after Save so locators stay valid. Bookmark names starting with `_mcp_` are reserved for internal heading locators; `bookmark_create`, `bookmark_rename`, and `bookmark_delete` reject them. A failed locator read does not replace or prune marks.
 

@@ -1,4 +1,4 @@
-"""WriterAgent dynamic menu status listeners and toolbar/menu icons.
+"""OfficeAgent dynamic menu status listeners and toolbar/menu icons.
 
 Manages Uno FeatureStateEvent listeners for commands and dynamic image loading into
 ModuleUIConfigurationManagerSupplier image managers.
@@ -43,7 +43,7 @@ _IMAGE_MANAGER_MODULES = (
 
 
 def command_from_dispatch_url(url: Any) -> str:
-    """Extract command from a WriterAgent dispatch URL.
+    """Extract command from a OfficeAgent dispatch URL.
 
     Debug sidebar record URL: ``org.extension.writeragent:chatbot.debug_sidebar?RECORD_CLICKED``.
     LO may put the debug op in ``Query``, or in ``Path`` as ``chatbot.debug_sidebar?OP``.
@@ -58,7 +58,7 @@ def command_from_dispatch_url(url: Any) -> str:
 
 
 class MenuStatusPublisher:
-    """Manages LibreOffice menu and toolbar status listeners for WriterAgent commands."""
+    """Manages LibreOffice menu and toolbar status listeners for OfficeAgent commands."""
 
     listeners: list[tuple[Any, Any]]
     _lock: threading.Lock
@@ -174,7 +174,7 @@ class MenuStatusPublisher:
 
 
 class MenuIcons:
-    """Manages LibreOffice XImageManager icon updates for WriterAgent toolbar/menu actions."""
+    """Manages LibreOffice XImageManager icon updates for OfficeAgent toolbar/menu actions."""
 
     _icon_apply_stamp: tuple[tuple[tuple[str, str], ...], int] | None
 

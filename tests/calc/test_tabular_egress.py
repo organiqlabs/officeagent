@@ -266,5 +266,5 @@ def test_insert_failure_undoes_partial_grid(mock_bridge, mock_manipulator_cls):
     with pytest.raises(CalcError, match="write boom"):
         insert_tabular_result_into_calc(doc, [["a", "b"], [1, 2]], start_col=0, start_row=0)
 
-    assert fake_undo.entered == ["WriterAgent: Insert result"]
+    assert fake_undo.entered == ["OfficeAgent: Insert result"]
     assert fake_undo.undone == 1

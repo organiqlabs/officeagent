@@ -827,7 +827,7 @@ def test_make_chat_request_does_not_duplicate_dev_prefix_on_repeated_calls():
 
     data = json.loads(json_data1)
     sys_content = data["messages"][0]["content"]
-    marker = "[WriterAgent development build]"
+    marker = "[OfficeAgent development build]"
     assert sys_content.count(marker) == 1
 
     # Original messages array must NOT be mutated

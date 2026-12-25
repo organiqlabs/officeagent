@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# WriterAgent — seed, register, or verify LibreOffice extensions
+# OfficeAgent — seed, register, or verify LibreOffice extensions
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Seed, register, or verify LibreOffice extensions.
 
-    python scripts/lo_profile.py seed --oxt build/WriterAgent.oxt --profile DIR
+    python scripts/lo_profile.py seed --oxt build/OfficeAgent.oxt --profile DIR
     python scripts/lo_profile.py seed-tree --tree DIR --profile DIR
-    python scripts/lo_profile.py register --oxt build/WriterAgent.oxt --profile DIR [--remove ID] [--log PATH]
+    python scripts/lo_profile.py register --oxt build/OfficeAgent.oxt --profile DIR [--remove ID] [--log PATH]
     python scripts/lo_profile.py verify --id EXTENSION_ID
 
 seed checks a lot because when an office is already running on the profile, unopkg
@@ -135,7 +135,7 @@ def seed_tree(tree: Path, profile: Path) -> None:
         env = _scrubbed_env()
         for name in ("generate_manifest.py", "compile_translations.py", "build_oxt.py"):
             _run([sys.executable, str(src / "scripts" / name)], env)
-        seed(src / "build" / "WriterAgent.oxt", profile)
+        seed(src / "build" / "OfficeAgent.oxt", profile)
 
 
 def register(oxt: Path, profile: Path, remove_ids: list[str], logs: list[Path]) -> None:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -648,7 +648,7 @@ def render_svg(
         for row in rows
     )
     desc = (
-        f"WriterAgent CI status for {repo}, generated {generated_at}. "
+        f"OfficeAgent CI status for {repo}, generated {generated_at}. "
         + (desc_rows + "." if desc_rows else "No suite rows.")
     )
     parts: list[str] = [
@@ -656,7 +656,7 @@ def render_svg(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
         f'height="{height}" viewBox="0 0 {width} {height}" role="img" '
         'aria-describedby="ci-status-desc">\n',
-        "<title>WriterAgent CI status</title>\n",
+        "<title>OfficeAgent CI status</title>\n",
         f'<desc id="ci-status-desc">{_cell(desc)}</desc>\n',
         "<style>\n",
         "text { font-family: sans-serif; font-size: 12px; }\n",
@@ -676,7 +676,7 @@ def render_svg(
         "</style>\n",
         f'<rect class="bg" width="{width}" height="{height}" fill="#fff"/>\n',
         f'<text class="ink" x="{_SVG_PAD_X}" y="{_SVG_PAD_Y + 14}" '
-        f'fill="#111" font-weight="bold">WriterAgent CI status</text>\n',
+        f'fill="#111" font-weight="bold">OfficeAgent CI status</text>\n',
         f'<text class="ink" x="{_SVG_PAD_X}" y="{_SVG_PAD_Y + _SVG_TITLE_H + 12}" '
         f'fill="#333" font-size="11">{_cell(repo)} · {_cell(generated_at)}</text>\n',
     ]
@@ -768,7 +768,7 @@ def render_html(
         '<html lang="en">\n'
         "<head>\n"
         '<meta charset="utf-8">\n'
-        "<title>WriterAgent CI status</title>\n"
+        "<title>OfficeAgent CI status</title>\n"
         "<style>\n"
         "body { font-family: sans-serif; margin: 1em; }\n"
         "table { border-collapse: collapse; }\n"
@@ -782,7 +782,7 @@ def render_html(
         "</style>\n"
         "</head>\n"
         "<body>\n"
-        "<h1>WriterAgent CI status</h1>\n"
+        "<h1>OfficeAgent CI status</h1>\n"
         f"<p>Latest Actions jobs for {_cell(repo)}. Generated { _cell(generated_at) }.</p>\n"
         "<table>\n"
         "<thead><tr>"

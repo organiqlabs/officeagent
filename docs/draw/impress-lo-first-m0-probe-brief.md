@@ -13,7 +13,7 @@
 
 Two parallel deliverables, same LO-first question:
 
-1. **M0′ headed 3-arm probe** — can `inception/mercury-2.5` get **non-generic polish** using stock LibreOffice slide designs + master / layout / placeholder / headers-footers (no WriterAgent design engine)?
+1. **M0′ headed 3-arm probe** — can `inception/mercury-2.5` get **non-generic polish** using stock LibreOffice slide designs + master / layout / placeholder / headers-footers (no OfficeAgent design engine)?
 2. **Parallel UNO probe** — how to **enumerate and apply** shipped `.otp` slide designs, how to set **page/master background**, and whether any **ODF Theme API** exists on this LO. Written result, not guessed wrappers.
 
 If arms B/C pass the criteria below, next work is **M1′** (expose list/apply design). Product later shipped current-doc `design_apply` only — no core `set_presentation_design` / `new_document`. If they fail, the write-up of _which_ LO feature failed **is** the LO wall for **M3′** — do not invent `deck.py` / `DeckTheme` in this brief’s scope.
@@ -32,7 +32,7 @@ Then, on the same deck: edit an existing slide, add one structural slide,
 and add one visual shape.
 ```
 
-**Setup (from the findings run):** WriterAgent debug deploy; **`inception/mercury-2.5`** only; **new Impress** presentation; WriterAgent-only (LibreHarper + WriterAgent ChatPanel co-install is a known sidebar footgun). Record shots + tool/debug logs per arm.
+**Setup (from the findings run):** OfficeAgent debug deploy; **`inception/mercury-2.5`** only; **new Impress** presentation; OfficeAgent-only (LibreHarper + OfficeAgent ChatPanel co-install is a known sidebar footgun). Record shots + tool/debug logs per arm.
 
 ---
 

@@ -333,7 +333,7 @@ def _measure_pivot_size(
         if probe_col > MAX_COL - 100:
             return None
     probe_addr = make_cell_address(dest_sheet_idx, probe_col, probe_row)
-    probe_title = _("WriterAgent: Create pivot table")
+    probe_title = _("OfficeAgent: Create pivot table")
     size: tuple[int, int] | None = None
     group = UndoStepOrRollback(doc, probe_title)
     try:
@@ -537,7 +537,7 @@ class CreatePivotTable(ToolCalcPivotBase):
 
         # Raising inside the bracket undoes the insert so a failed rename check,
         # blocked output, or refresh leaves no stray pivot table or extra undo entries.
-        undo_title = _("WriterAgent: Create pivot table")
+        undo_title = _("OfficeAgent: Create pivot table")
         group = UndoStepOrRollback(doc, undo_title)
         blocked = False
         try:

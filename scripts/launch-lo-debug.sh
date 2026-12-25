@@ -24,14 +24,16 @@ for arg in "$@"; do
         --calc)    COMPONENT="--calc" ;;
         --draw)    COMPONENT="--draw" ;;
         --impress) COMPONENT="--impress" ;;
+        --math)    COMPONENT="--math" ;;
         -h|--help)
-            echo "Usage: $0 [--full] [--restore] [--writer|--calc|--draw|--impress]"
+            echo "Usage: $0 [--full] [--restore] [--writer|--calc|--draw|--impress|--math]"
             echo "  --full    : verbose SAL_LOG (+INFO, slow startup)"
             echo "  --restore : enable document recovery on startup"
             echo "  --writer  : start LibreOffice Writer (default)"
             echo "  --calc    : start LibreOffice Calc"
             echo "  --draw    : start LibreOffice Draw"
             echo "  --impress : start LibreOffice Impress"
+            echo "  --math    : start LibreOffice Math"
             exit 0
             ;;
     esac

@@ -124,7 +124,7 @@ def process_events_to_idle(ctx: Any, rounds: int = 1, force: bool = False) -> bo
     """Drain the UI event queue *rounds* times via the approved VCL pump chokepoint.
 
     When a chat/MCP :func:`~plugin.framework.async_drain_guard.drain_owner_scope` is
-    active, or another WriterAgent pump is already on the stack, skips VCL pumping
+    active, or another OfficeAgent pump is already on the stack, skips VCL pumping
     so secondary progress helpers and callbacks cannot nest ``processEventsToIdle``.
     Pass force=True to pump VCL regardless (reserved for native test hooks such as
     ``sidebar_test_hooks.pump_until``).

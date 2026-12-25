@@ -684,7 +684,7 @@ def prepare_slash_compact_on_ui_thread(
     """
     from plugin.chatbot.selection import create_validated_client
 
-    title = _("WriterAgent")
+    title = _("OfficeAgent")
     client = create_validated_client(ctx, title)
     if client is None:
         return None, []

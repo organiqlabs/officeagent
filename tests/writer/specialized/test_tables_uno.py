@@ -1643,7 +1643,7 @@ def test_table_set_cell_keeps_run_formatting_one_undo_step_uno(ctx, doc):
 
     titles_after = list(undo_mgr.getAllUndoActionTitles())
     assert len(titles_after) == len(titles_before) + 1, (titles_before, titles_after)
-    assert titles_after[0] == "WriterAgent: Set table cell", titles_after
+    assert titles_after[0] == "OfficeAgent: Set table cell", titles_after
 
     undo_mgr.undo()
     assert cell.getString() == "Fee: 100 see terms"
@@ -1874,7 +1874,7 @@ def test_table_set_cell_keeps_picture_uno(ctx, doc):
 
 @contextlib.contextmanager
 def _review_mode(doc, mode):
-    """'record': WriterAgent's Record review mode; 'user': review Off while the user records."""
+    """'record': OfficeAgent's Record review mode; 'user': review Off while the user records."""
     from plugin.framework.config import get_config, save
 
     prev = get_config("doc.agent_edit_review_mode")
@@ -2034,7 +2034,7 @@ def test_delete_of_table_holding_nested_pending_table_refused_uno(ctx, doc):
     """Deleting a host table that holds a nested pending table insertion is refused; Reject All removes the nested table."""
     doc.getText().setString("Before.")
     host = insert_named_table(doc, "TH", 2, 2, {"B1": "hb1", "A2": "ha2", "B2": "hb2"})
-    with recording_as(doc, ctx, author="WriterAgent"):
+    with recording_as(doc, ctx, author="OfficeAgent"):
         insert_named_table(doc, "TN", 1, 1, {"A1": "n"}, at=host.getCellByName("A1").getEnd())
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     before = list_redlines(doc)
@@ -2053,7 +2053,7 @@ def test_delete_of_table_holding_nested_pending_table_refused_uno(ctx, doc):
 def test_delete_of_table_holding_own_pending_row_refused_uno(ctx, doc):
     """Deleting a table that holds the agent's own pending row insertion is refused; Reject All removes the row."""
     table = _lettered_table(doc)
-    with recording_as(doc, ctx, author="WriterAgent"):
+    with recording_as(doc, ctx, author="OfficeAgent"):
         _dispatch_in_cell(doc, ctx, table, "A1", ".uno:InsertRowsAfter")
         b2 = table.getCellByName("B2")
         b2.insertString(b2.getEnd(), "agent", False)

@@ -78,7 +78,7 @@ def test_universal_sample_dispatches_by_doc_type(wa_module, doc_type):
 def test_config_injects_universal_sample():
     from plugin.framework.config_schema import validate
 
-    config = validate({"saved_python_scripts": {"Hello WriterAgent": "result = 1"}})
+    config = validate({"saved_python_scripts": {"Hello OfficeAgent": "result = 1"}})
     assert "Universal Sample" in config["saved_python_scripts"]
 
 

@@ -4,14 +4,14 @@
 **Status:** M0′ (probe) and M1′ apply-design (`design_list` / `design_apply` in `plugin/draw/designs.py`) shipped; M1′ background/restyle and `slide_add` master inheritance still open; M2′–M3′ planned (Route B is the plan; Route A is documented context only).
 **Audience:** Keith / Chief.
 **Date:** 2026-09-16 (rev 4 — supersedes rev 3’s Theme-API-first / template-conditional ordering).
-**Doctrine (Keith, 2026-09-16):** **Use every LibreOffice Impress feature first; invent WriterAgent-only systems only after a headed repro shows a real LO wall.**
+**Doctrine (Keith, 2026-09-16):** **Use every LibreOffice Impress feature first; invent OfficeAgent-only systems only after a headed repro shows a real LO wall.**
 **Upstream:** [hugohe3/ppt-master](https://github.com/hugohe3/ppt-master) (MIT), skill v6.x.
 **Evidence base:** rendered slides from `hugohe3/ppt-master-examples` (glassmorphism, swiss-grid); `plugin/draw/*`; `plugin/framework/prompts.py`; `scripts/eval_2_draw_oracle.py`; [impress-ai-mercury-2.5-headed-findings.md](impress-ai-mercury-2.5-headed-findings.md); [impress-specialized-toolsets.md](impress-specialized-toolsets.md); filesystem probe of the installed LO (23 shipped slide designs, `.otp` internals).
 **Related:** [M0′ / UNO-probe farm brief](impress-lo-first-m0-probe-brief.md)
 
 **Later product change:** core restyle is `design_list` → `design_apply` on the **open** deck (clone_master). There is no `set_presentation_design` and no `new_document` on `design_apply` — a new Impress window spawned a second sidebar agent. Create-from-template is an internal/test helper. HF stay on specialized `slide_set_header_footer`. Historical M1′ rows below that name `set_presentation_design` are the original plan, not the shipped API.
 
-> **Not a product brief:** do **not** paste upstream `references/*.md` or the forked SKILL into a WriterAgent prompt. This doc steals _patterns_. Route B implementation is WriterAgent-original and **LibreOffice-first**.
+> **Not a product brief:** do **not** paste upstream `references/*.md` or the forked SKILL into a OfficeAgent prompt. This doc steals _patterns_. Route B implementation is OfficeAgent-original and **LibreOffice-first**.
 
 ---
 
@@ -22,7 +22,7 @@ There are two ways to close the polish gap between main-chat Impress and ppt-mas
 | Route | What it is                                                                                                                                                                                                                                                                                                                                                     | Verdict                                                                                                                  |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | **A** | Use the existing **PPT-Master sidebar mode** (`plugin/chatbot/ppt_master.py` + `plugin/ppt_master/` venv worker) with a strong model. Authors SVG → `svg_to_pptx` → native PPTX → clone into Impress.                                                                                                                                                          | **Quality today.** Already installed. Not the subject of this plan — keep running it alongside as the high-quality path. |
-| **B** | **LO-first Impress exposure + discipline.** The model chooses content and _which_ LibreOffice slide design / master / layout. The host exposes the Impress APIs mercury actually needs **in the main chat (core)**, and lints the resulting LO objects. WriterAgent does **not** own look via a custom theme engine until a headed repro shows a real LO wall. | **This plan.** Makes the base product better for mercury-class models without inventing a parallel design system.        |
+| **B** | **LO-first Impress exposure + discipline.** The model chooses content and _which_ LibreOffice slide design / master / layout. The host exposes the Impress APIs mercury actually needs **in the main chat (core)**, and lints the resulting LO objects. OfficeAgent does **not** own look via a custom theme engine until a headed repro shows a real LO wall. | **This plan.** Makes the base product better for mercury-class models without inventing a parallel design system.        |
 
 Both can coexist. Route B improves `DEFAULT_DRAW_CHAT_SYSTEM_PROMPT_TEMPLATE` and the Draw/Impress tool path. It does **not** compete with sidebar PPT-Master.
 
@@ -44,7 +44,7 @@ Rendered from the public examples repo, two decks show the same five layers on e
 
 Main-chat Impress currently produces “title + bullets + one rectangle” ([impress-ai-mercury-2.5-headed-findings.md](impress-ai-mercury-2.5-headed-findings.md)).
 
-**Key conclusion.** The design system is **not already complete in LM/UNO as a Theme API** — but the _designs themselves_ ship with LibreOffice. The look lives in **master pages and applied slide designs** (`<install>/share/template/common/presnt/*.otp`, 23 of them on this machine; discover the directory via LO’s `PathSettings`/`Paths` template path rather than hardcoding), and in the master’s background + text styles. WriterAgent has not exposed **apply-a-design**, **page/master background**, or **master restyle**, and does not route mercury onto the features it _does_ expose. The host must own **exposure (preferably in core) + lint**; the model must own **content + which LO objects to apply**. Invent a WA look engine only after that path hits a real LO wall.
+**Key conclusion.** The design system is **not already complete in LM/UNO as a Theme API** — but the _designs themselves_ ship with LibreOffice. The look lives in **master pages and applied slide designs** (`<install>/share/template/common/presnt/*.otp`, 23 of them on this machine; discover the directory via LO’s `PathSettings`/`Paths` template path rather than hardcoding), and in the master’s background + text styles. OfficeAgent has not exposed **apply-a-design**, **page/master background**, or **master restyle**, and does not route mercury onto the features it _does_ expose. The host must own **exposure (preferably in core) + lint**; the model must own **content + which LO objects to apply**. Invent a WA look engine only after that path hits a real LO wall.
 
 ---
 
@@ -84,7 +84,7 @@ host   →  expose those Impress APIs (core where the turn always needs them), a
 
 The model does not emit a WA color token set or a host recipe the host paints as shapes. It fills placeholders and picks stock Impress design objects. Coordinates, fills, and type scale stay with the applied design / master / layout until a headed repro shows those cannot carry the page job.
 
-This is still the reliability win for mercury-class models: **structured choice over a small LO enum**, not free-form layout reasoning — but the enum is Impress’s, not WriterAgent’s.
+This is still the reliability win for mercury-class models: **structured choice over a small LO enum**, not free-form layout reasoning — but the enum is Impress’s, not OfficeAgent’s.
 
 ### 3.2 Promote (in this order)
 
@@ -260,7 +260,7 @@ Each milestone is independently shippable. **M0′ is a headed probe with pass c
 | M1    | `DeckTheme` + presets + `compose_slide`                                | **Deferred.** Look comes from applied design + restyled master.                          |
 | M2    | `render_deck_plan`                                                     | **Deferred.** DECK MODE points at LO tools.                                              |
 | M3    | `check_deck_layout` as renderer QA                                     | **Kept earlier** (M2′) as LO-object lint.                                                |
-| M4    | `set_deck_theme` via `udprops` + host recipes                          | **Deferred.** Theme persist = applied design, not `WriterAgent.DeckTheme`.               |
+| M4    | `set_deck_theme` via `udprops` + host recipes                          | **Deferred.** Theme persist = applied design, not `OfficeAgent.DeckTheme`.               |
 | M5    | Hero image on host-rendered cover                                      | Use existing `image_*` tools without a deck renderer.                                    |
 | M6    | Eval geometry + headed before/after                                    | **Keep** as measurement around M0′ and M2′ (§6).                                         |
 

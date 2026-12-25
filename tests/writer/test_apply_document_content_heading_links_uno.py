@@ -600,8 +600,8 @@ def test_heading_rename_while_user_records_uno(ctx, doc) -> None:
             link_authors.append(author)
         elif rtext in ("One", "One B", "Two part", "Two B"):
             heading_authors.append(author)
-    assert link_authors and all(a == "WriterAgent" for a in link_authors), link_authors
-    assert heading_authors and all(a != "WriterAgent" for a in heading_authors), heading_authors
+    assert link_authors and all(a == "OfficeAgent" for a in link_authors), link_authors
+    assert heading_authors and all(a != "OfficeAgent" for a in heading_authors), heading_authors
 
     # Rename a second time while recording is still active.
     res = tool.execute(tool_ctx, target="search", old_content="One B", content="One C")

@@ -45,7 +45,7 @@ Harness `--launch` opens **both** docs before START (no spawn-new):
 
 Still **manual** for a headed Scrolly trial: paste
 `prompt.writeragent.txt` in the Writer sidebar. The Calc sidebar can stay
-closed; the first peer send opens it. On a profile where WriterAgent has
+closed; the first peer send opens it. On a profile where OfficeAgent has
 never run, the Calc sidebar opens in Librarian mode and the send returns
 `PEER_NOT_CHAT_MODE`, so switch it to Chat first. Watch the UNO message box
 and `writeragent_debug.log`.

@@ -13,7 +13,7 @@ exist).
 Intentional delta vs [`prompt.gdpval.txt`](prompt.gdpval.txt) (byte-identical
 to gold `prompt.txt`):
 
-1. `Create a high-quality process map in PDF` → `Create a high-quality process map in this already-open Draw document`. Gold assumes a new PDF; v1 builds the pre-opened Draw canvas. WriterAgent does **not** edit PDFs.
+1. `Create a high-quality process map in PDF` → `Create a high-quality process map in this already-open Draw document`. Gold assumes a new PDF; v1 builds the pre-opened Draw canvas. OfficeAgent does **not** edit PDFs.
 
 No smoother-path remaps of Clearbend, automation vs manual lanes, scan /
 sort, or failure reroute. Do **not** add a one-liner that says “don’t
@@ -37,7 +37,7 @@ Still **manual** for a headed Scrolly trial: open the **Draw sidebar**;
 paste `prompt.writeragent.txt` there. Watch the UNO message box and
 `writeragent_debug.log`.
 
-TODO (harness, later — not this fixture): auto-open the Draw WriterAgent
+TODO (harness, later — not this fixture): auto-open the Draw OfficeAgent
 deck without a human click. Do not invent a second panel-factory here.
 
 ## Oracle softness
@@ -73,4 +73,4 @@ not a letter-shift of `rubric_pretty.txt`.
 
 ## Open
 
-- `[eng S few]` Harness: open the Draw WriterAgent sidebar deck automatically for a headed trial instead of a human click. (§ Pre-open recipe (v1 cheat))
+- `[eng S few]` Harness: open the Draw OfficeAgent sidebar deck automatically for a headed trial instead of a human click. (§ Pre-open recipe (v1 cheat))

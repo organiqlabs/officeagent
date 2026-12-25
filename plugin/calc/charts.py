@@ -1082,7 +1082,7 @@ class WriterEmbeds:
         the first Ctrl+Z undoing only that. A keystroke during that wait joins the step as well
         (the same limitation as streamed edits, see ``WriterCompoundUndo``).
         """
-        with WriterCompoundUndo(ctx.doc, _("WriterAgent: Insert chart")):
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Insert chart")):
             return self._create(ctx, rect, service, **kwargs)
 
     def _create(self, ctx: ToolContext, rect: Any, service: str, **kwargs: Any) -> dict[str, Any]:

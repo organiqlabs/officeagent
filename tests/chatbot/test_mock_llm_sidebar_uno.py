@@ -31,7 +31,7 @@ from tests.harness.uno_profile_config import settle_soffice_config
 from plugin.tests.testing_utils import unique_png_bytes
 
 _session = None
-WELCOME_BODY = "Welcome to WriterAgent."
+WELCOME_BODY = "Welcome to OfficeAgent."
 
 
 def _ensure_writer_doc(ctx) -> None:
@@ -100,7 +100,7 @@ def _setup_mock(ctx):
         except Exception:
             names = []
         raise AssertionError(
-            "WriterAgent chat sidebar not wired after showing WriterAgentDeck "
+            "OfficeAgent chat sidebar not wired after showing WriterAgentDeck "
             "(View → Sidebar must be on). decks=%s" % (names,)
         )
     ensure_sidebar_chat_mode(controls)
@@ -1492,7 +1492,7 @@ def test_e11_filler_then_comment_two_sends(ctx):
 
 
 def _adopt_calc_sidebar(ctx, calc):
-    """Bind the Calc WriterAgent deck after :func:`open_calc_document`."""
+    """Bind the Calc OfficeAgent deck after :func:`open_calc_document`."""
     from plugin.chatbot.sidebar_test_hooks import (
         adopt_chat_sidebar,
         ensure_sidebar_chat_mode,
@@ -1500,7 +1500,7 @@ def _adopt_calc_sidebar(ctx, calc):
 
     controls, sl = adopt_chat_sidebar(ctx, calc)
     if sl is None and controls is None:
-        raise AssertionError("Calc WriterAgent chat sidebar not wired after OPEN_CALC")
+        raise AssertionError("Calc OfficeAgent chat sidebar not wired after OPEN_CALC")
     ensure_sidebar_chat_mode(controls, doc_type="calc")
     assert _session is not None
     _session.controls = controls

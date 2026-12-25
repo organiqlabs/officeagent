@@ -659,7 +659,7 @@ def document_entry(model: Any) -> dict[str, Any]:
 def get_open_documents(uno_ctx: Any, active_model: Any = None) -> list[dict[str, Any]]:
     """Retrieve open real documents from the desktop context with metadata.
 
-    WriterAgent scratch documents (including files opened hidden for research)
+    OfficeAgent scratch documents (including files opened hidden for research)
     are excluded. An empty desktop is ``[]``. A disposed desktop is not that
     list: it leaves as ``ListenerBoundary``. A runtime error is re-raised as
     itself, not as disposal and not as ``[]``.

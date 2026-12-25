@@ -1,6 +1,6 @@
 # Calc `=PROMPT()`
 
-**WriterAgent only.** LibrePy must not register this add-in ([librepy-split](../scripting/librepy-split.md)).
+**OfficeAgent only.** LibrePy must not register this add-in ([librepy-split](../scripting/librepy-split.md)).
 
 `=PROMPT()` is a Calc cell function that sends a short chat completion and writes the assistant text into the calling cell. It is **not** the sidebar: no tools, no document snapshot, no streaming, no spill.
 

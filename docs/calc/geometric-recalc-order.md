@@ -59,7 +59,7 @@ The prototype also does **not** add a dedicated IDL ordering argument. That rebu
 **Flag name (UI):** Geometric Recalc Order (Experimental)  
 **Config key:** `scripting.python_geometric_recalc_order`  
 **Type:** bool, default **false**  
-**Surface:** Settings → Python, next to session mode / auto-spill (`plugin/scripting/module.yaml`). Same checkbox path as `python_auto_spill`. LibrePy **and** WriterAgent. The checkbox and key exist today.
+**Surface:** Settings → Python, next to session mode / auto-spill (`plugin/scripting/module.yaml`). Same checkbox path as `python_auto_spill`. LibrePy **and** OfficeAgent. The checkbox and key exist today.
 
 **When on:**
 
@@ -507,7 +507,7 @@ This section defines a proposed engine-native architecture for Geometric Recalcu
 
 ### 13.1 Why the Desktop Model Fails in Collabora Online (The Four Fatal Traps)
 
-In WriterAgent Desktop LibrePy, `=PY()` is a **synchronous** UNO add-in: evaluating Cell A blocks until the Python worker process returns. Cell B with a trailing `;A1` field evaluates only after A has completed. In Collabora Online and LibreOffice Core C++, this model completely breaks down due to four fundamental architectural differences:
+In OfficeAgent Desktop LibrePy, `=PY()` is a **synchronous** UNO add-in: evaluating Cell A blocks until the Python worker process returns. Cell B with a trailing `;A1` field evaluates only after A has completed. In Collabora Online and LibreOffice Core C++, this model completely breaks down due to four fundamental architectural differences:
 
 | Hazard                              | Desktop LibrePy Behavior                   | Collabora Online / Core Reality                                      | Fatal Consequence if Unaddressed                                                                                                                                                                                                                                                                                |
 | ----------------------------------- | ------------------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

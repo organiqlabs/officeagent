@@ -2040,7 +2040,7 @@ def _set_para_style_preserving_direct_char(model: Any, cursor: Any, style_name: 
     """Apply *style_name* across *cursor*'s paragraph while keeping whole-paragraph direct Char* attrs.
 
     LibrePy ships this module without paragraph_style_apply.py (not in scripts/librepy_bundle_paths.py).
-    paragraph_style_apply.py is WriterAgent-only and imports this module back through target_resolver,
+    paragraph_style_apply.py is OfficeAgent-only and imports this module back through target_resolver,
     so the import stays guarded at call time (checked by test_librepy_shipped_function_level_imports_are_safe).
     Under LibrePy the import fails and falls back to setting ``ParaStyleName``, which drops whole-paragraph
     direct ``Char*`` attributes on the restored paragraph.
@@ -2156,7 +2156,7 @@ _T = TypeVar("_T")
 def run_writer_mutation_with_optional_review(doc: Any, ctx: Any, apply_fn: Callable[[], _T]) -> tuple[_T, bool]:
     """Run a Writer document mutation and return ``(apply_fn()'s value, recording)``.
 
-    In WriterAgent this delegates to ``recorded_edit.record_write``, where
+    In OfficeAgent this delegates to ``recorded_edit.record_write``, where
     *recording* is whether Writer recorded the edit. LibrePy omits
     ``plugin.writer.recorded_edit``, so there the mutation runs inside an
     ``UndoStepOrRollback`` group (rolling back partial writes on failure and

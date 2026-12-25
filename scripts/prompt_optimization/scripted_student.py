@@ -1,4 +1,4 @@
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -96,7 +96,7 @@ _BULK_CLEANUP = (
 )
 
 _LOGICAL_REWRITING = (
-    "<p>WriterAgent 2.0 adds a Dual-Mode judge using G-Eval and Prometheus for "
+    "<p>OfficeAgent 2.0 adds a Dual-Mode judge using G-Eval and Prometheus for "
     "structural versus creative scoring, plus updated OpenRouter model support.</p>"
 )
 

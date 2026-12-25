@@ -192,7 +192,7 @@ class AddComment(ToolBase):
         "search": {"type": "string", "description": "Anchor a new root comment to text matching this string. Not required when parent_name is set."},
         "case_sensitive": {"type": "boolean", "description": f"For search: {LADDER_CASE_SENSITIVE_DESCRIPTION}"},
         "occurrence": {"type": "integer", "default": 0, "description": "0-based match to comment on when search repeats. Ignored when parent_name is set."},
-        "author": {"type": "string", "default": "WriterAgent", "description": "Comment author."},
+        "author": {"type": "string", "default": "OfficeAgent", "description": "Comment author."},
         "parent_name": {"type": "string", "description": "Reply to this comment. Pass the 'name' from a prior comment_add success, or an existing comment's 'name' as listed by the comments domain. Immediate parent — not coerced to the thread root. When set, search/occurrence are skipped."},
     }, "required": ["content"]}
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
@@ -204,7 +204,7 @@ class AddComment(ToolBase):
             return self._tool_error("Provide content.")
 
         parent_name = (kwargs.get("parent_name") or "").strip()
-        author = kwargs["author"].strip() or "WriterAgent"
+        author = kwargs["author"].strip() or "OfficeAgent"
 
         # Reply path: look up the immediate parent by Name and insert at its anchor
         # (same shape as CommentResolve) without setting Resolved. Do not walk to the

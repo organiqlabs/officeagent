@@ -1,17 +1,17 @@
-# WriterAgent: A Professional-Grade AI Platform for LibreOffice
+# OfficeAgent: A Professional-Grade AI Platform for LibreOffice
 
-**Author**: WriterAgent Team
+**Author**: OfficeAgent Team
 **Date**: August 2026
 
 ---
 
 ## Executive Summary
 
-WriterAgent is a sophisticated, high-performance platform that bridges the gap between modern Artificial Intelligence and the complex, legacy environment of LibreOffice (Writer, Calc, and Draw).
+OfficeAgent is a sophisticated, high-performance platform that bridges the gap between modern Artificial Intelligence and the complex, legacy environment of LibreOffice (Writer, Calc, and Draw).
 
-While many AI tools struggle to interact with desktop software reliably, WriterAgent uses advanced systems engineering—similar to a mini-operating system—to provide a seamless, robust, and semantically-aware assistant. The project ships as **three standalone extension packages** (`WriterAgent.oxt`, `LibrePy.oxt`, `LibreHarper.oxt`), installed one at a time:
+While many AI tools struggle to interact with desktop software reliably, OfficeAgent uses advanced systems engineering—similar to a mini-operating system—to provide a seamless, robust, and semantically-aware assistant. The project ships as **three standalone extension packages** (`OfficeAgent.oxt`, `LibrePy.oxt`, `LibreHarper.oxt`), installed one at a time:
 
-- **WriterAgent** — the full stack: AI sidebar chat, multi-turn tool calling, `=PROMPT()`, autonomous web research, and an embedded MCP server.
+- **OfficeAgent** — the full stack: AI sidebar chat, multi-turn tool calling, `=PROMPT()`, autonomous web research, and an embedded MCP server.
 - **LibrePy** — the stable Python/NumPy compute core: `=PY()`, warm venv worker, Monaco editor, Calc sheet and VBA → Python converters, Jupyter `.ipynb` import, domain helpers, and OCR, with no AI or API keys.
 - **LibreHarper** — a standalone offline Harper grammar engine for Writer.
 
@@ -23,13 +23,13 @@ The remainder of this document explains _how_ the platform works under the hood:
 
 ---
 
-## Why WriterAgent is a Sophisticated Product
+## Why OfficeAgent is a Sophisticated Product
 
 ### 1. The "Platform" Architecture (The Nervous System)
 
 #### A Pure State-Machine Core
 
-Every interaction in WriterAgent is driven by a **pure finite-state machine (FSM)**. Each state is a `frozen=True` dataclass subclassing `BaseState`; each transition is a pure function `next_state(state, event) -> FsmTransition` that returns the next state plus a list of **effects** (side-effect _descriptions_, interpreted outside the FSM). The invariant is strict: `next_state` performs **no UNO calls and no I/O**—it only computes. Side effects (UI updates, document work, HTTP) are executed later by an interpreter (`tool_loop_actions.py`) against session handles.
+Every interaction in OfficeAgent is driven by a **pure finite-state machine (FSM)**. Each state is a `frozen=True` dataclass subclassing `BaseState`; each transition is a pure function `next_state(state, event) -> FsmTransition` that returns the next state plus a list of **effects** (side-effect _descriptions_, interpreted outside the FSM). The invariant is strict: `next_state` performs **no UNO calls and no I/O**—it only computes. Side effects (UI updates, document work, HTTP) are executed later by an interpreter (`tool_loop_actions.py`) against session handles.
 
 This pattern is applied to the hardest orchestration paths, each with its own typed state machine:
 
@@ -82,7 +82,7 @@ Marshalling results and UI updates back to the RED main thread relies on two coo
 
 ##### Enforcing Thread Affinity: The Three-Layer Defense
 
-Architectural rules alone are conventions—nothing in Python natively stops an engineer or tool from accidentally invoking `doc.getText()` inside a BLUE background worker. WriterAgent enforces thread affinity across three concentric layers:
+Architectural rules alone are conventions—nothing in Python natively stops an engineer or tool from accidentally invoking `doc.getText()` inside a BLUE background worker. OfficeAgent enforces thread affinity across three concentric layers:
 
 - **Layer A (Runtime tripwire, shipped):** `thread_guard.py` wraps every UNO object in a viral `_UnoThreadGuardProxy` via `guard_uno()`, which asserts the main thread on every attribute access, call, and property write. `assert_main_thread` raises (dev) or logs (release stub) on violation; enabled by default (`WRITERAGENT_UNO_THREAD_GUARD=1`), stubbed off in release OXTs. The proxy unwraps for `__setattr__`/`__call__`/`queryInterface` so proxies never leak into C++.
 - **Layer B (Test-time verification):** `ThreadAffineMock` and `MainThread.install(Policy.test_marshal, designated=...)` let affinity tests run under `make lo-test-threadguard` to prove marshal boundaries hold before code touches a real office build.
@@ -96,7 +96,7 @@ Model output is messy, so `safe_json_loads` (`plugin/framework/json_utils.py`) t
 
 #### Transport Layer: Two Runtimes, One HTTP Client
 
-WriterAgent intentionally keeps **two separate agent runtimes** sharing a single `LlmClient`:
+OfficeAgent intentionally keeps **two separate agent runtimes** sharing a single `LlmClient`:
 
 - **Main chat** — the streaming FSM above, OpenAI-shaped multi-turn history.
 - **Smol / Librarian ReAct** — a vendored smolagents `ToolCallingAgent` (ReAct steps: `ActionStep`, `ToolCall`, `FinalAnswerStep`) used for web research, librarian, PPT-Master, and specialized delegation. Its model is `WriterAgentSmolModel`, which delegates to the same `LlmClient`; its sync tools are marshalled to the main thread via `SmolToolAdapter`.
@@ -105,11 +105,11 @@ Merging the runtimes would change prompts, stops, and transcripts; merging the H
 
 #### Integration Layer: MCP (LibreOffice as a First-Class AI Citizen)
 
-WriterAgent embeds an **MCP (Model Context Protocol) HTTP server** (`plugin/mcp_server/`) so external agents (Cursor, Claude Desktop, LM Studio) can remote-control LibreOffice over `http://localhost:18765/mcp`. It implements JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`) with a **custom stdlib server** (no official SDK/Pydantic), marshalling every UNO operation to the main thread. Two concurrency layers prevent corruption: a **global semaphore** serializes fast tools (overload → HTTP 429), and a **per-document mutation gate** serializes mutating tools per document while read-only work stays concurrent. By default, tools are exposed through a single `delegate_to_subagent` gateway that runs a **nested smolagents sub-agent on WriterAgent's own configured LLM** — the MCP host's model never touches LibreOffice directly. Optional Cloudflare/Bore/Ngrok/Tailscale tunnels and a stdio bridge (`scripts/mcp_bridge.py`) round out remote access.
+OfficeAgent embeds an **MCP (Model Context Protocol) HTTP server** (`plugin/mcp_server/`) so external agents (Cursor, Claude Desktop, LM Studio) can remote-control LibreOffice over `http://localhost:18765/mcp`. It implements JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`) with a **custom stdlib server** (no official SDK/Pydantic), marshalling every UNO operation to the main thread. Two concurrency layers prevent corruption: a **global semaphore** serializes fast tools (overload → HTTP 429), and a **per-document mutation gate** serializes mutating tools per document while read-only work stays concurrent. By default, tools are exposed through a single `delegate_to_subagent` gateway that runs a **nested smolagents sub-agent on OfficeAgent's own configured LLM** — the MCP host's model never touches LibreOffice directly. Optional Cloudflare/Bore/Ngrok/Tailscale tunnels and a stdio bridge (`scripts/mcp_bridge.py`) round out remote access.
 
 ### 2. Deep Semantic Understanding (The Eyes)
 
-Most AI tools see a document as a flat "wall of text." WriterAgent sees the **structure**, via an LO-DOM (LibreOffice Document Object Model) that extracts LibreOffice's hierarchy into semantic JSON instead of relying on screenshots.
+Most AI tools see a document as a flat "wall of text." OfficeAgent sees the **structure**, via an LO-DOM (LibreOffice Document Object Model) that extracts LibreOffice's hierarchy into semantic JSON instead of relying on screenshots.
 
 - **Draw/Impress `get_tree`** translates raw UNO shapes into semantic nodes with hierarchy (grouped shapes → nested children), spatial geometry (`x`, `y`, `width`, `height`), attributes (`text`, `name`, `alt_title`), and style (`FillColor`, `ZOrder`). For `ConnectorShape`s it extracts `StartShape` and `EndShape` directly — so in a flowchart the agent knows _which boxes are connected to which_, not just the labels.
 - **Writer `writer_tree`** builds a navigable index of headings/body paragraphs from `OutlineLevel`, letting the model "skim" a TOC and zoom into sections rather than read 100 pages linearly.
@@ -146,7 +146,7 @@ Beyond `=PY()` (below), Calc supports pivot-table analysis, logical-error detect
 
 ### 4. Scientific Python Integration (The Compute Bridge)
 
-LibreOffice ships its own embedded Python. Compiled libraries such as **NumPy** must match that interpreter's ABI — loading a system `pip install numpy` inside the extension can **crash the whole office suite**. WriterAgent's answer is to never mix interpreters in memory.
+LibreOffice ships its own embedded Python. Compiled libraries such as **NumPy** must match that interpreter's ABI — loading a system `pip install numpy` inside the extension can **crash the whole office suite**. OfficeAgent's answer is to never mix interpreters in memory.
 
 #### User-Provided Venv, Out-of-Process Warm Worker
 
@@ -173,7 +173,7 @@ Full design, security model, LibrePythonista comparison, and roadmap: **[Enablin
 
 ### 5. Professional Engineering Standards (The Foundation)
 
-The quality of a product is hidden in the details. WriterAgent includes:
+The quality of a product is hidden in the details. OfficeAgent includes:
 
 #### Static Analysis & Type Checking
 
@@ -189,7 +189,7 @@ A gettext pipeline (`i18n.py`, `_()`) serves **34 locale catalogs**. String extr
 
 #### Beyond UI Strings: Deep Linguistic Infrastructure
 
-Internationalization in WriterAgent extends far beyond translating user-interface strings. Robust document processing across 36+ languages demands script-specific systems engineering (`plugin/writer/locale/grammar_proofread_locale.py`): full Unicode 15.1 sentence support across 30+ non-Latin scripts, and specialized whitespace segmentation for unspaced languages like Thai. Can auto-detect and set language on text as it's typed, and then run the appropriate grammar checking.
+Internationalization in OfficeAgent extends far beyond translating user-interface strings. Robust document processing across 36+ languages demands script-specific systems engineering (`plugin/writer/locale/grammar_proofread_locale.py`): full Unicode 15.1 sentence support across 30+ non-Latin scripts, and specialized whitespace segmentation for unspaced languages like Thai. Can auto-detect and set language on text as it's typed, and then run the appropriate grammar checking.
 
 #### The "Lab": Internal Evaluation
 
@@ -213,7 +213,7 @@ This document is a map, not the territory. For every area above there is a topic
 | UNO thread safety                | [`framework/uno-thread-safety.md`](framework/uno-thread-safety.md)                                                                 |
 | Exception policy                 | [`framework/exception-policy.md`](framework/exception-policy.md)                                                                   |
 | NumPy & Python bridge            | [`enabling_numpy_in_libreoffice.md`](enabling_numpy_in_libreoffice.md)                                                             |
-| LibrePy / WriterAgent split      | [`scripting/librepy-split.md`](scripting/librepy-split.md)                                                                         |
+| LibrePy / OfficeAgent split      | [`scripting/librepy-split.md`](scripting/librepy-split.md)                                                                         |
 | MCP protocol                     | [`mcp-protocol.md`](mcp-protocol.md)                                                                                               |
 | Embeddings & search              | [`embeddings.md`](embeddings.md)                                                                                                   |
 | Benchmarks & eval                | [`eval/benchmarks.md`](eval/benchmarks.md)                                                                                         |

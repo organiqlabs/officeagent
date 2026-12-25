@@ -1,4 +1,4 @@
-"""Generate an adjustable-resolution sunset illustration in WriterAgent using NumPy arrays.
+"""Generate an adjustable-resolution sunset illustration in OfficeAgent using NumPy arrays.
 
 Coordinates are in 1/100 mm from the top-left corner of the page (x increases
 rightward, y increases downward). Each layer stores its triangles in one 3D
@@ -118,7 +118,7 @@ def generate_jittered_grid(
 
 
 class SunsetScene:
-    """Builds and tracks low-poly triangle shapes in WriterAgent."""
+    """Builds and tracks low-poly triangle shapes in OfficeAgent."""
 
     def __init__(self) -> None:
         self.refs: list[int] = []

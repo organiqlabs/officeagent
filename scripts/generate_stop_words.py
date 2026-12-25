@@ -85,7 +85,7 @@ def main() -> None:
             data[lang] = _from_iso(all_sw[iso])
 
     lines = [
-        "# WriterAgent - AI Writing Assistant for LibreOffice",
+        "# OfficeAgent - AI Writing Assistant for LibreOffice",
         "# Copyright (c) 2024 John Balis",
         "# Copyright (c) 2026 KeithCu (modifications and relicensing)",
         "#",

@@ -254,11 +254,11 @@ def manual_index(doc_type: str | None = "writer", *, include_mcp: bool = False) 
     generic topics and says the full set follows the open document's type."""
     if doc_type is None:
         lines = [
-            "WriterAgent how-to topics — call manual_read(topic) to read one. No document is open; "
+            "OfficeAgent how-to topics — call manual_read(topic) to read one. No document is open; "
             "topics follow the open document's type (writer, calc, draw). Available now:"
         ]
     else:
-        lines = ["WriterAgent how-to topics — call manual_read(topic) to read one:"]
+        lines = ["OfficeAgent how-to topics — call manual_read(topic) to read one:"]
     lines += [f"- {t.id}: {t.summary}" for t in _topics_for(doc_type, include_mcp=include_mcp)]
     return "\n".join(lines)
 

@@ -1,8 +1,8 @@
 # Draw/Impress Specialized Toolsets
 
-This document describes Draw/Impress tool organization, current implementation status, and roadmap for **WriterAgent**.
+This document describes Draw/Impress tool organization, current implementation status, and roadmap for **OfficeAgent**.
 
-> **Note**: Draw and Impress share the same UNO foundation. WriterAgent treats them as a unified domain with presentation-specific extensions.
+> **Note**: Draw and Impress share the same UNO foundation. OfficeAgent treats them as a unified domain with presentation-specific extensions.
 
 **Related:** [small-model steal advice (not a SKILL paste)](ppt-master-steal-for-small-models.md) · [LO-first M0′ probe results](impress-lo-first-m0-probe-results.md) (PR #788)
 
@@ -123,7 +123,7 @@ The `math` domain is declared on `ToolDrawMathBase` in `plugin/draw/base.py`, ne
 
 > **Superseded:** Draw/Impress image insertion and generation shipped in [`plugin/writer/images/images.py`](../../plugin/writer/images/images.py) (domain `images`); the pre-implementation sketch below was not implemented as written.
 
-WriterAgent leverages the native Draw/Impress toolset to manage presentation layouts, including centering generated images on slides using explicit shape manipulation. **This layout strategy is derived directly from the explicit shape-handling implementation in LibreAI's `UnoHelper.cpp`.**
+OfficeAgent leverages the native Draw/Impress toolset to manage presentation layouts, including centering generated images on slides using explicit shape manipulation. **This layout strategy is derived directly from the explicit shape-handling implementation in LibreAI's `UnoHelper.cpp`.**
 
 #### The Concept
 
@@ -218,7 +218,7 @@ These are **two different problems**. The old “Forms ✅ Complete” row only 
 | **B. Live ControlShapes** | `com.sun.star.drawing.ControlShape` + `com.sun.star.form.component.*`                                                                           | Shared `form_*` (list/edit/delete by **name** or draw-page index; checkbox/radio `State`) | Index-only addressing — non-controls between widgets shift the draw-page index.        |
 | **C. PDF AcroForm**       | Live PDF form widgets                                                                                                                           | **Out of scope.** Not a product API.                                                      | Do not add AcroForm bindings.                                                          |
 
-**Staging fact, not a product claim:** File → Open on a PDF often imports as an editable Draw stand-in. That is harness/eval staging (see [peer messaging §4.7](../chat/peer-messaging.md#47-gmp-staging--not-a-pdf-product)). WriterAgent does **not** edit PDFs and does **not** expose an AcroForm API.
+**Staging fact, not a product claim:** File → Open on a PDF often imports as an editable Draw stand-in. That is harness/eval staging (see [peer messaging §4.7](../chat/peer-messaging.md#47-gmp-staging--not-a-pdf-product)). OfficeAgent does **not** edit PDFs and does **not** expose an AcroForm API.
 
 ### 3.1 ControlShapes vs paper-form fill
 
@@ -387,7 +387,7 @@ class AlignShapes(ToolDrawShapeBase):
 
 - `insert_draw_table`: oversized `data` is rejected before any shape is created.
 - The grid is grown before `setSize`, so columns and rows share the requested width and height evenly. Growth is one `insertByIndex(index, count)` per axis and the result is verified; cells are then populated via `getCellByPosition(col, row)`.
-- The table edits run in one compound undo step titled `WriterAgent: Insert table`; `page.add` itself records no undo action in Draw, so undo does not remove the shape.
+- The table edits run in one compound undo step titled `OfficeAgent: Insert table`; `page.add` itself records no undo action in Draw, so undo does not remove the shape.
 
 ---
 

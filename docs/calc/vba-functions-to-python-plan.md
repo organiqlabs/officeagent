@@ -81,7 +81,7 @@ A prototype came first. Where it differed from Excel or Basic is where several r
 - a workbook whose date base is not 1899-12-30
 - `Currency`, `Decimal`, `Hex` and `Oct`, `Option Base`, fractional `Step`, and bitwise `And`/`Or`/`Not`, until a real file needs one. The rules are in section 6, but the first version refuses them
 
-No new WriterAgent API is part of this plan. Section 11 has the numbers for choosing one later.
+No new OfficeAgent API is part of this plan. Section 11 has the numbers for choosing one later.
 
 ## 3. Reading the VBA
 
@@ -245,7 +245,7 @@ A menu item, **Convert VBA Functions to Python…** ([dialog.py](../../plugin/ca
 
 A reason names the line and the word that caused it. One undo step takes back the cells and the initialization script. A script that was edited since stays as it is.
 
-It ships in WriterAgent and LibrePy (both the helper module and the menu item). The Collabora compute bundle ships the helper module, but converted workbooks run there only once Collabora sends the initialization script ([section 7](#7-cells)).
+It ships in OfficeAgent and LibrePy (both the helper module and the menu item). The Collabora compute bundle ships the helper module, but converted workbooks run there only once Collabora sends the initialization script ([section 7](#7-cells)).
 
 ## 9. How answers are checked
 

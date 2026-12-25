@@ -318,7 +318,7 @@ def ensure_writeragent_proofreader_configured(ctx: Any) -> None:
         _harper_module().maybe_start_harper_async(ucd)
     except Exception as e:
         log.warning("[grammar] ensure_writeragent_proofreader_configured: could not warmup harper: %s", e)
-    log.info("[grammar] Doc-tab AI grammar on — if Writer does not underline yet, set WriterAgent as the active grammar checker under Tools → Options → Language Settings → Writing aids for the document language (same locales as the extension’s UI translation set).")
+    log.info("[grammar] Doc-tab AI grammar on — if Writer does not underline yet, set OfficeAgent as the active grammar checker under Tools → Options → Language Settings → Writing aids for the document language (same locales as the extension’s UI translation set).")
 
 
 def _set_proofreading_end_positions(a_res: Any, py_pos: int, u16_map: Utf16OffsetMap) -> None:
@@ -919,7 +919,7 @@ class WriterAgentAiGrammarProofreader(unohelper.Base, XProofreader, XServiceInfo
     # --- XServiceDisplayName ---
     def getServiceDisplayName(self, aLocale: Any) -> str:
         # Keep the product brand untranslated; only localize the role label.
-        return f"WriterAgent {i18n._('AI Grammar')}"
+        return f"OfficeAgent {i18n._('AI Grammar')}"
 
 
 try:

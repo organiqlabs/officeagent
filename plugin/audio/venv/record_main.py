@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     if _SCRIPT_DIR in sys.path:
         sys.path.remove(_SCRIPT_DIR)
 
-    parser = argparse.ArgumentParser(description="WriterAgent venv audio recorder")
+    parser = argparse.ArgumentParser(description="OfficeAgent venv audio recorder")
     parser.add_argument("--output", required=True, help="Path to write the WAV file")
     parser.add_argument("--silence-stop-ms", type=int, default=DEFAULT_SILENCE_STOP_MS)
     args = parser.parse_args(argv)

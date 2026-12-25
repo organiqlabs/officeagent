@@ -483,7 +483,7 @@ def test_debug_endpoint_auth_matrix(monkeypatch):
         mock_tunnel.is_running = True
         monkeypatch.setattr("plugin.mcp_server.current_tunnel", lambda: mock_tunnel)
         req = MockHandler({
-            "X-WriterAgent-Debug-Token": "secret-token-123",
+            "X-OfficeAgent-Debug-Token": "secret-token-123",
             "X-Forwarded-For": "1.2.3.4",
         })
         req.client_address = ("127.0.0.1", 12345)
@@ -491,14 +491,14 @@ def test_debug_endpoint_auth_matrix(monkeypatch):
         assert req.sent_responses == [200]
 
         # 3. Non-loopback peer with token -> 403
-        req = MockHandler({"X-WriterAgent-Debug-Token": "secret-token-123"})
+        req = MockHandler({"X-OfficeAgent-Debug-Token": "secret-token-123"})
         req.client_address = ("192.168.1.50", 12345)
         _invoke_debug(handler, method, req)
         assert req.sent_responses == [403]
 
         # 4. Request with Origin header -> 403 with valid token
         req = MockHandler({
-            "X-WriterAgent-Debug-Token": "secret-token-123",
+            "X-OfficeAgent-Debug-Token": "secret-token-123",
             "Origin": "http://localhost:3000",
         })
         req.client_address = ("127.0.0.1", 12345)
@@ -523,7 +523,7 @@ def test_debug_non_ascii_token_compares_utf8_bytes():
     )
     for protocol, token, expect in cases:
         for method in ("GET", "POST"):
-            req = MockHandler({"X-WriterAgent-Debug-Token": token})
+            req = MockHandler({"X-OfficeAgent-Debug-Token": token})
             req.client_address = ("127.0.0.1", 9)
             _invoke_debug(protocol, method, req)
             assert req.sent_responses == [expect]
@@ -535,7 +535,7 @@ def test_debug_missing_or_malformed_peer_is_forbidden(addr):
     services = MagicMock()
     protocol = MCPProtocolHandler(services, debug_token="secret-token-123")
     for method in ("GET", "POST"):
-        req = MockHandler({"X-WriterAgent-Debug-Token": "secret-token-123"})
+        req = MockHandler({"X-OfficeAgent-Debug-Token": "secret-token-123"})
         req.client_address = addr
         _invoke_debug(protocol, method, req)
         assert req.sent_responses == [403]
@@ -549,7 +549,7 @@ def test_handle_debug_post_rejects_non_object_json(payload):
     raw = json.dumps(payload).encode("utf-8")
     mock_req = MockHandler({
         "Content-Length": str(len(raw)),
-        "X-WriterAgent-Debug-Token": "test-token",
+        "X-OfficeAgent-Debug-Token": "test-token",
     }, body=raw)
     mock_req.client_address = ("127.0.0.1", 12345)
     handler.handle_debug_post(HttpTransport(mock_req))

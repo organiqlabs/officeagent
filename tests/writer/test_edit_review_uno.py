@@ -75,7 +75,7 @@ def test_records_tags_author_and_restores_uno(ctx, doc):
     token = session.changes[0].token
     assert token.startswith("wa-review:"), token
     assert all(r["RedlineComment"] == token for r in rls), "BOTH redlines carry the change token: %r" % rls
-    assert all(r["RedlineAuthor"] == "WriterAgent" for r in rls), "agent attribution: %r" % rls
+    assert all(r["RedlineAuthor"] == "OfficeAgent" for r in rls), "agent attribution: %r" % rls
     assert doc.getPropertyValue("RecordChanges") is False, "prior OFF state restored"
 
 
@@ -452,7 +452,7 @@ def test_untagged_pending_change_is_not_reported_resolved_uno(ctx, doc):
     controller = doc.getCurrentController()
     controller.select(find_first(doc, "NEWWORDtwo"))
     execute_dispatch(ctx, controller, ".uno:AcceptTrackedChange")
-    assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == [("Format", "WriterAgent")]
+    assert [(r["type"], r["RedlineAuthor"]) for r in list_redlines(doc)] == [("Format", "OfficeAgent")]
     result = session.wait_for_review(timeout=2, poll=0.05)
     assert result["complete"] is True, result
     assert result["changes"][0]["outcome"] == "accepted", result

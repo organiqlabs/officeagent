@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold localhost:8765 so WriterAgent MCP start can fail with a port-in-use dialog.
+"""Hold localhost:8765 so OfficeAgent MCP start can fail with a port-in-use dialog.
 
 Usage:
   python scripts/hold_mcp_port.py

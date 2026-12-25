@@ -1,8 +1,8 @@
-# Formal Verification Strategy for WriterAgent
+# Formal Verification Strategy for OfficeAgent
 
-This document explores the theoretical foundation and practical application of formal verification (FV) to the WriterAgent Python codebase.
+This document explores the theoretical foundation and practical application of formal verification (FV) to the OfficeAgent Python codebase.
 
-**Critical Architectural Assumption:** WriterAgent relies heavily on LibreOffice's UNO API. For the scope of this document and any FV efforts, **we treat the UNO C++ bridge as an axiomatically sound, 100% reliable external environment.** We have no interest in verifying LibreOffice itself. If a UNO method is called with correct parameters, we assume it succeeds. Our FV scope is strictly constrained to proving the correctness of _our_ Python code: our data transformations, parsing logic, state management, and algorithmic safety.
+**Critical Architectural Assumption:** OfficeAgent relies heavily on LibreOffice's UNO API. For the scope of this document and any FV efforts, **we treat the UNO C++ bridge as an axiomatically sound, 100% reliable external environment.** We have no interest in verifying LibreOffice itself. If a UNO method is called with correct parameters, we assume it succeeds. Our FV scope is strictly constrained to proving the correctness of _our_ Python code: our data transformations, parsing logic, state management, and algorithmic safety.
 
 ---
 
@@ -33,7 +33,7 @@ We evaluate the current Python verification ecosystem strictly for its utility o
 [`deal`](https://deal.readthedocs.io/) implements Design by Contract (DbC), heavily inspired by Hoare logic and the Eiffel language. It uses decorators (`@deal.pre`, `@deal.post`, `@deal.inv`) to define axioms and theorems about functions.
 
 - **The Verifier (`deal-solver`):** `deal` includes an experimental static verifier that attempts to translate the Python AST and the contracts directly into Z3 theorems.
-- **The CS Reality:** It is a fascinating academic exercise but practically unworkable for WriterAgent. It requires absolute referential transparency, does not support most of the Python standard library, cannot model sets or complex OOP structures, and fails on unbounded loops.
+- **The CS Reality:** It is a fascinating academic exercise but practically unworkable for OfficeAgent. It requires absolute referential transparency, does not support most of the Python standard library, cannot model sets or complex OOP structures, and fails on unbounded loops.
 
 ### B. CrossHair: The Concolic Testing Engine
 
@@ -122,7 +122,7 @@ Why this appears:
 TypeError: typing.Literal['int', 'float', 'bool'] is not a module, class, method, or function.
 ```
 
-WriterAgent fixed this for `payload_codec` by using `str` in public signatures instead of `Literal` in parameters CrossHair must proxy. If `cover` dies with a traceback, fix annotations or narrow the target file—do not treat it as a serialization bug.
+OfficeAgent fixed this for `payload_codec` by using `str` in public signatures instead of `Literal` in parameters CrossHair must proxy. If `cover` dies with a traceback, fix annotations or narrow the target file—do not treat it as a serialization bug.
 
 ##### Filtered live output (`make crosshair-cover`)
 
@@ -179,14 +179,14 @@ That produces tests of the form `assert foo(args) == <whatever it got>`. **Do no
 
 **`cover` does not replace `check` or round-trip tests.** It tells you _where the code has been_; `check` tells you whether _contracts broke_; pytest tells you whether _product behavior matches intent_.
 
-##### Scope and cost (WriterAgent defaults)
+##### Scope and cost (OfficeAgent defaults)
 
 - **`make crosshair-cover`** runs on the **entire** [`plugin/scripting/payload_codec.py`](../../plugin/scripting/payload_codec.py) with **no** `--per_condition_timeout`—correctness over speed; can take a long time.
 - **`make crosshair-check`** is the contract pass on the same file; use both when hardening serialization.
 - **`make crosshair-check-all`** discovers every `plugin/**/*.py` that decorates a function or class with `@deal.*` (AST check; comments and docstrings that mention `@deal.` do not count) and runs `crosshair check --analysis_kind=deal` **one FQN at a time** (live tee — not a process pool). Prints `[CHECK START] path :: fqn` **before** each spawn so a hang names the current callable (CrossHair `-v` often logs `Analyzing …` only after that condition finishes). After the first tagged line of the sweep, each `[CHECK …]` line includes `| Prev M:SS` (wall time since the previous emitted tagged line — GitHub Actions logs are append-only, so this is how a stuck post/pre shows up; first line has no Prev). Cover-all does not stamp Prev. Three presets only (same numbers as cover-all): **regular** (default) is `--max_uninteresting_iterations=25 --per_condition_timeout=5` plus a hard **120s per-module wall** (kill process group; timeout is exit 0 / not a sweep failure); **medium** (`make crosshair-check-all-medium` / `--medium`) is `--max_uninteresting_iterations=75 --per_condition_timeout=20` plus a hard **600s per-module wall**; **deep** (`make crosshair-check-all-deep` / `--deep`) is `--max_uninteresting_iterations=200` with no per-condition timeout and no wall (hour-scale). Speed comes from the short `WRITERAGENT_CROSSHAIR=1` deal table (A–Z, 20 rows, tiny shapes) plus complete `@deal.pre` caps / `# crosshair: off` on callable+regex helpers, not from timeouts. In **regular** mode only, `payload_codec` uses a tighter **5 / 5s** bound; medium, deep, and `make crosshair-check` stay the longer codec dives. Formatted output is teed to [`build/crosshair-check-all.log`](../build/crosshair-check-all.log). Not part of `make test`. Failures are CrossHair **errors** / engine crashes only; `NOT_CONFIRMED` / `UNABLE` and wall timeouts are informational. List targets with `python scripts/crosshair_check_all.py --list` (numbered `  42  plugin/...` rows); pass explicit paths to check a subset. Resume from a hang with `--start-at N` / `make crosshair-check-all-deep START_AT=42` (1-based, same N as `[N/total]` headers; does not reindex). **`CROSSHAIR_CHECK_ALL_SKIP` is empty** — disable hostility in source (`# crosshair: off` per callable or column-0 module-level, and/or CrossHair shims), not via skip-list entries.
 - **`make crosshair-cover-all`** uses the same `@deal.` discovery and the same short `WRITERAGENT_CROSSHAIR=1` deal table (set in `main`, as the process-pool `initializer`, and at each worker entry before CrossHair spawn — spawn workers re-import without inheriting a parent-set env). **`CROSSHAIR_COVER_ALL_SKIP` is empty.** Upstream `cover` ignores `# crosshair: off`, so cover-all expands each file to FQNs via [`cover_fqns_for_module`](../../scripts/crosshair_stream.py): a **column-0 module** `# crosshair: off` yields no FQNs (auto-skip); otherwise per-callable offs are dropped. Prefer `UNDER_CROSSHAIR` from `deal_shim` (import-time `WRITERAGENT_CROSSHAIR=1`, never sniff `sys.modules["crosshair"]`) when contracts should still run (see `json_utils.repair_json`); escalate to `# crosshair: off` when the engine still crashes; use **module-level** off when the file is ≥95% hostile; refactor large host+algorithm mixes. Runs in a **process pool** (default workers `max(2, cpu_count - 2)`; override with `--jobs N`). Submit order: modules **not** in `COVER_ALL_SCHEDULE_ORDER` first (stable by path — new `@deal.` files until timed), then **longest-first** known schedule (measured regular-run timings). `--start-at N` skips the first N−1 modules in **that** submit list (not check-all's sorted discovery order); live banners stay finish-order `[completed/total]`. Three presets only: **regular** (default) is `--max_uninteresting_iterations=25 --per_condition_timeout=5` (breadth over depth) plus a hard **120s per-module wall** (kill process group; timeout is exit 0 / not a sweep failure); **medium** (`make crosshair-cover-all-medium` / `--medium`) is `--max_uninteresting_iterations=75 --per_condition_timeout=20` plus a hard **600s per-module wall**; **deep** (`make crosshair-cover-all-deep` / `--deep`) is `--max_uninteresting_iterations=200` with no per-condition timeout and no wall (hour-scale). In **regular** mode only, `payload_codec` uses a tighter **5 / 5s** bound; medium, deep, and `make crosshair-cover` stay the longer codec dives. Cover/check are always **budgeted partial** exploration—not exhaustive proofs. Each worker still owns one CrossHair process per module; formatted output is buffered and printed as a whole block when that module finishes (completion order—no interleaved lines). Tee: [`build/crosshair-cover-all.log`](../build/crosshair-cover-all.log); per-module durations (longest first) in [`build/crosshair-cover-all-timings.json`](../build/crosshair-cover-all-timings.json). Failures are `CrossHairInternal` / process crashes only—few examples and wall timeouts do not fail the sweep. List targets with `python scripts/crosshair_cover_all.py --list` (numbered submit-order indices).
 
-**WriterAgent reference module:** [`plugin/scripting/payload_codec.py`](../../plugin/scripting/payload_codec.py) — see [`../scripting/serialization-verification.md`](../scripting/serialization-verification.md).
+**OfficeAgent reference module:** [`plugin/scripting/payload_codec.py`](../../plugin/scripting/payload_codec.py) — see [`../scripting/serialization-verification.md`](../scripting/serialization-verification.md).
 
 **CrossHair + `typing.Literal`:** CrossHair cannot proxy `Literal[...]` (it calls `get_type_hints` on the literal itself). Use `str` in function **parameter** annotations and in **TypedDict fields** that may land on the type heap via imports; keep `Literal` aliases (e.g. `HeaderMode`) for casts/comments only. Parameter case fixed in `payload_codec.py`. [`errors.py`](../../plugin/framework/errors.py) used to keep `ToolSuccess`/`ToolError` status fields as `str` for the same CrossHair reason (flaky check-all crashes on importers such as `stream_normalizer`); those unused TypedDicts have been removed. Dataclass / param case for excel `HeaderMode` in [`models.py`](../../plugin/calc/excel_py_convert/models.py) + [`to_dag.py`](../../plugin/calc/excel_py_convert/to_dag.py) (`role` field uses `str`).
 
@@ -300,7 +300,7 @@ See the **`cover`** subsection above for how to interpret examples vs exploratio
 
 ---
 
-## 3. Execution Roadmap: Hardening WriterAgent's Pure Logic
+## 3. Execution Roadmap: Hardening OfficeAgent's Pure Logic
 
 To implement FV at scale across a ~23 KLOC codebase (excluding tests and vendored contrib), we must employ **Assume-Guarantee Reasoning** (a standard composition formal method). We "assume" the correctness of UNO, and we "guarantee" the correctness of our logic under those assumptions.
 
@@ -362,7 +362,7 @@ Malformed / truncated SSE is pytest ([`test_client_llm.py`](../../tests/framewor
 
 ## Why we refactored orchestration into pure state machines
 
-WriterAgent’s hardest code paths sit in **Tier 2 orchestration** (see §3 Phase 1): the chat tool loop, send handlers, sidebar button lifecycle, MCP request handling, and related wiring (`panel_factory.py`, `tool_loop.py`, `send_handlers.py`, HTTP MCP). In that layer, behavior was historically driven by **implicit state** scattered across instance fields, together with threads, network I/O, and UNO calls. That combination makes correct behavior **difficult to reason about**, **expensive to test** (full LibreOffice or heavy harnesses), and **easy to get wrong at the edges**—for example Stop versus stream completion, tool ordering and pending-tool queues, or Send/Stop mutual exclusion.
+OfficeAgent’s hardest code paths sit in **Tier 2 orchestration** (see §3 Phase 1): the chat tool loop, send handlers, sidebar button lifecycle, MCP request handling, and related wiring (`panel_factory.py`, `tool_loop.py`, `send_handlers.py`, HTTP MCP). In that layer, behavior was historically driven by **implicit state** scattered across instance fields, together with threads, network I/O, and UNO calls. That combination makes correct behavior **difficult to reason about**, **expensive to test** (full LibreOffice or heavy harnesses), and **easy to get wrong at the edges**—for example Stop versus stream completion, tool ordering and pending-tool queues, or Send/Stop mutual exclusion.
 
 The refactor **separates concerns** in the same “hexagonal” spirit as the rest of this document: **pure transition functions** `next_state(state, event) -> (new_state, effects)` with **effects represented as data** (simple strings plus small dataclasses). Side effects—threads, HTTP, UNO, subprocesses—stay in **interpreters** that run outside the transition function. **Phase 5** below catalogs what was extracted and the pragmatic patterns we used (and deliberately did not use).
 
@@ -725,9 +725,9 @@ When sanitizing formulas, range bindings, or prefixes (e.g. `format_data_binding
 
 ## Conclusion
 
-By adopting concolic execution (CrossHair) and Design by Contract (`deal`), we can elevate the reliability of WriterAgent's pure algorithmic core from "empirically tested" to "mathematically robust." We acknowledge the intractability of verifying the entire application, and instead focus our SMT solvers exclusively on the pure data-transformation pipelines that feed our axiomatic UNO environment.
+By adopting concolic execution (CrossHair) and Design by Contract (`deal`), we can elevate the reliability of OfficeAgent's pure algorithmic core from "empirically tested" to "mathematically robust." We acknowledge the intractability of verifying the entire application, and instead focus our SMT solvers exclusively on the pure data-transformation pipelines that feed our axiomatic UNO environment.
 
-## Practical Implementation Guide for WriterAgent
+## Practical Implementation Guide for OfficeAgent
 
 ### Step 1: Framework-First Verification (Recommended Starting Point)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - offline folder search routing eval (hybrid / FTS / vec legs).
+# OfficeAgent - offline folder search routing eval (hybrid / FTS / vec legs).
 """Measure top-1 file routing on a labeled query set (see docs/embeddings.md § Evaluation reference).
 
 Example:
@@ -62,7 +62,7 @@ SHORT_QUERIES: tuple[LabeledQuery, ...] = (
     LabeledQuery("cross document search", "part3.odt", "short"),
     LabeledQuery("grammar", "part4.odt", "short"),
     LabeledQuery("venv worker", "part5.odt", "short"),
-    LabeledQuery("WriterAgent", "part5.odt", "short"),
+    LabeledQuery("OfficeAgent", "part5.odt", "short"),
     LabeledQuery("python calc formula", "part5.odt", "short"),
     LabeledQuery("streaming", None, "short", note="ambiguous draft vs partN"),
     LabeledQuery("semantic search", None, "short", note="ambiguous draft vs partN"),

@@ -259,7 +259,7 @@ def _cmdline_matches_firefox_profile(pid: int, profile_dir: str) -> bool:
 def _orphan_pid(pidfile: str, profile_dir: str) -> int | None:
     """Return Firefox PID from *pidfile* when its cmdline still matches *profile_dir*.
 
-    The caller holds the profile lock, so no live WriterAgent owns that process.
+    The caller holds the profile lock, so no live OfficeAgent owns that process.
     The record is never removed, so a recycled PID is expected and the argv match
     is what keeps an unrelated process alive. Reading the first line also accepts
     the older two-line file.
@@ -326,7 +326,7 @@ def _launch_firefox(profile_dir: str) -> FirefoxBidiClient:
     orphan_pid = _orphan_pid(pidfile, profile_dir)
     if orphan_pid is not None:
         # Do not attach first: Firefox keeps the dead owner's session reserved.
-        log.warning("Killing orphaned WriterAgent Firefox (pid=%d) holding profile", orphan_pid)
+        log.warning("Killing orphaned OfficeAgent Firefox (pid=%d) holding profile", orphan_pid)
         best_effort(lambda: _terminate_pid(orphan_pid), "firefox bidi: kill orphan")
         time.sleep(0.3)
 

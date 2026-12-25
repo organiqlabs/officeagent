@@ -127,7 +127,7 @@ def test_platform_profile_and_seed(
     bundle_root = tmp_path / "bundle"
     seed_root = tmp_path / "bundle.seed"
     expected_profile = seed_root.joinpath(*profile_parts)
-    run.seed_mock.assert_called_once_with(seed_root / "WriterAgent.oxt", expected_profile)
+    run.seed_mock.assert_called_once_with(seed_root / "OfficeAgent.oxt", expected_profile)
 
     uno_call = run.run_calls[-1]
     assert uno_call["cwd"] == str(bundle_root)

@@ -1,18 +1,18 @@
 # OS Secret Storage (`keystore.py`)
 
-WriterAgent stores LLM API keys (`api_keys_by_endpoint`) and `widget: password` module settings (such as `mcp.tunnel_provider_token`) in the platform's native credential store when available, keeping only a reference token in `writeragent.json`.
+OfficeAgent stores LLM API keys (`api_keys_by_endpoint`) and `widget: password` module settings (such as `mcp.tunnel_provider_token`) in the platform's native credential store when available, keeping only a reference token in `writeragent.json`.
 
 Implementation: [`plugin/framework/keystore.py`](../../plugin/framework/keystore.py), wired through [`plugin/framework/config.py`](../../plugin/framework/config.py) and [`plugin/framework/config_schema.py`](../../plugin/framework/config_schema.py).
 
 ## Backends
 
-All items share the service name `"WriterAgent"`.
+All items share the service name `"OfficeAgent"`.
 
 | Platform    | Backend                                           | Library / API                                                                                                                 | Label                |
 | ----------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------- |
 | Linux / BSD | Secret Service (gnome-keyring, Plasma `ksecretd`) | `ctypes` on `libsecret-1.so.0` + `libglib-2.0.so.0` (`org.freedesktop.Secret.Generic`, `SECRET_SCHEMA_DONT_MATCH_NAME`)       | `Secret Service`     |
 | macOS       | Keychain                                          | `ctypes` on `Security.framework` and `CoreFoundation.framework` (`SecItemCopyMatching`, `SecItemAdd`, `SecItemDelete`)        | `Keychain`           |
-| Windows     | Credential Manager                                | `ctypes` on `advapi32.dll` (`CredReadW`, `CredWriteW`, `CredDeleteW`, `CRED_PERSIST_ENTERPRISE`, target `WriterAgent/<name>`) | `Credential Manager` |
+| Windows     | Credential Manager                                | `ctypes` on `advapi32.dll` (`CredReadW`, `CredWriteW`, `CredDeleteW`, `CRED_PERSIST_ENTERPRISE`, target `OfficeAgent/<name>`) | `Credential Manager` |
 
 ## Reference format and naming
 
@@ -46,14 +46,14 @@ Set `WRITERAGENT_KEYSTORE=0` in the environment to disable the OS store and keep
 ## Inspecting or deleting stored items
 
 - **Linux (Secret Service):**
-  - Inspect: `secret-tool lookup service WriterAgent username api_key:<normalized_url>`
-  - Delete: `secret-tool clear service WriterAgent username api_key:<normalized_url>`
-- **macOS (Keychain):** Open **Keychain Access** and search for `WriterAgent`.
-- **Windows (Credential Manager):** Open **Credential Manager** → **Windows Credentials** → **Generic Credentials** and look for `WriterAgent/...`.
+  - Inspect: `secret-tool lookup service OfficeAgent username api_key:<normalized_url>`
+  - Delete: `secret-tool clear service OfficeAgent username api_key:<normalized_url>`
+- **macOS (Keychain):** Open **Keychain Access** and search for `OfficeAgent`.
+- **Windows (Credential Manager):** Open **Credential Manager** → **Windows Credentials** → **Generic Credentials** and look for `OfficeAgent/...`.
 
 ## Downgrade and portability notes
 
-- **Downgrading** to an older WriterAgent version that does not understand `keystore:` references will send the literal `keystore:<hex>` string as the API key or tunnel token, causing authentication failures until the key is re-entered in Settings.
+- **Downgrading** to an older OfficeAgent version that does not understand `keystore:` references will send the literal `keystore:<hex>` string as the API key or tunnel token, causing authentication failures until the key is re-entered in Settings.
 - **Copying `writeragent.json`** to another machine or OS user account no longer transfers secrets; re-enter keys on the target machine.
 - **Multiple LibreOffice profiles** under the same OS user account share the same OS store items per normalized endpoint URL; clearing a key in one profile deletes that shared OS store item for every profile on that OS account.
 

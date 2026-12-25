@@ -1,6 +1,6 @@
 # LibreOffice DOM (LO-DOM) & Semantic Trees
 
-WriterAgent introduces the concept of a **LibreOffice Document Object Model (LO-DOM)** to help AI agents understand complex visual and hierarchical layouts natively, without relying on expensive and opaque image-based screenshots.
+OfficeAgent introduces the concept of a **LibreOffice Document Object Model (LO-DOM)** to help AI agents understand complex visual and hierarchical layouts natively, without relying on expensive and opaque image-based screenshots.
 
 ## The Problem with Screenshots
 
@@ -34,7 +34,7 @@ Writer documents use a different hierarchy based on `OutlineLevel`. The `get_tre
 
 ### Writer (Page-by-Page Context & Embedded Shapes)
 
-While `get_tree` extracts the heading structure, language models suffer from the "Needle in a Haystack" problem when fed too much data. To solve this, WriterAgent employs a **Page-by-Page Strategy**.
+While `get_tree` extracts the heading structure, language models suffer from the "Needle in a Haystack" problem when fed too much data. To solve this, OfficeAgent employs a **Page-by-Page Strategy**.
 
 The `page_get_objects` tool jumps the view cursor to a specific physical page and extracts a highly concentrated, multimodal JSON snapshot:
 

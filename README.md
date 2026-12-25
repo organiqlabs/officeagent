@@ -1,6 +1,6 @@
-# WriterAgent, LibrePy & LibreHarper
+# OfficeAgent, LibrePy & LibreHarper
 
-![WriterAgent logo](https://raw.githubusercontent.com/KeithCu/writeragent/master/extension/assets/logo.jpg)
+![OfficeAgent logo](https://raw.githubusercontent.com/KeithCu/writeragent/master/extension/assets/logo.jpg)
 
 [![License: GPL v3+](https://img.shields.io/badge/License-GPL%20v3%2B-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
@@ -16,7 +16,7 @@
 
 **[Download the latest release](https://github.com/KeithCu/writeragent/releases/latest)** · [Feature index](https://github.com/KeithCu/writeragent/blob/master/docs/features.md) · [Install guide](https://github.com/KeithCu/writeragent/blob/master/docs/install-troubleshooting.md) · [NumPy in LibreOffice](https://github.com/KeithCu/writeragent/blob/master/docs/enabling_numpy_in_libreoffice.md) · [Discussions](https://github.com/KeithCu/writeragent/discussions)
 
-![WriterAgent chat sidebar helping with a document](https://raw.githubusercontent.com/KeithCu/writeragent/master/Showcase/WriterAgentUI.png)
+![OfficeAgent chat sidebar helping with a document](https://raw.githubusercontent.com/KeithCu/writeragent/master/Showcase/WriterAgentUI.png)
 
 ## What you can do with it
 
@@ -32,20 +32,20 @@ The project ships three extensions. **Install only one at a time.**
 
 | Package                                                                                                              | Best for          | What's included                                                                                                                                                                                                                                                  |
 | :------------------------------------------------------------------------------------------------------------------- | :---------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🤖 **[WriterAgent](https://github.com/KeithCu/writeragent/blob/master/docs/features.md)** (`WriterAgent.oxt`)        | Most people       | Everything in LibrePy and LibreHarper, plus the AI sidebar, `=PROMPT()`, web research, and the MCP server and client                                                                                                                                             |
+| 🤖 **[OfficeAgent](https://github.com/KeithCu/writeragent/blob/master/docs/features.md)** (`OfficeAgent.oxt`)        | Most people       | Everything in LibrePy and LibreHarper, plus the AI sidebar, `=PROMPT()`, web research, and the MCP server and client                                                                                                                                             |
 | 🐍 **[LibrePy](https://github.com/KeithCu/writeragent/blob/master/docs/scripting/librepy-split.md)** (`LibrePy.oxt`) | Python without AI | Python runtime, `=PY()`, NumPy, pandas, SymPy, Python editor (CodeMirror or Monaco), Calc sheet and VBA → Python converters, Jupyter **File → Open** for `.ipynb`, domain helpers, OCR. No AI or MCP; this is the build aimed at inclusion in LibreOffice itself |
 | ✍️ **LibreHarper** (`LibreHarper.oxt`)                                                                               | Grammar only      | The offline [Harper](https://github.com/Automattic/harper) grammar checker for Writer, listed under **Writing Aids** in LibreOffice’s language settings                                                                                                          |
 
 ## Quick start
 
 1. **Install.** Download your `.oxt` from **[the latest release](https://github.com/KeithCu/writeragent/releases/latest)** and double-click it.
-2. **Connect a model** (WriterAgent). Open **WriterAgent → Settings** and enter `http://localhost:11434` for local [Ollama](https://ollama.com/) (no key needed), or an API key for [OpenRouter](https://openrouter.ai/) or [Together.AI](https://www.together.ai/). No GPU? Try [OpenRouter's free models](https://openrouter.ai/collections/free-models).
-3. **Open the chat** (WriterAgent). Choose **View → Sidebar**, then the **WriterAgent** deck.
+2. **Connect a model** (OfficeAgent). Open **OfficeAgent → Settings** and enter `http://localhost:11434` for local [Ollama](https://ollama.com/) (no key needed), or an API key for [OpenRouter](https://openrouter.ai/) or [Together.AI](https://www.together.ai/). No GPU? Try [OpenRouter's free models](https://openrouter.ai/collections/free-models).
+3. **Open the chat** (OfficeAgent). Choose **View → Sidebar**, then the **OfficeAgent** deck.
 4. **Try it.** Select a paragraph and type `/proofread` or `/shorten`, or ask in your own words, such as "Leave comments on how to tighten this section" in Writer or "Chart sales by month" in Calc.
 
-**LibreHarper** works out of the box (offline in Writer). **For Python** (LibrePy or WriterAgent): open **Settings → Python**, point it at a Python environment, and click **Test** ([NumPy guide](https://github.com/KeithCu/writeragent/blob/master/docs/enabling_numpy_in_libreoffice.md)). **Shortcuts:** **Ctrl+Q** continues selected text; **Ctrl+E** rewrites it from your instruction.
+**LibreHarper** works out of the box (offline in Writer). **For Python** (LibrePy or OfficeAgent): open **Settings → Python**, point it at a Python environment, and click **Test** ([NumPy guide](https://github.com/KeithCu/writeragent/blob/master/docs/enabling_numpy_in_libreoffice.md)). **Shortcuts:** **Ctrl+Q** continues selected text; **Ctrl+E** rewrites it from your instruction.
 
-> **Tabbed or ribbon UI?** Use the buttons at the top of the **WriterAgent** or **Python** sidebar: Settings `⚙`, Run Python `🐍`, LaTeX math or Edit cell, search `🔍`, and the full menu under `☰`.
+> **Tabbed or ribbon UI?** Use the buttons at the top of the **OfficeAgent** or **Python** sidebar: Settings `⚙`, Run Python `🐍`, LaTeX math or Edit cell, search `🔍`, and the full menu under `☰`.
 
 More help: the **[Install and Troubleshooting Guide](https://github.com/KeithCu/writeragent/blob/master/docs/install-troubleshooting.md)**.
 
@@ -65,9 +65,9 @@ More help: the **[Install and Troubleshooting Guide](https://github.com/KeithCu/
 ### 🐍 Python and data (Calc and Writer)
 
 - **Specialized Calc subagents.** [Specialized subagents](https://github.com/KeithCu/writeragent/blob/master/docs/calc/specialized-toolsets.md) handle pivot tables, conditional formatting, named ranges, AutoFilters, sorting, dynamic arrays, charts, Goal Seek, Solver, formula diagnostics, cell comments and folder-wide SQL queries—with pre-write safety checks and single-step Undo.
-- **`=PY()` and `=PROMPT()` formulas.** Run Python, NumPy and pandas in Calc cells with spilling results and a shared workbook kernel—e.g. `=PY("np.mean(data)"; A1:A10)` or `=PY("data.to_pandas(date_cols=True)"; A1:C10)` ([NumPy Guide](https://github.com/KeithCu/writeragent/blob/master/docs/enabling_numpy_in_libreoffice.md) · [Data Shapes](https://github.com/KeithCu/writeragent/blob/master/docs/calc/py-data-shapes.md)). In WriterAgent, `=PROMPT()` queries your model directly from a cell ([=PROMPT()](https://github.com/KeithCu/writeragent/blob/master/docs/calc/prompt-function.md)).
+- **`=PY()` and `=PROMPT()` formulas.** Run Python, NumPy and pandas in Calc cells with spilling results and a shared workbook kernel—e.g. `=PY("np.mean(data)"; A1:A10)` or `=PY("data.to_pandas(date_cols=True)"; A1:C10)` ([NumPy Guide](https://github.com/KeithCu/writeragent/blob/master/docs/enabling_numpy_in_libreoffice.md) · [Data Shapes](https://github.com/KeithCu/writeragent/blob/master/docs/calc/py-data-shapes.md)). In OfficeAgent, `=PROMPT()` queries your model directly from a cell ([=PROMPT()](https://github.com/KeithCu/writeragent/blob/master/docs/calc/prompt-function.md)).
 - **Code editor and analysis helpers.** Built-in CodeMirror (or Monaco) editor with autocomplete and diagnostics, plus helpers for EDA, OLS regression, KMeans, Monte Carlo, SymPy, plotting and unit conversion. [Domains](https://github.com/KeithCu/writeragent/blob/master/docs/scripting/numpy-domains.md) · [Analysis Helpers](https://github.com/KeithCu/writeragent/blob/master/docs/calc/analysis-tools.md)
-- **Spreadsheet → Python converter** _(WriterAgent)_. Rewrites the formulas of a Calc or Excel sheet as Python in `=PY()` cells. By default it checks every cell against Calc and keeps the Calc formula where today's value would differ. Covers about 420 functions. [Details](https://github.com/KeithCu/writeragent/blob/master/docs/calc/spreadsheet-to-python-import.md)
+- **Spreadsheet → Python converter** _(OfficeAgent)_. Rewrites the formulas of a Calc or Excel sheet as Python in `=PY()` cells. By default it checks every cell against Calc and keeps the Calc formula where today's value would differ. Covers about 420 functions. [Details](https://github.com/KeithCu/writeragent/blob/master/docs/calc/spreadsheet-to-python-import.md)
 - **Offline OCR.** Pull text from images and scans into Writer and Calc with Docling. [Vision Guide](https://github.com/KeithCu/writeragent/blob/master/docs/images/recognition.md)
 - <img src="https://github.com/KeithCu/writeragent/raw/master/Showcase/jupyter_logo.png" alt="Jupyter logo" height="22" align="absmiddle"> **Jupyter notebooks.** Open any `.ipynb` directly in Writer with markdown, editable code and ▶ run buttons on a shared kernel. [Jupyter in Writer](https://github.com/KeithCu/writeragent/blob/master/docs/writer/jupyter-notebook-import.md)
 
@@ -129,7 +129,7 @@ The full list of capabilities is in the **[Feature index](https://github.com/Kei
 
 ## Benchmarks: which model should I use?
 
-WriterAgent's **Eval-1 LLM Evaluation Suite** gives each model real Writer, Calc and Draw jobs, such as reformatting a resume, recalculating taxes, or drawing the American flag from shapes. The model works through the same tools the sidebar uses, and the suite scores the exported document. **Correctness** is the average task score from 0 to 1. **Value** is correctness² divided by dollars per task, and the table is ranked by it.
+OfficeAgent's **Eval-1 LLM Evaluation Suite** gives each model real Writer, Calc and Draw jobs, such as reformatting a resume, recalculating taxes, or drawing the American flag from shapes. The model works through the same tools the sidebar uses, and the suite scores the exported document. **Correctness** is the average task score from 0 to 1. **Value** is correctness² divided by dollars per task, and the table is ranked by it.
 
 **How this board was run:** 43 models × 19 tasks, dual-lane (in-memory tasks plus native headless LibreOffice for the two tasks that need it: the flag drawn with Python shapes, `python_shapes_flag`, and `org_chart_gen`). Full methodology: [docs/eval/benchmarks.md](https://github.com/KeithCu/writeragent/blob/master/docs/eval/benchmarks.md).
 
@@ -234,7 +234,7 @@ git clone https://github.com/KeithCu/writeragent.git
 cd writeragent
 uv python install 3.13
 uv sync
-make deploy          # Builds & installs WriterAgent.oxt (or: make deploy writer)
+make deploy          # Builds & installs OfficeAgent.oxt (or: make deploy writer)
 make test
 make help
 ```
@@ -244,7 +244,7 @@ To build and test the standalone extension variants:
 ```bash
 # Standalone Python / NumPy compute suite (LibrePy)
 make build-core      # Produces build/LibrePy.oxt
-make deploy-core     # Installs LibrePy.oxt (removes WriterAgent)
+make deploy-core     # Installs LibrePy.oxt (removes OfficeAgent)
 
 # Standalone Harper grammar checker (LibreHarper)
 make build-harper    # Produces build/LibreHarper.oxt

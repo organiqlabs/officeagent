@@ -272,7 +272,7 @@ def test_disposal_raised_inside_a_script_call_passes_through_the_engine() -> Non
 
 
 def test_host_rule_does_not_answer_for_a_public_executor() -> None:
-    """A public Executor uses its own Policy import rule even after WriterAgent installs its Host."""
+    """A public Executor uses its own Policy import rule even after OfficeAgent installs its Host."""
     with pytest.raises(CodeError, match="Import of json is not allowed"):
         Executor().run("import json")
 

@@ -554,7 +554,7 @@ def _windows_should_skip_draw_family_close() -> bool:
 
 
 def _release_undo_actions_before_close(doc) -> None:
-    """Drop WriterAgent undo-action shape proxies before close or when the harness clears undo.
+    """Drop OfficeAgent undo-action shape proxies before close or when the harness clears undo.
 
     Runs before GC/settle on close so URP releasehack finishes before close(True), and
     after ``_clear_undo`` empties the stack so cleared actions do not stay tracked across

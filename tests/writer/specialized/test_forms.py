@@ -134,7 +134,7 @@ def test_insert_text_appends_plain_label_on_text_cell(monkeypatch):
     cell.setString.assert_called_once_with("HiName ")
 
 
-def _undo_mgr(doc, title="WriterAgent: Form Create"):
+def _undo_mgr(doc, title="OfficeAgent: Form Create"):
     mgr = MagicMock()
     mgr.isLocked.return_value = False
     # Empty before the outer group opens, then that title while it is the newest step,
@@ -149,7 +149,7 @@ def _mock_form_ctx(doc=None):
         doc = MagicMock()
     mgr = MagicMock()
     mgr.isLocked.return_value = False
-    mgr.getAllUndoActionTitles.return_value = ["WriterAgent: Form Create", "WriterAgent: Form Generate"]
+    mgr.getAllUndoActionTitles.return_value = ["OfficeAgent: Form Create", "OfficeAgent: Form Generate"]
     doc.getUndoManager.return_value = mgr
     return SimpleNamespace(doc=doc, ctx=MagicMock())
 
@@ -347,7 +347,7 @@ def test_commit_form_batch_rollback_failed_returns_owner_payload(monkeypatch):
 
     res = forms._commit_form_batch(
         SimpleNamespace(doc=doc, ctx=MagicMock()),
-        "WriterAgent: Form Create",
+        "OfficeAgent: Form Create",
         mutate,
         "this form creation",
         "Could not create the form fields; the change was rolled back",
@@ -882,7 +882,7 @@ def test_form_edit_and_delete_undo_atomic(monkeypatch):
     # Mid-edit exception calls rollback
     mgr.isLocked.return_value = False
     mgr.enterUndoContext.reset_mock()
-    mgr.getAllUndoActionTitles.side_effect = lambda: ["WriterAgent: Edit form control"] if mgr.enterUndoContext.called else []
+    mgr.getAllUndoActionTitles.side_effect = lambda: ["OfficeAgent: Edit form control"] if mgr.enterUndoContext.called else []
     shape.setPosition.side_effect = RuntimeError("drawing engine crashed")
     res_crash = edit_tool.execute(ctx, name="ctrl1", x=999)
     assert res_crash["status"] == "error"

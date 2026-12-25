@@ -147,7 +147,7 @@ jobs:
         run: |
           make vendor manifest compile-translations
 
-      - name: Build & install WriterAgent extension
+      - name: Build & install OfficeAgent extension
         run: |
           make build
           make register-built-oxt
@@ -216,7 +216,7 @@ jobs:
       - name: Verify Core & Grammar Extension Packaging Lifecycles (LibrePy, LibreHarper)
         if: ${{ inputs.test_mock_sidebar != true }}
         run: |
-          # 1. Build and install LibrePy (removes WriterAgent as both share addin namespace)
+          # 1. Build and install LibrePy (removes OfficeAgent as both share addin namespace)
           make build-core
           make register-librepy-oxt
           unopkg list > "$RUNNER_TEMP/unopkg-list.txt"
@@ -344,7 +344,7 @@ jobs:
         run: |
           make vendor manifest compile-translations
 
-      - name: Build & install WriterAgent extension
+      - name: Build & install OfficeAgent extension
         run: |
           make build
           make register-built-oxt

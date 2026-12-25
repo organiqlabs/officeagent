@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent — remove build/, __pycache__ and .pyc files
+# OfficeAgent — remove build/, __pycache__ and .pyc files
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later

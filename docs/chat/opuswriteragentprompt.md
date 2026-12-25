@@ -1,6 +1,6 @@
 # Editing-API Rules: Live Status Report
 
-_Originally "Too Many Rules to Remember", Opus's review of the WriterAgent editing API and system prompt (Nov 2026). Now a status tracker. Last updated 2026-11-09 from `git log` through `8e3cdd494` (#3278)._
+_Originally "Too Many Rules to Remember", Opus's review of the OfficeAgent editing API and system prompt (Nov 2026). Now a status tracker. Last updated 2026-11-09 from `git log` through `8e3cdd494` (#3278)._
 
 **Thesis (unchanged):** move API mechanics out of the prompt and into the tool. The tool should do the right thing, or fail or warn with the fix. The prompt keeps only judgment rules.
 

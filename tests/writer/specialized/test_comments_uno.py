@@ -179,7 +179,7 @@ def test_comment_location_and_paragraph_index_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
     # Add a body comment via AddComment
-    body_res = AddComment().execute(tool_ctx, content="Body comment", search="Second paragraph", author="WriterAgent", occurrence=0)
+    body_res = AddComment().execute(tool_ctx, content="Body comment", search="Second paragraph", author="OfficeAgent", occurrence=0)
     assert body_res.get("status") == "ok", body_res
 
     # Enable footer and insert an annotation into the footer
@@ -219,7 +219,7 @@ def test_comment_resolve_reply_appears_with_name_uno(ctx, doc):
     set_body_text(doc, "Some reviewable sentence here.")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
-    add_res = AddComment().execute(tool_ctx, content="Needs fix", search="reviewable", author="WriterAgent", occurrence=0)
+    add_res = AddComment().execute(tool_ctx, content="Needs fix", search="reviewable", author="OfficeAgent", occurrence=0)
     assert add_res.get("status") == "ok", add_res
     parent_name = add_res["name"]
     assert parent_name, "Parent comment should have a name"
@@ -246,7 +246,7 @@ def test_add_comment_search_hits_nbsp_uno(ctx, doc):
     set_body_text(doc, "Prefix text\u00a0with\u00a0nbsp and suffix.")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
-    res = AddComment().execute(tool_ctx, content="Note on nbsp phrase", search="text with nbsp", author="WriterAgent", occurrence=0)
+    res = AddComment().execute(tool_ctx, content="Note on nbsp phrase", search="text with nbsp", author="OfficeAgent", occurrence=0)
     assert res.get("status") == "ok", res
     assert res.get("matched") is True
     assert res.get("comment_added") is True
@@ -258,7 +258,7 @@ def test_add_comment_search_hits_nbsp_uno(ctx, doc):
 def test_comment_edit_preserves_metadata_uno(ctx, doc):
     set_body_text(doc, "Sentence for comment edit probe.")
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    add_res = AddComment().execute(tool_ctx, content="Original note", search="Sentence", author="WriterAgent", occurrence=0)
+    add_res = AddComment().execute(tool_ctx, content="Original note", search="Sentence", author="OfficeAgent", occurrence=0)
     assert add_res.get("status") == "ok", add_res
     name = add_res["name"]
     assert name
@@ -296,7 +296,7 @@ def test_comment_reads_hide_tracked_deletion_uno(ctx, doc):
         doc.setPropertyValue("RecordChanges", False)
 
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    added = AddComment().execute(tool_ctx, content="Note", search="Body nova", author="WriterAgent", occurrence=0)
+    added = AddComment().execute(tool_ctx, content="Note", search="Body nova", author="OfficeAgent", occurrence=0)
     assert added.get("status") == "ok", added
     assert added.get("anchor_text") == "Body nova"
 
@@ -315,10 +315,10 @@ def test_comment_on_pending_insertion_warns_uno(ctx, doc):
         found = find_first(doc, "one")
         found.getText().insertString(found.getEnd(), " ALICE-NEW", False)
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
-    res = AddComment().execute(tool_ctx, content="A remark", search="ALICE-NEW", author="WriterAgent", occurrence=0)
+    res = AddComment().execute(tool_ctx, content="A remark", search="ALICE-NEW", author="OfficeAgent", occurrence=0)
     assert res.get("status") == "ok", res
     assert res.get("warnings"), res
-    plain = AddComment().execute(tool_ctx, content="Another", search="Alpha", author="WriterAgent", occurrence=0)
+    plain = AddComment().execute(tool_ctx, content="Another", search="Alpha", author="OfficeAgent", occurrence=0)
     assert plain.get("status") == "ok", plain
     assert "warnings" not in plain, plain
 
@@ -349,7 +349,7 @@ def test_comment_tools_say_whether_the_change_is_tracked_uno(ctx, doc):
     prev = get_config("doc.agent_edit_review_mode")
     save({"doc.agent_edit_review_mode": "record"})
     try:
-        added = AddComment().execute(tool_ctx, content="Check this", search="beta", author="WriterAgent", occurrence=0)
+        added = AddComment().execute(tool_ctx, content="Check this", search="beta", author="OfficeAgent", occurrence=0)
     finally:
         save({"doc.agent_edit_review_mode": prev})
     assert added["status"] == "ok", added
@@ -564,22 +564,22 @@ def test_add_comment_is_one_undo_step_with_plain_title_uno(ctx, doc):
     um.clear()
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
-    added = AddComment().execute(tool_ctx, search="gamma", content="c", author="WriterAgent", occurrence=0)
+    added = AddComment().execute(tool_ctx, search="gamma", content="c", author="OfficeAgent", occurrence=0)
     assert added.get("status") == "ok", added
     titles = tuple(um.getAllUndoActionTitles() or ())
     assert len(titles) == 1, f"expected 1 undo step for comment_add, got {titles!r}"
     assert "__Annotation__" not in titles[0], titles
-    assert titles[0].startswith("WriterAgent edit"), titles
+    assert titles[0].startswith("OfficeAgent edit"), titles
 
     um.undo()
     assert list(iter_annotations(doc)) == []
     assert doc.getText().getString() == "alpha beta gamma"
 
     # Re-add root and check reply is also one plain undo step.
-    root = AddComment().execute(tool_ctx, search="gamma", content="root", author="WriterAgent", occurrence=0)
+    root = AddComment().execute(tool_ctx, search="gamma", content="root", author="OfficeAgent", occurrence=0)
     assert root.get("status") == "ok", root
     um.clear()
-    reply = AddComment().execute(tool_ctx, parent_name=root["name"], content="reply", author="WriterAgent")
+    reply = AddComment().execute(tool_ctx, parent_name=root["name"], content="reply", author="OfficeAgent")
     assert reply.get("status") == "ok", reply
     reply_titles = tuple(um.getAllUndoActionTitles() or ())
     assert len(reply_titles) == 1, f"expected 1 undo step for reply, got {reply_titles!r}"

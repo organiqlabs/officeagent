@@ -558,7 +558,7 @@ class WriteCellRange(ToolBase):
             return _mutate_ranges(
                 ctx.doc,
                 rn,
-                _("WriterAgent: Copy range"),
+                _("OfficeAgent: Copy range"),
                 lambda dest: manipulator.copy_formula_range(source, dest),
                 format_result=_format_copy,
                 bridge=bridge,
@@ -627,7 +627,7 @@ class WriteCellRange(ToolBase):
         return _mutate_ranges(
             ctx.doc,
             rn,
-            _("WriterAgent: Write formulas"),
+            _("OfficeAgent: Write formulas"),
             manipulator.commit_write,
             format_result=_format_write if len(rn) > 1 else None,
             plan_one=_plan,
@@ -784,7 +784,7 @@ class SetCellStyle(ToolBase):
         return _mutate_ranges(
             ctx.doc,
             rn,
-            _("WriterAgent: Set style"),
+            _("OfficeAgent: Set style"),
             _apply_style,
             f"Style applied to {len(rn)} ranges",
             bridge=bridge,
@@ -867,7 +867,7 @@ class MergeCells(ToolBase):
         return _mutate_ranges(
             ctx.doc,
             rn,
-            _("WriterAgent: Merge cells"),
+            _("OfficeAgent: Merge cells"),
             _apply_merge,
             format_result=_format_merge,
             bridge=bridge,
@@ -950,7 +950,7 @@ class SortRange(ToolCalcRangeBase):
         return _mutate_ranges(
             ctx.doc,
             rn,
-            _("WriterAgent: Sort range"),
+            _("OfficeAgent: Sort range"),
             lambda plan: manipulator.range_sort(plan, has_header=has_header),
             format_result=(lambda results: make_tool_ok(message=" ".join(results))) if len(rn) > 1 else None,
             plan_one=lambda r: manipulator.plan_sort(r, keys),

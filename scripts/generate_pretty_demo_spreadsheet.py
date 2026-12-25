@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -1174,7 +1174,7 @@ def build_ods_showcase(out_path: Path) -> None:
     # --- TAB 1: 🌟 Executive Overview ---
     tab1 = make_table("Overview")
     r1 = make_row("hero")
-    _ods_put_cell(r1, make_cell, "🌟 LibrePy / WriterAgent — Python in LibreOffice Calc Showcase", "HeroTitle", span_cols=8)
+    _ods_put_cell(r1, make_cell, "🌟 LibrePy / OfficeAgent — Python in LibreOffice Calc Showcase", "HeroTitle", span_cols=8)
     tab1.addElement(r1)
 
     r2 = make_row("sub")
@@ -1415,7 +1415,7 @@ def build_xlsx_showcase(out_path: Path) -> None:
 
     ws1.merge_cells("A1:H1")
     c = ws1["A1"]
-    set_text_cell(c, "🌟 LibrePy / WriterAgent — Python in LibreOffice Calc Showcase")
+    set_text_cell(c, "🌟 LibrePy / OfficeAgent — Python in LibreOffice Calc Showcase")
     c.fill = hero_fill
     c.font = hero_font
     c.alignment = Alignment(vertical="center", indent=1)

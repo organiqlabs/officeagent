@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Structural tests for WriterAgent extension/Addons.xcu menu order and Context."""
+"""Structural tests for OfficeAgent extension/Addons.xcu menu order and Context."""
 
 from __future__ import annotations
 
@@ -209,7 +209,7 @@ def test_static_menu_titles_cover_addons_commands():
             manifest_titles[f"{mod_name}.{act}"] = title
 
     root = ET.parse(_ADDONS_XCU).getroot()
-    assert _prop_text(_find_menubar(root), "Title") == "WriterAgent"
+    assert _prop_text(_find_menubar(root), "Title") == "OfficeAgent"
 
     prefix = "org.extension.writeragent:"
     seen_cmds: set[str] = set()

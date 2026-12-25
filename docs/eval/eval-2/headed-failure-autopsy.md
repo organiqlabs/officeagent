@@ -200,7 +200,7 @@ From each sibling `notes.md` + soft oracles after #693. Fold real stamps into th
 
 ### 6 — Calc-primary (branch profitability) — LANDED NOT HAPPY
 
-**`calc-primary-model/runs/20260909-0400-gpt-oss-120b`** — tip `7a30dcb4`; model `openai/gpt-oss-120b:nitro`; max 150; ~8–10 min; UNO=0 / PreContract=0; WriterAgent **Error** twice then recovered. Shots: `/workspace/calcprim-*.png`.
+**`calc-primary-model/runs/20260909-0400-gpt-oss-120b`** — tip `7a30dcb4`; model `openai/gpt-oss-120b:nitro`; max 150; ~8–10 min; UNO=0 / PreContract=0; OfficeAgent **Error** twice then recovered. Shots: `/workspace/calcprim-*.png`.
 
 **What worked (rules out empty-tab / pin):**
 

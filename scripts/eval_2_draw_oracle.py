@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - eval-2 / Draw-primary process-map oracle
+# OfficeAgent - eval-2 / Draw-primary process-map oracle
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Soft structural scorer for the eval-2 Draw-primary process map.

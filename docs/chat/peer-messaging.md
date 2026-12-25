@@ -3,7 +3,7 @@
 **Status:** A1 inject/queue/envelope on `master` (#672). Specialized-inner + two-tool polarity landed via **#814** (`peer_send_work` / `peer_send_result`; outer never advertises them). Headed Scenarios 2/4/5 HAPPY; Scenario 8 PARTIAL — see [§5.1](#51-headed-status-and-open-issue-2026-09-20).  
 **One-liner:** four peers (Writer / Calc / Draw / Impress), A1 async `peer_send_work` / `peer_send_result` (kind = which tool), **document_research specialized only** (not outer chat, not MCP), pre-open only, GMP via a staged Draw/Writer form (not a PDF product claim), no spawn.
 
-**Assumption:** Writer, Calc, Draw, and Impress documents are already open in **one LibreOffice process** / one WriterAgent extension. Talk-to-already-open is enough for SAR/floorstand (Writer ↔ Calc), GMP (Writer ↔ Draw), and Writer↔Impress / Calc↔Impress. Creating or spawning a peer mid-session is later product polish.
+**Assumption:** Writer, Calc, Draw, and Impress documents are already open in **one LibreOffice process** / one OfficeAgent extension. Talk-to-already-open is enough for SAR/floorstand (Writer ↔ Calc), GMP (Writer ↔ Draw), and Writer↔Impress / Calc↔Impress. Creating or spawning a peer mid-session is later product polish.
 
 This is **not** an IPC problem and **not** a blocking inner-agent RPC. The product center is: one sidebar **sends a natural-language turn into another already-open sidebar**, as if the user typed there. The send tool **returns immediately**. The peer, when done, **sends back** via `peer_send_result`. No `ToolContext` rebind on the caller. No schema union. **Not on MCP.**
 
@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## 1. Problem framing
 
-A user (or an eval harness) has two or three windows open in the same LibreOffice process. Each window has (or can have) its own WriterAgent sidebar.
+A user (or an eval harness) has two or three windows open in the same LibreOffice process. Each window has (or can have) its own OfficeAgent sidebar.
 
 | Instance        | Bound document                                                                                         | Main-chat tool surface                            | Chat loop                                       |
 | --------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | ----------------------------------------------- |
@@ -221,7 +221,7 @@ Layout: `[Peer work from: Name | uid=… | url=…]` for `peer_send_work` (gatew
 
 1. Refuse MCP/script. Allow `caller=="chat"` or `active_domain=="document_research"`.
 2. Resolve **target** from required `document_url`. Fail if missing / none / ambiguous / unsupported ([§4.2](#42-tool-visibility), [§4.4](#44-addressing)). Do not default to a last sender.
-3. Look up the live panel by uid. Missing → try once to open the peer’s WriterAgent deck, then look again. Still missing → `PEER_SIDEBAR_NOT_OPEN`. No A2.
+3. Look up the live panel by uid. Missing → try once to open the peer’s OfficeAgent deck, then look again. Still missing → `PEER_SIDEBAR_NOT_OPEN`. No A2.
 4. Stamp envelope kind from which tool was called (`work` vs `result`). No correlation id — concurrent peers use explicit `document_url`.
 5. Derive sender from `ctx.doc`. Prepend the envelope to `message`. Enqueue the turn first (`schedule_peer_turn`). Append only when the listener is idle and `add_user_message` returned (`already_appended` tracks that write so `_do_send_chat_with_tools` is not given a second append).
 6. Kick pending peer starts if the process drain is free and the listener is idle. If a start raises before the listener is busy, the turn stays queued and the tool is still accepted. Do **not** wait for it to finish. Do **not** start a drain on this stack.
@@ -344,7 +344,7 @@ GDPval GMP change-control ([`docs/eval/gdpval/58ac1cc5-…`](../eval/gdpval/58ac
 
 **Port path:** the harness **pre-opens** an **editable Draw (or Writer) stand-in** for the form (text boxes / shapes). `peer_send_work` targets that stand-in. It does **not** fill arbitrary PDFs.
 
-**Staging fact, not a product claim:** LibreOffice File → Open on a PDF often imports as **editable Draw text and shapes**, not live AcroForm widgets. A headed poke may land the gold PDF in Draw. That is eval/harness staging. It is **not** “WriterAgent edits PDFs” and **not** an AcroForm API.
+**Staging fact, not a product claim:** LibreOffice File → Open on a PDF often imports as **editable Draw text and shapes**, not live AcroForm widgets. A headed poke may land the gold PDF in Draw. That is eval/harness staging. It is **not** “OfficeAgent edits PDFs” and **not** an AcroForm API.
 
 The Draw sidebar fills the stand-in with Draw tools (`shape_get_tree` marks empty boxes as fill targets; `delegate_to_subagent` → `shape_fill_fields` / `shape_upsert` by name from the tree; shared `form_*` only for live ControlShapes). Do not spawn new ControlShapes for paper-form blanks. Then it `peer_send_result`s back.
 

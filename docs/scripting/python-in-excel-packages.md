@@ -1,4 +1,4 @@
-# Python in Excel packages vs. the WriterAgent compute image
+# Python in Excel packages vs. the OfficeAgent compute image
 
 This note compares the packages Microsoft ships with Python in Excel to the wheels baked into our compute image (`compute_service/Dockerfile`). It covers what to add and what to keep out.
 

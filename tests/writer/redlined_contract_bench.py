@@ -55,7 +55,7 @@ def run_in_soffice(ctx: Any, cases: list[dict[str, Any]]) -> list[dict[str, Any]
 def _use_checkout_plugin() -> None:
     """Make ``import plugin`` load this checkout.
 
-    The runner seeds the throwaway profile with the user's installed WriterAgent
+    The runner seeds the throwaway profile with the user's installed OfficeAgent
     (``testing_runner._seed_throwaway_profile_with_user_oxt``), and that copy is already
     imported in soffice when the job starts.
     """

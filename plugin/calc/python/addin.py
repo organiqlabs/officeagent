@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """UNO Calc add-in for =PY() / =PYTHON() (no LLM imports at module load).
 
-WriterAgent OXT entry. LibrePy uses ``addin_librepy.py`` (same implementation
+OfficeAgent OXT entry. LibrePy uses ``addin_librepy.py`` (same implementation
 name so saved ``ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.*`` formulas stay portable).
 """
 

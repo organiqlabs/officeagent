@@ -304,7 +304,7 @@ class WriterStreamedRewriteSession(_WriterStreamedSessionBase):
     (known limitation, see :class:`WriterCompoundUndo`).
     """
 
-    _UNDO_CONTEXT_TITLE: ClassVar[str] = N_("WriterAgent: Edit selection")
+    _UNDO_CONTEXT_TITLE: ClassVar[str] = N_("OfficeAgent: Edit selection")
 
     generated_text: str
     preserve_paragraph_breaks: bool
@@ -416,7 +416,7 @@ class WriterStreamedAppendSession(_WriterStreamedSessionBase):
     or includes a table.
     """
 
-    _UNDO_CONTEXT_TITLE: ClassVar[str] = N_("WriterAgent: Extend selection")
+    _UNDO_CONTEXT_TITLE: ClassVar[str] = N_("OfficeAgent: Extend selection")
 
     appended_text: str
 

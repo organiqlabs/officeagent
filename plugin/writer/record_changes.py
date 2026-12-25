@@ -127,7 +127,7 @@ def _review_authors() -> ModuleType | None:
 
 
 def deletion_author_or_noop(model: Any, doomed: Any, *, strict: bool) -> Any:
-    """WriterAgent split-author coloring for deleting *doomed*; no-op when ``review_authors`` is omitted (LibrePy).
+    """OfficeAgent split-author coloring for deleting *doomed*; no-op when ``review_authors`` is omitted (LibrePy).
 
     *strict* is for a deletion followed by new content where *doomed* was; see
     ``review_authors.deletion_author``.
@@ -211,7 +211,7 @@ def insert_recorded_content(model: Any, host: Any, cursor: Any, content: Any) ->
     if not is_recording_changes(model):
         host.insertTextContent(cursor, content, False)
         return False
-    with WriterCompoundUndo(model, _("WriterAgent: Insert object")):
+    with WriterCompoundUndo(model, _("OfficeAgent: Insert object")):
         span = host.createTextCursorByRange(cursor.getStart())
         host.insertString(span, "xx", True)  # two recorded characters, one on each side
         try:
@@ -467,7 +467,7 @@ def inside_insertion_by(doc: Any, ranges: list[Any], author: str, *, strict: boo
 
 
 def agent_insertion_bounds(doc: Any) -> list[tuple[Any, Any, Any]]:
-    """Readable bounds of every pending insertion by WriterAgent's insert author; redlines read once.
+    """Readable bounds of every pending insertion by OfficeAgent's insert author; redlines read once.
 
     Empty in LibrePy, which omits ``review_authors``: there the agent records under the
     office author, so deleting its own insertion removes the text outright.

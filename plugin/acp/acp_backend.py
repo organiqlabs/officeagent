@@ -563,7 +563,7 @@ class ACPBackend(AgentBackend):
         return extra
 
     def _load_config(self) -> None:
-        """Load configuration from WriterAgent settings."""
+        """Load configuration from OfficeAgent settings."""
         path, args_str = _agent_backend_settings()
         self._binary_path = self._resolve_binary(path, args_str)
         self._extra_args = self._launch_extra_args(self._binary_path, args_str)
@@ -729,7 +729,7 @@ class ACPBackend(AgentBackend):
                 {
                     "protocolVersion": _ACP_PROTOCOL_VERSION,
                     "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False},
-                    "clientInfo": {"name": "WriterAgent", "version": EXTENSION_VERSION},
+                    "clientInfo": {"name": "OfficeAgent", "version": EXTENSION_VERSION},
                 },
                 _INITIALIZE_TIMEOUT_SEC,
             )

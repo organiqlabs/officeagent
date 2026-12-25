@@ -43,8 +43,8 @@ from plugin.writer.record_changes import inside_insertion_by
 log = logging.getLogger(__name__)
 
 # Distinct authors -> distinct by-author colors. Both read as the agent in the Manage dialog.
-INSERT_AUTHOR = "WriterAgent"
-DELETE_AUTHOR = "WriterAgent (deletions)"
+INSERT_AUTHOR = "OfficeAgent"
+DELETE_AUTHOR = "OfficeAgent (deletions)"
 AGENT_AUTHORS: frozenset[str] = frozenset({INSERT_AUTHOR, DELETE_AUTHOR})
 _AGENT_PROFILES: frozenset[tuple[str, str]] = frozenset((author, "") for author in AGENT_AUTHORS)
 _SAVED_AUTHOR_FILE = "writeragent_office_author.json"

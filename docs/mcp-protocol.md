@@ -7,7 +7,7 @@ MCP (Model Context Protocol) is a standard for exposing tool sets to external AI
 directory in this repo is an existing standalone extension that implements a similar HTTP API
 for LibreOffice.
 
-WriterAgent now includes an **MCP HTTP server** built in: users who install WriterAgent can
+OfficeAgent now includes an **MCP HTTP server** built in: users who install OfficeAgent can
 use it as an embedded AI editing tool (the sidebar) **and** as a source of document tools
 for external AI clients. This document describes what was implemented, how it works, and
 what to consider doing next.
@@ -20,7 +20,7 @@ what to consider doing next.
 
 **Client URL:** `http://localhost:18765/mcp` (streamable HTTP / JSON-RPC 2.0). External clients must include the `/mcp` path (not the server base URL alone).
 
-**Public tunnel (optional):** Settings → **Expose via public tunnel** (`mcp.tunnel_enabled`, default off), **Provider** (`mcp.tunnel_provider`, default `cloudflare`), and optional **Provider config** (`mcp.tunnel_provider_token`, password — stored in the OS keystore via `get_secret_config` when available). When MCP is running, WriterAgent starts the selected CLI tunnel to the local MCP port and shows the public `/mcp` URL in **MCP Server Status** (and in the Start toast once the URL is known). One shared config string — meaning depends on provider:
+**Public tunnel (optional):** Settings → **Expose via public tunnel** (`mcp.tunnel_enabled`, default off), **Provider** (`mcp.tunnel_provider`, default `cloudflare`), and optional **Provider config** (`mcp.tunnel_provider_token`, password — stored in the OS keystore via `get_secret_config` when available). When MCP is running, OfficeAgent starts the selected CLI tunnel to the local MCP port and shows the public `/mcp` URL in **MCP Server Status** (and in the Start toast once the URL is known). One shared config string — meaning depends on provider:
 
 | Provider   | Empty Provider config                                                                                                                                                                                                                                                                                 | Non-empty Provider config                                                                                                                                        |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -61,7 +61,7 @@ There is **no** `/api/config` endpoint (removed — config is Settings / `writer
 
 ### Live smoke test (running LibreOffice)
 
-Use [`scripts/mcp_live_smoke.py`](../scripts/mcp_live_smoke.py) when LibreOffice is already open with WriterAgent and MCP enabled. It does **not** start `soffice`; it checks `/health`, `tools/list`, then calls `apply_content` with plain text at `target=end` (default) so you can confirm edits **on screen** in the active Writer window. The chat sidebar shows `[MCP Result]` for JSON-RPC `tools/call` (not for `--use-debug`). Default host is **localhost** (port 18765).
+Use [`scripts/mcp_live_smoke.py`](../scripts/mcp_live_smoke.py) when LibreOffice is already open with OfficeAgent and MCP enabled. It does **not** start `soffice`; it checks `/health`, `tools/list`, then calls `apply_content` with plain text at `target=end` (default) so you can confirm edits **on screen** in the active Writer window. The chat sidebar shows `[MCP Result]` for JSON-RPC `tools/call` (not for `--use-debug`). Default host is **localhost** (port 18765).
 
 ```bash
 python scripts/mcp_live_smoke.py
@@ -70,7 +70,7 @@ python scripts/mcp_live_smoke.py --document-url 'vnd.libreoffice:...'
 python scripts/mcp_live_smoke.py --use-debug   # POST /debug call_tool (localhost only)
 ```
 
-**Localhost debug shortcut:** `GET /debug` (introspection) and `POST /debug` with `{"action":"call_tool","tool":"…","args":{…}}` run without the full MCP client handshake. Both are raw HTTP handlers. Access requires a loopback peer (`127.0.0.1`, `::1`, or `localhost`); a missing or unusable client address is refused. No `Origin` header. `X-WriterAgent-Debug-Token` is compared as UTF-8 bytes to the token in `writeragent_mcp_debug_token`, written next to `writeragent.json`. On POSIX the file is mode `0600` and a symlink at that path is not followed. `call_tool` resolves `document_url` the same way as `tools/call`: the argument wins over `X-Document-URL`, and the argument is dropped before the tool runs only when the tool schema does not declare `document_url`. Same port as MCP; see `handle_debug_info` and `handle_debug_post` in [`plugin/mcp_server/mcp_protocol.py`](../plugin/mcp_server/mcp_protocol.py).
+**Localhost debug shortcut:** `GET /debug` (introspection) and `POST /debug` with `{"action":"call_tool","tool":"…","args":{…}}` run without the full MCP client handshake. Both are raw HTTP handlers. Access requires a loopback peer (`127.0.0.1`, `::1`, or `localhost`); a missing or unusable client address is refused. No `Origin` header. `X-OfficeAgent-Debug-Token` is compared as UTF-8 bytes to the token in `writeragent_mcp_debug_token`, written next to `writeragent.json`. On POSIX the file is mode `0600` and a symlink at that path is not followed. `call_tool` resolves `document_url` the same way as `tools/call`: the argument wins over `X-Document-URL`, and the argument is dropped before the tool runs only when the tool schema does not declare `document_url`. Same port as MCP; see `handle_debug_info` and `handle_debug_post` in [`plugin/mcp_server/mcp_protocol.py`](../plugin/mcp_server/mcp_protocol.py).
 
 ### OPTIONS `/mcp` (CORS preflight)
 
@@ -253,7 +253,7 @@ Pick **one** small change at a time; avoid combining socket timeouts, `tools/lis
 
 ## MCP architecture for developers (outer host vs inner agent)
 
-This section is the important mental model for integrating Cursor, LM Studio, or custom MCP clients. It applies to **all** advanced WriterAgent capabilities, not only web research.
+This section is the important mental model for integrating Cursor, LM Studio, or custom MCP clients. It applies to **all** advanced OfficeAgent capabilities, not only web research.
 
 ### What the MCP host actually sees
 
@@ -328,7 +328,7 @@ If a client ignores `initialize.instructions` and only binds tools from `tools/l
 
 ### What happens when the host calls `delegate`
 
-With `delegate_to_subagent`, WriterAgent does **not** “switch tools” on the MCP host. Instead WriterAgent:
+With `delegate_to_subagent`, OfficeAgent does **not** “switch tools” on the MCP host. Instead OfficeAgent:
 
 1. Resolves the `domain` enum (`styles`, `page`, `charts`, `shapes`, …).
 2. Collects all tools registered for that domain.
@@ -341,25 +341,25 @@ The outer MCP model never holds the specialized tool schemas in its context; it 
 
 ### LLM endpoint: the sub-agent still needs your API config
 
-Delegated work does **not** use the MCP host’s LLM. It uses WriterAgent’s configured chat endpoint via [`get_api_config`](../plugin/framework/config.py) and [`WriterAgentSmolModel`](../plugin/chatbot/smol_agent.py) inside the LibreOffice process that is handling the MCP request.
+Delegated work does **not** use the MCP host’s LLM. It uses OfficeAgent’s configured chat endpoint via [`get_api_config`](../plugin/framework/config.py) and [`WriterAgentSmolModel`](../plugin/chatbot/smol_agent.py) inside the LibreOffice process that is handling the MCP request.
 
 Implications for integrators:
 
-- **Configure endpoint, model, and API keys in WriterAgent Settings** (same as sidebar chat). If chat cannot reach OpenRouter/Ollama/LM Studio, delegated MCP calls will fail too.
-- The MCP host’s model (e.g. Claude in Cursor) only orchestrates **which** WriterAgent tools to call; it does not power the inner research/formatting loop unless you do that work on the host side yourself.
+- **Configure endpoint, model, and API keys in OfficeAgent Settings** (same as sidebar chat). If chat cannot reach OpenRouter/Ollama/LM Studio, delegated MCP calls will fail too.
+- The MCP host’s model (e.g. Claude in Cursor) only orchestrates **which** OfficeAgent tools to call; it does not power the inner research/formatting loop unless you do that work on the host side yourself.
 - **Web research checkbox** in the sidebar is a separate UX entry point to [`WebResearchTool`](../plugin/chatbot/web_research.py) (sidebar-only; not exposed over MCP).
 
 ### Recommended integration patterns
 
 1. **Document-centric (default):** Host uses MCP for read/write/search on the open LO document; uses `delegate` when a task needs specialized UNO APIs (styles, pages, charts, …). Write a **detailed `task` string**—the inner agent does not see the host’s full conversation unless you paste context into `task` or related tool args.
 
-2. **Web research:** Do web search on the **host** (Cursor web, etc.) and use WriterAgent MCP for document updates.
+2. **Web research:** Do web search on the **host** (Cursor web, etc.) and use OfficeAgent MCP for document updates.
 
-3. **Do not assume** `tools/list` is the full WriterAgent surface. If you need direct `style_list`-style control from the host, that requires a **product change** (expose specialized tiers on MCP), not just a different client config.
+3. **Do not assume** `tools/list` is the full OfficeAgent surface. If you need direct `style_list`-style control from the host, that requires a **product change** (expose specialized tiers on MCP), not just a different client config.
 
 ### Concurrency and parallel `tools/call`
 
-External MCP hosts often fire several `tools/call` requests at once (e.g. research on one connection while another edits the document). WriterAgent uses **two layers** (global semaphore in [`plugin/mcp_server/mcp_protocol.py`](../plugin/mcp_server/mcp_protocol.py) and per-document gate in [`plugin/mcp_server/document_mutation_gate.py`](../plugin/mcp_server/document_mutation_gate.py)):
+External MCP hosts often fire several `tools/call` requests at once (e.g. research on one connection while another edits the document). OfficeAgent uses **two layers** (global semaphore in [`plugin/mcp_server/mcp_protocol.py`](../plugin/mcp_server/mcp_protocol.py) and per-document gate in [`plugin/mcp_server/document_mutation_gate.py`](../plugin/mcp_server/document_mutation_gate.py)):
 
 | Layer                 | Applies to                                                               | Effect                                                                                                                                |
 | --------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -387,7 +387,7 @@ Today, all MCP traffic in a given LibreOffice process shares:
 - One HTTP listener (port from `mcp.mcp_port` in [`writeragent.json`](../plugin/framework/config.py) for that user profile).
 - One tool registry and one **`get_api_config`** / chat stack for sub-agents.
 
-There is **no** per-MCP-client or per-TCP-connection LLM profile. A Cursor session and an LM Studio session hitting the same LO instance use the same WriterAgent API settings.
+There is **no** per-MCP-client or per-TCP-connection LLM profile. A Cursor session and an LM Studio session hitting the same LO instance use the same OfficeAgent API settings.
 
 **Could this change?** Yes, but it is awkward:
 
@@ -395,7 +395,7 @@ There is **no** per-MCP-client or per-TCP-connection LLM profile. A Cursor sessi
 - **Multiple MCP servers** (e.g. two LibreOffice processes on ports 18765 and 18766) are uncommon but possible. Each process has its own config file path only if it uses a **different LibreOffice user profile**; two instances sharing one profile still share one `writeragent.json` and the same API keys. Only one process can bind a given port on `localhost`.
 - Any future per-client endpoint feature must **not** assume a single global “MCP model” key; design for **session-scoped** or **instance-scoped** settings so a second server or parallel client does not break the first.
 
-Until then, document for users: **point MCP at `http://localhost:<port>/mcp`, enable MCP in Settings, and configure the chat endpoint for WriterAgent—the inner sub-agent uses that stack.**
+Until then, document for users: **point MCP at `http://localhost:<port>/mcp`, enable MCP in Settings, and configure the chat endpoint for OfficeAgent—the inner sub-agent uses that stack.**
 
 ### Could MCP expose specialized tools directly?
 
@@ -410,7 +410,7 @@ None of these are required for a working integration; they are release-level pro
 
 ### Why not expose specialized tools on MCP (yet)?
 
-WriterAgent’s primary integration path—sidebar chat and MCP via `delegate_to_subagent`—uses an **internal sub-agent** with a **domain-scoped** tool list and a single natural-language `task`. That isolated context improves success on hard UNO work (styles, pages, charts, etc.) compared with dumping the entire specialized registry onto the outer host.
+OfficeAgent’s primary integration path—sidebar chat and MCP via `delegate_to_subagent`—uses an **internal sub-agent** with a **domain-scoped** tool list and a single natural-language `task`. That isolated context improves success on hard UNO work (styles, pages, charts, etc.) compared with dumping the entire specialized registry onto the outer host.
 
 An outer MCP model that **alternates** between unrelated tool groups in one long thread (document edits, then styles, then charts, then research) carries stale assumptions, bloated schemas, and cross-domain mistakes. We intentionally keep **`tools/list` small** and push complexity behind `delegate`.
 
@@ -444,7 +444,7 @@ The direct modes **add** direct access; they don't remove delegation. The `deleg
 
 > Note: `initialize` advertises `tools.listChanged: true` so clients re-list when a document type is opened or closed. Changing `mcp.tool_exposure_mode` in Settings also advances the counter and sends `tools/list_changed`; the `instructions` text sent at `initialize` still describes the old mode until the client reconnects.
 
-**Tool list changes:** Registering MCP routes installs one process-wide `GlobalEventBroadcaster` listener (`DocumentService.watch_open_doc_types`) that records `open_doc_types()` in `mcp_session.record_open_doc_types`. WriterAgent's own scratch documents (including files opened hidden for research) are excluded by `RuntimeUID`, while documents the user opened hidden still count. When the set of open document types changes (a new type opens, or the last document of a type closes), or when `mcp.tool_exposure_mode` changes in Settings (`mcp_session.advance_tool_catalog`), `tool_catalog_generation()` advances. Connected `GET /mcp` and `GET /sse` streams check the counter every 0.5 s (`_SSE_STOP_POLL_SEC`) and write `event: message` / `data: {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}`. Multiple document events inside one 0.5 s slice coalesce into one notification, and because WriterAgent has one process-wide session every connected stream receives the same frame. `/health` exposes `tool_catalog_generation` for the stdio bridge. Clients that never open `GET /mcp` or ignore `notifications/tools/list_changed` must re-run `tools/list` or reconnect.
+**Tool list changes:** Registering MCP routes installs one process-wide `GlobalEventBroadcaster` listener (`DocumentService.watch_open_doc_types`) that records `open_doc_types()` in `mcp_session.record_open_doc_types`. OfficeAgent's own scratch documents (including files opened hidden for research) are excluded by `RuntimeUID`, while documents the user opened hidden still count. When the set of open document types changes (a new type opens, or the last document of a type closes), or when `mcp.tool_exposure_mode` changes in Settings (`mcp_session.advance_tool_catalog`), `tool_catalog_generation()` advances. Connected `GET /mcp` and `GET /sse` streams check the counter every 0.5 s (`_SSE_STOP_POLL_SEC`) and write `event: message` / `data: {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}`. Multiple document events inside one 0.5 s slice coalesce into one notification, and because OfficeAgent has one process-wide session every connected stream receives the same frame. `/health` exposes `tool_catalog_generation` for the stdio bridge. Clients that never open `GET /mcp` or ignore `notifications/tools/list_changed` must re-run `tools/list` or reconnect.
 
 ---
 
@@ -461,7 +461,7 @@ The MCP server is **implemented and opt-in** (default off). Live summary (paths 
   - **Per-result echo / mutation gates:** resolved target echoed as `document: {name, uid}` when the tool does not supply its own; concurrent mutating calls serialize per `uid:` / `url:` key. See `_resolve_mcp_doc_key` / `_mcp_tools_call` in `mcp_protocol.py`. Writer heading-tree / proximity / FTS caches share that `uid:` / `url:` identity (`DocumentService.doc_key`); document edits and unload emit `document:cache_invalidated`.
   - Companion guidance: https://github.com/KeithCu/cursor-libreoffice , https://github.com/KeithCu/libreoffice-skill
 - **Config:** `mcp.mcp_enabled` (default false), `mcp.mcp_port` (default **18765**) in [`plugin/framework/config.py`](../plugin/framework/config.py) / `writeragent.json`.
-- **UI:** Settings Page 1 (enable + port); menu Toggle / Status under WriterAgent; auto-start at LO launch (`McpModule.start_background`) and when Settings saves with MCP enabled. The sidebar hamburger items call `_dispatch_command` when those commands are not in the action-handler registry, which is how `McpModule.on_action` runs for the toolbar. Registered hamburger items still receive the sidebar frame.
+- **UI:** Settings Page 1 (enable + port); menu Toggle / Status under OfficeAgent; auto-start at LO launch (`McpModule.start_background`) and when Settings saves with MCP enabled. The sidebar hamburger items call `_dispatch_command` when those commands are not in the action-handler registry, which is how `McpModule.on_action` runs for the toolbar. Registered hamburger items still receive the sidebar frame.
 - **Stdio bridge (optional):** [`scripts/mcp_bridge.py`](../scripts/mcp_bridge.py) for clients that speak stdio MCP.
 - **Prompts / guidance:** specialized-delegation and review rules live in [`plugin/framework/prompts.py`](../plugin/framework/prompts.py); MCP `manual_read` maps the same pieces via [`plugin/chatbot/agent_manual.py`](../plugin/chatbot/agent_manual.py).
 
@@ -475,12 +475,12 @@ Orientation for AI assistants: [`AGENTS.md`](../AGENTS.md). Deep threading notes
 
 ### What Had Already Been Done (Writer Tools, Pre-MCP)
 
-Before building the MCP server itself, the Writer tool set was expanded so that WriterAgent's
+Before building the MCP server itself, the Writer tool set was expanded so that OfficeAgent's
 embedded AI (and future MCP clients) have a richer set of operations to work with.
 
 ### New file: `core/writer_ops.py`
 
-Ported from `libreoffice-mcp-extension/pythonpath/uno_bridge.py` and adapted to WriterAgent's
+Ported from `libreoffice-mcp-extension/pythonpath/uno_bridge.py` and adapted to OfficeAgent's
 `(model, ctx, args) → JSON string` function signatures. Contains both implementations and
 `WRITER_OPS_TOOLS` schemas (OpenAI function-calling format).
 
@@ -542,7 +542,7 @@ Supporting HTTP routes: **`GET /health`**, **`GET /`** (server info and `mcp_end
 
 ### Critical distinction: HTTP MCP vs stdio-only clients
 
-WriterAgent's live server speaks **JSON-RPC 2.0 over HTTP** on `POST /mcp` (streamable HTTP). That works directly with Cursor and other HTTP-capable MCP hosts.
+OfficeAgent's live server speaks **JSON-RPC 2.0 over HTTP** on `POST /mcp` (streamable HTTP). That works directly with Cursor and other HTTP-capable MCP hosts.
 
 Clients that only support **stdio** (e.g. Claude Desktop spawning a subprocess) cannot connect to `http://localhost:18765/mcp` natively. Use the shipped stdio bridge instead.
 
@@ -621,7 +621,7 @@ _(Preserved from previous implementation documents)_
 
 > Live chat drain: [`plugin/framework/async_stream.py`](../plugin/framework/async_stream.py). Live MCP main-thread queue: [`plugin/framework/queue_executor.py`](../plugin/framework/queue_executor.py). The sketch below is the original design note.
 
-WriterAgent already had the correct threading pattern in `core/async_stream.py` (now `plugin/framework/async_stream.py`):
+OfficeAgent already had the correct threading pattern in `core/async_stream.py` (now `plugin/framework/async_stream.py`):
 
 - **Worker thread** puts items on a `queue.Queue`.
 - **Main thread** runs `run_stream_drain_loop()`. With `AsyncCallback` it takes one ready batch and returns to the VCL loop (re-arm via `addCallback`, or ~100 ms when idle). The blocking fallback is `q.get(timeout=0.1)` and `pump_ui_idle` (`processEventsToIdle`) when no callback can be armed.
@@ -687,7 +687,7 @@ Early REST sketch: thin HTTP server reusing `execute_tool()` / Calc / Draw helpe
 
 ## Tool List for External Clients
 
-When the MCP server is enabled, external clients see the same **core-tier** tools WriterAgent exposes to sidebar chat for the resolved document type (counts in [Tool counts by surface](#tool-counts-by-surface)), not the full specialized registry unless `mcp.tool_exposure_mode` is `direct_flat` or `direct_discovery`.
+When the MCP server is enabled, external clients see the same **core-tier** tools OfficeAgent exposes to sidebar chat for the resolved document type (counts in [Tool counts by surface](#tool-counts-by-surface)), not the full specialized registry unless `mcp.tool_exposure_mode` is `direct_flat` or `direct_discovery`.
 
 **Writer (core examples):** `get_content`, `apply_content`, `search`, `apply_style`, `get_tree`, `style_list`, `style_get_info`, `comment_list`, `comment_add`, `comment_delete`, **`comment_edit`**, `tracking_start` / `stop` / `list` / `show`, `tracking_manage`, `table_*`, `image_generate` (…). Specialized UNO tools (`style_list` as domain tool, pages, charts, …) are reached via **`delegate_to_subagent`** unless direct exposure mode is enabled — see the count table instead of duplicating every specialized name here.
 
@@ -763,7 +763,7 @@ These three functions handle the full port lifecycle. Copy them into `core/mcp_s
 def _probe_health(host, port, timeout=2):
     """Probe /health endpoint. Returns True if OUR server responds."""
     # Uses http.client.HTTPConnection — no extra dependencies.
-    # Checks for "WriterAgent MCP" in response body to distinguish from
+    # Checks for "OfficeAgent MCP" in response body to distinguish from
     # other HTTP servers on the same port.
 
 def _is_port_bound(host, port, timeout=1):
@@ -839,8 +839,8 @@ class MCPAutoStartJob(unohelper.Base, XJob, XServiceInfo):
         return ()
 ```
 
-Adapt: use WriterAgent's existing `writeragent.json` config key `mcp_enabled` instead of
-the LO native registry. Register this in `META-INF/manifest.xml` alongside WriterAgent's
+Adapt: use OfficeAgent's existing `writeragent.json` config key `mcp_enabled` instead of
+the LO native registry. Register this in `META-INF/manifest.xml` alongside OfficeAgent's
 existing jobs. The `onFirstVisibleTask` trigger is already used by the standalone extension
 and does not conflict.
 
@@ -848,13 +848,13 @@ and does not conflict.
 
 #### 5. Icons — copy directly
 
-The running and stopped icon files live in WriterAgent [`extension/assets/`](../extension/assets/) (`running_{16,24,32,40}.png` and `stopped_{16,24,32,40}.png`). **MCP Server Status** declares `icon: stopped` in [`plugin/mcp_server/module.yaml`](../plugin/mcp_server/module.yaml); Toggle MCP Server is text-only. Hand-maintained [`extension/Addons.xcu`](../extension/Addons.xcu) reserves the Status menu slot (`ImageIdentifier`) and ships a default `Images` node (`%origin%/assets/stopped_16.png`). At runtime `MenuIcons.apply` ([`plugin/menu_state.py`](../plugin/menu_state.py)) loads `menu_icon_filename(prefix)` through `load_menu_graphic` and inserts/replaces the command image in each document module's ImageManager (which caps the menubar at 16 px).
+The running and stopped icon files live in OfficeAgent [`extension/assets/`](../extension/assets/) (`running_{16,24,32,40}.png` and `stopped_{16,24,32,40}.png`). **MCP Server Status** declares `icon: stopped` in [`plugin/mcp_server/module.yaml`](../plugin/mcp_server/module.yaml); Toggle MCP Server is text-only. Hand-maintained [`extension/Addons.xcu`](../extension/Addons.xcu) reserves the Status menu slot (`ImageIdentifier`) and ships a default `Images` node (`%origin%/assets/stopped_16.png`). At runtime `MenuIcons.apply` ([`plugin/menu_state.py`](../plugin/menu_state.py)) loads `menu_icon_filename(prefix)` through `load_menu_graphic` and inserts/replaces the command image in each document module's ImageManager (which caps the menubar at 16 px).
 
 ---
 
 #### 6. Menu entries — adapt from `Addons.xcu`
 
-Add a `MCP Server` submenu under WriterAgent's existing `WriterAgent` top-level menu:
+Add a `MCP Server` submenu under OfficeAgent's existing `OfficeAgent` top-level menu:
 
 ```xml
 <node oor:name="N003" oor:op="replace">
@@ -868,9 +868,9 @@ Add a `MCP Server` submenu under WriterAgent's existing `WriterAgent` top-level 
 </node>
 ```
 
-Add the corresponding dispatch cases to WriterAgent's existing `trigger()` / dispatch
+Add the corresponding dispatch cases to OfficeAgent's existing `trigger()` / dispatch
 handler in `main.py`. No new UNO component registration needed — these commands go through
-WriterAgent's existing `XDispatch` implementation.
+OfficeAgent's existing `XDispatch` implementation.
 
 ---
 
@@ -879,13 +879,13 @@ WriterAgent's existing `XDispatch` implementation.
 The standalone extension registers a `Tools > Options > MCP Server` page via
 `XContainerWindowEventHandler`. This is more work to integrate (requires `OptionsDialog.xcu`
 and `MCPServerConfig.xcs/xcu`) and uses the LO native config registry rather than
-WriterAgent's `writeragent.json`.
+OfficeAgent's `writeragent.json`.
 
-**Recommendation**: skip this. Instead, add a new "MCP Server" tab to WriterAgent's existing
+**Recommendation**: skip this. Instead, add a new "MCP Server" tab to OfficeAgent's existing
 `WriterAgentDialogs/SettingsDialog.xdl` (which already uses the `dlg:page` multi-page
 approach). The config reads/writes go through the existing `get_config()` / `set_config()`
 in `core/config.py`. This is ~60 lines of XDL and ~30 lines of Python, consistent with how
-WriterAgent already handles settings.
+OfficeAgent already handles settings.
 
 ---
 
@@ -896,12 +896,12 @@ WriterAgent already handles settings.
 | `uno_bridge.py`                | Reference for future UNO operations (heading tree, text frames). Already covered in AGENTS.md.                         |
 | `ai_interface.py`              | HTTP server structure and CORS headers — rewrite as `core/mcp_server.py` (simpler, no `get_mcp_server()` indirection). |
 | `mcp_server.py`                | Tool schema catalog — cherry-pick when adding future Writer/Calc tools.                                                |
-| `MCPServerConfig.xcs/xcu`      | Skip — WriterAgent uses `writeragent.json`.                                                                            |
-| `OptionsDialog.xcu`            | Skip — use WriterAgent's existing Settings dialog tab instead.                                                         |
-| `dialogs/MCPSettings.xdl`      | Reference only — adapt controls into WriterAgent's SettingsDialog.xdl.                                                 |
+| `MCPServerConfig.xcs/xcu`      | Skip — OfficeAgent uses `writeragent.json`.                                                                            |
+| `OptionsDialog.xcu`            | Skip — use OfficeAgent's existing Settings dialog tab instead.                                                         |
+| `dialogs/MCPSettings.xdl`      | Reference only — adapt controls into OfficeAgent's SettingsDialog.xdl.                                                 |
 | `description.xml`              | Skip — different extension identity.                                                                                   |
 | `Addons.xcu` (theirs)          | Reference for menu XML structure — adapt to `org.extension.writeragent:` URLs.                                         |
-| `ProtocolHandler.xcu` (theirs) | Skip — WriterAgent already has its own protocol handler.                                                               |
+| `ProtocolHandler.xcu` (theirs) | Skip — OfficeAgent already has its own protocol handler.                                                               |
 
 ---
 
@@ -909,7 +909,7 @@ WriterAgent already handles settings.
 
 The standalone extension has no `AGENT.md` (the file doesn't exist — `GET /` returns empty
 instructions). So this comparison is entirely about tool `description` strings in
-`mcp_server.py` vs WriterAgent's descriptions (archive paths `core/writer_ops.py`,
+`mcp_server.py` vs OfficeAgent's descriptions (archive paths `core/writer_ops.py`,
 `core/format_support.py`, `core/constants.py` → live `plugin/writer/`, `plugin/writer/html_import.py`, `plugin/writer/html_export.py`,
 `plugin/framework/prompts.py`).
 
@@ -927,7 +927,7 @@ Their descriptions often embed a critical behavioral note directly in the one-li
 "Duplicate a paragraph (with style) after itself."
 ```
 
-WriterAgent's `apply_content` with `target="search"` automatically preserves
+OfficeAgent's `apply_content` with `target="search"` automatically preserves
 character-level formatting (fonts, colors, bold, background colors) when the replacement is
 plain text — but the description doesn't say so. An AI that doesn't know this will
 unnecessarily re-specify formatting it read from the document, or avoid the `search` target
@@ -944,7 +944,7 @@ Their `bookmark_resolve` says "(bookmarks are stable across edits)" — this tel
 _why_ it should prefer bookmarks over paragraph indices. The reason matters more than the
 mechanism.
 
-WriterAgent doesn't have the bookmark/locator system yet, but the same principle applies
+OfficeAgent doesn't have the bookmark/locator system yet, but the same principle applies
 to existing descriptions. For example, `style_list` says "they may be localized" — that's
 good. The **standalone extension's** `find_text` description mentions "LO strips search string to plain to match" — that
 explains a gotcha that would otherwise produce confusing failures. This is the right instinct;
@@ -959,7 +959,7 @@ Their tools include brief usage hints inline with parameter definitions:
 "count": {"description": "Consecutive paragraphs to duplicate (default: 1)"}
 ```
 
-WriterAgent's parameter descriptions are generally good (especially `apply_content`
+OfficeAgent's parameter descriptions are generally good (especially `apply_content`
 which is quite thorough). The new `writer_ops.py` tools could be tighter in a few spots.
 For example, `set_track_changes` has `"enabled": {"type": "boolean", "description": "True
 to enable track changes, False to disable."}` — functional but doesn't say when to use it.
@@ -1008,11 +1008,11 @@ do not call `update()`.
 
 ---
 
-### Where WriterAgent is already ahead
+### Where OfficeAgent is already ahead
 
 #### 1. System prompt provides overarching workflow
 
-WriterAgent's `DEFAULT_CHAT_SYSTEM_PROMPT` in `core/constants.py` (live: `plugin/framework/prompts.py`) provides the AI with
+OfficeAgent's `DEFAULT_CHAT_SYSTEM_PROMPT` in `core/constants.py` (live: `plugin/framework/prompts.py`) provides the AI with
 high-level workflow guidance before any tool call happens:
 
 ```
@@ -1024,7 +1024,7 @@ The standalone extension has none of this — their `AGENT.md` was never written
 behavioral hint has to live inside individual tool descriptions, which is less efficient and
 harder to update.
 
-For WriterAgent's MCP server, `GET /` should serve the existing system prompt (per the
+For OfficeAgent's MCP server, `GET /` should serve the existing system prompt (per the
 "Client Discovery" section above). This gives external clients the same preparation the
 embedded AI gets.
 
@@ -1032,7 +1032,7 @@ embedded AI gets.
 
 `"DO NOT escape HTML entities: Send <h1> NOT &lt;h1&gt;"` is a LibreOffice-specific gotcha
 that the standalone extension ignores entirely because it doesn't use the Markdown/HTML
-import path. WriterAgent's system prompt covers this thoroughly and correctly.
+import path. OfficeAgent's system prompt covers this thoroughly and correctly.
 
 #### 3. Standalone extension `find_text` "LO strips to plain" warning
 
@@ -1043,7 +1043,7 @@ behavior when a formatted-text search fails.
 
 #### 4. `apply_content` description is more complete
 
-WriterAgent's `search` / `apply_content` descriptions cover the full range of targets in one sentence and cross-
+OfficeAgent's `search` / `apply_content` descriptions cover the full range of targets in one sentence and cross-
 reference each other for the range workflow. The standalone extension's `replace_in_document`
 is much simpler and doesn't explain when to use it vs rewriting the whole document.
 
@@ -1070,7 +1070,7 @@ apply_content markup, or use set_paragraph_style (see uno_bridge) for direct sty
 
 ---
 
-### What they have that WriterAgent lacks and should eventually add
+### What they have that OfficeAgent lacks and should eventually add
 
 In priority order (updated 2026-11-05):
 
@@ -1082,7 +1082,7 @@ In priority order (updated 2026-11-05):
 3. **`set_document_protection`** — useful for "lock the document while I review AI edits" workflow.
 
 4. ~~**`document_get_properties` / `document_set_properties`**~~ — **Shipped** as fields-domain specialized tools (title,
-   author, subject, keywords, user-defined properties; product `WriterAgent*` names are read-only).
+   author, subject, keywords, user-defined properties; product `OfficeAgent*` names are read-only).
 
 ---
 
@@ -1129,8 +1129,8 @@ _Historical sketch:_
 
 ## Open
 
-- `[feature S many]` Expose a direct paragraph-style setter tool (a `set_paragraph_style` equivalent now that `style_list` exists). (§ What they have that WriterAgent lacks and should eventually add)
-- `[feature S few]` Add a `set_document_protection` tool so users can lock the document while reviewing AI edits. (§ What they have that WriterAgent lacks and should eventually add)
+- `[feature S many]` Expose a direct paragraph-style setter tool (a `set_paragraph_style` equivalent now that `style_list` exists). (§ What they have that OfficeAgent lacks and should eventually add)
+- `[feature S few]` Add a `set_document_protection` tool so users can lock the document while reviewing AI edits. (§ What they have that OfficeAgent lacks and should eventually add)
 - `[eng S many]` Add behavioral hints to tool descriptions, such as noting that plain-text `target='search'` replacements preserve character formatting and when to use `set_track_changes`. (§ Tool and prompt improvements (optional))
 - `[idea L few]` Per-client or per-session LLM endpoint settings for MCP so two hosts can use different sub-agent backends. (§ Per-connection vs global configuration (multiple servers))
 - `[eng S few]` Optionally re-enable HTTP/1.1 on the MCP listener with an explicit `handle_expect_100` override, retested against LibreOffice's bundled Python. (§ Future options (if you re-enable HTTP/1.1))

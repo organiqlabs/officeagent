@@ -432,7 +432,7 @@ class SlideCommandEngine:
                 return self._error_result(message=top_err)
         try:
             # Compound undo groups transform operations without rollback.
-            with WriterCompoundUndo(self.doc, "WriterAgent: Transform document structure"):
+            with WriterCompoundUndo(self.doc, "OfficeAgent: Transform document structure"):
                 top_uno = transform_obj.get("UnoCommand")
                 if top_uno is not None:
                     # Top-level UnoCommand runs before SlideCommands.
@@ -477,7 +477,7 @@ class SlideCommandEngine:
     def _apply_command(self, cmd: dict[str, Any]) -> str | None:
         (key, value), = cmd.items()
         if is_deferred_command_key(key):
-            return self._fail("%s is not supported in WriterAgent V1; use image_generate or atomic draw tools." % key)
+            return self._fail("%s is not supported in OfficeAgent V1; use image_generate or atomic draw tools." % key)
         if key == "JumpToSlide":
             idx = _parse_slide_index(value, self.current_slide, self._page_count())
             if idx is None:

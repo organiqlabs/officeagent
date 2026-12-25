@@ -2291,7 +2291,7 @@ def test_non_image_recalc_keeps_result_when_plot_tag_reread_fails(monkeypatch: p
 
 
 def test_off_main_non_image_recalc_skips_locate_when_no_plots(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With no plot slot and no WriterAgent image: note, the posted clear does not locate the formula cell."""
+    """With no plot slot and no OfficeAgent image: note, the posted clear does not locate the formula cell."""
     reset_calc_workbook_states()
     doc, sheet, _b2 = _formula_sheet("off_plot", "file:///off-no-plot.ods")
     sheet.DrawPage = _DrawPage([])
@@ -2324,7 +2324,7 @@ def test_off_main_non_image_recalc_skips_locate_when_no_plots(monkeypatch: pytes
 def test_off_main_non_image_recalc_removes_stale_image_note_without_plot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A plot-free workbook still drops a stale WriterAgent image: note when the cell returns a scalar."""
+    """A plot-free workbook still drops a stale OfficeAgent image: note when the cell returns a scalar."""
     reset_calc_workbook_states()
     doc, sheet, b2 = _formula_sheet("off_note", "file:///off-image-note.ods")
     sheet.DrawPage = _DrawPage([])

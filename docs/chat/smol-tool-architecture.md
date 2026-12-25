@@ -1,6 +1,6 @@
 # Smolagents vs main chat: tooling, HTTP policy, and reuse
 
-This document is for maintainers who already understand OpenAI-style chat completions, tool schemas, and basic LibreOffice extension threading. It explains why WriterAgent has **two agent stacks** (main chat vs smolagents), where the code lives, and how we keep the codebase **small**: **maximal reuse below the HTTP “wire” policy**, **minimal branching**, and **no second parallel HTTP stack**.
+This document is for maintainers who already understand OpenAI-style chat completions, tool schemas, and basic LibreOffice extension threading. It explains why OfficeAgent has **two agent stacks** (main chat vs smolagents), where the code lives, and how we keep the codebase **small**: **maximal reuse below the HTTP “wire” policy**, **minimal branching**, and **no second parallel HTTP stack**.
 
 ---
 
@@ -19,10 +19,10 @@ This document is for maintainers who already understand OpenAI-style chat comple
 
 ## 2. Terminology
 
-| Term                    | Meaning in WriterAgent                                                                                                                                                                         |
+| Term                    | Meaning in OfficeAgent                                                                                                                                                                         |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Wire tools**          | The JSON `tools` array in the HTTP body. The server may return `tool_calls`.                                                                                                                   |
-| **Smol ReAct tools**    | Tool definitions in the smol system prompt (`__TOOLS_LIST__` / ReAct). WriterAgent also sends smol's generated OpenAI schemas on the wire for compatibility with the historical request shape. |
+| **Smol ReAct tools**    | Tool definitions in the smol system prompt (`__TOOLS_LIST__` / ReAct). OfficeAgent also sends smol's generated OpenAI schemas on the wire for compatibility with the historical request shape. |
 | **Main chat tool loop** | Streaming + FSM (`tool_loop`, `tool_loop_state`), OpenAI-shaped history (`assistant` / `tool` / `tool_call_id`).                                                                               |
 | **Smolagents runtime**  | Vendored `ToolCallingAgent` + ReAct steps (`ActionStep`, `ToolCall`, `FinalAnswerStep`). Librarian + specialized delegation.                                                                   |
 | **Client-side parsing** | Plain-text responses: `LlmClient` + parsers; smol may also parse `Action:` / JSON in **content**. Native `tool_calls` still flow through `ChatMessage.from_dict` when present.                 |
@@ -33,7 +33,7 @@ Smol still **runs tools** via adapters and ReAct parsing; sending OpenAI schemas
 
 ## 3. Problem statement
 
-WriterAgent must support:
+OfficeAgent must support:
 
 1. **Providers** that handle OpenAI **`tools`** on the wire well.
 2. **Local inference** that often **errors** when `tools` enables constrained paths or interacts badly with leaked template tokens (HTTP 500, parse failures).
@@ -107,7 +107,7 @@ Tests: [`tests/chatbot/test_smol_agent.py`](../../tests/chatbot/test_smol_agent.
 
 ## 6. Why smol sends wire tools
 
-This restores the request shape that worked in earlier WriterAgent builds:
+This restores the request shape that worked in earlier OfficeAgent builds:
 
 - Smol prompts still carry tool definitions for ReAct parsing.
 - The same tool schemas are also sent in the OpenAI-compatible request body.

@@ -34,16 +34,16 @@ thread apply all bt 30
 quit
 GDB
 
-echo "[1/5] Building WriterAgent OXT..."
+echo "[1/5] Building OfficeAgent OXT..."
 make build
 
 echo "[2/5] Stopping LibreOffice..."
 make lo-kill
 rm -f "$LO_PROFILE/.lock" "$LO_PROFILE/user/.lock"
 
-echo "[3/5] Installing build/WriterAgent.oxt..."
+echo "[3/5] Installing build/OfficeAgent.oxt..."
 unopkg remove org.extension.writeragent 2>/dev/null || true
-unopkg add build/WriterAgent.oxt
+unopkg add build/OfficeAgent.oxt
 
 echo "[4/5] Starting LibreOffice under gdb."
 echo "      Reproduce: Tools -> Options -> Language Settings -> Writing Aids."

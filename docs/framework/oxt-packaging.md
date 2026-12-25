@@ -1,6 +1,6 @@
 # OXT Packaging & Assembly
 
-This document outlines the extension packaging pipeline for WriterAgent (`scripts/build_oxt.py`), LibrePy (`scripts/build_librepy_oxt.py`), and LibreHarper (`scripts/build_libreharper_oxt.py`).
+This document outlines the extension packaging pipeline for OfficeAgent (`scripts/build_oxt.py`), LibrePy (`scripts/build_librepy_oxt.py`), and LibreHarper (`scripts/build_libreharper_oxt.py`).
 
 ## Required Inputs and Make Targets
 
@@ -20,7 +20,7 @@ Missing inputs abort the build with a nonzero exit code naming the make target t
 
 ## Hand-Maintained XCU Rule
 
-- **`Addons.xcu`**: `extension/Addons.xcu` and `extension-core/Addons.xcu` are hand-written for structure, ordering (`M01…`), Context, Target, Images, and `OfficeToolBar`. `make manifest` / `make manifest-core` patch the `en-US` `Title` of nodes whose URL maps to a `module.yaml` action title or `plugin/framework/module.yaml` `menu_titles` entry (menubar roots `WriterAgent` / `LibrePy` stay as-is). In release builds (`--no-tests`), the Debug menu (`M17`) is stripped from `Addons.xcu`.
+- **`Addons.xcu`**: `extension/Addons.xcu` and `extension-core/Addons.xcu` are hand-written for structure, ordering (`M01…`), Context, Target, Images, and `OfficeToolBar`. `make manifest` / `make manifest-core` patch the `en-US` `Title` of nodes whose URL maps to a `module.yaml` action title or `plugin/framework/module.yaml` `menu_titles` entry (menubar roots `OfficeAgent` / `LibrePy` stay as-is). In release builds (`--no-tests`), the Debug menu (`M17`) is stripped from `Addons.xcu`.
 - **`Accelerators.xcu`**: `extension/Accelerators.xcu` is hand-written and uses production `service:org.extension.writeragent.Main?...` URLs rather than `protocol:module.action` URLs. module.yaml has no `shortcuts:`.
 
 If two source files remap to the same archive path with differing bytes, assembly halts with an archive collision error. Identical duplicates collapse to a single entry.

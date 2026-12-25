@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -37,7 +37,7 @@ except ImportError:
 
 
 def verify_py_addin(ctx) -> bool:
-    """Confirm =PY() resolves and recalculates (WriterAgent extension must be deployed)."""
+    """Confirm =PY() resolves and recalculates (OfficeAgent extension must be deployed)."""
     from plugin.framework.uno_context import get_desktop
 
     desktop = get_desktop(ctx)
@@ -198,7 +198,7 @@ def main() -> int:
     if not verify_py_addin(ctx):
         print(
             "ERROR: =PY() add-in is not available in this LibreOffice session.\n"
-            "Deploy WriterAgent (make deploy), restart LibreOffice, then re-run this script.",
+            "Deploy OfficeAgent (make deploy), restart LibreOffice, then re-run this script.",
             file=sys.stderr,
         )
         return 1

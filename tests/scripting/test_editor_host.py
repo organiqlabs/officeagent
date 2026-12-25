@@ -1795,7 +1795,7 @@ def test_resolve_editor_python_missing_venv_mentions_settings():
         exe, err = launch_mod.resolve_editor_python()
     assert exe is None
     assert "Settings → Python" in err
-    assert "WriterAgent Settings" not in err
+    assert "OfficeAgent Settings" not in err
 
 
 def test_launch_monaco_spawn_oserror_uses_product_display_name():

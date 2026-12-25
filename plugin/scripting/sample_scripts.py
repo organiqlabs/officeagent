@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Run Python Script sample loader for WriterAgent."""
+"""Run Python Script sample loader for OfficeAgent."""
 
 from __future__ import annotations
 

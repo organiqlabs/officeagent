@@ -200,10 +200,10 @@ def test_draw_edit_one_shape_prompt_undo_and_agent_turns(run_draw_stream):
 
     assert "Text to rewrite:\nHello" in stream_calls[0]
     assert shape.getString() == "Hi"
-    assert um.enters == [_("WriterAgent: Edit Selection (Draw)")]
+    assert um.enters == [_("OfficeAgent: Edit Selection (Draw)")]
     assert um.leaves == 1
     assert len(um.actions) == 1
-    assert um.actions[0].Title == _("WriterAgent: Edit Selection (Draw)")
+    assert um.actions[0].Title == _("OfficeAgent: Edit Selection (Draw)")
     um.actions[0].undo()
     assert shape.getString() == "Hello"
     um.actions[0].redo()

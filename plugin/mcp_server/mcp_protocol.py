@@ -188,16 +188,16 @@ def build_initialize_instructions(mode: str, *, now: datetime.datetime | None = 
     Pure function (no server/UNO) so the wording is unit-testable. `mode` is one of
     'direct_flat', 'direct_discovery', or anything else (treated as the delegate default)."""
     # Tool-choice only: targeting + type filter. Edit/nav/bulk stay in manual_read — not a second manual.
-    base = "WriterAgent MCP — AI document workspace. WORKFLOW: 1) With more than one document open, call document_list_open and pass document_url (url or uid) on later tools; do not assume focus is stable. 2) tools/list is filtered by active document type (writer/calc/draw)."
+    base = "OfficeAgent MCP — AI document workspace. WORKFLOW: 1) With more than one document open, call document_list_open and pass document_url (url or uid) on later tools; do not assume focus is stable. 2) tools/list is filtered by active document type (writer/calc/draw)."
     if mode == "direct_flat":
-        mode_hint = " Specialized tools are listed directly in tools/list; call them by name. No WriterAgent LLM endpoint is required."
+        mode_hint = " Specialized tools are listed directly in tools/list; call them by name. No OfficeAgent LLM endpoint is required."
     elif mode == "direct_discovery":
-        mode_hint = " Call tool_find with no arguments for the full specialized domain catalog, then tool_find(domain=…) for tool schemas in that area; call tools by name. No WriterAgent LLM endpoint is required."
+        mode_hint = " Call tool_find with no arguments for the full specialized domain catalog, then tool_find(domain=…) for tool schemas in that area; call tools by name. No OfficeAgent LLM endpoint is required."
     else:
         mode_hint = (
             " For specialized capabilities, call delegate_to_subagent"
             " with domain and a plain-language task; a sub-agent with that domain's tools does the work"
-            " and returns a summary (requires a WriterAgent chat endpoint for the sub-agent)."
+            " and returns a summary (requires a OfficeAgent chat endpoint for the sub-agent)."
         )
     return format_mcp_clock_context(now) + " " + base + mode_hint + _MCP_CALC_DATETIME_HINT + _MCP_GUIDANCE_POINTER
 
@@ -571,7 +571,7 @@ class MCPProtocolHandler:
         if origin:
             return "Forbidden: Origin header not allowed on /debug"
 
-        token = headers.get("X-WriterAgent-Debug-Token")
+        token = headers.get("X-OfficeAgent-Debug-Token")
         # A non-str token cannot be encoded. An empty server token matches nothing.
         if not isinstance(token, str) or not self.debug_token:
             return "Forbidden: Invalid or missing debug token"

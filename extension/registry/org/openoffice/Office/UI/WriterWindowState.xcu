@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Names the WriterAgent review fast-travel toolbar (else LibreOffice labels it the generic
+<!-- Names the OfficeAgent review fast-travel toolbar (else LibreOffice labels it the generic
      "Add-On N") and starts it HIDDEN. The toolbar is declared in Addons.xcu under
      OfficeToolBar / org.extension.writeragent.toolbar, so LO derives the resource URL
      "private:resource/toolbar/addon_org.extension.writeragent.toolbar". It is shown/hidden at
@@ -12,7 +12,7 @@
     <node oor:name="States">
       <node oor:name="private:resource/toolbar/addon_org.extension.writeragent.toolbar" oor:op="replace">
         <prop oor:name="UIName" oor:type="xs:string">
-          <value xml:lang="en-US">WriterAgent Review</value>
+          <value xml:lang="en-US">OfficeAgent Review</value>
         </prop>
         <prop oor:name="Visible" oor:type="xs:boolean">
           <value>false</value>

@@ -223,7 +223,7 @@ def test_pivot_create_is_one_undo_step_uno(ctx, doc):
         after = undo_titles(doc)
         assert after is not None
         delta = after[: len(after) - len(before)]
-        assert delta == ("WriterAgent: Create pivot table",)
+        assert delta == ("OfficeAgent: Create pivot table",)
 
         doc.getUndoManager().undo()
         res_list = _execute_calc_tool(doc, ctx, "pivot_table_list", {"sheet": sn})

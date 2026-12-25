@@ -1,6 +1,6 @@
-# Detailed LLM Evaluation Suite for WriterAgent
+# Detailed LLM Evaluation Suite for OfficeAgent
 
-This document defines the test cases for the WriterAgent evaluation suite. We use an **LLM-as-a-Judge** (`openai/gpt-oss-120b`) to evaluate submissions against high-tier **Gold Standards** (Claude Sonnet 4.6).
+This document defines the test cases for the OfficeAgent evaluation suite. We use an **LLM-as-a-Judge** (`openai/gpt-oss-120b`) to evaluate submissions against high-tier **Gold Standards** (Claude Sonnet 4.6).
 
 Each test is assigned a **Mode** to ensure appropriate weight distribution:
 

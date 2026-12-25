@@ -429,7 +429,7 @@ def test_edit_undoes_earlier_setters_when_a_later_setter_fails(fail_setter, extr
     for setter_name, expected_args in expected_prior:
         assert [call.args[0] for call in getattr(nr, setter_name).call_args_list] == expected_args
     assert fake.undone == 1
-    assert fake.entered == ["WriterAgent: Edit named range"]
+    assert fake.entered == ["OfficeAgent: Edit named range"]
 
 
 def test_unqualified_name_prefers_sheet_local_shadow():

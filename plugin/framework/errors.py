@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Centralized exception hierarchy and error formatting for WriterAgent.
+"""Centralized exception hierarchy and error formatting for OfficeAgent.
 
 All custom exceptions should inherit from WriterAgentException.
 """
@@ -240,7 +240,7 @@ class BlockingWaitStopped(Exception):
 
 
 class WriterAgentException(Exception):
-    """Base exception for all WriterAgent errors."""
+    """Base exception for all OfficeAgent errors."""
 
     code: str = "INTERNAL_ERROR"
     message: str

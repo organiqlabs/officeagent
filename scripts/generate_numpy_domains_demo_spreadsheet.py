@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# WriterAgent - AI Writing Assistant for LibreOffice
+# OfficeAgent - AI Writing Assistant for LibreOffice
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -319,7 +319,7 @@ def _readme_lines() -> list[str]:
         "   Optimize: scipy (usually with analysis stack)",
         "   Forecast: statsmodels (usually with analysis stack)",
         "   Units: uv pip install pint",
-        "3. Deploy / restart WriterAgent so =PYTHON() and Run Python Script are registered.",
+        "3. Deploy / restart OfficeAgent so =PYTHON() and Run Python Script are registered.",
         "",
         "SHEETS",
         "• analysis, forecast, viz, math, quant, optimize, units — one block per helper",
@@ -329,7 +329,7 @@ def _readme_lines() -> list[str]:
         "• scalar / formatted_cell: Ctrl+Shift+F9 — compare python_formula column to expected_scalar",
         "• visual: Run Python Script → Viz Helpers — chart image should appear on sheet",
         "• grid_egress / math: Run Python Script — multi-cell report or LO Math object",
-        "• chat_prompt: paste into WriterAgent chat or MCP (where provided)",
+        "• chat_prompt: paste into OfficeAgent chat or MCP (where provided)",
         "• quant fetch_historical_data: requires internet",
         "",
         "REGENERATE",
@@ -433,7 +433,7 @@ Native ODS uses fully qualified `ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON
 
 1. **Settings → Python** — configure `scripting.python_venv_path`.
 2. Install venv packages (see **readme** sheet or Settings → Python **Test**).
-3. Deploy / restart WriterAgent.
+3. Deploy / restart OfficeAgent.
 
 ## Sheets
 
@@ -454,7 +454,7 @@ Native ODS uses fully qualified `ORG.EXTENSION.WRITERAGENT.PYTHONFUNCTION.PYTHON
 2. On **analysis** (or optimize/math): **Ctrl+Shift+F9** — eyeball `python_formula` vs `expected_scalar`.
 3. On **viz**: select data range → **Tools → Run Python Script… → Viz Helpers**.
 4. On **math/units/quant/optimize/forecast**: use matching **Run Python Script** helper section.
-5. Paste **chat_prompt** cells into WriterAgent chat where provided.
+5. Paste **chat_prompt** cells into OfficeAgent chat where provided.
 
 Replace `<DATA_RANGE>` in chat prompts with the actual `Sheet.col` range from each block header row.
 

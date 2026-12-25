@@ -2,12 +2,12 @@
 
 Research and design notes, 2026-12-14. No code was changed for this document.
 
-**Question.** What would it take for WriterAgent to accept several tool calls in one model turn ("parallel tool calls" in provider terms), run them all, and send every result back in the next request? Assumption: only web research would actually run at the same time; every document edit and every other tool still runs one at a time, in order.
+**Question.** What would it take for OfficeAgent to accept several tool calls in one model turn ("parallel tool calls" in provider terms), run them all, and send every result back in the next request? Assumption: only web research would actually run at the same time; every document edit and every other tool still runs one at a time, in order.
 
 **Short answer.**
 
 1. **Running a batch one call at a time already works.** The tool-loop state machine queues every call from one assistant turn, runs them in order, writes one `tool` row per call, and asks the model again only when the queue is empty. Ids, Stop, Anthropic's one-message rule and Google's index-less stream chunks are all handled, and a mock-LLM UNO test already sends two calls in one turn. The only thing stopping OpenAI-style providers from batching is that the request always says `parallel_tool_calls: false`. Turning batching on is a small change (step 1 below).
-2. **Claude already batches today.** The Anthropic shim never sends `disable_parallel_tool_use`, so Claude models can and do return several `tool_use` blocks per turn, and WriterAgent runs them serially. Gemini through its OpenAI-compatible endpoint very likely does too (see the provider table).
+2. **Claude already batches today.** The Anthropic shim never sends `disable_parallel_tool_use`, so Claude models can and do return several `tool_use` blocks per turn, and OfficeAgent runs them serially. Gemini through its OpenAI-compatible endpoint very likely does too (see the provider table).
 3. **Running web research concurrently is a separate, medium-sized change** to the state machine and the effect interpreter. The resources it touches (LLM client, browser, web cache) are already built for concurrent use by Deep Research. The real obstacles are the single inline approval card, interleaved progress text in the sidebar, and one ordering rule around remote MCP results.
 
 ## 1. Is the premise right?
@@ -82,7 +82,7 @@ So a batch is a queue drained one call at a time. Exactly one tool worker exists
 
 ## 3. Provider differences
 
-| Path in WriterAgent                                          | Multi-call turns today  | How to control it                                                                                            | Notes                                                                                                                                              |
+| Path in OfficeAgent                                          | Multi-call turns today  | How to control it                                                                                            | Notes                                                                                                                                              |
 | ------------------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OpenAI Chat Completions (`base_provider_shim.py`)            | Yes (key, default true) | `parallel_tool_calls` (OpenAI default `true`)                                                                | Results are `tool` rows matched by `tool_call_id`; order is free.                                                                                  |
 | OpenAI Responses (`responses_shim.py`)                       | Yes (key, default true) | `parallel_tool_calls`                                                                                        | `function_call_output` matched by `call_id`; duplicate ids remapped (`responses_shim.py:100-109`).                                                 |
@@ -91,7 +91,7 @@ So a batch is a queue drained one call at a time. Exactly one tool worker exists
 | Anthropic (`anthropic_shim.py`)                              | **Yes**, already        | `tool_choice: {"type": "auto", "disable_parallel_tool_use": true}` (inside `tool_choice`, not top level)     | All `tool_result` blocks in one user message, before any text; already handled. A call you skip still needs a result, ideally flagged as an error. |
 | Google Gemini (`google_shim.py`, OpenAI-compatible endpoint) | Very likely yes         | Google's compatibility page documents `tools`/`tool_choice` only, not `parallel_tool_calls`                  | Calls arrive without `index`; already merged by id. Not verified live for this doc.                                                                |
 | llama.cpp server                                             | No                      | `parallel_tool_calls: true` turns it on; llama.cpp's default is off and support depends on the chat template | Single-slot servers serialize concurrent requests (see 4.6).                                                                                       |
-| Ollama, LM Studio, other local or OpenAI-compatible hosts    | Varies                  | Flag may be ignored                                                                                          | Template-dependent; WriterAgent's id fill-in (`with_tool_call_ids`) covers hosts that omit ids.                                                    |
+| Ollama, LM Studio, other local or OpenAI-compatible hosts    | Varies                  | Flag may be ignored                                                                                          | Template-dependent; OfficeAgent's id fill-in (`with_tool_call_ids`) covers hosts that omit ids.                                                    |
 
 Sources: [Claude docs, parallel tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use); [Gemini OpenAI compatibility](https://aistudio.google.com/docs/openai); [llama.cpp function calling](https://huggingface.co/OpenTransformer/llama.cpp-prismml/blob/main/docs/function-calling.md).
 

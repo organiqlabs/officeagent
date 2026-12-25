@@ -15,21 +15,21 @@ Exploratory headed play (not a formal eval harness). Goal was to see whether Imp
 | Item      | Value                                                                                                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Tip       | `a3e0b2a1` (master after #778)                                                                                                                                           |
-| Extension | WriterAgent **debug** deploy (`make deploy`)                                                                                                                             |
+| Extension | OfficeAgent **debug** deploy (`make deploy`)                                                                                                                             |
 | Model     | **`inception/mercury-2.5` only** (OpenRouter; confirmed `used_model` in debug log)                                                                                       |
 | Doc       | New Impress presentation                                                                                                                                                 |
 | Artifacts | Headed shots for this run lived on the box under `/workspace/impress-ai-explore/` (not committed — keeps git history lean). Debug log: same dir `writeragent_debug.log`. |
 
-### Ops gotcha: LibreHarper + WriterAgent ChatPanel
+### Ops gotcha: LibreHarper + OfficeAgent ChatPanel
 
-With **LibreHarper** still installed alongside WriterAgent, opening the chat sidebar in Impress failed repeatedly:
+With **LibreHarper** still installed alongside OfficeAgent, opening the chat sidebar in Impress failed repeatedly:
 
 ```text
 ChatPanel createContainerWindow returned no window
 …/LibreHarper.oxt/Dialogs/ChatPanelDialog.xdl  exists=False
 ```
 
-LO resolved the ChatPanel factory UI to the LibreHarper package path (no `ChatPanelDialog.xdl` there). Removing LibreHarper and keeping WriterAgent-only fixed the sidebar. Treat co-install ChatPanel ownership as a real footgun for headed Impress/Writer QA.
+LO resolved the ChatPanel factory UI to the LibreHarper package path (no `ChatPanelDialog.xdl` there). Removing LibreHarper and keeping OfficeAgent-only fixed the sidebar. Treat co-install ChatPanel ownership as a real footgun for headed Impress/Writer QA.
 
 ---
 
@@ -431,7 +431,7 @@ After: descriptions + prompt make “slide 2 → page=1” explicit; fewer wrong
 
 **Problem**
 
-With LibreHarper + WriterAgent both installed, opening the Impress chat sidebar failed in a loop:
+With LibreHarper + OfficeAgent both installed, opening the Impress chat sidebar failed in a loop:
 
 ```text
 [RICH-LIFECYCLE] createContainerWindow returned no window
@@ -440,7 +440,7 @@ xdl_path=… exists=False
 UnoObjectError: ChatPanel createContainerWindow returned no window
 ```
 
-Factory URL resolved into the **LibreHarper** uno package tree, which has no `ChatPanelDialog.xdl`. WriterAgent’s copy exists at `…/WriterAgent.oxt/Dialogs/ChatPanelDialog.xdl`. Removing LibreHarper fixed the sidebar.
+Factory URL resolved into the **LibreHarper** uno package tree, which has no `ChatPanelDialog.xdl`. OfficeAgent’s copy exists at `…/OfficeAgent.oxt/Dialogs/ChatPanelDialog.xdl`. Removing LibreHarper fixed the sidebar.
 
 **Where**
 
@@ -450,8 +450,8 @@ Factory URL resolved into the **LibreHarper** uno package tree, which has no `Ch
 
 **Proposed change (concrete)** — pick one primary guard:
 
-1. **Resolve XDL via WriterAgent extension id always** for ChatPanel (pin `org.extension.writeragent` when locating `Dialogs/ChatPanelDialog.xdl`), ignoring which package won factory registration; or
-2. **LibreHarper must not register `ChatPanelFactory` / WriterAgentDeck UI** — strip those from the Harper manifest so only WriterAgent owns the sidebar; or
+1. **Resolve XDL via OfficeAgent extension id always** for ChatPanel (pin `org.extension.writeragent` when locating `Dialogs/ChatPanelDialog.xdl`), ignoring which package won factory registration; or
+2. **LibreHarper must not register `ChatPanelFactory` / WriterAgentDeck UI** — strip those from the Harper manifest so only OfficeAgent owns the sidebar; or
 3. Ship a stub `ChatPanelDialog.xdl` in LibreHarper that redirects/errors clearly (weakest).
 
 Also: log the resolved extension id + absolute XDL path at WARNING when `createContainerWindow` returns null (makes the next co-install failure obvious in `writeragent_debug.log`).
@@ -463,13 +463,13 @@ Also: log the resolved extension id + absolute XDL path at WARNING when `createC
 
 **Risk / tradeoff**
 
-- Pinning WriterAgent id breaks a hypothetical Harper-only chat UI if that ever ships.
+- Pinning OfficeAgent id breaks a hypothetical Harper-only chat UI if that ever ships.
 - Manifest stripping must stay in the LibreHarper build so it does not regress.
 
 **Before / after**
 
 Before: co-install → sidebar dead → no Impress AI.  
-After: sidebar loads WriterAgent XDL regardless of Harper presence (or Harper simply does not claim ChatPanel).
+After: sidebar loads OfficeAgent XDL regardless of Harper presence (or Harper simply does not claim ChatPanel).
 
 ---
 

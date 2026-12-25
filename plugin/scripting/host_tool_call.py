@@ -85,7 +85,7 @@ def call_host_tool(tool_name: str, **kwargs: Any) -> Any:
     kwargs = {k: v for k, v in kwargs.items() if v is not None}
     role = get_process_role()
     if role == ROLE_COMPUTE:
-        raise RuntimeError("WriterAgent document tools are not available in the Python compute service.")
+        raise RuntimeError("OfficeAgent document tools are not available in the Python compute service.")
     if role == ROLE_WORKER:
         return ipc.exchange_tool_call(tool_name, _plain_tool_args(tool_name, kwargs))
 

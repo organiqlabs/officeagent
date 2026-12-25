@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-"""Internationalization (i18n) utility for WriterAgent.
+"""Internationalization (i18n) utility for OfficeAgent.
 
 Uses standard Python gettext to localize strings dynamically.
 

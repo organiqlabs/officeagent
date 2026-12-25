@@ -152,7 +152,7 @@ def test_run_extension_update_check_dialog_formatting(monkeypatch):
         assert mock_msgbox.call_count == 1
         msg_args = mock_msgbox.call_args[0]
         assert msg_args[1] == "Update available"
-        assert "A newer WriterAgent (0.7.1) is available." in msg_args[2]
+        assert "A newer OfficeAgent (0.7.1) is available." in msg_args[2]
         mock_set_config.assert_called_once()
         assert mock_set_config.call_args[0][0] == {
             _WRITERAGENT_PROFILE.config_key_epoch: pytest.approx(time.time(), abs=60),

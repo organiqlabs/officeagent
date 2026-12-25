@@ -2,15 +2,15 @@
 
 ## Overview
 
-This document describes the formal model checking and Model-Based Testing (MBT) infrastructure for WriterAgent's **MCP (Model Context Protocol)** server across **Writer** and **Calc** full toolset layouts, powered by **FizzBee** (formal specification language and model checker) and Python MBT runners.
+This document describes the formal model checking and Model-Based Testing (MBT) infrastructure for OfficeAgent's **MCP (Model Context Protocol)** server across **Writer** and **Calc** full toolset layouts, powered by **FizzBee** (formal specification language and model checker) and Python MBT runners.
 
-The bar is **WriterAgent's mapping** (which `XText`, which range, which tool after a mutate), not a LibreOffice harness. Do not add random keystrokes, mouse, layout, fonts, undo, or spelling to this stack. Live UNO regressions such as `tests/writer/test_apply_document_content_table_cell_uno.py` stay in the native runner.
+The bar is **OfficeAgent's mapping** (which `XText`, which range, which tool after a mutate), not a LibreOffice harness. Do not add random keystrokes, mouse, layout, fonts, undo, or spelling to this stack. Live UNO regressions such as `tests/writer/test_apply_document_content_table_cell_uno.py` stay in the native runner.
 
 ---
 
 ## 1. Motivation
 
-WriterAgent exposes a large surface area over MCP:
+OfficeAgent exposes a large surface area over MCP:
 
 - **Writer**: tools across core functions and specialized domains (`bookmarks`, `footnotes`, `tables`, `tracking`, `page`, `structural`, `styles`, `shapes`, `charts`, `indexes`, `textframes`, etc.).
 - **Calc**: tools across core functions and specialized domains (`sheets`, `ranges`, `analysis`, `shapes`, `charts`, `cell_comments`, `conditional_formatting`, `errors`, `pivot_tables`, `python`, `search`, etc.).
@@ -104,7 +104,7 @@ print(f"Calc tools:   {calc_layout['total_count']}")
 
 ## 5. Exposure Modes
 
-WriterAgent MCP supports three tool exposure modes across both Writer and Calc:
+OfficeAgent MCP supports three tool exposure modes across both Writer and Calc:
 
 | Mode                     | `tools/list` Content                       | Specialized Tools Access                   |
 | ------------------------ | ------------------------------------------ | ------------------------------------------ |

@@ -1,4 +1,4 @@
-### Draft: WriterAgent Testing Scenarios Checklist
+### Draft: OfficeAgent Testing Scenarios Checklist
 
 **File goal**: `testing-scenarios.md` (or `TESTING_CHECKLIST.md`)
 

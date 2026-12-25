@@ -415,7 +415,7 @@ class NamedRangeEdit(ToolCalcRangeBase):
         if pos is not None:
             pending.append((nr.setReferencePosition, pos))
 
-        with UndoStepOrRollback(doc, _("WriterAgent: Edit named range")):
+        with UndoStepOrRollback(doc, _("OfficeAgent: Edit named range")):
             if new_clean:
                 nr.setName(new_clean)
             for setter, new in pending:

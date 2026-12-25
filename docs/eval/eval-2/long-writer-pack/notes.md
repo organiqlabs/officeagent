@@ -4,7 +4,7 @@ Purpose: **harness debug** for **one** long Writer document that needs a
 table of contents, named heading styles, and review comments together.
 Eval-2 is not a multi-model benchmark yet.
 
-This sibling is **WriterAgent-native**. There is no in-repo gold tree
+This sibling is **OfficeAgent-native**. There is no in-repo gold tree
 and no `prompt.gdpval.txt`. See [`SOURCE.md`](SOURCE.md): the nine
 trees already under `docs/eval/gdpval/` were checked locally (no
 Hugging Face download). None are a TOC + styles + comments pack.
@@ -19,7 +19,7 @@ Hugging Face download). None are a TOC + styles + comments pack.
 
 One open Writer document. No peer required for v1.
 
-## WriterAgent prompt
+## OfficeAgent prompt
 
 The user message is [`prompt.writeragent.txt`](prompt.writeragent.txt).
 It remaps “attach a new Word file” to this open document and names the

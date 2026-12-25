@@ -402,7 +402,7 @@ def test_undone_formula_on_deleted_sheet_preserves_neighbour_plot_uno(ctx, doc):
 @native_test
 @with_native_doc("calc", reuse=False)
 def test_tool_plot_insert_is_one_undo_step_uno(ctx, doc):
-    """Tool plots without a formula record one 'WriterAgent: Insert plot' undo step per plot."""
+    """Tool plots without a formula record one 'OfficeAgent: Insert plot' undo step per plot."""
     from plugin.calc.python.image_egress import _insert_image_result_on_sheet_impl
     from plugin.doc.compound_undo import _UNDO_ACTION_REGISTRIES
     from plugin.framework.i18n import _
@@ -435,7 +435,7 @@ def test_tool_plot_insert_is_one_undo_step_uno(ctx, doc):
     _insert_image_result_on_sheet_impl(p0, doc=doc, image_index=0, image_count=2)
     _insert_image_result_on_sheet_impl(p1, doc=doc, image_index=1, image_count=2)
 
-    assert list(um.getAllUndoActionTitles()) == [_("WriterAgent: Insert plot")] * 2
+    assert list(um.getAllUndoActionTitles()) == [_("OfficeAgent: Insert plot")] * 2
     assert draw_page.getCount() == 2
     reg = _UNDO_ACTION_REGISTRIES.get(get_runtime_uid(doc))
     assert reg is not None and len(reg._actions) == 2
@@ -475,7 +475,7 @@ def test_tool_plot_insert_is_one_undo_step_uno(ctx, doc):
 @native_test
 @with_native_doc("calc")
 def test_image_note_joins_formula_undo_step_uno(ctx, doc):
-    """WriterAgent image notes add no undo entry, preserve redo, and go away with the formula's undo."""
+    """OfficeAgent image notes add no undo entry, preserve redo, and go away with the formula's undo."""
     from plugin.calc.python.image_egress import _clear_image_cell_annotation, _set_image_cell_annotation
     from plugin.framework.queue_executor import pump_main_thread_work_queue
 
@@ -497,7 +497,7 @@ def test_image_note_joins_formula_undo_step_uno(ctx, doc):
             assert len(undo_titles) == 1
 
             _set_image_cell_annotation(doc, code, "boom")
-            assert b3.getAnnotation().getString() == "WriterAgent image: boom"
+            assert b3.getAnnotation().getString() == "OfficeAgent image: boom"
             assert list(um.getAllUndoActionTitles()) == undo_titles
 
             um.undo()
@@ -514,7 +514,7 @@ def test_image_note_joins_formula_undo_step_uno(ctx, doc):
             assert len(redo_before) > 0
 
             _set_image_cell_annotation(doc, code, "again")
-            assert b3.getAnnotation().getString() == "WriterAgent image: again"
+            assert b3.getAnnotation().getString() == "OfficeAgent image: again"
             _clear_image_cell_annotation(doc, code)
             assert b3.getAnnotation().getString() == ""
             assert list(um.getAllUndoActionTitles()) == undo_before

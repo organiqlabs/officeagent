@@ -345,7 +345,7 @@ _EXCEL_PY_DAG_META = "ExcelPyDagMeta"
 
 
 def _is_product_udprop(name: str) -> bool:
-    return name.startswith("WriterAgent") or name == _EXCEL_PY_DAG_META
+    return name.startswith("OfficeAgent") or name == _EXCEL_PY_DAG_META
 
 
 class DocumentPropertiesGet(ToolBase):
@@ -358,7 +358,7 @@ class DocumentPropertiesGet(ToolBase):
     name: str | None = "document_get_properties"
     description: str = (
         "Read document metadata: title, subject, author, description, keywords, and custom "
-        "user-defined properties. Internal WriterAgent product properties are listed by name only."
+        "user-defined properties. Internal OfficeAgent product properties are listed by name only."
     )
     tier: str = "specialized"
     specialized_domain: str | None = "fields"
