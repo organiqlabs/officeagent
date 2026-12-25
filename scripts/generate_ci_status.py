@@ -611,11 +611,11 @@ _SVG_ROW_H = 22
 # class, light fill, light text — CSS overrides fills in dark mode.
 _CONCLUSION_STYLE: dict[str, tuple[str, str, str]] = {
     "success": ("ok", "#cfc", "#1a7f37"),
-    "failure": ("fail", "#fcc", "#cf222e"),
-    "cancelled": ("cancel", "#eee", "#6e7781"),
+    "failure": ("fail", "#fcc", "#b31d28"),
+    "cancelled": ("cancel", "#eee", "#59636e"),
     "in_progress": ("prog", "#ffc", "#9a6700"),
     "in-progress": ("prog", "#ffc", "#9a6700"),
-    "no run": ("norun", "#f6f8fa", "#6e7781"),
+    "no run": ("norun", "#f6f8fa", "#59636e"),
 }
 _DEFAULT_CONCLUSION_STYLE = ("unk", "#fff", "#111")
 

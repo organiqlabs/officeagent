@@ -1063,3 +1063,24 @@ def test_github_get_retries_urlerror_then_succeeds(monkeypatch: pytest.MonkeyPat
     assert result == {"jobs": []}
     assert calls["n"] == 2
     assert sleeps == [2.0]
+
+
+def _wcag_contrast_ratio(foreground: str, background: str) -> float:
+    def luminance(hex_color: str) -> float:
+        digits = hex_color.lstrip("#")
+        if len(digits) == 3:
+            digits = "".join(char * 2 for char in digits)
+        channels = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    hi, lo = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_conclusion_style_light_text_meets_aa_contrast() -> None:
+    """Every light-mode conclusion ink clears WCAG AA 4.5:1 on its tint (12px text)."""
+    from scripts.generate_ci_status import _CONCLUSION_STYLE
+
+    for conclusion, (_css, bg, ink) in _CONCLUSION_STYLE.items():
+        assert _wcag_contrast_ratio(ink, bg) >= 4.5, f"{conclusion}: {ink} on {bg}"
