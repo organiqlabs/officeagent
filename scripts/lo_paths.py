@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Find LibreOffice's soffice, unopkg and python; build ``-env:UserInstallation`` URLs.
 
-Standard library only, so it runs under the project ``.venv`` and under
-LibreOffice's bundled python.
+Standard library plus the stdlib-only ``plugin.framework.venv_env``, so it
+runs under the project ``.venv`` and under LibreOffice's bundled python.
 
     python scripts/lo_paths.py soffice|unopkg|python
     python scripts/lo_paths.py find lo-python
@@ -27,6 +27,12 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from plugin.framework.venv_env import VENV_ENV_KEYS  # noqa: E402
 
 # File names relative to the program dir (the one holding soffice).
 # Windows: unopkg.com is the console launcher; unopkg.exe is GUI-subsystem, so
@@ -56,11 +62,6 @@ _DARWIN_CASKROOM_DIRS = (
     Path("/opt/homebrew/Caskroom/libreoffice"),
     Path("/usr/local/Caskroom/libreoffice"),
 )
-
-# Caller checkout/venv Python env keys dropped before starting LibreOffice or its
-# Python (lo_paths, lo_profile, testing_runner). __PYVENV_LAUNCHER__ is the
-# Darwin venv leak into a child interpreter.
-VENV_ENV_KEYS = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "__PYVENV_LAUNCHER__")
 
 _CHECK_EMPTY_MSG = """\
 error: LO_PYTHON is empty — no interpreter that can import uno was found.
@@ -353,29 +354,6 @@ def lo_python_env(interpreter: Path | str) -> dict[str, str]:
         "URE_BOOTSTRAP": f"vnd.sun.star.pathname:{fundamental}",
         "PYTHONPATH": f"{contents / 'Resources'}{os.pathsep}{contents / 'Frameworks'}",
     }
-
-
-def path_without_venv_bins(path: str) -> tuple[str, list[str]]:
-    """Return (kept PATH, removed entries).
-
-    An entry is removed when its parent directory contains ``pyvenv.cfg``
-    (a virtualenv's ``bin`` or ``Scripts`` directory). LibreOffice's
-    pythonloader (``pyuno/source/loader/pyuno_loader.cxx`` ``pythonInit``)
-    calls ``Py_Initialize()`` with no program name, and distro builds set no
-    ``PYUNO_LOADER_PYTHONHOME``. CPython then searches PATH for ``python3``,
-    reads ``pyvenv.cfg`` next to that binary or one directory up, and sets
-    ``sys.prefix`` to the venv, so ``include-system-site-packages = false``
-    leaves out the system site-packages directory that holds ``uno.py``.
-    Empty entries stay, so a leading or trailing separator is unchanged.
-    """
-    kept: list[str] = []
-    removed: list[str] = []
-    for entry in path.split(os.pathsep):
-        if entry and (Path(entry).parent / "pyvenv.cfg").is_file():
-            removed.append(entry)
-        else:
-            kept.append(entry)
-    return os.pathsep.join(kept), removed
 
 
 def build_child_env(

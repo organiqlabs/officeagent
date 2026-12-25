@@ -48,6 +48,17 @@ from plugin.framework.blocking_wait import automatic_gc_suspended  # noqa: E402
 from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE  # noqa: E402
 from plugin.framework.send_cancellation import SendCancellation  # noqa: E402
 
+from plugin.testing import harness_state as _harness_state  # noqa: E402
+
+# Harness state and recycle/hook helpers live in plugin.testing.harness_state
+# so plugin/testing_runner.py never imports this dev-only package.
+_STATE = _harness_state.STATE
+_NATIVE_DOC_POOL = _harness_state.NATIVE_DOC_POOL
+forget_office_documents = _harness_state.forget_office_documents
+reinstall_office_hooks_for_tests = _harness_state.reinstall_office_hooks_for_tests
+set_harness_keeper_uid = _harness_state.set_harness_keeper_uid
+set_windows_notebook_host = _harness_state.set_windows_notebook_host
+
 # Explicit re-exports: ruff F401 drops unused "from .doc_stubs import X".
 ElementStub = _doc_stubs.ElementStub
 WriterDocStub = _doc_stubs.WriterDocStub
@@ -62,28 +73,6 @@ CalcDocStub = _doc_stubs.CalcDocStub
 MockContext = _doc_stubs.MockContext
 
 
-class _NativeDocPool(dict):
-    """Pool for native LibreOffice documents, tracking clean state across tests."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.clean_doc_ids: set = set()
-
-    def clear(self):
-        super().clear()
-        self.clean_doc_ids.clear()
-
-    def mark_clean(self, doc, clean: bool = True) -> None:
-        if clean:
-            self.clean_doc_ids.add(id(doc))
-        else:
-            self.clean_doc_ids.discard(id(doc))
-
-    def is_clean(self, doc) -> bool:
-        return id(doc) in self.clean_doc_ids
-
-
-_NATIVE_DOC_POOL: _NativeDocPool = _NativeDocPool()
 _BUILTIN_PARA_STYLES: set = set()
 _BUILTIN_CHAR_STYLES: set = set()
 
@@ -98,41 +87,6 @@ def _native_teardown_progress(msg: str) -> None:
 
     _progress(msg)
 
-
-class _HarnessState:
-    """Process-wide leftover / keeper flags shared across both import aliases.
-
-    Leftover paste Writers are never closed because ``close(True)`` hangs 30s on Windows.
-    """
-
-    __slots__ = (
-        "keeper_uid",
-        "keeper_doc",
-        "leftover_open",
-        "hidden_open_bitmap",
-        "notebook_host",
-        "math_ole_uids",
-    )
-
-    def __init__(self) -> None:
-        self.keeper_uid = ""
-        self.keeper_doc = None
-        self.leftover_open = 0
-        self.hidden_open_bitmap = False
-        self.notebook_host = False
-        self.math_ole_uids: set[str] = set()
-
-
-_STATE = _HarnessState()
-
-
-def set_harness_keeper_uid(uid: str, doc=None) -> None:
-    """Record the hidden keeper Writer (uid + doc) for later setActiveFrame."""
-    uid_s = str(uid or "")
-    if uid_s == "-":
-        uid_s = ""
-    _STATE.keeper_uid = uid_s
-    _STATE.keeper_doc = doc if uid_s else None
 
 
 def _writer_doc_uid(doc) -> str:
@@ -266,46 +220,6 @@ def _set_windows_leftover_open(n: int) -> None:
     _STATE.leftover_open = int(n or 0)
 
 
-def forget_office_documents() -> None:
-    """Clear pooled documents, cached leftover count, per-office Windows flags, and dead-office registries after office recycle.
-
-    The runner calls this when it replaces soffice, because the new office holds none of the
-    old documents, restarts RuntimeUID numbering (so stale Math-OLE uids would skip unrelated
-    closes), has not hit the system-bitmap error (so Hidden opens should run again), and needs
-    fresh GlobalEventBroadcaster listeners.
-    """
-    _NATIVE_DOC_POOL.clear()
-    _set_windows_leftover_open(0)
-    _set_windows_hidden_open_bitmap(False)
-    _clear_windows_math_ole_uids()
-    # Lazy imports: testing_utils is loaded by lightweight unit tests that never import Calc.
-    from plugin.calc.python import editor_context_menu, workbook_lifecycle
-    from plugin.calc.python.workbook_state import WorkbookState
-    from plugin.doc import document_helpers
-    from plugin.framework import scratch_writer
-    from plugin.notebook import notebook_controls
-    from plugin.writer import review_view_attachment
-
-    workbook_lifecycle.reset_for_tests()
-    editor_context_menu.reset_for_tests()
-    notebook_controls.reset_for_tests()
-    document_helpers.reset_for_tests()
-    review_view_attachment.reset_for_tests()
-    WorkbookState.reset_for_tests()
-    scratch_writer.reset_for_tests()
-
-
-def reinstall_office_hooks_for_tests(ctx: Any) -> None:
-    """Re-install every office-scoped UNO hook after ``forget_office_documents()``."""
-    from plugin.doc.document_helpers import reinstall_open_doc_types_listener
-    from plugin.menu_handlers import install_office_hooks
-    from plugin.writer.review_view_attachment import install as install_review_view_attachment
-
-    install_office_hooks(ctx)
-    reinstall_open_doc_types_listener()
-    install_review_view_attachment(ctx)
-
-
 def _windows_leftover_open() -> int:
     return int(_STATE.leftover_open or 0)
 
@@ -429,11 +343,6 @@ def note_windows_hidden_open_bitmap(err: str | None) -> None:
         file=sys.stderr,
         flush=True,
     )
-
-
-def set_windows_notebook_host(on: bool) -> None:
-    """Use a separate pooled Writer for notebook UNO suites so form-run state does not leak."""
-    _STATE.notebook_host = bool(on)
 
 
 def _windows_notebook_host() -> bool:

@@ -1342,9 +1342,9 @@ def test_default_native_doc_reuse():
 
 
 def test_native_doc_pool_clean_tracking():
-    from plugin.tests.testing_utils import _NativeDocPool
+    from plugin.testing.harness_state import NativeDocPool
 
-    pool = _NativeDocPool()
+    pool = NativeDocPool()
     doc1 = object()
     doc2 = object()
 

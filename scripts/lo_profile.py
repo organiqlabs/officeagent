@@ -35,7 +35,8 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from scripts.lo_kill import kill, office_pids  # noqa: E402
-from scripts.lo_paths import VENV_ENV_KEYS, find, path_without_venv_bins, profile_url  # noqa: E402
+from plugin.framework.venv_env import VENV_ENV_KEYS, path_without_venv_bins  # noqa: E402
+from scripts.lo_paths import find, profile_url  # noqa: E402
 
 _CONFIGMGR_INI = "user/uno_packages/cache/registry/com.sun.star.comp.deployment.configuration.PackageRegistryBackend/configmgr.ini"
 # Omit tests/: build_oxt only warns when absent, producing a dev OXT without test files.

@@ -37,6 +37,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List
 
 from plugin.framework.managed_subprocess import kill_process_tree
+from plugin.framework.venv_env import VENV_ENV_KEYS, path_without_venv_bins
 from plugin.framework.worker_pool import run_in_background
 from plugin.testing.cli_parse import (
     RunOptions,
@@ -680,11 +681,6 @@ def _soffice_bootstrap_command() -> tuple[list[str], str]:
 
 def _child_env_without_runner_python(*, uno_thread_guard: bool | None = None) -> tuple[dict[str, str], list[str]]:
     """Env for a LibreOffice child, plus venv bin dirs removed from PATH."""
-    # In-function import: plugin.main._run_test_suite loads this module inside
-    # soffice, where scripts/ is not shipped. Release verify puts a staged copy
-    # of lo_paths.py on the runner's PYTHONPATH so the import resolves there.
-    from scripts.lo_paths import VENV_ENV_KEYS, path_without_venv_bins
-
     # Inherited checkout/venv Python env makes soffice load mixed plugin sources;
     # URP then reports the bridge disposed (_bootstrap_office).
     env = dict(os.environ)
@@ -1024,7 +1020,7 @@ def _rebootstrap_ctx(ctx: Any) -> None:
     _ensure_writeragent_bind()
     if not _office.options.use_user_profile:
         from plugin.app import bootstrap
-        from tests.testing_utils import reinstall_office_hooks_for_tests
+        from plugin.testing.harness_state import reinstall_office_hooks_for_tests
 
         bootstrap(ctx=ctx)
         # bootstrap() is one-shot per process, so after _recycle_harness_office clears dead-office
@@ -1036,7 +1032,7 @@ def _open_keeper(ctx: Any) -> Any:
     """Hidden Writer so the last closed test doc does not shut down soffice."""
     import uno
     from plugin.framework.uno_context import get_desktop
-    from tests.testing_utils import set_harness_keeper_uid
+    from plugin.testing.harness_state import set_harness_keeper_uid
 
     hidden_prop = uno.createUnoStruct(
         "com.sun.star.beans.PropertyValue",
@@ -1061,7 +1057,7 @@ def _recycle_harness_office(old_ctx: Any, reason: str) -> tuple[Any, Any]:
     time.sleep(0.5)
     _office.reset_death_signals(clear_proc=True)
     _office.lc.last_end_pids = ""
-    from tests.testing_utils import forget_office_documents
+    from plugin.testing.harness_state import forget_office_documents
 
     forget_office_documents()
     try:
@@ -1294,7 +1290,7 @@ def run_module_suite(
         "SUITE pids %s python_pid=%s soffice.bin=%s" % (name, os.getpid(), _soffice_pids())
     )
     # Isolate notebook suites in their own soffice pool.
-    from tests.testing_utils import set_windows_notebook_host
+    from plugin.testing.harness_state import set_windows_notebook_host
 
     set_windows_notebook_host(
         name.endswith("test_notebook_runner_uno")

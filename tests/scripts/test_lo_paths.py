@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from plugin.framework.venv_env import path_without_venv_bins
 from scripts import lo_paths
 
 
@@ -524,13 +525,13 @@ def test_path_without_venv_bins_strips_venv_bin(tmp_path: Path) -> None:
     bindir = _venv_bin(tmp_path / ".venv")
     normal = tmp_path / "usr" / "bin"
     normal.mkdir(parents=True)
-    kept, removed = lo_paths.path_without_venv_bins(os.pathsep.join([str(bindir), str(normal)]))
+    kept, removed = path_without_venv_bins(os.pathsep.join([str(bindir), str(normal)]))
     assert removed == [str(bindir)]
     assert kept == str(normal)
 
 
 def test_path_without_venv_bins_empty() -> None:
-    kept, removed = lo_paths.path_without_venv_bins("")
+    kept, removed = path_without_venv_bins("")
     assert kept == ""
     assert removed == []
 
@@ -540,15 +541,15 @@ def test_path_without_venv_bins_keeps_empty_entries(tmp_path: Path) -> None:
     normal.mkdir(parents=True)
     bindir = _venv_bin(tmp_path / ".venv")
     leading = os.pathsep + str(normal)
-    kept, removed = lo_paths.path_without_venv_bins(leading)
+    kept, removed = path_without_venv_bins(leading)
     assert kept == leading
     assert removed == []
     trailing = str(normal) + os.pathsep
-    kept, removed = lo_paths.path_without_venv_bins(trailing)
+    kept, removed = path_without_venv_bins(trailing)
     assert kept == trailing
     assert removed == []
     mixed = os.pathsep.join(["", str(bindir), str(normal), ""])
-    kept, removed = lo_paths.path_without_venv_bins(mixed)
+    kept, removed = path_without_venv_bins(mixed)
     assert kept == os.pathsep.join(["", str(normal), ""])
     assert removed == [str(bindir)]
 
