@@ -35,11 +35,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
     from plugin.scripting.venv.sandbox_request import SandboxRequest
 
-from plugin.contrib.compiled_python_executor._gates import (
+from plugin.contrib.compiled_python_executor import (
     ExecutionTimeoutError,
     InterpreterError,
     USER_CODE_FILE,
     print_outputs_from_state,
+    refused_import,
 )
 from plugin.contrib.compiled_python_executor import audit
 from plugin.scripting.session_key import (
@@ -61,7 +62,6 @@ from plugin.scripting.named_scripts import named_scripts_for
 from plugin.scripting.venv.to_wire import UnsupportedResultTypeError, plot_image_payload, to_wire
 from plugin.scripting.venv import optional_import
 from plugin.contrib.compiled_python_executor.executor import SandboxExecutor
-from plugin.contrib.compiled_python_executor._validate import refused_import
 from plugin.scripting.venv.doc_settings import DocSettings, reset_doc_settings, set_doc_settings
 from plugin.framework.ipc import UserStopped
 from plugin.framework.constants import auto_imports

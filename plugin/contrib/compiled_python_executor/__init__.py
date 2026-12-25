@@ -18,7 +18,8 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from ._gates import CodeError, CodeTimeout
+    from ._gates import CodeError, CodeTimeout, ExecutionTimeoutError, InterpreterError, USER_CODE_FILE, print_outputs_from_state
+    from ._validate import refused_import
     from .executor import Executor, Result, Runner
     from .policy import Allow, Block, Policy
     from .smolagents import CompiledPythonExecutor
@@ -29,10 +30,15 @@ __all__ = [
     "CodeError",
     "CodeTimeout",
     "CompiledPythonExecutor",
+    "ExecutionTimeoutError",
     "Executor",
+    "InterpreterError",
     "Policy",
     "Result",
     "Runner",
+    "USER_CODE_FILE",
+    "print_outputs_from_state",
+    "refused_import",
 ]
 
 _EXPORTS: dict[str, str] = {
@@ -41,10 +47,15 @@ _EXPORTS: dict[str, str] = {
     "CodeError": "._gates",
     "CodeTimeout": "._gates",
     "CompiledPythonExecutor": ".smolagents",
+    "ExecutionTimeoutError": "._gates",
     "Executor": ".executor",
+    "InterpreterError": "._gates",
     "Policy": ".policy",
     "Result": ".executor",
     "Runner": ".executor",
+    "USER_CODE_FILE": "._gates",
+    "print_outputs_from_state": "._gates",
+    "refused_import": "._validate",
 }
 
 
