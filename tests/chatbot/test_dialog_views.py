@@ -3061,3 +3061,34 @@ def test_tts_test_progress_box_close_suppresses_disposed_and_handles_window_clos
     with patch("plugin.chatbot.dialog_views.load_writeragent_dialog") as mock_load:
         view._tts_test_listener._show_progress("Late update")
     mock_load.assert_not_called()
+
+
+def test_opencode_connect_listener_reports_handshake_result():
+    """Settings Connect button spawns OpenCode ACP in the worker and msgboxes the result."""
+    from plugin.chatbot.dialog_views import OpenCodeConnectListener
+
+    btn_model = MagicMock()
+    btn = MagicMock()
+    btn.getModel.return_value = btn_model
+
+    def _get_optional(_dlg, name):
+        return btn if name == "agent_backend__connect_opencode" else None
+
+    backend = MagicMock()
+    backend.connect.return_value = True
+
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=_get_optional),
+        patch("plugin.acp.registry.OpenCodeBackend", return_value=backend),
+        patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **_kw: fn()),
+        patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()),
+        patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox,
+    ):
+        OpenCodeConnectListener(MagicMock(), MagicMock()).on_action_performed(MagicMock())
+
+    backend.connect.assert_called_once_with()
+    backend.shutdown.assert_called_once_with()
+    assert btn_model.Label == "Connect OpenCode"
+    assert btn_model.Enabled is True
+    mock_msgbox.assert_called_once()
+    assert "Connected to OpenCode ACP" in mock_msgbox.call_args[0][2]

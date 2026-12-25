@@ -374,6 +374,7 @@ class SettingsDialog:
             ("scripting__download_audio_binaries", lambda: DownloadAudioListener(self._ctx, self._dlg)),
             ("mcp__copy_config", lambda: CopyMcpConfigListener(self._ctx, self._dlg)),
             ("mcp__test_tunnel", lambda: TestTunnelListener(self._ctx, self._dlg)),
+            ("agent_backend__connect_opencode", lambda: OpenCodeConnectListener(self._ctx, self._dlg)),
             ("doc__grammar_proofreader_recheck", lambda: RecheckGrammarListener(self._ctx)),
         )
         for btn_name, factory in action_buttons:
@@ -685,6 +686,42 @@ class PptMasterDataTestListener(_CtxDlgActionListener):
             probe,
             title=N_("PPT-Master"),
         )
+
+
+class OpenCodeConnectListener(_CtxDlgActionListener):
+    """Settings → MCP (Agent Backend): spawn OpenCode ACP and report the handshake."""
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        btn = get_optional(self._dlg, "agent_backend__connect_opencode")
+        if btn:
+            btn.getModel().Label = _("Connecting…")
+            btn.getModel().Enabled = False
+
+        def _worker() -> None:
+            from plugin.acp.registry import OpenCodeBackend
+
+            backend = None
+            try:
+                backend = OpenCodeBackend()
+                connected = backend.connect()
+                msg = _("Connected to OpenCode ACP.") if connected else _("OpenCode ACP did not finish initializing.")
+            except Exception as exc:
+                log.exception("OpenCode ACP connect failed")
+                msg = str(exc)
+            finally:
+                if backend is not None:
+                    backend.shutdown()
+
+            def _apply() -> None:
+                with suppress_disposed("opencode acp connect result", logger=log):
+                    if btn:
+                        btn.getModel().Label = _("Connect OpenCode")
+                        btn.getModel().Enabled = True
+                    msgbox(self._ctx, _("OpenCode ACP"), msg)
+
+            main.post(_apply)
+
+        run_in_background(_worker, name="opencode-acp-connect", dedicated=True)
 
 
 def _dialog_endpoint_url(dlg: Any) -> str | None:

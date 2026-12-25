@@ -25,6 +25,16 @@ config:
       - value: antigravity
         label: Antigravity
 
+  connect_opencode:
+    type: string
+    default: ""
+    widget: button
+    button_text: "Connect OpenCode"
+    settings_persist: false
+    inline: true
+    x: 262
+    width: 110
+
   path:
     type: string
     default: ""

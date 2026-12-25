@@ -763,6 +763,16 @@ class ACPBackend(AgentBackend):
                 raise RuntimeError(f"{self.display_name} ACP process failed to start. {detail[:500]}") from exc
             raise
 
+    def connect(self) -> bool:
+        """Start the ACP subprocess and finish the initialize handshake.
+
+        The settings test-connect action uses this on a throwaway backend;
+        the sidebar's first send reaches the same state via send(). Returns
+        True when the child is initialized and ready.
+        """
+        self._ensure_connection()
+        return self._ready
+
     def _ensure_session(self, mcp_url: str | None = None, document_url: str | None = None) -> None:
         """Open an ACP session for this document, or keep the one it already has.
 

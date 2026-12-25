@@ -2917,3 +2917,18 @@ class TestAntigravityManagedLogArgs:
         assert cmd_line.count("--log-file") == 1
         assert "/custom/agy.log" in cmd_line
         assert backend._agent_log_path == "/custom/agy.log"
+
+
+def test_connect_spawns_and_initializes():
+    """connect() drives ACPConnection through spawn + initialize and reports ready."""
+    backend = _bare_backend(OpenCodeBackend)
+    backend._binary_path = "/usr/bin/opencode"
+    backend._extra_args = ["acp"]
+    conn = _startup_conn()
+    with patch("plugin.acp.acp_backend.ACPConnection", return_value=conn):
+        assert backend.connect() is True
+    conn.start.assert_called_once()
+    methods = [call.args[0] for call in conn.send_request.call_args_list]
+    assert methods == ["initialize"]
+    assert backend._ready is True
+    backend.shutdown()
