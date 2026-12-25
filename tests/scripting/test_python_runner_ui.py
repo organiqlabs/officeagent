@@ -677,6 +677,8 @@ def _setup_dialog_and_listeners(doc=None, code="result = 1"):
     btn_new = MagicMock()
     btn_save_as = MagicMock()
     btn_delete = MagicMock()
+    btn_export = MagicMock()
+    btn_import = MagicMock()
     btn_cancel = MagicMock()
     script_select = MagicMock()
 
@@ -688,6 +690,8 @@ def _setup_dialog_and_listeners(doc=None, code="result = 1"):
         "BtnNew": btn_new,
         "BtnSaveAs": btn_save_as,
         "BtnDelete": btn_delete,
+        "BtnExport": btn_export,
+        "BtnImport": btn_import,
         "BtnCancel": btn_cancel,
         "ScriptSelect": script_select,
     }
@@ -696,7 +700,7 @@ def _setup_dialog_and_listeners(doc=None, code="result = 1"):
     inst._select_ctrl = script_select
 
     action_listeners: dict[str, Any] = {}
-    for name in ("BtnRun", "BtnSave", "BtnNew", "BtnSaveAs", "BtnDelete", "BtnCancel"):
+    for name in ("BtnRun", "BtnSave", "BtnNew", "BtnSaveAs", "BtnDelete", "BtnExport", "BtnImport", "BtnCancel"):
         mock_btn = controls[name]
 
         def _make_adder(btn_mock=mock_btn, button_name=name):
@@ -816,6 +820,60 @@ def test_save_builtin_sample_clears_unsaved_edits_and_delete_is_blocked(tmp_path
 
         trigger("BtnDelete")
         assert "cannot be deleted" in controls["InstructionLbl"].setText.call_args.args[0].lower()
+
+
+def test_native_export_writes_selected_user_script(tmp_path):
+    inst, controls, trigger = _setup_dialog_and_listeners()
+    inst._current_scripts = {"Mine": "a = 1"}
+    inst._script_origin_map = {"Mine": "user"}
+    inst._active_script_name = "Mine"
+    controls["ScriptSelect"].getSelectedItemPos.return_value = 0
+    controls["ScriptSelect"].getItems.return_value = ["Mine"]
+    dest = tmp_path / "mine.py"
+
+    with (
+        patch.object(ui, "pick_script_file", return_value=str(dest)) as mock_pick,
+        patch.object(ui, "export_user_script", return_value=None) as mock_export,
+    ):
+        trigger("BtnExport")
+
+    mock_pick.assert_called_once()
+    assert mock_pick.call_args.kwargs["save"] is True
+    assert mock_pick.call_args.kwargs["suggested_name"] == "Mine.py"
+    mock_export.assert_called_once_with("Mine", str(dest))
+    assert "exported" in controls["InstructionLbl"].setText.call_args.args[0]
+
+
+def test_native_export_rejects_non_user_script():
+    inst, controls, trigger = _setup_dialog_and_listeners()
+    inst._current_scripts = {"[Samples] LowPolySunset": "orig = 1"}
+    inst._script_origin_map = {"[Samples] LowPolySunset": "samples"}
+    inst._active_script_name = "[Samples] LowPolySunset"
+    controls["ScriptSelect"].getSelectedItemPos.return_value = 0
+    controls["ScriptSelect"].getItems.return_value = ["[Samples] LowPolySunset"]
+
+    with patch.object(ui, "pick_script_file") as mock_pick:
+        trigger("BtnExport")
+
+    mock_pick.assert_not_called()
+    assert "Only My Scripts" in controls["InstructionLbl"].setText.call_args.args[0]
+
+
+def test_native_import_refreshes_dropdown_on_imported_script(tmp_path):
+    inst, controls, trigger = _setup_dialog_and_listeners()
+    src = tmp_path / "Imported.py"
+    src.write_text("b = 2", encoding="utf-8")
+
+    with (
+        patch.object(ui, "pick_script_file", return_value=str(src)),
+        patch.object(ui, "import_user_script", return_value=("Imported", None)) as mock_import,
+        patch.object(inst, "_refresh_script_dropdown") as mock_refresh,
+    ):
+        trigger("BtnImport")
+
+    mock_import.assert_called_once_with(str(src))
+    mock_refresh.assert_called_once_with("Imported")
+    assert "imported" in controls["InstructionLbl"].setText.call_args.args[0]
 
 
 def test_run_modal_save_boxes_then_runs():

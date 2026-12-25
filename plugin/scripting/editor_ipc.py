@@ -85,6 +85,8 @@ CHILD_TO_PARENT_TYPES = frozenset({
     "select_script",
     "save_script",
     "delete_script",
+    "export_script",
+    "import_script",
 })
 
 # Identity keys on every session message (omit empties). doc_uid is the document's RuntimeUID:

@@ -123,6 +123,16 @@
       deleteBtn.textContent = t("delete_label", "Delete");
     }
 
+    var exportBtn = document.getElementById("btn-export-script");
+    if (exportBtn) {
+      exportBtn.textContent = t("export_label", "Export...");
+    }
+
+    var importBtn = document.getElementById("btn-import-script");
+    if (importBtn) {
+      importBtn.textContent = t("import_label", "Import...");
+    }
+
     var modalTitle = document.getElementById("new-script-modal-title");
     if (modalTitle) {
       modalTitle.textContent = t("new_script_title", "New Python Script");
@@ -846,6 +856,43 @@
     }
   }
 
+  // WARNING: If you change Export logic, also update _on_export in:
+  // plugin/scripting/python_runner_ui.py
+  function onExportScript() {
+    var name = currentSelectedName;
+    if (!name) {
+      return;
+    }
+    var origin = scriptIndex[name] ? scriptIndex[name].origin : currentOrigin;
+    if (origin !== "user" && origin !== "") {
+      setStatus(
+        t("export_user_only", "Only My Scripts scripts can be exported."),
+        "error",
+      );
+      return;
+    }
+    if (
+      window.pywebview &&
+      window.pywebview.api &&
+      window.pywebview.api.export_script
+    ) {
+      window.pywebview.api.export_script(name, origin || "user");
+      setStatus(fmt("exporting_script", name), "ok");
+    }
+  }
+
+  // WARNING: If you change Import logic, also update _on_import in:
+  // plugin/scripting/python_runner_ui.py
+  function onImportScript() {
+    if (
+      window.pywebview &&
+      window.pywebview.api &&
+      window.pywebview.api.import_script
+    ) {
+      window.pywebview.api.import_script();
+    }
+  }
+
   function setupInterception() {
     if (window.pywebview && window.pywebview.api) {
       var originalPoll = window.pywebview.api.poll_messages;
@@ -944,6 +991,16 @@
     var btnDelete = getDeleteBtn();
     if (btnDelete) {
       btnDelete.addEventListener("click", onDeleteScript);
+    }
+
+    var btnExport = document.getElementById("btn-export-script");
+    if (btnExport) {
+      btnExport.addEventListener("click", onExportScript);
+    }
+
+    var btnImport = document.getElementById("btn-import-script");
+    if (btnImport) {
+      btnImport.addEventListener("click", onImportScript);
     }
 
     var btnSave = document.getElementById("btn-save");

@@ -10,7 +10,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from plugin.framework.i18n import _
-from plugin.scripting.script_dialogs import show_new_script_dialog
+from plugin.scripting.script_dialogs import pick_script_file, show_new_script_dialog
 
 
 def _build_dialog_mock(
@@ -357,3 +357,17 @@ def test_show_new_script_dialog_fallback_empty_returns_none():
 
     assert result is None
     mock_msgbox.assert_not_called()
+
+
+def test_pick_script_file_save_suggests_name_and_open_returns_path():
+    picker = MagicMock()
+    picker.execute.return_value = True
+    picker.getFiles.return_value = ("file:///tmp/Mine.py",)
+    ctx = MagicMock()
+    ctx.getServiceManager.return_value.createInstanceWithContext.return_value = picker
+
+    assert pick_script_file(ctx, save=True, suggested_name="Mine.py", title="Export script") == "/tmp/Mine.py"
+    picker.setDefaultName.assert_called_once_with("Mine.py")
+
+    picker.execute.return_value = False
+    assert pick_script_file(ctx, save=False) == ""

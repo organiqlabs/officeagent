@@ -44,8 +44,10 @@ from plugin.scripting.document_scripts import (
     builtin_delete_message,
     delete_script_from_origin,
     document_script_display_name,
+    export_user_script,
     get_document_scripts,
     get_user_scripts,
+    import_user_script,
     read_only_helper_message,
     resolve_run_script_name_config_key,
     resolve_script_picker_entry,
@@ -59,7 +61,7 @@ from plugin.scripting.document_scripts import (
 from plugin.framework.constants import SCRIPT_ORIGIN_DOCUMENT, SCRIPT_ORIGIN_SAMPLES, SCRIPT_ORIGIN_USER
 from plugin.scripting.editor_errors import exception_traceback
 from plugin.scripting.sample_scripts import default_sample_script_name
-from plugin.scripting.script_dialogs import show_new_script_dialog
+from plugin.scripting.script_dialogs import pick_script_file, show_new_script_dialog
 from plugin.scripting.venv_worker import warm_venv_worker
 
 log = logging.getLogger("writeragent.scripting")
@@ -529,6 +531,39 @@ class NativePythonScriptDialog:
             except Exception as exc:
                 _report_script_dialog_error(dlg, exc, "Delete")
 
+        def _on_export() -> None:
+            try:
+                display_name = _picker_selected_name(select_ctrl)
+                if not display_name:
+                    return
+                lbl = dlg.getControl("InstructionLbl")
+                real_name, origin = resolve_script_picker_entry(display_name, self._script_origin_map)
+                if origin not in ("", SCRIPT_ORIGIN_USER):
+                    set_control_text(lbl, _("Only My Scripts scripts can be exported."))
+                    return
+                path = pick_script_file(ctx, save=True, suggested_name=f"{real_name}.py", title=_("Export script"))
+                if not path:
+                    return
+                err = export_user_script(real_name, path)
+                set_control_text(lbl, err if err else _("Script '%s' exported.") % real_name)
+            except Exception as exc:
+                _report_script_dialog_error(dlg, exc, "Export")
+
+        def _on_import() -> None:
+            try:
+                path = pick_script_file(ctx, save=False, title=_("Import script"))
+                if not path:
+                    return
+                lbl = dlg.getControl("InstructionLbl")
+                name, err = import_user_script(path)
+                if err:
+                    set_control_text(lbl, err)
+                    return
+                self._refresh_script_dropdown(name)
+                set_control_text(lbl, _("Script '%s' imported.") % name)
+            except Exception as exc:
+                _report_script_dialog_error(dlg, exc, "Import")
+
         def _on_new() -> None:
             try:
                 if not self._confirm_unsaved_before_replace():
@@ -570,6 +605,8 @@ class NativePythonScriptDialog:
             ("BtnNew", _on_new),
             ("BtnSaveAs", _on_save_as),
             ("BtnDelete", _on_delete),
+            ("BtnExport", _on_export),
+            ("BtnImport", _on_import),
             ("BtnCancel", _on_cancel),
         ):
             dlg.getControl(btn_name).addActionListener(CallbackListener(handler))

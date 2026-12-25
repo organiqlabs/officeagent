@@ -32,6 +32,36 @@ from plugin.scripting.editor_ui_strings import attach_unavailable_label
 log = logging.getLogger(__name__)
 
 
+def pick_script_file(ctx: Any, *, save: bool, suggested_name: str = "", title: str = "") -> str:
+    """Native .py file picker via the UNO FilePicker service; "" when cancelled or unavailable."""
+    try:
+        import uno
+
+        try:
+            from com.sun.star.ui.dialogs import TemplateDescription
+
+            template = TemplateDescription.FILESAVE_SIMPLE if save else TemplateDescription.FILEOPEN_SIMPLE
+        except ImportError:
+            # Test stubs replace com.sun.star.ui with a non-package mock; the
+            # IDL constant values (TemplateDescription.idl) are stable.
+            template = 1 if save else 0
+
+        picker = ctx.getServiceManager().createInstanceWithContext("com.sun.star.ui.dialogs.FilePicker", ctx)
+        picker.setTemplateDescription(template)
+        if title:
+            picker.setTitle(title)
+        picker.addFilter(_("Python scripts"), "*.py")
+        if save and suggested_name:
+            picker.setDefaultName(suggested_name)
+        if not picker.execute():
+            return ""
+        files = picker.getFiles()
+        return str(uno.fileUrlToSystemPath(files[0])) if files else ""
+    except Exception:
+        log.exception("script file picker failed")
+        return ""
+
+
 def show_new_script_dialog(
     ctx: Any,
     doc: Any | None = None,

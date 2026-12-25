@@ -35,8 +35,10 @@ from plugin.scripting.document_scripts import (
     get_calc_document_from_ctx,
     get_calc_init_script,
     get_document_scripts,
+    export_user_script,
     get_user_scripts,
     handle_editor_script_message,
+    import_user_script,
     new_script_name_error,
     read_only_helper_message,
     resolve_run_script_selection,
@@ -736,6 +738,71 @@ def test_save_and_delete_user_script():
         store["New"] = "b = 2"
         delete_user_script("Mine")
         mock_set.assert_called_with({"saved_python_scripts": {"New": "b = 2"}})
+
+
+def test_export_and_import_user_script(tmp_path):
+    store = {"Mine": "a = 1\n"}
+    dest = tmp_path / "mine.py"
+    with patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else None):
+        assert export_user_script("Mine", str(dest)) is None
+        assert dest.read_text(encoding="utf-8") == "a = 1\n"
+        missing = export_user_script("Nope", str(tmp_path / "nope.py"))
+        assert missing is not None and missing.code == DocumentScriptErrorCode.NOT_FOUND
+
+        src = tmp_path / "Imported.py"
+        src.write_text("b = 2\n", encoding="utf-8")
+        with patch("plugin.framework.config.save") as mock_set:
+            name, err = import_user_script(str(src))
+        assert (name, err) == ("Imported", None)
+        mock_set.assert_called_with({"saved_python_scripts": {"Mine": "a = 1\n", "Imported": "b = 2\n"}})
+
+        name, err = import_user_script(str(tmp_path / "missing.py"))
+        assert name == "" and err is not None and err.code == DocumentScriptErrorCode.NOT_FOUND
+
+
+def test_handle_editor_script_message_export_and_import(tmp_path):
+    sent: list = []
+    store = {"Mine": "a = 1"}
+    dest = tmp_path / "mine.py"
+    src = tmp_path / "Other.py"
+    src.write_text("z = 3", encoding="utf-8")
+    with patch("plugin.framework.config.get_config", side_effect=lambda key: store if key == "saved_python_scripts" else "Mine"), patch(
+        "plugin.framework.config.save"
+    ) as mock_set, patch(
+        "plugin.scripting.document_scripts.resolve_run_script_name_config_key",
+        return_value="last_python_script_name_writer",
+    ):
+        assert handle_editor_script_message(
+            "export_script",
+            {"name": "Mine", "origin": "user", "path": str(dest)},
+            session_doc=None,
+            session_doc_url=None,
+            send=sent.append,
+        )
+        assert dest.read_text(encoding="utf-8") == "a = 1"
+        assert sent[-1]["status_ok_text"]
+
+        sent.clear()
+        assert handle_editor_script_message(
+            "export_script",
+            {"name": "[Doc] Report", "origin": "document", "path": str(tmp_path / "doc.py")},
+            session_doc=MagicMock(),
+            session_doc_url=None,
+            send=sent.append,
+        )
+        assert "Only My Scripts" in sent[-1]["status_error_text"]
+
+        sent.clear()
+        assert handle_editor_script_message(
+            "import_script",
+            {"path": str(src)},
+            session_doc=None,
+            session_doc_url=None,
+            send=sent.append,
+        )
+        mock_set.assert_any_call({"saved_python_scripts": {"Mine": "a = 1", "Other": "z = 3"}})
+        mock_set.assert_any_call({"last_python_script_name_writer": "Other"})
+        assert sent[-1]["status_ok_text"]
 
 
 def test_handle_editor_script_message_unknown_kind():

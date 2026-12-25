@@ -106,6 +106,10 @@ def _run_script_ui_strings() -> dict[str, str]:
             "save_as_label": _("Save As..."),
             "save_as_title": _("Save Script As"),
             "delete_label": _("Delete"),
+            "export_label": _("Export..."),
+            "import_label": _("Import..."),
+            "exporting_script": _("Exporting script '{0}'..."),
+            "export_user_only": _("Only My Scripts scripts can be exported."),
             "scripts_fallback": _("Scripts"),
             "my_scripts_fallback": _("My Scripts"),
             "document_stale": _(

@@ -24,6 +24,7 @@ from enum import Enum
 import json
 import logging
 import os
+from pathlib import Path
 from typing import Any, Callable
 
 from plugin.framework.constants import (
@@ -600,6 +601,56 @@ def delete_user_script(name: str) -> DocumentScriptError | None:
     return None
 
 
+def export_user_script(name: str, dest_path: str) -> DocumentScriptError | None:
+    """Write the stored My Scripts *name* verbatim to *dest_path* (a user-picked .py file)."""
+    code = get_user_scripts().get(name)
+    if code is None:
+        return DocumentScriptError(
+            _("Script '{0}' does not exist in My Scripts.").format(name),
+            DocumentScriptErrorCode.NOT_FOUND,
+        )
+    try:
+        config.atomic_write_text(dest_path, code, prefix=".script-")
+    except OSError as exc:
+        log.warning("export_user_script(%s) failed: %s", name, exc)
+        return DocumentScriptError(
+            _("Could not export script '{0}': {1}").format(name, exc),
+            DocumentScriptErrorCode.READONLY,
+        )
+    return None
+
+
+def import_user_script(src_path: str) -> tuple[str, DocumentScriptError | None]:
+    """Import the .py file at *src_path* into My Scripts under its file stem.
+
+    Returns ``(name, None)`` on success (the stem is validated by
+    ``save_user_script``, so reserved names are refused there) or
+    ``("", error)`` when the file is missing, unreadable, or too large.
+    """
+    if not os.path.isfile(src_path):
+        return "", DocumentScriptError(
+            _("Could not import script: '{0}' does not exist.").format(src_path),
+            DocumentScriptErrorCode.NOT_FOUND,
+        )
+    try:
+        with open(src_path, encoding="utf-8") as f:
+            code = f.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        log.warning("import_user_script(%s) failed: %s", src_path, exc)
+        return "", DocumentScriptError(
+            _("Could not import script '{0}': {1}").format(src_path, exc),
+            DocumentScriptErrorCode.UNREADABLE,
+        )
+    if len(code.encode("utf-8")) > _NAMED_SCRIPT_MAX_BYTES:
+        return "", DocumentScriptError(
+            _("Script '{0}' is too large to import.").format(src_path),
+            DocumentScriptErrorCode.TOO_LARGE,
+        )
+    name = Path(src_path).stem
+    err = save_user_script(name, code)
+    return ("" if err is not None else name), err
+
+
 def save_script_to_origin(doc: Any, name: str, origin: str, code: str) -> DocumentScriptError | None:
     """Save *code* as storage *name* in the store *origin* names, and nowhere else.
 
@@ -852,11 +903,61 @@ def _on_delete_script(
     return True
 
 
+def _on_export_script(
+    msg: dict[str, Any],
+    *,
+    session_doc: Any | None,
+    session_doc_url: str | None,
+    send_list: Callable[..., None],
+) -> bool:
+    target = _validate_script_target(msg, send_list, session_doc=session_doc, session_doc_url=session_doc_url)
+    if target is None:
+        return True
+    origin, storage_name = target
+    if origin not in ("", SCRIPT_ORIGIN_USER):
+        send_list(status_error_text=_("Only My Scripts scripts can be exported."))
+        return True
+    dest_path = str(msg.get("path") or "").strip()
+    if not dest_path:
+        send_list(status_error_text=_("Export path cannot be empty."))
+        return True
+    err = export_user_script(storage_name, dest_path)
+    if err:
+        send_list(status_error_text=str(err))
+        return True
+    log.info("scripts picker: export_script '%s' -> %s", storage_name, dest_path)
+    send_list(status_ok_text=_("Script '%s' exported.") % storage_name)
+    return True
+
+
+def _on_import_script(
+    msg: dict[str, Any],
+    *,
+    session_doc: Any | None,
+    session_doc_url: str | None,
+    send_list: Callable[..., None],
+) -> bool:
+    src_path = str(msg.get("path") or "").strip()
+    if not src_path:
+        send_list(status_error_text=_("Import path cannot be empty."))
+        return True
+    name, err = import_user_script(src_path)
+    if err:
+        send_list(status_error_text=str(err))
+        return True
+    config.save({resolve_run_script_name_config_key(session_doc): name})
+    log.info("scripts picker: import_script '%s' from %s", name, src_path)
+    send_list(status_ok_text=_("Script '%s' imported.") % name)
+    return True
+
+
 _PICKER_HANDLERS: dict[str, Callable[..., bool]] = {
     "request_scripts": _on_request_scripts,
     "select_script": _on_select_script,
     "save_script": _on_save_script,
     "delete_script": _on_delete_script,
+    "export_script": _on_export_script,
+    "import_script": _on_import_script,
 }
 
 # editor_host._dispatch_incoming routes on this set. It is the handler

@@ -443,6 +443,29 @@ class EditorApi:
     def delete_script(self, name: str, origin: str = "user") -> None:
         _write_parent({"type": "delete_script", "name": name, "origin": origin})
 
+    def _pick_script_file(self, *, save: bool, suggested_name: str = "") -> str:
+        """Native .py file dialog via the pywebview window; "" when cancelled/unavailable."""
+        window = session.window
+        if window is None:
+            return ""
+        import webview  # type: ignore[import-untyped]
+
+        kwargs: dict[str, Any] = {"file_types": ("Python scripts (*.py)",)}
+        if save:
+            kwargs["save_filename"] = suggested_name
+        result = window.create_file_dialog(webview.SAVE_DIALOG if save else webview.OPEN_DIALOG, **kwargs)
+        return str(result[0]) if result else ""
+
+    def export_script(self, name: str, origin: str = "user") -> None:
+        picked = self._pick_script_file(save=True, suggested_name=f"{_js_str(name)}.py")
+        if picked:
+            _write_parent({"type": "export_script", "name": _js_str(name), "origin": _js_str(origin), "path": picked})
+
+    def import_script(self) -> None:
+        picked = self._pick_script_file(save=False)
+        if picked:
+            _write_parent({"type": "import_script", "path": picked})
+
     def select_script(self, name: str) -> None:
         _write_parent({"type": "select_script", "name": _js_str(name)})
 
