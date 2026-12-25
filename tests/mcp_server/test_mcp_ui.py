@@ -131,6 +131,38 @@ def test_sync_drops_retired_tunnel_url_and_accepts_a_fresh_test() -> None:
         _reset_tunnel_url_cache()
 
 
+def test_sync_shows_selected_provider_hint_and_default_url() -> None:
+    """Selecting bore refreshes the token hover hint and uses bore's default URL template."""
+    _reset_tunnel_url_cache()
+    try:
+        snippet = MagicMock()
+        port_ctrl = MagicMock()
+        port_ctrl.getValue.return_value = 19000
+        port_ctrl.getText.return_value = "19000"
+        checkbox = MagicMock()
+        checkbox.getState.return_value = 1
+        checkbox.State = 1
+        provider_ctrl = MagicMock()
+        provider_ctrl.getText.return_value = "bore"
+        token_ctrl = MagicMock()
+        controls = {
+            "mcp__client_config_snippet": snippet,
+            "mcp__mcp_port": port_ctrl,
+            "mcp__tunnel_enabled": checkbox,
+            "mcp__tunnel_provider": provider_ctrl,
+            "mcp__tunnel_provider_token": token_ctrl,
+        }
+        dlg = MagicMock()
+        dlg.getControl.side_effect = lambda name: controls.get(name)
+
+        sync_mcp_config_snippet(dlg)
+
+        assert token_ctrl.getModel().HelpText == "server[:secret]"
+        assert _snippet_url(snippet) == "http://bore.pub:<remote-port>/mcp"
+    finally:
+        _reset_tunnel_url_cache()
+
+
 def test_tunnel_stop_and_failure_clear_snippet_cache(monkeypatch) -> None:
     """Stop, unexpected exit, and a failed start retire the cached public URL."""
     monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)

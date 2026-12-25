@@ -20,9 +20,12 @@ from plugin.mcp_server.tunnel import (
     parse_cloudflare_url,
     parse_ngrok_url,
     parse_tailscale_url,
+    provider_config_hint,
+    provider_default_url,
     provider_label,
     register_provider,
     registered_providers,
+    tunnel_provider_options,
     tunnel_status_line,
 )
 from plugin.mcp_server.tunnel_state import TunnelStatus
@@ -2074,6 +2077,27 @@ def test_register_provider_duplicate_name_rejected():
     with pytest.raises(ValueError, match="already registered"):
         register_provider(_DupB)
     assert "dup-tunnel" in registered_providers()
+
+
+def test_tunnel_provider_options_come_from_registry():
+    """Settings options, config hints, and default URLs all read from the provider registry."""
+
+    @register_provider
+    class _OptionsProvider(Provider):
+        name = "options-test-tunnel"
+        label = "Options Test"
+        config_hint = "host:secret"
+        default_url = "https://example.invalid/<tunnel>/mcp"
+
+    options = tunnel_provider_options()
+    assert {"value": "cloudflare", "label": "Cloudflare"} in options
+    assert {"value": "options-test-tunnel", "label": "Options Test"} in options
+    assert provider_config_hint("options-test-tunnel") == "host:secret"
+    assert provider_config_hint("bore") == "server[:secret]"
+    assert provider_config_hint("missing") == "Provider config"
+    assert provider_default_url("cloudflare") == "https://<subdomain>.trycloudflare.com/mcp"
+    assert provider_default_url("options-test-tunnel") == "https://example.invalid/<tunnel>/mcp"
+    assert provider_default_url("missing") == ""
 
 
 def test_custom_registered_provider_starts(monkeypatch):

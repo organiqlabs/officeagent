@@ -310,6 +310,8 @@ class Provider:
     # example ``host:secret``) documents its encoding here and parses it in
     # build_command/extra_env.
     config_hint: str = ""
+    # Snippet URL template shown before a tunnel connects (placeholders kept verbatim).
+    default_url: str = ""
     reset: FunnelReset | None = None
 
     def build_command(self, port: int, provider_token: str) -> list[str]:
@@ -332,6 +334,7 @@ class CloudflareProvider(Provider):
     version_args: tuple[str, ...] = ("cloudflared", "--version")
     install_url: str = "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
     config_hint: str = "Tunnel token"
+    default_url: str = "https://<subdomain>.trycloudflare.com/mcp"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
         return build_cloudflare_command(port, provider_token)
@@ -357,6 +360,7 @@ class BoreProvider(Provider):
     version_args: tuple[str, ...] = ("bore", "--version")
     install_url: str = "https://github.com/ekzhang/bore/releases"
     config_hint: str = "server[:secret]"
+    default_url: str = "http://bore.pub:<remote-port>/mcp"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
         return build_bore_command(port, provider_token)
@@ -385,6 +389,7 @@ class NgrokProvider(Provider):
     version_args: tuple[str, ...] = ("ngrok", "version")
     install_url: str = "https://ngrok.com/download"
     config_hint: str = "Authtoken"
+    default_url: str = "https://<domain>.ngrok-free.app/mcp"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
         return build_ngrok_command(port, provider_token)
@@ -420,6 +425,7 @@ class TailscaleProvider(Provider):
     install_url: str = "https://tailscale.com/download"
     uses_token: bool = False
     config_hint: str = "Ignored (CLI login)"
+    default_url: str = "https://<machine>.<tailnet>.ts.net/mcp"
     ARM_FILENAME: str = "writeragent-tailscale-funnel-armed"
     reset: FunnelReset | None
 
@@ -498,6 +504,25 @@ def provider_uses_token(name: str) -> bool:
     """False only for a known provider that ignores Provider config, so its start reads no secret."""
     cls = _PROVIDER_BY_NAME.get(name.strip().lower())
     return cls is None or cls.uses_token
+
+
+def provider_config_hint(name: str) -> str:
+    """What the shared Provider config field means for *name*; generic fallback when unhinted."""
+    cls = _PROVIDER_BY_NAME.get(name.strip().lower())
+    if cls is not None and cls.config_hint:
+        return cls.config_hint
+    return "Provider config"
+
+
+def provider_default_url(name: str) -> str:
+    """Snippet URL template for *name* before a tunnel connects; "" when unhinted or unknown."""
+    cls = _PROVIDER_BY_NAME.get(name.strip().lower())
+    return cls.default_url if cls is not None else ""
+
+
+def tunnel_provider_options(_services: Any = None) -> list[dict[str, str]]:
+    """Settings select options from the provider registry (``options_provider`` hook)."""
+    return [{"value": name, "label": provider_label(name)} for name in registered_providers()]
 
 
 def _run_version_probe(version_args: tuple[str, ...], *, timeout: int) -> str:

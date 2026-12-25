@@ -48,9 +48,6 @@ _active_settings_dialog_lock = threading.Lock()
 # Settings snippet cache of tested public URLs per provider.
 _tested_provider_tunnel_urls: dict[str, str] = {}
 
-_PROVIDER_DEFAULT_URLS = {"cloudflare": "https://<subdomain>.trycloudflare.com/mcp", "bore": "http://bore.pub:<remote-port>/mcp", "ngrok": "https://<domain>.ngrok-free.app/mcp", "tailscale": "https://<machine>.<tailnet>.ts.net/mcp"}
-
-
 def set_active_settings_dialog(dlg: Any) -> None:
     """Track active settings dialog reference for tunnel updates."""
     global _active_settings_dialog_ref
@@ -187,12 +184,18 @@ def sync_mcp_config_snippet(dlg: Any) -> None:
     tunnel_enabled_ctrl = get_optional(dlg, "mcp__tunnel_enabled")
     is_tunnel_enabled = get_checkbox_state(tunnel_enabled_ctrl) if tunnel_enabled_ctrl else False
 
+    selected_provider = _read_tunnel_provider(dlg)
+    # The token field's meaning is per-provider; refresh its hover hint from
+    # the registry so custom providers show their own config format.
+    token_ctrl = get_optional(dlg, "mcp__tunnel_provider_token")
+    if token_ctrl is not None:
+        with suppress_disposed("mcp tunnel provider hint", logger=log):
+            token_ctrl.getModel().HelpText = _tunnel.provider_config_hint(selected_provider)
+
     if not is_tunnel_enabled:
         # Default local case: always revert to http://localhost:<port>/mcp
         set_control_text(snippet_ctrl, build_mcp_config_snippet(port=port_val))
         return
-
-    selected_provider = _read_tunnel_provider(dlg)
 
     # Same lock as remember and clear. A stop cannot drop the URL mid-read,
     # and a connect cannot publish into a gap.
@@ -211,7 +214,7 @@ def sync_mcp_config_snippet(dlg: Any) -> None:
 
     if not active_url:
         # Fall back to provider default template
-        active_url = _PROVIDER_DEFAULT_URLS.get(selected_provider) or _local_mcp_endpoint_url(port_val or DEFAULT_MCP_PORT)
+        active_url = _tunnel.provider_default_url(selected_provider) or _local_mcp_endpoint_url(port_val or DEFAULT_MCP_PORT)
 
     set_control_text(snippet_ctrl, build_mcp_config_snippet(port=port_val, url=active_url))
 

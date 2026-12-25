@@ -78,6 +78,9 @@ config:
     label: Provider
     helper: Cloudflare quick tunnel (default), Bore, Ngrok, or Tailscale Funnel (must already be logged in).
     public: true
+    # Runtime options come from the tunnel provider registry (built-ins plus
+    # any builder-registered provider); options below are the XDL fallback stub.
+    options_provider: plugin.mcp_server.tunnel:tunnel_provider_options
     # Same-line with tunnel_provider_token (SettingsDialog add_fields: inline skips y advance).
     inline: true
     x: 110
