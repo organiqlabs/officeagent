@@ -87,6 +87,8 @@ import time
 from typing import TYPE_CHECKING, Any, Callable, Dict, Generator
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from plugin.framework.send_cancellation import SendCancellation
 
 from plugin.framework.client.provider_detection import canonical_model_id, is_openrouter_endpoint, is_openwebui_endpoint
@@ -158,11 +160,22 @@ def _resolve_config_path_from_ctx(ctx: Any) -> str:
     return os.path.join(user_config_path, CONFIG_FILENAME)
 
 
-def init_config(ctx: Any | None = None) -> str:
-    """Resolve and cache writeragent.json path. Idempotent; call once at bootstrap."""
+def init_config(ctx: Any | None = None, *, config_path: str | Path | None = None) -> str:
+    """Resolve and cache writeragent.json path. Idempotent; call once at bootstrap.
+
+    Out-of-office hosts with no UNO context pass ``config_path`` (their own
+    writeragent.json location) instead of seeding the private cache: an
+    explicit path repoints the cache (invalidating it) and needs no ``ctx``.
+    """
     global _resolved_config_path
     if ctx is not None:
         main.set_context(ctx)
+    if config_path is not None:
+        if not str(config_path):
+            raise ConfigError("config path must not be empty", code="CONFIG_PATH_ERROR")
+        _resolved_config_path = str(config_path)
+        _invalidate_config_cache()
+        return _resolved_config_path
     if _resolved_config_path is not None:
         return _resolved_config_path
     if ctx is None:

@@ -33,23 +33,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import plugin.app as app
-from plugin.framework import config as config_mod
 from plugin.writeragent_hooks import register_writeragent_prompt_hooks
 
 
 def main() -> int:
     # No UNO context exists to resolve the LibreOffice UserConfig path from,
-    # so seed the resolved-path cache with this host's own config file (the
-    # same seam the test fixtures use). init_config then uses it as-is.
+    # so the host passes its own config file location through bootstrap().
     host_config_dir = Path(tempfile.gettempdir()) / "writeragent-out-of-office-host"
     host_config_dir.mkdir(parents=True, exist_ok=True)
-    config_mod._resolved_config_path = str(host_config_dir / "writeragent.json")
 
     app.bind_writeragent(
         finish=app.writeragent_finish,
         register_prompt_hooks=register_writeragent_prompt_hooks,
     )
-    app.bootstrap()
+    app.bootstrap(config_path=host_config_dir / "writeragent.json")
     tools = app.get_tools()
     names = list(tools.tool_names)
     print(f"WriterAgent bootstrapped out-of-office with {len(names)} tools")

@@ -2647,3 +2647,22 @@ def test_scoped_config_overrides_stage_in_memory_and_restore(tmp_path):
         assert "doc.agent_edit_review_mode" not in written
         assert written.get("text_model") == "other"
         reset_config_for_tests()
+
+
+def test_init_config_explicit_path_needs_no_ctx(tmp_path):
+    """Out-of-office hosts seed the config path through the public kwarg, no UNO ctx required."""
+    from plugin.framework.config import get_config_file_path, init_config
+
+    reset_config_for_tests()
+    cfg_file = tmp_path / "writeragent.json"
+    try:
+        assert init_config(config_path=cfg_file) == str(cfg_file)
+        assert get_config_file_path() == str(cfg_file)
+        # An explicit path repoints the cache (and invalidates it), unlike the idempotent ctx path.
+        other = tmp_path / "other.json"
+        assert init_config(config_path=other) == str(other)
+        assert get_config_file_path() == str(other)
+        with pytest.raises(ConfigError):
+            init_config(config_path="")
+    finally:
+        reset_config_for_tests()

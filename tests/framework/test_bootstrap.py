@@ -20,7 +20,7 @@ def _patch_bootstrap_deps(monkeypatch):
         lambda: True,
     )
     monkeypatch.setattr("plugin.bootstrap.get_ctx", lambda: None)
-    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None: None)
+    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None, config_path=None: None)
     monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda ctx: None)
     monkeypatch.setattr("plugin.bootstrap.set_package_extension_id", lambda extension_id: None)
     monkeypatch.setattr("plugin.bootstrap_ui_hooks.register_framework_ui_hooks", lambda: None)
@@ -61,6 +61,31 @@ def test_bootstrap_extension_pythonloader_namespace(monkeypatch):
         )
         mock_init_config.assert_not_called()
     assert finish_calls == 1
+    bootstrap.mark_uninitialized()
+    bootstrap.clear_bootstrap_error()
+
+
+def test_bootstrap_extension_forwards_config_path(monkeypatch, tmp_path):
+    """An out-of-office host's config_path reaches init_config unchanged."""
+    import plugin.bootstrap as bootstrap
+
+    _patch_bootstrap_deps(monkeypatch)
+    seen: dict[str, Any] = {}
+
+    def fake_init_config(ctx=None, config_path=None):
+        seen.update(ctx=ctx, config_path=config_path)
+
+    monkeypatch.setattr("plugin.framework.config.init_config", fake_init_config)
+    bootstrap.mark_uninitialized()
+    bootstrap.clear_bootstrap_error()
+    cfg = tmp_path / "writeragent.json"
+    bootstrap_extension(
+        None,
+        extension_id="org.example.test",
+        finish=lambda ctx: bootstrap.mark_initialized(),
+        config_path=cfg,
+    )
+    assert seen == {"ctx": None, "config_path": cfg}
     bootstrap.mark_uninitialized()
     bootstrap.clear_bootstrap_error()
 

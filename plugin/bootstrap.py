@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
 from plugin.framework.logging import init_logging, log
 from plugin.framework.uno_context import get_ctx, set_fallback_ctx, set_package_extension_id
@@ -62,6 +63,7 @@ def bootstrap_extension(
     extension_id: str,
     register_prompt_hooks: Callable[[], None] | None = None,
     finish: Callable[[Any], None],
+    config_path: str | Path | None = None,
 ) -> None:
     global _bootstrap_state
     # One process, one flag in this module — shared by the pythonloader exec
@@ -115,7 +117,7 @@ def bootstrap_extension(
 
         from plugin.framework.config import init_config
 
-        init_config(ctx)
+        init_config(ctx, config_path=config_path)
 
         from plugin.scripting.native_binaries import ensure_native_binaries_on_path
 

@@ -10,21 +10,18 @@ from pathlib import Path
 import tempfile
 
 import plugin.app as app
-from plugin.framework import config as config_mod
 from plugin.writeragent_hooks import register_writeragent_prompt_hooks
 
 # No UNO context exists to resolve the LibreOffice UserConfig path from,
-# so seed the resolved-path cache with this host's own config file (the
-# same seam the test fixtures use). init_config then uses it as-is.
+# so the host passes its own config file location through bootstrap().
 host_config_dir = Path(tempfile.gettempdir()) / "writeragent-out-of-office-host"
 host_config_dir.mkdir(parents=True, exist_ok=True)
-config_mod._resolved_config_path = str(host_config_dir / "writeragent.json")
 
 app.bind_writeragent(
     finish=app.writeragent_finish,
     register_prompt_hooks=register_writeragent_prompt_hooks,
 )
-app.bootstrap()
+app.bootstrap(config_path=host_config_dir / "writeragent.json")
 tools = app.get_tools()
 print(len(tools.tool_names))
 ```
@@ -45,9 +42,10 @@ Rules that matter:
   unpacked OXT) on `sys.path` before importing `plugin.app`. The sample does
   this for a checkout.
 - **The host owns the config path.** Without a UNO context,
-  `init_config` cannot resolve the LibreOffice `UserConfig` path, so seed
-  `config._resolved_config_path` with the host's own `writeragent.json`
-  location first (as above), or pass a real UNO `ctx` to `bootstrap(ctx)`.
+  `init_config` cannot resolve the LibreOffice `UserConfig` path, so pass
+  the host's own `writeragent.json` location as `config_path` to
+  `bootstrap(...)` (forwarded to `init_config(ctx, config_path=...)`), or
+  pass a real UNO `ctx` to `bootstrap(ctx)`.
 - **`ctx` is opaque to the finish hook.** `bootstrap(ctx)` forwards `ctx`
   (or `get_ctx()` when `None`) to the finish hook, which registers it as the
   `"uno"` service only when it is not `None`. A host with its own UNO

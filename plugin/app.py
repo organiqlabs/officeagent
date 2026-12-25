@@ -18,6 +18,8 @@ import logging
 from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from plugin.framework.module_base import ModuleBase
     from plugin.framework.service import ServiceRegistry
     from plugin.framework.tool import ToolRegistry
@@ -66,6 +68,7 @@ def writeragent_finish(
     post_apply_menu_icons: Callable[[], None] | None = None,
     register_core_handlers: Callable[[], None] | None = None,
     arm_webview_probe: Callable[[], None] | None = None,
+    config_path: str | Path | None = None,
 ) -> None:
     """UNO-free bootstrap finish: services, tools and modules, no LibreOffice hooks.
 
@@ -88,6 +91,14 @@ def writeragent_finish(
     set_services(services)
     if ctx is not None:
         services.register("uno", ctx)
+
+    # Out-of-office hosts pass their writeragent.json location here (or via
+    # bootstrap(config_path=...), which inits config before this finish runs);
+    # modules loaded below may read config during load.
+    if config_path is not None:
+        from plugin.framework.config import init_config
+
+        init_config(config_path=config_path)
 
     # Skip terminate listener when running under the eval harness.
     # The eval client already has a remote Desktop; this listener would
@@ -162,10 +173,12 @@ def writeragent_finish(
         bootstrap_mod.clear_bootstrap_error()
 
 
-def bootstrap(ctx: Any | None = None) -> None:
+def bootstrap(ctx: Any | None = None, *, config_path: str | Path | None = None) -> None:
     """Build the service container and modules.
 
     Jobs.xcu triggers this on OnStartApp so the MCP server starts in headless mode.
+    Out-of-office hosts pass ``config_path`` (their writeragent.json) when no
+    UNO context can resolve the LibreOffice user profile path.
     """
     if _finish is None:
         raise WriterAgentException(
@@ -177,6 +190,7 @@ def bootstrap(ctx: Any | None = None) -> None:
         extension_id=EXTENSION_ID_WRITERAGENT,
         register_prompt_hooks=_prompt_hooks,
         finish=_finish,
+        config_path=config_path,
     )
 
 
