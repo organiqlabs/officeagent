@@ -79,7 +79,6 @@ EXTENSION_ID = EXTENSION_ID_WRITERAGENT
 log = logging.getLogger(__name__)
 
 import plugin.app as app
-import plugin.bootstrap as bootstrap
 from plugin.bootstrap import (
     MainBootstrapJob as BaseMainBootstrapJob,
 )
@@ -128,97 +127,32 @@ def _register_writeragent_prompt_hooks() -> None:
     register_writeragent_prompt_hooks()
 
 
+def _subscribe_menu_updates(services: Any) -> None:
+    from plugin.framework.worker_pool import run_in_background
+
+    # Subscribe to menu:update for dynamic menu text + icons.
+    # publish is @background and warns if it runs on the main thread; this subscriber
+    # always queues menu_status.publish with run_in_background.
+    services.get("events").subscribe(
+        "menu:update", lambda **kw: run_in_background(menu_status.publish)
+    )
+
+
+def _arm_webview_probe() -> None:
+    from plugin.scripting.editor_host import arm_webview_probe_at_startup
+
+    arm_webview_probe_at_startup()
+
+
 def _writeragent_bootstrap_finish(ctx: Any) -> None:
-    from plugin.framework.queue_executor import Policy, main
-
-    from plugin.framework.service import ServiceRegistry
-
-    services = ServiceRegistry()
-    app.set_services(services)
-    services.register("uno", ctx)
-
-    # Skip terminate listener when running under the eval harness.
-    # The eval client already has a remote Desktop; this listener would shut down client subprocesses on office teardown.
-    if main.policy is not Policy.eval_harness:
-        _install_terminate_listener(ctx)
-
-    from plugin.doc.document_helpers import DocumentService
-    from plugin.framework.event_bus import get_event_bus
-
-    services.register("document", DocumentService())
-    services.register("events", get_event_bus())
-
-    from plugin.framework.tool import ToolRegistry
-    from plugin.writeragent_hooks import register_writeragent_tool_filters
-
-    tools = ToolRegistry(services)
-    app.set_tools(tools)
-    register_writeragent_tool_filters(tools)
-    services.register("tools", tools)
-    services.register("main_thread", main)
-
-    bootstrap.mark_initialized()
-
-    from plugin.framework.module_base import ModuleLoader
-
-    module_phase_failed = False
-    modules = app.loaded_modules()
-    try:
-        modules.extend(ModuleLoader.load_modules(services))
-    except Exception as exc:
-        module_phase_failed = True
-        log.exception("bootstrap failed while loading modules")
-        bootstrap.set_bootstrap_error(exc)
-        # Module load failure marks uninitialized when no module loaded, so bootstrap can retry.
-        if not modules:
-            bootstrap.mark_uninitialized()
-            return
-
-    for mod in modules:
-        try:
-            mod.start_background(services)
-        except Exception as exc:
-            module_phase_failed = True
-            log.exception("start_background failed for module %s", getattr(mod, "name", "?"))
-            if bootstrap.bootstrap_error() is None:
-                bootstrap.set_bootstrap_error(exc)
-
-    try:
-        # Subscribe to menu:update for dynamic menu text + icons.
-        # publish is @background and warns if it runs on the main thread; this subscriber
-        # always queues menu_status.publish with run_in_background.
-        from plugin.framework.worker_pool import run_in_background
-
-        services.get("events").subscribe(
-            "menu:update", lambda **kw: run_in_background(menu_status.publish)
-        )
-
-        if main.policy is Policy.production:
-            # Pre-load icons into ImageManager so first menu display has them.
-            # Eval harness is headless with no VCL pump — posting icons to "main"
-            # trips the UNO thread guard and can segfault soffice (issue #402 family).
-            run_in_background(menu_icons.post_apply)
-
-        # Headless eval connects via UNO pipe; menu/context-menu install
-        # calls get_desktop() in this process and can segfault soffice.
-        if main.policy is not Policy.eval_harness:
-            register_core_handlers()
-
-            # Pre-arm webview probe for Monaco only outside headless eval harness.
-            try:
-                from plugin.scripting.editor_host import arm_webview_probe_at_startup
-
-                arm_webview_probe_at_startup()
-            except Exception:
-                log.exception("bootstrap: failed to arm webview probe at startup")
-    except Exception as exc:
-        log.exception("bootstrap failed after the init flag was set")
-        if bootstrap.bootstrap_error() is None:
-            bootstrap.set_bootstrap_error(exc)
-        return
-
-    if not module_phase_failed:
-        bootstrap.clear_bootstrap_error()
+    app.writeragent_finish(
+        ctx,
+        install_terminate_listener=_install_terminate_listener,
+        subscribe_menu_updates=_subscribe_menu_updates,
+        post_apply_menu_icons=menu_icons.post_apply,
+        register_core_handlers=register_core_handlers,
+        arm_webview_probe=_arm_webview_probe,
+    )
 
 
 def _run_test_suite(module_name: str, test_name: str) -> None:

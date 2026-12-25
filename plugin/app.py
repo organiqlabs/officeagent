@@ -4,6 +4,11 @@
 ``plugin.main.bind()`` runs at pythonloader import and from the pytest autouse
 fixture in ``tests/conftest.py``. ``bootstrap()`` and ``get_tools()`` raise
 ``WriterAgentException`` with code ``BOOTSTRAP_FAILED`` until that bind.
+
+Out-of-office hosts that run outside LibreOffice bind ``writeragent_finish``
+instead: it builds the same services, tools and modules with no UNO-only
+pieces, which the pythonloader entry passes in as optional hooks. See
+``samples/out_of_office_host.py``.
 """
 
 from __future__ import annotations
@@ -51,6 +56,110 @@ def bind_writeragent(
 def is_bound() -> bool:
     """True when a finish handler was registered via bind_writeragent."""
     return _finish is not None
+
+
+def writeragent_finish(
+    ctx: Any = None,
+    *,
+    install_terminate_listener: Callable[[Any], None] | None = None,
+    subscribe_menu_updates: Callable[[Any], None] | None = None,
+    post_apply_menu_icons: Callable[[], None] | None = None,
+    register_core_handlers: Callable[[], None] | None = None,
+    arm_webview_probe: Callable[[], None] | None = None,
+) -> None:
+    """UNO-free bootstrap finish: services, tools and modules, no LibreOffice hooks.
+
+    Bind it directly for an out-of-office host:
+    ``bind_writeragent(finish=writeragent_finish)``. The pythonloader entry
+    (``plugin.main``) passes its UNO pieces as the optional hooks above;
+    each hook is skipped when not supplied. Deferred imports keep this
+    module's import-only surface free of bootstrap weight until called.
+    """
+    from plugin import bootstrap as bootstrap_mod
+    from plugin.doc.document_helpers import DocumentService
+    from plugin.framework.event_bus import get_event_bus
+    from plugin.framework.module_base import ModuleLoader
+    from plugin.framework.queue_executor import Policy, main
+    from plugin.framework.service import ServiceRegistry
+    from plugin.framework.tool import ToolRegistry
+    from plugin.writeragent_hooks import register_writeragent_tool_filters
+
+    services = ServiceRegistry()
+    set_services(services)
+    if ctx is not None:
+        services.register("uno", ctx)
+
+    # Skip terminate listener when running under the eval harness.
+    # The eval client already has a remote Desktop; this listener would
+    # shut down client subprocesses on office teardown.
+    if install_terminate_listener is not None and main.policy is not Policy.eval_harness:
+        install_terminate_listener(ctx)
+
+    services.register("document", DocumentService())
+    services.register("events", get_event_bus())
+
+    tools = ToolRegistry(services)
+    set_tools(tools)
+    register_writeragent_tool_filters(tools)
+    services.register("tools", tools)
+    services.register("main_thread", main)
+
+    bootstrap_mod.mark_initialized()
+
+    module_phase_failed = False
+    modules = loaded_modules()
+    try:
+        modules.extend(ModuleLoader.load_modules(services))
+    except Exception as exc:
+        module_phase_failed = True
+        log.exception("bootstrap failed while loading modules")
+        bootstrap_mod.set_bootstrap_error(exc)
+        # Module load failure marks uninitialized when no module loaded, so bootstrap can retry.
+        if not modules:
+            bootstrap_mod.mark_uninitialized()
+            return
+
+    for mod in modules:
+        try:
+            mod.start_background(services)
+        except Exception as exc:
+            module_phase_failed = True
+            log.exception("start_background failed for module %s", getattr(mod, "name", "?"))
+            if bootstrap_mod.bootstrap_error() is None:
+                bootstrap_mod.set_bootstrap_error(exc)
+
+    try:
+        if subscribe_menu_updates is not None:
+            subscribe_menu_updates(services)
+
+        # Pre-load icons into ImageManager so first menu display has them.
+        # Eval harness is headless with no VCL pump — posting icons to "main"
+        # trips the UNO thread guard and can segfault soffice (issue #402 family).
+        if post_apply_menu_icons is not None and main.policy is Policy.production:
+            from plugin.framework.worker_pool import run_in_background
+
+            run_in_background(post_apply_menu_icons)
+
+        # Headless eval connects via UNO pipe; menu/context-menu install
+        # calls get_desktop() in this process and can segfault soffice.
+        if main.policy is not Policy.eval_harness:
+            if register_core_handlers is not None:
+                register_core_handlers()
+
+            # Pre-arm webview probe for Monaco only outside headless eval harness.
+            if arm_webview_probe is not None:
+                try:
+                    arm_webview_probe()
+                except Exception:
+                    log.exception("bootstrap: failed to arm webview probe at startup")
+    except Exception as exc:
+        log.exception("bootstrap failed after the init flag was set")
+        if bootstrap_mod.bootstrap_error() is None:
+            bootstrap_mod.set_bootstrap_error(exc)
+        return
+
+    if not module_phase_failed:
+        bootstrap_mod.clear_bootstrap_error()
 
 
 def bootstrap(ctx: Any | None = None) -> None:
