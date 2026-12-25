@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import html as html_module
+import inspect
 import logging
 import os
 import re
@@ -360,9 +361,13 @@ def prepare_html_for_lo_import(html: str) -> str:
 
     if not html.strip():
         return html
-    # css_inline.inline() loads remote stylesheets by default. Pass
-    # CSSInliner(load_remote_stylesheets=False) so export does not fetch them.
-    inliner = css_inline.CSSInliner(load_remote_stylesheets=False)
+    # Older css-inline fetched remote stylesheets by default; 1.x does not
+    # (and dropped the kwarg). Pass it only where the installed API has it, so
+    # export never fetches remote CSS on either version.
+    inliner_kwargs: dict[str, Any] = {}
+    if "load_remote_stylesheets" in inspect.signature(css_inline.CSSInliner).parameters:
+        inliner_kwargs["load_remote_stylesheets"] = False
+    inliner = css_inline.CSSInliner(**inliner_kwargs)
     inlined = inliner.inline(html.strip())
     with_headings = augment_lo_heading_styles(inlined)
     with_body = augment_lo_body_paragraph_styles(with_headings)

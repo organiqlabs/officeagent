@@ -238,7 +238,7 @@ def describe_data(
     # until pytest-timeout killed the xdist worker (GHA 41390860441).
     os.environ["YDATA_PROFILING_NO_ANALYTICS"] = "1"
     try:
-        from data_profiling import ProfileReport  # type: ignore[import-not-found, ty:unresolved-import]  # pyright: ignore[reportMissingImports]
+        from data_profiling import ProfileReport  # type: ignore[import-not-found, ty:import-not-found]  # pyright: ignore[reportMissingImports]
     except ImportError:
         return missing_package_error("describe_data", "fg-data-profiling")
 

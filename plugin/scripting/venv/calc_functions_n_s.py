@@ -673,7 +673,7 @@ def percentrank(data: Any, x: Any, significance: Any = 3) -> float:
             res = r0 + (r1 - r0) * (val - x0) / (x1 - x0)
 
         factor = 10**sig
-        truncated = math.floor(round(res, sig + 4) * factor) / factor
+        truncated = math.floor(round(float(res), sig + 4) * factor) / factor
         return float(truncated)
     except (ValueError, TypeError, IndexError, OverflowError):
         return float("nan")

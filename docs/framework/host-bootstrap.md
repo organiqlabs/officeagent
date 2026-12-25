@@ -64,13 +64,13 @@ Rules that matter:
 `writeragent_finish` and passes the LibreOffice-only pieces as optional
 hooks. An embedding host may pass its own equivalents or omit them:
 
-| Hook | Pythonloader implementation | Effect when omitted |
-| --- | --- | --- |
-| `install_terminate_listener` | Desktop `XTerminateListener` registration | No quit-hook cleanup on Office exit |
-| `subscribe_menu_updates` | `menu:update` → `menu_status.publish` subscription | Menus keep their static text/icons |
-| `post_apply_menu_icons` | Pre-load icons into the image manager (production only) | First menu display pays the load cost |
-| `register_core_handlers` | Settings/eval-dashboard/test-suite action handlers | Those commands stay unregistered |
-| `arm_webview_probe` | Monaco webview probe at startup | Probe runs lazily on first editor open |
+| Hook                         | Pythonloader implementation                             | Effect when omitted                    |
+| ---------------------------- | ------------------------------------------------------- | -------------------------------------- |
+| `install_terminate_listener` | Desktop `XTerminateListener` registration               | No quit-hook cleanup on Office exit    |
+| `subscribe_menu_updates`     | `menu:update` → `menu_status.publish` subscription      | Menus keep their static text/icons     |
+| `post_apply_menu_icons`      | Pre-load icons into the image manager (production only) | First menu display pays the load cost  |
+| `register_core_handlers`     | Settings/eval-dashboard/test-suite action handlers      | Those commands stay unregistered       |
+| `arm_webview_probe`          | Monaco webview probe at startup                         | Probe runs lazily on first editor open |
 
 The eval-harness policy guards in `writeragent_finish` still apply to the
 hooks: terminate-listener, core handlers, and the webview probe are skipped

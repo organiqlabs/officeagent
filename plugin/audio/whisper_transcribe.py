@@ -38,7 +38,7 @@ def transcribe_wav(wav_path: str, model_name: str) -> str:
     this child off CUDA even when the venv has a GPU build.
     """
     # The package lives in the user venv. LibreOffice's Python never imports it.
-    from faster_whisper import WhisperModel  # type: ignore[import-not-found, ty:unresolved-import]
+    from faster_whisper import WhisperModel  # type: ignore[import-not-found, ty:import-not-found]
 
     # download_root stays unset. faster-whisper then uses the Hugging Face
     # cache (HF_HUB_CACHE, else HF_HOME, else ~/.cache/huggingface). Passing a

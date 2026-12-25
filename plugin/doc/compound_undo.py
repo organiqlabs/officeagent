@@ -194,7 +194,7 @@ class _UndoAction(unohelper.Base, XUndoAction):
 
     # XUndoAction.Title (readonly). Python UNO requires a property; getTitle() alone fails addUndoAction.
     @property  # type: ignore[misc]
-    def Title(self) -> str:  # type: ignore[override]  # ty: ignore[invalid-property-type-override]  # pyright: ignore[reportIncompatibleMethodOverride]
+    def Title(self) -> str:  # type: ignore[override]  # ty: ignore[incompatible-property-override]  # pyright: ignore[reportIncompatibleMethodOverride]
         return self._title
 
     # An exception here would make LibreOffice clear the whole undo stack

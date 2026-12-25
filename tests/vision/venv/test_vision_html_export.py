@@ -31,7 +31,8 @@ def test_prepare_html_for_lo_import_inlines():
         mock_inliner.inline.return_value = '<h1 style="color: blue;">Hi</h1>'
         mock_cls.return_value = mock_inliner
         out = prepare_html_for_lo_import(raw)
-    mock_cls.assert_called_once_with(load_remote_stylesheets=False)
+    # Remote stylesheets must stay off: explicit False on old css-inline, absent (default off) on 1.x.
+    assert mock_cls.call_args.kwargs.get("load_remote_stylesheets", False) is False
     mock_inliner.inline.assert_called_once_with(raw)
     assert "style=" in out
 
@@ -76,7 +77,8 @@ def test_prepare_html_for_lo_import_applies_heading_and_body_augment():
         mock_inliner.inline.return_value = '<h2 style="color: blue;">Hi</h2><p>there</p>'
         mock_cls.return_value = mock_inliner
         out = prepare_html_for_lo_import(raw)
-    mock_cls.assert_called_once_with(load_remote_stylesheets=False)
+    # Remote stylesheets must stay off: explicit False on old css-inline, absent (default off) on 1.x.
+    assert mock_cls.call_args.kwargs.get("load_remote_stylesheets", False) is False
     mock_inliner.inline.assert_called_once_with(raw)
     assert "font-weight: bold" in out
     assert "font-family: Arial" in out
@@ -346,7 +348,8 @@ def test_prepare_html_for_lo_import_applies_table_and_math_augment():
         mock_inliner.inline.return_value = "<p>$$x^2$$</p><table><tr><th>A</th></tr><tr><td>1</td></tr></table>"
         mock_cls.return_value = mock_inliner
         out = prepare_html_for_lo_import(raw)
-    mock_cls.assert_called_once_with(load_remote_stylesheets=False)
+    # Remote stylesheets must stay off: explicit False on old css-inline, absent (default off) on 1.x.
+    assert mock_cls.call_args.kwargs.get("load_remote_stylesheets", False) is False
     assert "<math" in out
     assert 'border="1"' in out
     assert "<thead>" in out
