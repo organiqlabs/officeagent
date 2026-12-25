@@ -394,66 +394,62 @@ def _load_json_file(path: str | Path) -> dict[str, Any]:
     return raw
 
 
+# One descriptor per JSON/env setting: (section, JSON key, ComputeSettings field).
 # Order is the ConfigError priority. logging applies "level" before "log_level"
-# so an explicit log_level wins when both are set.
-_SECTION_FIELDS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
-    ("listen", (("host", "host"), ("port", "port"))),
-    ("auth", (("api_key_file", "api_key_file"),)),
-    (
-        "limits",
-        (
-            ("max_body_bytes", "max_body_bytes"),
-            ("default_timeout_sec", "default_timeout_sec"),
-            ("max_timeout_sec", "max_timeout_sec"),
-            ("workers", "workers"),
-            ("worker_max_tasks", "worker_max_tasks"),
-            ("idle_worker_ttl_sec", "idle_worker_ttl_sec"),
-            ("max_code_chars", "max_code_chars"),
-            ("max_mirror_cells", "max_mirror_cells"),
-            ("max_mirror_bytes", "max_mirror_bytes"),
-            ("cell_wait_sec", "cell_wait_sec"),
-            ("results_poll_sec", "results_poll_sec"),
-            ("mirror_idle_sec", "mirror_idle_sec"),
-        ),
-    ),
-    (
-        "ocr",
-        (
-            ("workers", "ocr_workers"),
-            ("timeout_sec", "ocr_timeout_sec"),
-            ("max_tasks", "ocr_max_tasks"),
-            ("allow_paths", "ocr_allow_paths"),
-        ),
-    ),
-    ("images", (("formats", "image_formats"),)),
-    ("logging", (("level", "log_level"), ("log_level", "log_level"))),
+# so an explicit log_level wins when both are set. api_key is secret and
+# handled separately; api_key_file is a JSON-only pseudo-field, not a setting.
+_SETTING_DESCRIPTORS: tuple[tuple[str, str, str], ...] = (
+    ("listen", "host", "host"),
+    ("listen", "port", "port"),
+    ("auth", "api_key_file", "api_key_file"),
+    ("limits", "max_body_bytes", "max_body_bytes"),
+    ("limits", "default_timeout_sec", "default_timeout_sec"),
+    ("limits", "max_timeout_sec", "max_timeout_sec"),
+    ("limits", "workers", "workers"),
+    ("limits", "worker_max_tasks", "worker_max_tasks"),
+    ("limits", "idle_worker_ttl_sec", "idle_worker_ttl_sec"),
+    ("limits", "max_code_chars", "max_code_chars"),
+    ("limits", "max_mirror_cells", "max_mirror_cells"),
+    ("limits", "max_mirror_bytes", "max_mirror_bytes"),
+    ("limits", "cell_wait_sec", "cell_wait_sec"),
+    ("limits", "results_poll_sec", "results_poll_sec"),
+    ("limits", "mirror_idle_sec", "mirror_idle_sec"),
+    ("ocr", "workers", "ocr_workers"),
+    ("ocr", "timeout_sec", "ocr_timeout_sec"),
+    ("ocr", "max_tasks", "ocr_max_tasks"),
+    ("ocr", "allow_paths", "ocr_allow_paths"),
+    ("images", "formats", "image_formats"),
+    ("logging", "level", "log_level"),
+    ("logging", "log_level", "log_level"),
 )
+
+
+def _section_fields_from_descriptors() -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
+    sections: dict[str, list[tuple[str, str]]] = {}
+    for section, json_key, field_name in _SETTING_DESCRIPTORS:
+        sections.setdefault(section, []).append((json_key, field_name))
+    return tuple((label, tuple(pairs)) for label, pairs in sections.items())
+
+
+def _env_field_map_from_descriptors() -> tuple[tuple[str, str], ...]:
+    fields_in_order = dict.fromkeys(field for _section, _json_key, field in _SETTING_DESCRIPTORS if field != "api_key_file")
+    return tuple((f"PYTHON_COMPUTE_{field_name.upper()}", field_name) for field_name in fields_in_order)
+
+
+def _assert_descriptor_coverage() -> None:
+    declared = {f.name for f in fields(ComputeSettings)} - {"api_key"}
+    described = {field for _section, _json_key, field in _SETTING_DESCRIPTORS} - {"api_key_file"}
+    if described != declared:
+        raise RuntimeError(f"ComputeSettings descriptors out of sync: missing={sorted(declared - described)} unknown={sorted(described - declared)}")
+
+
+_assert_descriptor_coverage()
+_SECTION_FIELDS = _section_fields_from_descriptors()
 
 _INT_FIELDS = frozenset(f.name for f in fields(ComputeSettings) if f.type == "int")
 _FLOAT_FIELDS = frozenset(f.name for f in fields(ComputeSettings) if f.type == "float")
 
-_ENV_FIELD_MAP: tuple[tuple[str, str], ...] = (
-    ("PYTHON_COMPUTE_HOST", "host"),
-    ("PYTHON_COMPUTE_PORT", "port"),
-    ("PYTHON_COMPUTE_MAX_BODY_BYTES", "max_body_bytes"),
-    ("PYTHON_COMPUTE_DEFAULT_TIMEOUT_SEC", "default_timeout_sec"),
-    ("PYTHON_COMPUTE_MAX_TIMEOUT_SEC", "max_timeout_sec"),
-    ("PYTHON_COMPUTE_WORKERS", "workers"),
-    ("PYTHON_COMPUTE_WORKER_MAX_TASKS", "worker_max_tasks"),
-    ("PYTHON_COMPUTE_IDLE_WORKER_TTL_SEC", "idle_worker_ttl_sec"),
-    ("PYTHON_COMPUTE_OCR_WORKERS", "ocr_workers"),
-    ("PYTHON_COMPUTE_OCR_TIMEOUT_SEC", "ocr_timeout_sec"),
-    ("PYTHON_COMPUTE_OCR_MAX_TASKS", "ocr_max_tasks"),
-    ("PYTHON_COMPUTE_MAX_CODE_CHARS", "max_code_chars"),
-    ("PYTHON_COMPUTE_MAX_MIRROR_CELLS", "max_mirror_cells"),
-    ("PYTHON_COMPUTE_MAX_MIRROR_BYTES", "max_mirror_bytes"),
-    ("PYTHON_COMPUTE_CELL_WAIT_SEC", "cell_wait_sec"),
-    ("PYTHON_COMPUTE_RESULTS_POLL_SEC", "results_poll_sec"),
-    ("PYTHON_COMPUTE_MIRROR_IDLE_SEC", "mirror_idle_sec"),
-    ("PYTHON_COMPUTE_OCR_ALLOW_PATHS", "ocr_allow_paths"),
-    ("PYTHON_COMPUTE_IMAGE_FORMATS", "image_formats"),
-    ("PYTHON_COMPUTE_LOG_LEVEL", "log_level"),
-)
+_ENV_FIELD_MAP = _env_field_map_from_descriptors()
 
 
 def _reject_unknown_keys(section: Mapping[str, Any], allowed: frozenset[str], label: str) -> None:
