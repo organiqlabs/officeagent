@@ -1205,14 +1205,14 @@ def run_async_worker_with_drain(
 
     toolkit = get_toolkit(ctx)
 
-    # Refuse any existing drain owner before spawning, including "stream":
-    # Extend, image, web, and agent tasks must not start a second consumer over
-    # a live chat stream. run_stream_drain_loop would nest under a same-name
-    # owner and raise for a different one, leaving the worker writing to a
-    # queue nobody reads. Callers that must overlap two documents call
-    # run_stream_drain_loop directly.
+    # Refuse a different-name drain owner before spawning: run_stream_drain_loop
+    # would raise for it anyway, leaving the worker writing to a queue nobody
+    # reads. A live "stream" owner is not refused: run_stream_drain_loop nests
+    # same-name acquires (depth-counted), so a specialized send in a second
+    # document overlaps the first document's stream exactly like a second
+    # chat send does, and the worker spawns only after that nested acquire.
     existing_owner = get_drain_owner()
-    if existing_owner is not None:
+    if existing_owner is not None and existing_owner != "stream":
         clear_drain_capture()
         nested = NestedDrainOwnerError(f"Nested stream drain while {existing_owner!r} already owns the UI pump")
         if on_error_fn:

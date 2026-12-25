@@ -514,9 +514,8 @@ def test_nested_stream_drain_rejected():
     assert errors
 
 
-@pytest.mark.parametrize("owner", ["outer", "stream"])
-def test_nested_async_worker_does_not_start_before_drain_check(owner: str):
-    """A second drain must not spawn a worker; both outer and same-name stream owners are refused."""
+def test_nested_async_worker_does_not_start_before_drain_check():
+    """A different-name owner refuses before spawning; no worker writes to an unread queue."""
     from plugin.framework.async_stream import run_async_worker_with_drain
     from plugin.framework.async_drain_guard import drain_owner_scope
 
@@ -527,10 +526,42 @@ def test_nested_async_worker_does_not_start_before_drain_check(owner: str):
         started.append(1)
 
     with patch("plugin.framework.async_stream.get_toolkit", return_value=DummyToolkit()):
-        with drain_owner_scope(owner):
+        with drain_owner_scope("outer"):
             run_async_worker_with_drain(MagicMock(), worker, None, None, errors.append)
     assert started == []
     assert len(errors) == 1
+
+
+def test_async_worker_nests_under_live_stream_owner():
+    """A specialized send in a second document overlaps a live stream instead of being refused.
+
+    Main chat already nests same-name drains across documents; the agent/image/web
+    path goes through run_async_worker_with_drain and must match, or the second
+    document's send fails with "[Operation failed: Nested stream drain ...]".
+    """
+    from plugin.framework.async_drain_guard import drain_owner_scope
+    from plugin.framework.async_stream import run_async_worker_with_drain
+
+    started: list[int] = []
+    applied: list[str] = []
+    errors: list[object] = []
+
+    def worker(worker_q) -> None:
+        started.append(1)
+        worker_q.put((StreamQueueKind.CHUNK, "kept"))
+
+    with patch("plugin.framework.async_stream.get_toolkit", return_value=DummyToolkit()):
+        with drain_owner_scope("stream"):
+            run_async_worker_with_drain(
+                MagicMock(),
+                worker,
+                lambda text, _is_thinking: applied.append(text),
+                lambda _item: None,
+                errors.append,
+            )
+    assert started == [1]
+    assert applied == ["kept"]
+    assert errors == []
 
 
 def test_approval_handler_failure_ends_drain_and_sets_event():
