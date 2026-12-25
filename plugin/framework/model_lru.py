@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from plugin.framework.config import LRU_MAX_ITEMS, get_config, save
+from plugin.framework.config import get_config, save
+from plugin.framework.config_schema import LRU_MAX_ITEMS
 from plugin.framework.i18n import N_, _
 from plugin.framework.url_utils import normalize_endpoint_url
 

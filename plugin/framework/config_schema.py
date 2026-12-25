@@ -114,6 +114,22 @@ set_manifest_modules(_imported_modules)  # type: ignore[arg-type]
 # Keys used by populate_combobox_with_lru / update_lru_history (including endpoint-scoped "name@url").
 _LRU_LIST_CONFIG_KEY_PREFIXES: frozenset[str] = frozenset({"model_lru", "prompt_lru", "image_model_lru", "audio_model_lru", "tts_model_lru", "endpoint_lru", "image_base_size_lru", "slash_command_lru"})
 
+# Max items kept in any LRU list (model_lru enforces on write).
+LRU_MAX_ITEMS = 10
+
+# LRU prefixes whose keys may carry an "@<endpoint>" suffix.
+ENDPOINT_SCOPED_LRU_PREFIXES: frozenset[str] = frozenset({"model_lru", "image_model_lru", "audio_model_lru", "tts_model_lru"})
+
+# Config keys whose values are endpoint-keyed text maps.
+ENDPOINT_TEXT_SLOT_KEYS: tuple[str, ...] = ("reasoning_effort", "doc.grammar_proofreader_model")
+
+# Config key holding per-endpoint API key slots.
+API_KEYS_BY_ENDPOINT_KEY = "api_keys_by_endpoint"
+
+# Legacy flat keys with bespoke renames in config._load; the schema-driven
+# FLAT_TO_MODULE_KEY loop skips these so the bespoke rules run first.
+LEGACY_FLAT_KEYS_WITH_CUSTOM_LOAD: frozenset[str] = frozenset({"model", "stt_model"})
+
 
 @deal.post(lambda result: isinstance(result, bool))
 def as_bool(value: Any) -> bool:

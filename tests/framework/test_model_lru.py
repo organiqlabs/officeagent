@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from plugin.framework.config import LRU_MAX_ITEMS
+from plugin.framework.config_schema import LRU_MAX_ITEMS
 from plugin.framework.model_lru import (
     is_model_combobox_placeholder,
     drop_typed_partials,

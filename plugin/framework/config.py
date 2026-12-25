@@ -122,9 +122,6 @@ log = logging.getLogger(__name__)
 CONFIG_FILENAME = "writeragent.json"
 CONFIG_BACKUP_SUFFIX = ".bak"
 
-# Max items for all LRU lists; base names also listed in config_schema._LRU_LIST_CONFIG_KEY_PREFIXES for get_config defaults.
-LRU_MAX_ITEMS = 10
-
 _resolved_config_path = None
 _config_uninitialized_warned: bool = False
 # RLock: save holds this while loading/committing JSON (never across OS keystore
@@ -516,7 +513,7 @@ def _load(config_file_path: str | None = None, *, fail_on_unrepairable: bool = F
                 data["vision.quality"] = "accurate"
 
         for flat_key, full_key in _config_schema.FLAT_TO_MODULE_KEY.items():
-            if flat_key in ("stt_model", "model"):
+            if flat_key in _config_schema.LEGACY_FLAT_KEYS_WITH_CUSTOM_LOAD:
                 continue
             if flat_key in data:
                 flat_v = data.pop(flat_key)
@@ -655,7 +652,7 @@ def _without_defaults(validated: dict[str, Any]) -> dict[str, Any]:
 def is_secret_patch_key(key: str) -> bool:
     """True when *key* routes secret values through the OS keystore."""
     return (
-        key == "api_keys_by_endpoint"
+        key == _config_schema.API_KEYS_BY_ENDPOINT_KEY
         or _config_schema.is_secret_config_key(key)
         or key in _config_schema.SECRET_ENTRY_FIELDS
     )
@@ -665,7 +662,7 @@ def _resolve_secret_patch(snapshot: dict[str, Any], patch: dict[str, Any]) -> di
     """Resolve secret writes against the OS keystore outside ``_config_write_lock``."""
     resolved: dict[str, Any] = {}
     for k, v in patch.items():
-        if k == "api_keys_by_endpoint" and isinstance(v, dict):
+        if k == _config_schema.API_KEYS_BY_ENDPOINT_KEY and isinstance(v, dict):
             cur = snapshot.get(k)
             cur_map = cur if isinstance(cur, dict) else {}
             slots: dict[str, Any] = {}
@@ -689,9 +686,9 @@ def _merge_patch(loaded: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any
     """Return a copy of *loaded* with *patch* applied, merging slot maps."""
     merged = dict(loaded)
     for k, v in patch.items():
-        if k == "api_keys_by_endpoint" and isinstance(v, dict):
+        if k == _config_schema.API_KEYS_BY_ENDPOINT_KEY and isinstance(v, dict):
             merged[k] = _apply_api_key_slots(merged.get(k, {}), v)
-        elif k in ("reasoning_effort", "doc.grammar_proofreader_model") and isinstance(v, dict):
+        elif k in _config_schema.ENDPOINT_TEXT_SLOT_KEYS and isinstance(v, dict):
             merged[k] = _merge_endpoint_text_slots(merged.get(k, {}), v)
         else:
             merged[k] = v
@@ -876,15 +873,12 @@ def _normalize_endpoint_dict_keys(raw_map: dict[Any, Any]) -> dict[str, Any]:
     return out
 
 
-_ENDPOINT_SCOPED_LRU_PREFIXES = frozenset({"model_lru", "image_model_lru", "audio_model_lru", "tts_model_lru"})
-
-
 def _migrate_endpoint_keys(data: dict[str, Any]) -> None:
     """Normalize mixed-case endpoint keys in text maps, endpoint_lru, and scoped LRU lists."""
     # Plain-text mixed-case API-key slots have no keyring item, so rename them on load
     # (even when no OS keystore is available). Keystore refs and lowercase /v1 legacy
     # slots stay under their original key for _normalized_api_key_slot_patch.
-    raw_keys = data.get("api_keys_by_endpoint")
+    raw_keys = data.get(_config_schema.API_KEYS_BY_ENDPOINT_KEY)
     if isinstance(raw_keys, dict):
         out_keys: dict[str, Any] = {}
         for k, v in raw_keys.items():
@@ -903,9 +897,9 @@ def _migrate_endpoint_keys(data: dict[str, Any]) -> None:
             incoming_nonempty = isinstance(v, str) and bool(v.strip())
             if target_k not in out_keys or (existing_empty and incoming_nonempty):
                 out_keys[target_k] = v
-        data["api_keys_by_endpoint"] = out_keys
+        data[_config_schema.API_KEYS_BY_ENDPOINT_KEY] = out_keys
 
-    for dict_key in ("reasoning_effort", "doc.grammar_proofreader_model"):
+    for dict_key in _config_schema.ENDPOINT_TEXT_SLOT_KEYS:
         if isinstance(data.get(dict_key), dict):
             data[dict_key] = _normalize_endpoint_dict_keys(data[dict_key])
 
@@ -918,7 +912,7 @@ def _migrate_endpoint_keys(data: dict[str, Any]) -> None:
         if "@" not in k:
             continue
         prefix, raw_ep = k.split("@", 1)
-        if prefix not in _ENDPOINT_SCOPED_LRU_PREFIXES:
+        if prefix not in _config_schema.ENDPOINT_SCOPED_LRU_PREFIXES:
             continue
         norm_ep = normalize_endpoint_url(raw_ep)
         if not norm_ep:
@@ -978,7 +972,7 @@ def update_config_mapping(key: str, mutate: Callable[[Any], Any], *, event_key: 
 
 
 def _api_key_slot_raw(normalized_endpoint: str) -> str:
-    data = get_config("api_keys_by_endpoint")
+    data = get_config(_config_schema.API_KEYS_BY_ENDPOINT_KEY)
     if not isinstance(data, dict):
         return ""
     raw = data.get(normalized_endpoint)
@@ -1096,11 +1090,11 @@ def migrate_secrets_to_keystore() -> None:
     with _secret_write_lock:
         patch: dict[str, Any] = {}
         orphans: list[str] = []
-        slots = get_config("api_keys_by_endpoint")
+        slots = get_config(_config_schema.API_KEYS_BY_ENDPOINT_KEY)
         if isinstance(slots, dict):
             slot_patch, orphans = _normalized_api_key_slot_patch({str(k): v for k, v in slots.items()})
             if slot_patch:
-                patch["api_keys_by_endpoint"] = slot_patch
+                patch[_config_schema.API_KEYS_BY_ENDPOINT_KEY] = slot_patch
         for key in _config_schema.SECRET_CONFIG_KEYS:
             val = get_config(key)
             if isinstance(val, str) and val and not keystore.is_ref(val):
