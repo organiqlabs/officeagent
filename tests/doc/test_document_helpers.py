@@ -554,6 +554,16 @@ def test_get_document_context_for_chat_writer_disposed():
             get_document_context_for_chat(model, 1000, ctx=MagicMock())
 
 
+def test_get_document_context_for_chat_math_returns_formula_source():
+    model = MagicMock()
+    model.supportsService.side_effect = lambda s: s == "com.sun.star.formula.FormulaDocument"
+    model.Formula = "a^2 + b^2 = c^2"
+
+    context = get_document_context_for_chat(model, 1000, ctx=MagicMock())
+
+    assert context == "[Math formula]\na^2 + b^2 = c^2"
+
+
 def test_get_document_context_for_chat_writer_raw_disposed_propagates_without_fallback():
     model = MagicMock()
     model.supportsService.side_effect = lambda s: s == "com.sun.star.text.TextDocument"

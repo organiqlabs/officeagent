@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Document type detection (no Calc analyzer import).
 
-Probe order is Writer, Calc, Impress, Draw. Impress also supports
+Probe order is Writer, Calc, Impress, Draw, Math. Impress also supports
 DrawingDocument, so it is tested before Draw. Impress's distinct label
 is ``impress``; family and display title collapse to ``draw`` / ``Draw``.
 Menu guards and ``=PY()`` need ``is_writer`` / ``is_calc`` without importing
@@ -26,13 +26,14 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-DocTypeLabel = Literal["writer", "calc", "draw", "impress", "unknown"]
-DocTypeFamily = Literal["writer", "calc", "draw", "unknown"]
+DocTypeLabel = Literal["writer", "calc", "draw", "impress", "math", "unknown"]
+DocTypeFamily = Literal["writer", "calc", "draw", "math", "unknown"]
 
 TEXT_DOCUMENT_SERVICE = "com.sun.star.text.TextDocument"
 CALC_DOCUMENT_SERVICE = "com.sun.star.sheet.SpreadsheetDocument"
 DRAW_DOCUMENT_SERVICE = "com.sun.star.drawing.DrawingDocument"
 IMPRESS_DOCUMENT_SERVICE = "com.sun.star.presentation.PresentationDocument"
+MATH_DOCUMENT_SERVICE = "com.sun.star.formula.FormulaDocument"
 WEB_DOCUMENT_SERVICE = "com.sun.star.text.WebDocument"
 
 DOCUMENT_SERVICES: tuple[str, ...] = (
@@ -40,6 +41,7 @@ DOCUMENT_SERVICES: tuple[str, ...] = (
     CALC_DOCUMENT_SERVICE,
     DRAW_DOCUMENT_SERVICE,
     IMPRESS_DOCUMENT_SERVICE,
+    MATH_DOCUMENT_SERVICE,
 )
 
 
@@ -49,15 +51,17 @@ class DocumentType(Enum):
     CALC = auto()
     DRAW = auto()
     IMPRESS = auto()
+    MATH = auto()
 
 
 # (service, distinct label). Insertion order is the probe order:
-# Writer, Calc, Impress, Draw. Family is "draw" only for label "impress".
+# Writer, Calc, Impress, Draw, Math. Family is "draw" only for label "impress".
 _TYPE_ROWS: dict[DocumentType, tuple[str, DocTypeLabel]] = {
     DocumentType.WRITER: (TEXT_DOCUMENT_SERVICE, "writer"),
     DocumentType.CALC: (CALC_DOCUMENT_SERVICE, "calc"),
     DocumentType.IMPRESS: (IMPRESS_DOCUMENT_SERVICE, "impress"),
     DocumentType.DRAW: (DRAW_DOCUMENT_SERVICE, "draw"),
+    DocumentType.MATH: (MATH_DOCUMENT_SERVICE, "math"),
 }
 
 # "impress" is PresentationDocument only. "draw" is the family (both services).
@@ -66,6 +70,7 @@ _LABEL_TO_UNO_SERVICES: dict[str, frozenset[str]] = {
     "calc": frozenset((CALC_DOCUMENT_SERVICE,)),
     "impress": frozenset((IMPRESS_DOCUMENT_SERVICE,)),
     "draw": frozenset((DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE)),
+    "math": frozenset((MATH_DOCUMENT_SERVICE,)),
 }
 
 
@@ -117,7 +122,7 @@ def get_document_uno_services(model: Any) -> frozenset[str]:
 
 
 def doc_type_label_for_enum(doc_type: DocumentType) -> DocTypeLabel:
-    """Distinct lowercase label (``\"writer\"``, ``\"calc\"``, ``\"draw\"``, ``\"impress\"``, ``\"unknown\"``)."""
+    """Distinct lowercase label (``\"writer\"``, ``\"calc\"``, ``\"draw\"``, ``\"impress\"``, ``\"math\"``, ``\"unknown\"``)."""
     row = _TYPE_ROWS.get(doc_type)
     return row[1] if row is not None else "unknown"
 
@@ -145,11 +150,11 @@ def doc_type_str_from_doc(doc: Any) -> str | None:
 
 
 def _display_title(label: str | None) -> str | None:
-    """Writer, Calc, or Draw. None if empty or unknown. impress displays as Draw."""
+    """Writer, Calc, Draw, or Math. None if empty or unknown. impress displays as Draw."""
     norm = (label or "").strip().lower()
     if norm == "impress":
         norm = "draw"
-    if norm in ("writer", "calc", "draw"):
+    if norm in ("writer", "calc", "draw", "math"):
         return norm.capitalize()
     return None
 
@@ -165,7 +170,7 @@ def agent_label_for_doc_type(doc_type: str | None) -> str | None:
 
 
 def agent_label(doc_type: str | None, uno_services: Collection[str] | None = None, doc: Any = None) -> str:
-    """Sub-agent label (Writer, Calc or Draw) that picks the specialized domain catalog.
+    """Sub-agent label (Writer, Calc, Draw, or Math) that picks the specialized domain catalog.
 
     A *doc_type* that names an app wins. Otherwise the exact UNO document service
     names decide, then a probe of *doc* when this runs on the main thread (the probe
@@ -179,6 +184,8 @@ def agent_label(doc_type: str | None, uno_services: Collection[str] | None = Non
         return "Calc"
     if DRAW_DOCUMENT_SERVICE in services or IMPRESS_DOCUMENT_SERVICE in services:
         return "Draw"
+    if MATH_DOCUMENT_SERVICE in services:
+        return "Math"
     if TEXT_DOCUMENT_SERVICE in services or doc is None:
         return "Writer"
     # In-function: the compute bundle ships this module without queue_executor.
@@ -199,7 +206,7 @@ def get_document_type(model: Any) -> DocumentType:
         if model is None:
             return DocumentType.UNKNOWN
 
-        # Four supportsService calls; id(model) is reused after close so a cache
+        # Five supportsService calls; id(model) is reused after close so a cache
         # keyed that way would return the wrong type for a new document.
         # Check services in priority order
         for dt, (service_name, _label) in _TYPE_ROWS.items():
@@ -230,3 +237,8 @@ def is_draw(model: Any) -> bool:
 def is_impress(model: Any) -> bool:
     """Return True if model is an Impress document."""
     return get_document_type(model) == DocumentType.IMPRESS
+
+
+def is_math(model: Any) -> bool:
+    """Return True if model is a Math (formula) document."""
+    return get_document_type(model) == DocumentType.MATH

@@ -21,7 +21,8 @@ _FULL_CONTEXT = (
     "com.sun.star.text.TextDocument,"
     "com.sun.star.text.WebDocument,"
     "com.sun.star.drawing.DrawingDocument,"
-    "com.sun.star.presentation.PresentationDocument"
+    "com.sun.star.presentation.PresentationDocument,"
+    "com.sun.star.formula.FormulaDocument"
 )
 
 _CALC_SVC = "com.sun.star.sheet.SpreadsheetDocument"

@@ -221,6 +221,11 @@ def get_document_context_for_chat(
 
             return get_draw_context_for_chat(model, max_context)
 
+        if doc_type == _doc_type.DocumentType.MATH:
+            # The Formula property holds the StarMath source, which is what an edit rewrites.
+            formula = uno_read(lambda: str(model.Formula), "")
+            return ("[Math formula]\n" + formula)[:max_context] if formula else ""
+
         # Writer: plain-text start/end slices (hides tracked deletions). Math OLE is not
         # in getString(); we only hint to call get_content.
         if doc_type == _doc_type.DocumentType.WRITER:

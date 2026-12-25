@@ -714,6 +714,8 @@ def get_greeting_for_document(model: Any) -> str:
     English literals sit inside _() so xgettext extracts them into
     writeragent.pot; ``_(var)`` would be invisible to extract-strings.
     """
+    if _doc_type.is_math(model):
+        return _("AI: I can help you write and fix Math formulas. Try me!")
     agent = _agent_for_model(model)
     if agent == "Calc":
         return _("AI: I can help you with formulas, data analysis, and colorful charts. Try me!")

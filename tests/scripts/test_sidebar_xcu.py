@@ -78,3 +78,27 @@ def test_sidebar_deck_icons_are_24x24(xcu_path: Path, url_prefix: str) -> None:
 def test_deck_icon_24px_entry_is_shipped_default(xcu_path: Path, url_prefix: str) -> None:
     for deck_name, url in _deck_icon_urls(xcu_path):
         assert url == url_prefix + _DECK_ICONS[deck_name][24]
+
+
+def _context_list_by_node(xcu_path: Path, list_name: str) -> dict[str, str]:
+    root = ET.parse(xcu_path).getroot()
+    container = next((n for n in root.iter("node") if n.get(_OOR_NAME) == list_name), None)
+    assert container is not None, f"{list_name} missing in {xcu_path}"
+    contexts: dict[str, str] = {}
+    for node in container.findall("node"):
+        for prop in node.findall("prop"):
+            if prop.get(_OOR_NAME) == "ContextList":
+                value = prop.find("value")
+                assert value is not None and value.text, f"{node.get(_OOR_NAME)} missing ContextList"
+                contexts[node.get(_OOR_NAME) or ""] = value.text
+    return contexts
+
+
+def test_writeragent_deck_and_panel_include_math() -> None:
+    xcu_path = _REPO_ROOT / "extension" / "registry" / "org" / "openoffice" / "Office" / "UI" / "Sidebar.xcu"
+    math_context = "com.sun.star.formula.FormulaDocument"
+    decks = _context_list_by_node(xcu_path, "DeckList")
+    assert math_context in decks["WriterAgentDeck"]
+    assert math_context not in decks["LibrePyDeck"]
+    panels = _context_list_by_node(xcu_path, "PanelList")
+    assert math_context in panels["ChatPanel"]

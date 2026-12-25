@@ -10,6 +10,7 @@ from plugin.framework.doc_type import (
     DRAW_DOCUMENT_SERVICE,
     DocumentType,
     IMPRESS_DOCUMENT_SERVICE,
+    MATH_DOCUMENT_SERVICE,
     TEXT_DOCUMENT_SERVICE,
     agent_label,
     agent_label_for_doc_type,
@@ -22,6 +23,7 @@ from plugin.framework.doc_type import (
     is_calc,
     is_draw,
     is_impress,
+    is_math,
     is_writer,
     uno_services_for_doc_type_label,
     uno_services_for_document,
@@ -31,6 +33,7 @@ _TEXT_SERVICE = TEXT_DOCUMENT_SERVICE
 _CALC_SERVICE = CALC_DOCUMENT_SERVICE
 _IMPRESS_SERVICE = IMPRESS_DOCUMENT_SERVICE
 _DRAW_SERVICE = DRAW_DOCUMENT_SERVICE
+_MATH_SERVICE = MATH_DOCUMENT_SERVICE
 
 
 def test_doc_type_label_and_title_helpers():
@@ -47,6 +50,9 @@ def test_doc_type_label_and_title_helpers():
     assert doc_type_title_for_label("impress") == "Draw"
     assert doc_type_title_for_label("draw") == "Draw"
     assert doc_type_title_for_label("calc") == "Calc"
+    assert doc_type_label_for_enum(DocumentType.MATH) == "math"
+    assert doc_type_family_label(DocumentType.MATH) == "math"
+    assert doc_type_title_for_label("math") == "Math"
 
 
 def test_agent_label_for_doc_type():
@@ -54,6 +60,7 @@ def test_agent_label_for_doc_type():
     assert agent_label_for_doc_type("calc") == "Calc"
     assert agent_label_for_doc_type("draw") == "Draw"
     assert agent_label_for_doc_type("impress") == "Draw"
+    assert agent_label_for_doc_type("math") == "Math"
     assert agent_label_for_doc_type("unknown") is None
     assert agent_label_for_doc_type("") is None
     assert agent_label_for_doc_type(None) is None
@@ -64,8 +71,10 @@ def test_agent_label_for_doc_type():
     ("doc_type", "services", "expected"),
     [
         ("writer", {TEXT_DOCUMENT_SERVICE}, "Writer"),
+        ("math", {MATH_DOCUMENT_SERVICE}, "Math"),
         ("impress", {IMPRESS_DOCUMENT_SERVICE}, "Draw"),
         ("", {CALC_DOCUMENT_SERVICE}, "Calc"),
+        ("", {MATH_DOCUMENT_SERVICE}, "Math"),
         ("", {DRAW_DOCUMENT_SERVICE}, "Draw"),
         ("", set(), "Writer"),
         (None, None, "Writer"),
@@ -121,6 +130,7 @@ def test_get_document_type_impress_before_drawing_document():
         ({_IMPRESS_SERVICE}, DocumentType.IMPRESS, "impress", "draw", "Draw"),
         ({_IMPRESS_SERVICE, _DRAW_SERVICE}, DocumentType.IMPRESS, "impress", "draw", "Draw"),
         ({_DRAW_SERVICE}, DocumentType.DRAW, "draw", "draw", "Draw"),
+        ({_MATH_SERVICE}, DocumentType.MATH, "math", "math", "Math"),
         ({_TEXT_SERVICE, _CALC_SERVICE, _IMPRESS_SERVICE, _DRAW_SERVICE}, DocumentType.WRITER, "writer", "writer", "Writer"),
         (set(), DocumentType.UNKNOWN, "unknown", "unknown", None),
         (None, DocumentType.UNKNOWN, "unknown", "unknown", None),
@@ -145,6 +155,7 @@ def test_doc_type_truth_table(
     assert is_calc(model) is (expected_type == DocumentType.CALC)
     assert is_draw(model) is (expected_type in (DocumentType.DRAW, DocumentType.IMPRESS))
     assert is_impress(model) is (expected_type == DocumentType.IMPRESS)
+    assert is_math(model) is (expected_type == DocumentType.MATH)
 
 
 def test_get_document_uno_services_truth() -> None:
@@ -159,6 +170,7 @@ def test_uno_services_for_doc_type_label_truth() -> None:
     assert uno_services_for_doc_type_label("calc") == frozenset({_CALC_SERVICE})
     assert uno_services_for_doc_type_label("draw") == frozenset({_DRAW_SERVICE, _IMPRESS_SERVICE})
     assert uno_services_for_doc_type_label("impress") == frozenset({_IMPRESS_SERVICE})
+    assert uno_services_for_doc_type_label("math") == frozenset({_MATH_SERVICE})
     assert uno_services_for_doc_type_label(None) == frozenset()
     assert uno_services_for_doc_type_label("") == frozenset()
     assert uno_services_for_doc_type_label("web") == frozenset()
