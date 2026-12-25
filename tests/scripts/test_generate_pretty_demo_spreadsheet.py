@@ -711,3 +711,20 @@ def test_ods_overview_spans_emit_covered_cells_for_eight_columns(tmp_path: Path)
     assert _ods_row_slot_count(headers) == 8
     assert labels.count("<table:covered-table-cell") == 4
     assert headers.count("<table:covered-table-cell") == 4
+
+
+def _wcag_contrast_ratio(foreground: str, background: str) -> float:
+    def luminance(hex_color: str) -> float:
+        channels = [int(hex_color[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    hi, lo = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_kpi_card_label_text_meets_aa_contrast() -> None:
+    """KPI label ink clears WCAG AA 4.5:1 on the KPI card background (8.5-9pt bold)."""
+    from scripts.generate_pretty_demo_spreadsheet import PALETTE
+
+    assert _wcag_contrast_ratio(PALETTE["text_muted"], PALETTE["kpi_bg"]) >= 4.5

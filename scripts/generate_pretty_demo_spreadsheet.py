@@ -94,7 +94,7 @@ PALETTE = {
     "zebra_odd": "F8FAFC",        # Slate 50
     "code_bg": "F1F5F9",          # Slate 100
     "code_border": "94A3B8",      # Slate 400
-    "text_muted": "64748B",       # Slate 500
+    "text_muted": "475569",       # Slate 600
     "text_dark": "0F172A",        # Slate 900
     "kpi_bg": "EEF2FF",           # Soft Indigo Tint
     "kpi_border": "C7D2FE",       # Indigo 200
