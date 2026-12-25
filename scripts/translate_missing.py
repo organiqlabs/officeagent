@@ -101,7 +101,8 @@ def print_status_report(locales_dir: str = "locales", pot_path: str = "locales/w
     if p.exists():
         try:
             pot_file = polib.pofile(str(p))
-        except Exception:
+        except Exception as e:
+            log.warning("Failed to load POT %s (%s); falling back to msgfmt statistics", p, e)
             pot_file = None
 
     if pot_file:

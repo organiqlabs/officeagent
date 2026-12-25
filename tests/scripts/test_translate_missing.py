@@ -877,3 +877,13 @@ def test_shipped_catalog_slash_aliases_are_unique(path: Path, monkeypatch: pytes
 @pytest.mark.parametrize("path", _CATALOGS, ids=lambda p: p.parts[-3])
 def test_shipped_catalog_passes_msgfmt_check(path: Path) -> None:
     assert tm.check_po(str(path))
+
+
+def test_print_status_report_warns_when_pot_fails_to_load(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """A corrupt POT warns before the report silently switches to the msgfmt basis."""
+    bad_pot = tmp_path / "writeragent.pot"
+    bad_pot.write_bytes(b"not a po file {{{")
+    with caplog.at_level(logging.WARNING, logger="translate_missing"):
+        tm.print_status_report(locales_dir=str(tmp_path / "locales"), pot_path=str(bad_pot))
+    assert "Failed to load POT" in caplog.text
+    assert "falling back to msgfmt statistics" in caplog.text
