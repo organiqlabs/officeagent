@@ -41,7 +41,7 @@ def range_parameters(project: Project) -> dict[str, set[str]]:
     such a parameter. One that is only read as ``x`` or ``x.Value`` takes a single cell.
     """
     ranges: dict[str, set[str]] = {}
-    may_be = {name: {key(p.name) for p in procedure.params if p.type in MAY_BE_RANGE and not p.is_array and not p.is_rest} for name, (procedure, _module) in project.functions.items()}
+    may_be = _may_be_range_parameters(project)
     for name, (procedure, _module) in project.functions.items():
         read = {variable_key(s.items) for s in statements(procedure.body) if isinstance(s, ForEach)}
         for node in walk(*procedure.body):
@@ -50,19 +50,38 @@ def range_parameters(project: Project) -> dict[str, set[str]]:
             elif isinstance(node, Member) and node.base is not None and key(node.name) not in _VALUE:
                 read.add(variable_key(node.base))
         ranges[name] = may_be[name] & read
-    changed = True
+    changed = _propagate_range_parameters(project, may_be, ranges)
     while changed:
-        changed = False
-        for name, (procedure, module) in project.functions.items():
-            for node in walk(*procedure.body):
-                callee = function_name(node.target) if isinstance(node, Call) else None
-                if not isinstance(node, Call) or callee is None or not project.sees(callee, module):
-                    continue
-                for argument, parameter in zip(node.args, project.functions[callee][0].params, strict=False):
-                    if (passed := variable_key(argument)) in may_be[name] - ranges[name] and key(parameter.name) in ranges[callee]:
-                        ranges[name].add(str(passed))
-                        changed = True
+        changed = _propagate_range_parameters(project, may_be, ranges)
     return ranges
+
+
+def _may_be_range_parameters(project: Project) -> dict[str, set[str]]:
+    """Parameters that could take a range, per function, before any reads are known."""
+    return {
+        name: {key(p.name) for p in procedure.params if p.type in MAY_BE_RANGE and not p.is_array and not p.is_rest}
+        for name, (procedure, _module) in project.functions.items()
+    }
+
+
+def _propagate_range_parameters(project: Project, may_be: dict[str, set[str]], ranges: dict[str, set[str]]) -> bool:
+    """One fixpoint pass: a candidate passed to a callee's range parameter becomes a range here.
+
+    Returns whether ``ranges`` changed, so the caller can loop to a fixpoint.
+    """
+    changed = False
+    for name, (procedure, module) in project.functions.items():
+        for node in walk(*procedure.body):
+            if not isinstance(node, Call):
+                continue
+            callee = function_name(node.target)
+            if callee is None or not project.sees(callee, module):
+                continue
+            for argument, parameter in zip(node.args, project.functions[callee][0].params, strict=False):
+                if (passed := variable_key(argument)) in may_be[name] - ranges[name] and key(parameter.name) in ranges[callee]:
+                    ranges[name].add(str(passed))
+                    changed = True
+    return changed
 
 
 class _Reader:

@@ -67,6 +67,18 @@ def test_reader_value_member_branches():
     assert cell_reader.read(Member(Name("other"), "Value")) is None
 
 
+def test_range_parameters_propagates_through_calls():
+    """A parameter only passed on to a callee's range parameter is itself a range (fixpoint)."""
+    from plugin.calc.vba_import.ranges import range_parameters
+
+    source = (
+        "Function F(r): F = G(r): End Function\n"
+        "Function G(v): For Each c In v: G = c: Next: End Function"
+    )
+    project = Project([parse_module("M", source)])
+    assert range_parameters(project) == {"f": {"r"}, "g": {"v"}}
+
+
 def test_the_menus_example():
     source = """
 Function Commission(sales)
