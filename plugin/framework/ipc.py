@@ -847,6 +847,105 @@ def _poll_pipe(
     return _PipeWait.EMPTY, 0
 
 
+def _blocking_read_exact(stream: IO[bytes]) -> Callable[..., bytes]:
+    """Blocking exact reader for the child side, where one short read is not EOF."""
+    # One short read is not EOF; a raw pipe can return part of the
+    # 4-byte header. Loop until n bytes or an empty read.
+    def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = stream.read(n - len(buf))
+            if not chunk:
+                return bytes(buf)
+            buf.extend(chunk)
+        return bytes(buf)
+    return _read_exact
+
+
+def _threaded_read_exact(
+    stream: IO[bytes],
+    *,
+    cmd_name: str,
+    label: float,
+    abs_deadline: float,
+    cancel: SendCancellation | None,
+    is_alive: Callable[[], bool] | None,
+) -> Callable[..., bytes]:
+    """Daemon-thread exact reader for streams without a real fd (BytesIO, mocks)."""
+
+    def _timeout_error(frame_started: bool) -> BaseException:
+        if frame_started:
+            return _partial_frame_timeout(cmd_name)
+        return subprocess.TimeoutExpired(cmd=cmd_name, timeout=label)
+
+    def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
+        if _stop_requested(cancel):
+            raise subprocess.TimeoutExpired(cmd=cmd_name, timeout=label)
+        if is_alive is not None and not is_alive():
+            return b""
+        remaining = abs_deadline - time.monotonic()
+        if remaining <= 0:
+            raise _timeout_error(frame_started)
+        result: list[bytes] = [b""]
+        error: list[BaseException | None] = [None]
+
+        def _reader() -> None:
+            try:
+                result[0] = stream.read(n)
+            except Exception as exc:
+                error[0] = exc
+
+        # Raw Thread: ipc.py also runs in the venv child without worker_pool/UNO.
+        t = threading.Thread(target=_reader, daemon=True)
+        t.start()
+        t.join(timeout=max(0.0, remaining))
+        if t.is_alive():
+            raise _timeout_error(frame_started)
+        if error[0] is not None:
+            raise error[0]
+        return result[0] or b""
+    return _read_exact
+
+
+def _poll_read_exact(
+    stream: IO[bytes],
+    *,
+    fd: int,
+    cmd_name: str,
+    label: float,
+    abs_deadline: float,
+    cancel: SendCancellation | None,
+    is_alive: Callable[[], bool] | None,
+) -> Callable[..., bytes]:
+    """Poll-based exact reader for streams with a real pipe fd."""
+    # PeekNamedPipe, not a daemon thread blocked in ReadFile. Closing the
+    # pipe while that thread is still in ReadFile crashes the xdist worker.
+    def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
+        buf = bytearray()
+        while len(buf) < n:
+            state, avail = _poll_pipe(
+                fd,
+                abs_deadline,
+                timeout_label=label,
+                cmd=cmd_name,
+                cancel=cancel,
+                is_alive=is_alive,
+                select_cap=0.2 if cancel is not None else 1.0,
+                partial=frame_started or len(buf) > 0,
+                use_peek=(sys.platform == "win32"),
+            )
+            if state in (_PipeWait.DEAD, _PipeWait.CLOSED):
+                break
+            if state is _PipeWait.EMPTY:
+                continue
+            chunk = stream.read(min(n - len(buf), avail) if avail > 0 else n - len(buf))
+            if not chunk:
+                return bytes(buf)
+            buf.extend(chunk)
+        return bytes(buf)
+    return _read_exact
+
+
 def read_frame_payload(
     stream: IO[bytes],
     timeout_sec: float | None = None,
@@ -875,82 +974,21 @@ def read_frame_payload(
     ``BufferedReader`` waits for all *n* bytes.
     """
     if timeout_sec is None:
-        # One short read is not EOF; a raw pipe can return part of the
-        # 4-byte header. Loop until n bytes or an empty read.
-        def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
-            buf = bytearray()
-            while len(buf) < n:
-                chunk = stream.read(n - len(buf))
-                if not chunk:
-                    return bytes(buf)
-                buf.extend(chunk)
-            return bytes(buf)
+        _read_exact = _blocking_read_exact(stream)
     else:
         timeout_sec = max(0.0, float(timeout_sec))
         abs_deadline = time.monotonic() + timeout_sec if deadline is None else float(deadline)
         label = timeout_sec
         cmd_name = frame_label if cmd is None else cmd
         fd = _stream_fileno(stream)
-
-        def _timeout_error(frame_started: bool) -> BaseException:
-            if frame_started:
-                return _partial_frame_timeout(cmd_name)
-            return subprocess.TimeoutExpired(cmd=cmd_name, timeout=label)
-
         if fd is None:
-            def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
-                if _stop_requested(cancel):
-                    raise subprocess.TimeoutExpired(cmd=cmd_name, timeout=label)
-                if is_alive is not None and not is_alive():
-                    return b""
-                remaining = abs_deadline - time.monotonic()
-                if remaining <= 0:
-                    raise _timeout_error(frame_started)
-                result: list[bytes] = [b""]
-                error: list[BaseException | None] = [None]
-
-                def _reader() -> None:
-                    try:
-                        result[0] = stream.read(n)
-                    except Exception as exc:
-                        error[0] = exc
-
-                # Raw Thread: ipc.py also runs in the venv child without worker_pool/UNO.
-                t = threading.Thread(target=_reader, daemon=True)
-                t.start()
-                t.join(timeout=max(0.0, remaining))
-                if t.is_alive():
-                    raise _timeout_error(frame_started)
-                if error[0] is not None:
-                    raise error[0]
-                return result[0] or b""
-
+            _read_exact = _threaded_read_exact(
+                stream, cmd_name=cmd_name, label=label, abs_deadline=abs_deadline, cancel=cancel, is_alive=is_alive
+            )
         else:
-            # PeekNamedPipe, not a daemon thread blocked in ReadFile. Closing the
-            # pipe while that thread is still in ReadFile crashes the xdist worker.
-            def _read_exact(n: int, *, frame_started: bool = False) -> bytes:
-                buf = bytearray()
-                while len(buf) < n:
-                    state, avail = _poll_pipe(
-                        fd,
-                        abs_deadline,
-                        timeout_label=label,
-                        cmd=cmd_name,
-                        cancel=cancel,
-                        is_alive=is_alive,
-                        select_cap=0.2 if cancel is not None else 1.0,
-                        partial=frame_started or len(buf) > 0,
-                        use_peek=(sys.platform == "win32"),
-                    )
-                    if state in (_PipeWait.DEAD, _PipeWait.CLOSED):
-                        break
-                    if state is _PipeWait.EMPTY:
-                        continue
-                    chunk = stream.read(min(n - len(buf), avail) if avail > 0 else n - len(buf))
-                    if not chunk:
-                        return bytes(buf)
-                    buf.extend(chunk)
-                return bytes(buf)
+            _read_exact = _poll_read_exact(
+                stream, fd=fd, cmd_name=cmd_name, label=label, abs_deadline=abs_deadline, cancel=cancel, is_alive=is_alive
+            )
 
     header = _read_exact(FRAME_HEADER_SIZE)
     if not header:
