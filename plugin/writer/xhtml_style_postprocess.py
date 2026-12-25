@@ -986,6 +986,28 @@ class _OpenFodtBookmark:
     char_count: int = 0
 
 
+def _clear_closed_bookmarks(
+    closed_in_para: dict[tuple[int, int], list[str]],
+    finished: dict[str, BookmarkRangeSpec],
+    scope: tuple[int, int],
+) -> None:
+    """Mark this scope's closed bookmarks as not ending at the paragraph end, then forget them."""
+    closed = closed_in_para.get(scope)
+    if closed:
+        for bm_name in closed:
+            spec = finished[bm_name]
+            finished[bm_name] = BookmarkRangeSpec(spec.para_breaks, spec.char_count, False)
+        closed.clear()
+
+
+def _bump_para_breaks(active: dict[str, _OpenFodtBookmark], scope: tuple[int, int]) -> None:
+    """Advance bookmarks open in scope past a paragraph break and restart their char count."""
+    for entry in active.values():
+        if entry.scope == scope:
+            entry.para_breaks += 1
+            entry.char_count = 0
+
+
 def parse_fodt_bookmark_ranges(fodt: str) -> dict[str, BookmarkRangeSpec]:
     """Extract end locations of non-empty range bookmarks from flat ODF *fodt*."""
     # crosshair: off
@@ -1013,12 +1035,7 @@ def parse_fodt_bookmark_ranges(fodt: str) -> dict[str, BookmarkRangeSpec]:
         for entry in active.values():
             if entry.scope == scope:
                 entry.char_count += count
-        closed = closed_in_para.get(scope)
-        if closed:
-            for bm_name in closed:
-                spec = finished[bm_name]
-                finished[bm_name] = BookmarkRangeSpec(spec.para_breaks, spec.char_count, False)
-            closed.clear()
+        _clear_closed_bookmarks(closed_in_para, finished, scope)
 
     for m in _ODF_TAG_RE.finditer(body):
         scope = (frame_depth, note_depth)
@@ -1050,17 +1067,11 @@ def parse_fodt_bookmark_ranges(fodt: str) -> dict[str, BookmarkRangeSpec]:
             if close:
                 para_depth[scope] = max(0, para_depth.get(scope, 0) - 1)
                 closed_in_para.pop(scope, None)
-                for entry in active.values():
-                    if entry.scope == scope:
-                        entry.para_breaks += 1
-                        entry.char_count = 0
+                _bump_para_breaks(active, scope)
             elif empty:
                 # body.xsl emits <p>&#160;</p> for an empty text:p, but drops an empty text:h.
                 if tag == "text:p":
-                    for entry in active.values():
-                        if entry.scope == scope:
-                            entry.para_breaks += 1
-                            entry.char_count = 0
+                    _bump_para_breaks(active, scope)
             else:
                 para_depth[scope] = para_depth.get(scope, 0) + 1
             continue
@@ -1073,12 +1084,7 @@ def parse_fodt_bookmark_ranges(fodt: str) -> dict[str, BookmarkRangeSpec]:
             add_visible(scope, 1)
         elif tag == "text:line-break" and para_depth.get(scope, 0) > 0:
             # A trailing line break means bookmark-end is not at the end of the paragraph.
-            closed = closed_in_para.get(scope)
-            if closed:
-                for bm_name in closed:
-                    spec = finished[bm_name]
-                    finished[bm_name] = BookmarkRangeSpec(spec.para_breaks, spec.char_count, False)
-                closed.clear()
+            _clear_closed_bookmarks(closed_in_para, finished, scope)
         elif tag == "text:bookmark-start":
             name_m = _FODT_TEXT_NAME_RE.search(attrs)
             if name_m:
