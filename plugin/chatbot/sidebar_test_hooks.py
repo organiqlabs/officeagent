@@ -1057,7 +1057,7 @@ def _write_debug_snapshot(sl: Any) -> dict[str, Any]:
 def _terminate_listener_installed() -> bool:
     import plugin.app as app
 
-    return app._terminate_listener is not None
+    return app.terminate_listener() is not None
 
 
 def _read_debug_snapshot() -> dict[str, Any]:
@@ -1252,7 +1252,7 @@ def handle_debug_sidebar_command(command: str) -> None:
     if op == "SIMULATE_TERMINATION":
         import plugin.app as app
 
-        listener = app._terminate_listener
+        listener = app.terminate_listener()
         if listener is None:
             log.warning("debug_sidebar SIMULATE_TERMINATION: no terminate listener installed")
         else:
