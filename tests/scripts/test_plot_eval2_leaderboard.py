@@ -185,6 +185,50 @@ def test_every_eval2_svg_carries_a_data_equivalent_desc(tmp_path: Path) -> None:
     assert "No cell has recorded oracle partial yet" in empty_partial
 
 
+def test_coverage_labels_small_segments_outside_the_bar(tmp_path: Path) -> None:
+    # 20 tasks make a single-count segment 260/20 = 13px, under the 14px
+    # inside-label threshold, so its label must sit outside the bar.
+    payload = _minimal_board_payload()
+    payload["tasks"] = [
+        {
+            "id": f"t{i}",
+            # Slot 7 is parked on this scoreboard; skip it.
+            "slot": i + 1 if i < 6 else i + 2,
+            "slug": f"t{i}-slug",
+            "title": f"Task {i}",
+            "status": "Ready",
+        }
+        for i in range(20)
+    ]
+    payload["models"] = payload["models"][:1]
+    payload["results"] = [
+        {
+            "task_id": "t0",
+            "model": "google/gemini-3.8-flash",
+            "product_bar": "HAPPY",
+            "oracle": "PASS",
+        }
+    ]
+    src = tmp_path / "many-tasks.json"
+    src.write_text(json.dumps(payload), encoding="utf-8")
+    board = pel.load_eval2_board(src)
+    svg = pel.write_coverage_svg(board, tmp_path / "cov.svg").read_text(encoding="utf-8")
+
+    root = ET.fromstring(svg)
+    ns = "{http://www.w3.org/2000/svg}"
+    rects = [el for el in root.iter(f"{ns}rect") if el.get("data-segment") == "HAPPY"]
+    assert len(rects) == 1
+    assert float(rects[0].get("height") or 0) < 14
+    labels = {
+        (el.text or ""): el
+        for el in root.iter(f"{ns}text")
+        if (el.text or "").strip() in {"1 HAPPY", "19 no data"}
+    }
+    assert "19 no data" in labels  # tall segment still labels inside
+    assert "1 HAPPY" in labels
+    assert float(labels["1 HAPPY"].get("x") or 0) > float(rects[0].get("x") or 0) + 88
+
+
 def test_heatmap_and_coverage_svgs_render_each_cell_state(tmp_path: Path) -> None:
     payload = _minimal_board_payload()
     payload["tasks"].append(

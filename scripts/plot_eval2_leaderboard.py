@@ -776,7 +776,8 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
     left = 56
     top = 64
     bar_w = 88
-    gap = 36
+    # Gap reserves room for labels placed outside thin segments (see below).
+    gap = 88
     plot_h = 260
     width = max(640, left + len(board.models) * (bar_w + gap) + 40)
     height = top + plot_h + 90
@@ -812,12 +813,20 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
                 f'  <rect x="{x:.1f}" y="{y:.1f}" width="{bar_w}" height="{h:.1f}" '
                 f'fill="{fill}" stroke="{COLOR_LINE}" data-segment="{_esc(label)}"/>\n'
             )
+            # Direct label for every segment: color alone must not carry the category.
             if h >= 14:
-                # Direct label inside the segment: color alone must not carry the category.
                 ink = COLOR_MUTED if label == "no data" else "#ffffff"
                 parts.append(
                     f'  <text x="{x + bar_w / 2:.1f}" y="{y + h / 2 + 3.5:.1f}" text-anchor="middle" '
                     f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{ink}">'
+                    f"{count} {_esc(label)}</text>\n"
+                )
+            else:
+                # Too thin for inside text: label outside, in the gap reserved
+                # above, inked for the chart background rather than the fill.
+                parts.append(
+                    f'  <text x="{x + bar_w + 6:.1f}" y="{y + h / 2 + 3.5:.1f}" text-anchor="start" '
+                    f'font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_INK}">'
                     f"{count} {_esc(label)}</text>\n"
                 )
         parts.append(
