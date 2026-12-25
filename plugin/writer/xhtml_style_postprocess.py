@@ -1829,38 +1829,18 @@ class _SemanticTransformer(HtmlPassthroughParser):
                 return para_css
         return para_css
 
-    def _rewrite_block(
+    def _resolve_list_metadata(
         self,
+        classes: str,
+        cls_list: list[str],
         raw: str,
-        attrs: list[tuple[str, str | None]],
         *,
-        in_list: bool = False,
-        list_continuation: bool = False,
-    ) -> str:
-        # crosshair: off
-        classes = _attr_value(attrs, "class")
-        cls_list = classes.split()
-        token = None
-        ambig_odf_name = None
-        para_css = ""
-        # A list paragraph in a cell has a bare class too, but no place in the body's list walk.
-        raw_suffix = _block_style_suffix(cls_list, in_list=in_list or self._block_stack[-1].in_list)
-        suffix = raw_suffix if self._table_depth == 0 else None
-        if suffix is not None:
-            token, ambig_odf_name = self._paragraph_token(suffix)
-            # Only automatic styles carry direct overrides; a named style (including one
-            # literally called P1) describes the style itself.
-            if not self._is_named_style(suffix):
-                para_css = self._autostyle_overrides.get(suffix, "")
-                # The body scan (html_export._para_char_bg_kinds) does not cover text-frame
-                # paragraphs, so they keep char-background and must not advance the body cursor.
-                if (
-                    para_css
-                    and self._para_char_bg_kinds
-                    and "char-background:" in para_css
-                    and "box" not in self._open
-                ):
-                    para_css = self._resolve_para_char_bg(para_css)
+        suffix: str | None,
+        ambig_odf_name: str | None,
+        in_list: bool,
+        list_continuation: bool,
+    ) -> tuple[str | None, str | None, int, bool, int | None]:
+        """List style/id/level/unnumbered/restart for one block, from the live walk and sidecar."""
         list_style = None
         if self._list_styles and in_list:
             if suffix is not None and len(self._css_to_names.get(suffix, ())) > 1:
@@ -1945,6 +1925,44 @@ class _SemanticTransformer(HtmlPassthroughParser):
             )
         ):
             list_unnumbered = True
+        return list_style, list_id, list_level, list_unnumbered, list_restart
+
+    def _rewrite_block(
+        self,
+        raw: str,
+        attrs: list[tuple[str, str | None]],
+        *,
+        in_list: bool = False,
+        list_continuation: bool = False,
+    ) -> str:
+        # crosshair: off
+        classes = _attr_value(attrs, "class")
+        cls_list = classes.split()
+        token = None
+        ambig_odf_name = None
+        para_css = ""
+        # A list paragraph in a cell has a bare class too, but no place in the body's list walk.
+        raw_suffix = _block_style_suffix(cls_list, in_list=in_list or self._block_stack[-1].in_list)
+        suffix = raw_suffix if self._table_depth == 0 else None
+        if suffix is not None:
+            token, ambig_odf_name = self._paragraph_token(suffix)
+            # Only automatic styles carry direct overrides; a named style (including one
+            # literally called P1) describes the style itself.
+            if not self._is_named_style(suffix):
+                para_css = self._autostyle_overrides.get(suffix, "")
+                # The body scan (html_export._para_char_bg_kinds) does not cover text-frame
+                # paragraphs, so they keep char-background and must not advance the body cursor.
+                if (
+                    para_css
+                    and self._para_char_bg_kinds
+                    and "char-background:" in para_css
+                    and "box" not in self._open
+                ):
+                    para_css = self._resolve_para_char_bg(para_css)
+        list_style, list_id, list_level, list_unnumbered, list_restart = self._resolve_list_metadata(
+            classes, cls_list, raw, suffix=suffix, ambig_odf_name=ambig_odf_name,
+            in_list=in_list, list_continuation=list_continuation,
+        )
         # Strip every paragraph-*, merged-border, and bare list class so it never leaks.
         raw = _strip_class_names(raw, strip_all=in_list)
         if in_list:
