@@ -387,7 +387,7 @@ class McpModule(ModuleBase):
         # on the protocol handler, and every route takes the HTTP handler.
         with self._registry.lock:
             for method, path, handler_name in MCP_ROUTE_TABLE:
-                self._registry.add(method, path, getattr(p, handler_name))
+                self._registry.add(method, path, _server.transport_route(getattr(p, handler_name)))
         # Installed here rather than initialize() so disabled MCP installs nothing;
         # watch_open_doc_types is idempotent across toggles.
         services.document.watch_open_doc_types(mcp_session.record_open_doc_types)

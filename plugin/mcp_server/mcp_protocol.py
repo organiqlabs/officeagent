@@ -32,7 +32,7 @@ import select
 import threading
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, Protocol, cast
 from urllib.parse import unquote
 
 if TYPE_CHECKING:
@@ -59,13 +59,6 @@ from plugin.framework.errors import resolve_exception_message, format_error_payl
 import plugin.mcp_server.document_mutation_gate as document_mutation_gate
 import plugin.mcp_server.mcp_session as mcp_session
 from plugin.mcp_server.http_trace import log_mcp_transport_entry, log_unsupported_protocol_version
-from plugin.mcp_server.server import (
-    SseRegistry,
-    read_json_body,
-    write_http_empty,
-    write_http_json,
-    write_http_json_and_close,
-)
 from plugin.mcp_server import wire_types
 
 log = logging.getLogger(__name__)
@@ -84,17 +77,49 @@ _TOOLS_LIST_CHANGED_EVENT = (
 _SUPPORTED_HTTP_PROTOCOL_VERSIONS = frozenset({wire_types.MCP_PROTOCOL_VERSION, "2024-11-05", "2025-06-18", "2025-03-26"})
 
 
+class McpTransport(Protocol):
+    """Per-request transport the protocol handler reads and writes through.
+
+    The concrete adapter is HttpTransport in plugin.mcp_server.server; this
+    module imports no HTTP server code. The http_trace and mcp_session
+    helpers read headers/client_address/command attributes off the
+    transport, which the adapter delegates to the underlying handler.
+    """
+
+    headers: Any
+    client_address: Any
+    connection: Any
+
+    def read_json_body(self, extra_headers: Callable[[Any], None] | None = None) -> Any: ...
+
+    def write_json(self, status: int, data: Any, extra_headers: Callable[[Any], None] | None = None) -> None: ...
+
+    def write_json_and_close(self, status: int, data: Any, extra_headers: Callable[[Any], None] | None = None) -> None: ...
+
+    def write_empty(self, status: int, extra_headers: Callable[[Any], None] | None = None) -> None: ...
+
+    def reserve_sse(self) -> threading.Event | None: ...
+
+    def release_sse(self) -> None: ...
+
+    def start_sse_response(self, extra_headers: tuple[tuple[str, str], ...], send_session_headers: Callable[[Any], None]) -> None: ...
+
+    def write_raw(self, data: bytes) -> None: ...
+
+    def flush(self) -> None: ...
+
+
 def _is_long_running(tool: Any) -> bool:
     fn = getattr(tool, "is_async", None) if tool is not None else None
     return fn() is True if callable(fn) else False
 
 
-def _send_405(handler: Any, allow: str) -> None:
+def _send_405(transport: McpTransport, allow: str) -> None:
     def _headers(h: Any) -> None:
         mcp_session.send_mcp_response_headers(h)
         h.send_header("Allow", allow)
 
-    write_http_empty(handler, 405, extra_headers=_headers)
+    transport.write_empty(405, extra_headers=_headers)
 
 
 def _document_echo_payload(doc: Any) -> dict[str, Any] | None:
@@ -177,13 +202,13 @@ def build_initialize_instructions(mode: str, *, now: datetime.datetime | None = 
     return format_mcp_clock_context(now) + " " + base + mode_hint + _MCP_CALC_DATETIME_HINT + _MCP_GUIDANCE_POINTER
 
 
-def _validate_http_protocol_version(handler: Any) -> tuple[int, dict[str, Any]] | None:
+def _validate_http_protocol_version(transport: McpTransport) -> tuple[int, dict[str, Any]] | None:
     """Return (status, jsonrpc_body) when the HTTP Mcp-Protocol-Version header is unsupported."""
-    value = handler.headers.get("Mcp-Protocol-Version")
+    value = transport.headers.get("Mcp-Protocol-Version")
     requested = value.strip() if value else None
     if requested is None or requested in _SUPPORTED_HTTP_PROTOCOL_VERSIONS:
         return None
-    log_unsupported_protocol_version(handler, requested)
+    log_unsupported_protocol_version(transport, requested)
     return (400, wire_types.jsonrpc_failure(None, wire_types.INVALID_REQUEST, "Unsupported MCP-Protocol-Version: %s" % requested))
 
 
@@ -349,9 +374,9 @@ class MCPProtocolHandler:
         self.version = EXTENSION_VERSION
         self.debug_token = debug_token or secrets.token_urlsafe(32)
 
-    # ── Raw handlers (receive GenericRequestHandler) ─────────────────
+    # ── Raw handlers (receive an McpTransport) ───────────────────────
 
-    def _extract_session(self, handler: Any) -> Any:
+    def _extract_session(self, transport: McpTransport) -> Any:
         """Cancellation key: echoed session header plus client IP.
 
         The header is the process-wide Mcp-Session-Id when the client sends it
@@ -361,106 +386,96 @@ class MCPProtocolHandler:
         TCP port. Loopback clients share one Mcp-Session-Id and one IP, so they
         share this key. That is the one-session contract, not a second session id.
         """
-        if handler is None:
+        if transport is None:
             return None
-        session_id = mcp_session.get_request_session_id(handler)
-        if not session_id and hasattr(handler, "headers") and handler.headers:
-            session_id = handler.headers.get("X-Session-Id")
-        addr = getattr(handler, "client_address", None)
+        session_id = mcp_session.get_request_session_id(transport)
+        if not session_id and hasattr(transport, "headers") and transport.headers:
+            session_id = transport.headers.get("X-Session-Id")
+        addr = getattr(transport, "client_address", None)
         peer = addr[0] if isinstance(addr, tuple) and addr else addr
         if session_id and peer:
             return f"{session_id}@{peer}"
         return session_id or peer
 
-    def handle_mcp_post(self, handler: Any, transport: str = "mcp") -> None:
+    def handle_mcp_post(self, transport: McpTransport, label: str = "mcp") -> None:
         """POST /mcp — MCP streamable-http (JSON-RPC 2.0)."""
-        log_mcp_transport_entry(handler, transport)
-        version_error = _validate_http_protocol_version(handler)
+        log_mcp_transport_entry(transport, label)
+        version_error = _validate_http_protocol_version(transport)
         if version_error is not None:
             status, response = version_error
             # Drain unread POST bytes and close cleanly so Windows does not RST before the 400 is read.
-            write_http_json_and_close(handler, status, response, extra_headers=self._mcp_session_headers)
+            transport.write_json_and_close(status, response, extra_headers=self._mcp_session_headers)
             return
-        body = read_json_body(handler, extra_headers=self._mcp_session_headers)
+        body = transport.read_json_body(extra_headers=self._mcp_session_headers)
         if body is None:
             return
-        document_url = handler.headers.get("X-Document-URL") or None
+        document_url = transport.headers.get("X-Document-URL") or None
 
         # POST threads are short-lived daemons. Registering them in
         # SseRegistry would make HttpServer.stop() shut down their sockets while
         # they wait on the main-thread queue. Only long-lived SSE streams need
         # keepalive tracking and shutdown.
-        self._handle_mcp(body, handler, document_url=document_url)
+        self._handle_mcp(body, transport, document_url=document_url)
 
     def _open_sse_stream(
         self,
-        handler: Any,
+        transport: McpTransport,
         *,
-        transport: str | None = None,
+        label: str | None = None,
         check_accept: bool = False,
         extra_headers: tuple[tuple[str, str], ...] = (),
         log_lifecycle: bool = False,
     ) -> None:
-        if transport:
-            log_mcp_transport_entry(handler, transport)
-        if mcp_session.reject_stale_session(handler):
+        if label:
+            log_mcp_transport_entry(transport, label)
+        if mcp_session.reject_stale_session(transport):
             return
         if check_accept:
-            accept = handler.headers.get("Accept", "")
+            accept = transport.headers.get("Accept", "")
             if "text/event-stream" not in accept:
-                self._send_json(handler, 406, {"error": "Not Acceptable: must Accept text/event-stream"})
+                self._send_json(transport, 406, {"error": "Not Acceptable: must Accept text/event-stream"})
                 return
-        tcp_server = handler.server
-        sock = getattr(handler, "connection", None)
-        sse: SseRegistry = tcp_server.sse_registry
-        stop_event = sse.reserve(sock)
+        stop_event = transport.reserve_sse()
         if stop_event is None:
-            _send_405(handler, "POST, DELETE, OPTIONS")
+            _send_405(transport, "POST, DELETE, OPTIONS")
             return
         reserved = True
         try:
-            handler.mark_response_started()
-            handler.send_response(200)
-            handler.send_header("Content-Type", "text/event-stream")
-            handler.send_header("Cache-Control", "no-cache")
-            for name, value in extra_headers:
-                handler.send_header(name, value)
-            mcp_session.send_mcp_response_headers(handler)
-            handler.end_headers()
+            transport.start_sse_response(extra_headers, lambda h: mcp_session.send_mcp_response_headers(h))
             if log_lifecycle:
                 log.info("[SSE] GET stream opened")
             reserved = False
-            self._run_sse_keepalive_loop(handler, stop_event=stop_event)
+            self._run_sse_keepalive_loop(transport, stop_event=stop_event)
         except (BrokenPipeError, ConnectionResetError, OSError):
             if log_lifecycle:
                 log.info("[SSE] GET stream disconnected")
         finally:
             if reserved:
-                sse.release(sock)
+                transport.release_sse()
 
-    def handle_mcp_sse(self, handler: Any) -> None:
+    def handle_mcp_sse(self, transport: McpTransport) -> None:
         """GET /mcp — SSE notification stream (keepalive)."""
-        self._open_sse_stream(handler, transport="mcp-sse", check_accept=True)
+        self._open_sse_stream(transport, label="mcp-sse", check_accept=True)
 
-    def handle_mcp_delete(self, handler: Any) -> None:
+    def handle_mcp_delete(self, transport: McpTransport) -> None:
         """DELETE /mcp — not supported: one process-wide session must stay alive."""
         # A Streamable HTTP client may DELETE /mcp to end its session.
         # WriterAgent has one session id for the whole soffice process, shared by
         # every client, so the session cannot end for one of them: 200 would be
         # false and clearing the id would cut every other client off. 405 says
         # the session is still here. Clients recover from a stale id on 404.
-        log_mcp_transport_entry(handler, "mcp")
-        _send_405(handler, "GET, POST, OPTIONS")
+        log_mcp_transport_entry(transport, "mcp")
+        _send_405(transport, "GET, POST, OPTIONS")
 
-    def handle_sse_stream(self, handler: Any) -> None:
+    def handle_sse_stream(self, transport: McpTransport) -> None:
         """GET /sse — legacy SSE transport (keepalive only)."""
         self._open_sse_stream(
-            handler,
+            transport,
             extra_headers=(("Connection", "keep-alive"), ("X-Accel-Buffering", "no")),
             log_lifecycle=True,
         )
 
-    def _run_sse_keepalive_loop(self, handler: Any, interval: float = 15, stop_event: threading.Event | None = None) -> None:
+    def _run_sse_keepalive_loop(self, transport: McpTransport, interval: float = 15, stop_event: threading.Event | None = None) -> None:
         """Keep an SSE stream alive and announce tool-catalog changes until disconnect or server stop.
 
         This loop runs on the ThreadingMixIn request thread until the socket
@@ -470,11 +485,9 @@ class MCPProtocolHandler:
         generation's stop event, and leave when stop() shuts the socket down
         (that wakes select).
         """
-        sock = handler.connection
-        tcp_server = handler.server
-        sse: SseRegistry = tcp_server.sse_registry
+        sock = transport.connection
         if stop_event is None and sock is not None:
-            stop_event = sse.reserve(sock)
+            stop_event = transport.reserve_sse()
         if stop_event is None or sock is None:
             log.info("[SSE] GET stream closed")
             return
@@ -482,8 +495,8 @@ class MCPProtocolHandler:
         try:
             while not stop_event.is_set():
                 try:
-                    handler.wfile.write(b": keepalive\n\n")
-                    handler.wfile.flush()
+                    transport.write_raw(b": keepalive\n\n")
+                    transport.flush()
                 except (BrokenPipeError, ConnectionResetError, OSError):
                     break
 
@@ -510,8 +523,8 @@ class MCPProtocolHandler:
                 if current_generation != seen_generation:
                     seen_generation = current_generation
                     try:
-                        handler.wfile.write(_TOOLS_LIST_CHANGED_EVENT)
-                        handler.wfile.flush()
+                        transport.write_raw(_TOOLS_LIST_CHANGED_EVENT)
+                        transport.flush()
                     except (BrokenPipeError, ConnectionResetError, OSError):
                         break
                 if not readable:
@@ -527,16 +540,16 @@ class MCPProtocolHandler:
             # Socket disconnects are handled above. Anything else is a bug, so log the traceback.
             log.exception("SSE keepalive loop exception")
         finally:
-            sse.release(sock)
+            transport.release_sse()
             log.info("[SSE] GET stream closed")
 
-    def handle_sse_post(self, handler: Any) -> None:
+    def handle_sse_post(self, transport: McpTransport) -> None:
         """POST /sse or /messages — streamable HTTP (same as /mcp)."""
         # /sse and /messages POSTs are handled as /mcp POSTs.
         # The transport label keeps /sse and /messages distinct in [MCP-HTTP] logs.
-        self.handle_mcp_post(handler, transport="sse")
+        self.handle_mcp_post(transport, label="sse")
 
-    def _debug_forbidden(self, handler: Any) -> str | None:
+    def _debug_forbidden(self, transport: McpTransport) -> str | None:
         """Return a refusal unless the peer is loopback, the token matches, and Origin is absent.
 
         client_address must be a non-empty (host, port) pair with a string host.
@@ -544,7 +557,7 @@ class MCPProtocolHandler:
         The token is compared as UTF-8 bytes so a non-ASCII header value cannot
         raise TypeError from hmac.compare_digest (http.server decodes headers as ISO-8859-1).
         """
-        addr = handler.client_address
+        addr = transport.client_address
         if isinstance(addr, (list, tuple)) and len(addr) > 0 and isinstance(addr[0], str):
             client_ip = addr[0]
         else:
@@ -552,7 +565,7 @@ class MCPProtocolHandler:
         if client_ip not in ("127.0.0.1", "::1", "localhost"):
             return "Forbidden: Debug actions restricted to localhost"
 
-        headers = handler.headers
+        headers = transport.headers
         # Reject Origin to block any cross-origin requests on /debug.
         origin = headers.get("Origin")
         if origin:
@@ -569,17 +582,16 @@ class MCPProtocolHandler:
 
     # ── Debug HTTP handlers ──────────────────────────────────────────
 
-    def handle_debug_info(self, handler: Any) -> None:
+    def handle_debug_info(self, transport: McpTransport) -> None:
         """GET /debug — show available debug actions."""
-        forbidden = self._debug_forbidden(handler)
+        forbidden = self._debug_forbidden(transport)
         if forbidden:
             log.warning("Blocked /debug access: %s", forbidden)
-            write_http_json(handler, 403, {"error": forbidden})
+            transport.write_json(403, {"error": forbidden})
             return
 
         tools = list(self.tool_registry.tool_names) if self.tool_registry else []
-        write_http_json(
-            handler,
+        transport.write_json(
             200,
             {
                 "debug": True,
@@ -594,25 +606,25 @@ class MCPProtocolHandler:
             },
         )
 
-    def handle_debug_post(self, handler: Any) -> None:
+    def handle_debug_post(self, transport: McpTransport) -> None:
         """POST /debug — execute debug actions."""
-        forbidden = self._debug_forbidden(handler)
+        forbidden = self._debug_forbidden(transport)
         if forbidden:
             log.warning("Blocked /debug access: %s", forbidden)
-            write_http_json_and_close(handler, 403, {"error": forbidden}, extra_headers=self._mcp_session_headers)
+            transport.write_json_and_close(403, {"error": forbidden}, extra_headers=self._mcp_session_headers)
             return
 
-        body = read_json_body(handler, extra_headers=self._mcp_session_headers)
+        body = transport.read_json_body(extra_headers=self._mcp_session_headers)
         if body is None:
             return
         # /debug routes require a JSON object; arrays/scalars get 400 while POST /mcp keeps batch lists.
         if not isinstance(body, dict):
-            self._send_json(handler, 400, {"error": "JSON body must be an object"})
+            self._send_json(transport, 400, {"error": "JSON body must be an object"})
             return
         action = body.get("action", "")
         try:
             if action == "call_tool":
-                document_url = handler.headers.get("X-Document-URL") or None
+                document_url = transport.headers.get("X-Document-URL") or None
                 result = self._debug_call_tool(body.get("tool", ""), body.get("args", {}), document_url=document_url)
             elif action == "trigger":
                 result = self._debug_trigger(body.get("command", ""))
@@ -622,21 +634,21 @@ class MCPProtocolHandler:
                 result = self._debug_config(body.get("key"), body.get("value", _NO_SET))
             else:
                 result = {"error": "Unknown action: %s" % action}
-            self._send_json(handler, 200, {"ok": True, "result": result})
+            self._send_json(transport, 200, {"ok": True, "result": result})
         except Exception as e:
             log.exception("Debug %s error", action)
-            self._send_json(handler, 500, format_error_payload(e))
+            self._send_json(transport, 500, format_error_payload(e))
 
     # ── MCP protocol handler ─────────────────────────────────────────
 
-    def _handle_mcp(self, msg: Any, handler: Any, document_url: str | None = None) -> None:
+    def _handle_mcp(self, msg: Any, transport: McpTransport, document_url: str | None = None) -> None:
         """Route MCP JSON-RPC request(s) — single or batch."""
-        session = self._extract_session(handler)
+        session = self._extract_session(transport)
         method = msg.get("method", "?") if isinstance(msg, dict) else "batch"
         req_id = msg.get("id") if isinstance(msg, dict) else None
         log.info("[MCP] <<< %s (id=%s)", method, req_id)
 
-        if mcp_session.reject_stale_session(handler, msg):
+        if mcp_session.reject_stale_session(transport, msg):
             return
 
         is_initialize = isinstance(msg, dict) and msg.get("method") == "initialize"
@@ -644,12 +656,12 @@ class MCPProtocolHandler:
         # Batch request
         if isinstance(msg, list):
             if not msg:
-                self._send_json(handler, 400, wire_types.jsonrpc_failure(None, wire_types.INVALID_REQUEST, "Empty batch"))
+                self._send_json(transport, 400, wire_types.jsonrpc_failure(None, wire_types.INVALID_REQUEST, "Empty batch"))
                 return
 
             if any(isinstance(item, dict) and item.get("method") == "initialize" for item in msg):
                 self._send_json(
-                    handler,
+                    transport,
                     400,
                     wire_types.jsonrpc_failure(None, wire_types.INVALID_REQUEST, "initialize must not be part of a JSON-RPC batch"),
                 )
@@ -663,15 +675,15 @@ class MCPProtocolHandler:
                     responses.append(response)
 
             if responses:
-                self._send_json(handler, 200, responses)
+                self._send_json(transport, 200, responses)
             else:
-                self._send_empty(handler, 202)
+                self._send_empty(transport, 202)
             return
 
         # Single request
         result = self._process_jsonrpc(msg, document_url=document_url, session=session)
         if result is None:
-            self._send_empty(handler, 202)
+            self._send_empty(transport, 202)
             return
         status, response = result
 
@@ -679,7 +691,7 @@ class MCPProtocolHandler:
             mcp_session.mint_session_id_once()
 
         log.info("[MCP] >>> %s (id=%s) -> %d", method, req_id, status)
-        self._send_json(handler, status, response)
+        self._send_json(transport, status, response)
 
     # ── MCP method handlers ──────────────────────────────────────────
 
@@ -1139,13 +1151,13 @@ class MCPProtocolHandler:
     # ── Helpers ───────────────────────────────────────────────────────
 
     @staticmethod
-    def _mcp_session_headers(handler: Any) -> None:
-        mcp_session.send_mcp_response_headers(handler, session_id=mcp_session.current_session_id())
+    def _mcp_session_headers(transport: McpTransport) -> None:
+        mcp_session.send_mcp_response_headers(transport, session_id=mcp_session.current_session_id())
 
-    def _send_empty(self, handler: Any, status: int) -> None:
-        """Send an empty response via an HTTP handler."""
-        write_http_empty(handler, status, extra_headers=self._mcp_session_headers)
+    def _send_empty(self, transport: McpTransport, status: int) -> None:
+        """Send an empty response via the transport."""
+        transport.write_empty(status, extra_headers=self._mcp_session_headers)
 
-    def _send_json(self, handler: Any, status: int, data: Any) -> None:
-        """Send a JSON response via an HTTP handler."""
-        write_http_json(handler, status, data, extra_headers=self._mcp_session_headers)
+    def _send_json(self, transport: McpTransport, status: int, data: Any) -> None:
+        """Send a JSON response via the transport."""
+        transport.write_json(status, data, extra_headers=self._mcp_session_headers)

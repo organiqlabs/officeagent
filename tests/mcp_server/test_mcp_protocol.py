@@ -19,7 +19,7 @@ from plugin.framework.send_cancellation import SendCancellation
 import plugin.mcp_server.mcp_session as mcp_session
 from plugin.mcp_server.mcp_protocol import MCPProtocolHandler, _PreparedMcpCall
 from plugin.mcp_server.routes import HttpRouteRegistry
-from plugin.mcp_server.server import GenericRequestHandler, SseRegistry
+from plugin.mcp_server.server import GenericRequestHandler, HttpTransport, SseRegistry, transport_route
 from plugin.mcp_server.wire_types import INVALID_PARAMS, INVALID_REQUEST
 from tests.mcp_server.conftest import MockHandler
 from plugin.tests.testing_utils import DisposedException
@@ -439,7 +439,7 @@ def test_notification_batch_includes_session_id(monkeypatch):
     services.tools = MagicMock()
     mcp = MCPProtocolHandler(services)
     batch = [{"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {}}]
-    mcp._handle_mcp(batch, handler)
+    mcp._handle_mcp(batch, HttpTransport(handler))
     handler.send_response.assert_called_with(202)
     assert ("Mcp-Session-Id", "sess-batch") in sent
 
@@ -462,7 +462,7 @@ def test_stale_batch_containing_initialize_is_404(monkeypatch):
         {"jsonrpc": "2.0", "id": 2, "method": "ping"},
     ]
     with patch.object(MCPProtocolHandler, "_process_jsonrpc") as mock_process:
-        mcp._handle_mcp(batch, handler)
+        mcp._handle_mcp(batch, HttpTransport(handler))
         mock_process.assert_not_called()
     handler.send_response.assert_called_with(404)
 
@@ -508,10 +508,10 @@ def test_debug_endpoint_auth_matrix(monkeypatch):
 
 def _invoke_debug(handler: MCPProtocolHandler, method: str, req: MockHandler) -> None:
     if method == "GET":
-        handler.handle_debug_info(req)
+        handler.handle_debug_info(HttpTransport(req))
     else:
-        with patch("plugin.mcp_server.mcp_protocol.read_json_body", return_value={}):
-            handler.handle_debug_post(req)
+        with patch("plugin.mcp_server.server.read_json_body", return_value={}):
+            handler.handle_debug_post(HttpTransport(req))
 
 
 def test_debug_non_ascii_token_compares_utf8_bytes():
@@ -552,7 +552,7 @@ def test_handle_debug_post_rejects_non_object_json(payload):
         "X-WriterAgent-Debug-Token": "test-token",
     }, body=raw)
     mock_req.client_address = ("127.0.0.1", 12345)
-    handler.handle_debug_post(mock_req)
+    handler.handle_debug_post(HttpTransport(mock_req))
 
     assert 400 in mock_req.sent_responses
     assert 500 not in mock_req.sent_responses
@@ -616,7 +616,7 @@ def test_http_server_stop_ends_sse_keepalive():
     services.tools = MagicMock()
     protocol = MCPProtocolHandler(services)
     registry = HttpRouteRegistry()
-    registry.add("GET", "/mcp", protocol.handle_mcp_sse)
+    registry.add("GET", "/mcp", transport_route(protocol.handle_mcp_sse))
 
     srv = None
     client = None
@@ -696,7 +696,7 @@ def test_sse_keepalive_readable_socket_uses_plain_recv():
     http.server = MagicMock(sse_registry=sse)
 
     with patch("plugin.mcp_server.mcp_protocol.select.select", return_value=([sock], [], [])):
-        protocol._run_sse_keepalive_loop(http, interval=30)
+        protocol._run_sse_keepalive_loop(HttpTransport(http), interval=30)
 
     sse.release.assert_called_once_with(sock)
     assert len(recv_calls) == 2
@@ -1134,7 +1134,7 @@ def test_sse_keepalive_unexpected_error_is_logged(caplog):
     sse.reserve.return_value = stop_event
     http.server = MagicMock(sse_registry=sse)
     with caplog.at_level(logging.ERROR, logger="plugin.mcp_server.mcp_protocol"):
-        protocol._run_sse_keepalive_loop(http, interval=30)
+        protocol._run_sse_keepalive_loop(HttpTransport(http), interval=30)
     sse.release.assert_called_once()
     assert any(r.exc_info is not None for r in caplog.records)
 
@@ -1167,7 +1167,7 @@ def test_open_sse_stream_releases_reservation_on_unexpected_header_error():
     handler.send_header.side_effect = send_header_side_effect
 
     with pytest.raises(RuntimeError, match="unexpected header failure"):
-        protocol._open_sse_stream(handler)
+        protocol._open_sse_stream(HttpTransport(handler))
 
     sse.release.assert_called_once_with(handler.connection)
 
@@ -1206,7 +1206,7 @@ def test_empty_batch_returns_400():
     handler = MCPProtocolHandler(services)
     mock_handler = MockHandler({})
 
-    handler._handle_mcp([], mock_handler)
+    handler._handle_mcp([], HttpTransport(mock_handler))
 
     assert mock_handler.sent_responses == [400]
     assert json.loads(mock_handler.wfile.getvalue()) == {
@@ -1234,7 +1234,7 @@ def test_batch_initialize_rejected():
         patch.object(mcp_session, "mint_session_id_once") as mock_mint,
         patch.object(MCPProtocolHandler, "_process_jsonrpc") as mock_process,
     ):
-        handler._handle_mcp(msg, mock_handler)
+        handler._handle_mcp(msg, HttpTransport(mock_handler))
 
     mock_mint.assert_not_called()
     mock_process.assert_not_called()
@@ -1304,7 +1304,7 @@ def test_sse_stream_writes_tools_list_changed_when_catalog_advances():
             return ([], [], [])
 
         with patch("plugin.mcp_server.mcp_protocol.select.select", side_effect=_fake_select):
-            protocol._run_sse_keepalive_loop(handler, interval=15, stop_event=stop_event)
+            protocol._run_sse_keepalive_loop(HttpTransport(handler), interval=15, stop_event=stop_event)
 
         writes = [c.args[0] for c in handler.wfile.write.call_args_list]
         assert writes.count(_TOOLS_LIST_CHANGED_EVENT) == 1
@@ -1323,7 +1323,7 @@ def test_get_mcp_stream_announces_new_document_type():
     services.tools = MagicMock()
     protocol = MCPProtocolHandler(services)
     registry = HttpRouteRegistry()
-    registry.add("GET", "/mcp", protocol.handle_mcp_sse)
+    registry.add("GET", "/mcp", transport_route(protocol.handle_mcp_sse))
 
     srv = None
     client = None
@@ -1441,7 +1441,7 @@ def test_open_sse_stream_marks_response_started_so_dispatch_skips_500():
     """A header write failure after 200 on SSE must not append a 500 JSON body onto the stream."""
     protocol = MCPProtocolHandler(MagicMock())
     route_registry = HttpRouteRegistry()
-    route_registry.add("GET", "/mcp", protocol.handle_mcp_sse)
+    route_registry.add("GET", "/mcp", transport_route(protocol.handle_mcp_sse))
 
     handler = GenericRequestHandler.__new__(GenericRequestHandler)
     handler.path = "/mcp"

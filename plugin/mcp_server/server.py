@@ -42,7 +42,7 @@ import threading
 import time
 import weakref
 from http.server import BaseHTTPRequestHandler
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, cast
 
 from plugin.framework.errors import AgentParsingError, WriterAgentException, format_error_payload
 from plugin.framework.http_server import DualStackThreadPoolHTTPServer, parse_content_length
@@ -359,6 +359,86 @@ class SseRegistry:
             log.info("Closing %d SSE keepalive socket(s)", len(socks))
         for sock in socks:
             _shutdown_sse_socket(sock)
+
+
+class HttpTransport:
+    """McpTransport backed by one GenericRequestHandler request.
+
+    Attribute reads the trace/session helpers need (path, command,
+    send_header, ...) delegate to the underlying handler; reads and writes
+    go through this module's HTTP helpers so the protocol module stays
+    free of server imports.
+    """
+
+    def __init__(self, handler: Any) -> None:
+        self._handler = handler
+        self._sse_sock: Any = None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._handler, name)
+
+    @property
+    def headers(self) -> Any:
+        return self._handler.headers
+
+    @property
+    def client_address(self) -> Any:
+        return self._handler.client_address
+
+    @property
+    def connection(self) -> Any:
+        return getattr(self._handler, "connection", None)
+
+    def read_json_body(self, extra_headers: Callable[[Any], None] | None = None) -> Any:
+        return read_json_body(self._handler, extra_headers=extra_headers)
+
+    def write_json(self, status: int, data: Any, extra_headers: Callable[[Any], None] | None = None) -> None:
+        write_http_json(self._handler, status, data, extra_headers=extra_headers)
+
+    def write_json_and_close(self, status: int, data: Any, extra_headers: Callable[[Any], None] | None = None) -> None:
+        write_http_json_and_close(self._handler, status, data, extra_headers=extra_headers)
+
+    def write_empty(self, status: int, extra_headers: Callable[[Any], None] | None = None) -> None:
+        write_http_empty(self._handler, status, extra_headers=extra_headers)
+
+    def reserve_sse(self) -> threading.Event | None:
+        sock = getattr(self._handler, "connection", None)
+        event = self._handler.server.sse_registry.reserve(sock)
+        if event is not None:
+            self._sse_sock = sock
+        return event
+
+    def release_sse(self) -> None:
+        sock, self._sse_sock = self._sse_sock, None
+        if sock is None:
+            sock = getattr(self._handler, "connection", None)
+        self._handler.server.sse_registry.release(sock)
+
+    def start_sse_response(self, extra_headers: tuple[tuple[str, str], ...], send_session_headers: Callable[[Any], None]) -> None:
+        handler = self._handler
+        handler.mark_response_started()
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/event-stream")
+        handler.send_header("Cache-Control", "no-cache")
+        for name, value in extra_headers:
+            handler.send_header(name, value)
+        send_session_headers(handler)
+        handler.end_headers()
+
+    def write_raw(self, data: bytes) -> None:
+        self._handler.wfile.write(data)
+
+    def flush(self) -> None:
+        self._handler.wfile.flush()
+
+
+def transport_route(fn: Callable[..., Any]) -> Callable[[Any], Any]:
+    """Adapt a protocol method taking a transport to a route handler taking the HTTP handler."""
+
+    def wrapped(handler: Any) -> Any:
+        return fn(HttpTransport(handler))
+
+    return wrapped
 
 
 class _ThreadedHTTPServer(DualStackThreadPoolHTTPServer):

@@ -6,7 +6,7 @@ from io import BytesIO
 from typing import Any
 
 from plugin.mcp_server.mcp_protocol import MCPProtocolHandler
-from plugin.mcp_server.server import HttpServer, drain_request_body, read_json_body, write_http_json_and_close
+from plugin.mcp_server.server import HttpServer, HttpTransport, drain_request_body, read_json_body, write_http_json_and_close
 from tests.harness.strip_bundle import skip_if_release_build
 from tests.mcp_server.conftest import MockHandler
 
@@ -16,7 +16,7 @@ def test_handle_mcp_post_unsupported_protocol_drains_and_closes():
     mcp_protocol = MCPProtocolHandler(services)
     handler = MockHandler({"Mcp-Protocol-Version": "2099-01-01", "Content-Length": "2"}, b"{}")
 
-    mcp_protocol.handle_mcp_post(handler)
+    mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
     assert 400 in handler.sent_responses
     assert handler.rfile.read() == b""
@@ -196,15 +196,15 @@ def test_handle_mcp_post_routing():
 
         handler = MockHandler(headers, body_bytes)
 
-        mcp_protocol.handle_mcp_post(handler)
+        mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
         mock_handle_mcp.assert_called_once()
         args, kwargs = mock_handle_mcp.call_args
 
         # Verify body
         assert args[0] == body_data
-        # Verify handler
-        assert args[1] == handler
+        # Verify the transport wraps the HTTP handler
+        assert args[1].headers == handler.headers
         # Verify X-Document-URL logic
         assert kwargs.get("document_url") == "file:///test/doc.odt"
 
@@ -218,7 +218,7 @@ def test_handle_mcp_post_no_doc_url():
         headers = {"Content-Length": str(len(body_bytes))}
         handler = MockHandler(headers, body_bytes)
 
-        mcp_protocol.handle_mcp_post(handler)
+        mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
         args, kwargs = mock_handle_mcp.call_args
         assert kwargs.get("document_url") is None
@@ -233,7 +233,7 @@ def test_handle_mcp_post_invalid_json():
         headers = {"Content-Length": str(len(body_bytes))}
         handler = MockHandler(headers, body_bytes)
 
-        mcp_protocol.handle_mcp_post(handler)
+        mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
         # _handle_mcp should not be called if body is invalid
         mock_handle_mcp.assert_not_called()
@@ -266,7 +266,7 @@ def test_handle_mcp_post_chunked_is_parse_error_not_jsonrpc():
     mcp_protocol = MCPProtocolHandler(services)
     handler = MockHandler({"Transfer-Encoding": "chunked"}, b'{"jsonrpc":"2.0","method":"ping"}')
 
-    mcp_protocol.handle_mcp_post(handler)
+    mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
     assert 400 in handler.sent_responses
     response_data = json.loads(handler.wfile.getvalue().decode("utf-8"))
@@ -290,7 +290,7 @@ def test_handle_mcp_post_missing_content_length():
     headers = {}  # No Content-Length
     handler = MockHandler(headers, body_bytes)
 
-    mcp_protocol.handle_mcp_post(handler)
+    mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
     assert 400 in handler.sent_responses
     response_data = json.loads(handler.wfile.getvalue().decode("utf-8"))
@@ -310,7 +310,7 @@ def test_handle_mcp_post_negative_content_length():
         headers = {"Content-Length": "-100"}
         handler = MockHandler(headers, body_bytes)
 
-        mcp_protocol.handle_mcp_post(handler)
+        mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
         mock_handle_mcp.assert_not_called()
         assert 400 in handler.sent_responses
@@ -816,7 +816,7 @@ def test_handle_mcp_post_truncated_json():
         headers = {"Content-Length": "100"}  # Claiming it's 100 bytes long
         handler = MockHandler(headers, body_bytes)
 
-        mcp_protocol.handle_mcp_post(handler)
+        mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
         mock_handle_mcp.assert_not_called()
         assert 400 in handler.sent_responses
@@ -837,7 +837,7 @@ def test_handle_mcp_invalid_json_rpc():
     headers = {"Content-Length": str(len(body_bytes))}
     handler = MockHandler(headers, body_bytes)
 
-    mcp_protocol.handle_mcp_post(handler)
+    mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
     assert 400 in handler.sent_responses
 
@@ -861,7 +861,7 @@ def test_handle_mcp_raises():
         headers = {"Content-Length": str(len(body_bytes))}
         handler = MockHandler(headers, body_bytes)
 
-        mcp_protocol.handle_mcp_post(handler)
+        mcp_protocol.handle_mcp_post(HttpTransport(handler))
 
         # 500 status code is sent
         assert 500 in handler.sent_responses
