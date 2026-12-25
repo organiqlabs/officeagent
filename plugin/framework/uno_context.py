@@ -35,7 +35,7 @@ import logging
 import os
 import sys
 import urllib.parse
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -76,8 +76,23 @@ _logged_component_context_fallback = False
 # Set by main.py / main_core.py bootstrap; auto-detected from installed packages when unset.
 _package_extension_id: str | None = None
 
-# Probe order: LibrePy first when both family OXTs are installed.
-_KNOWN_EXTENSION_IDS = (EXTENSION_ID_LIBREPY, EXTENSION_ID_WRITERAGENT, EXTENSION_ID_LIBREHARPER)
+# One descriptor per family product. Probe order: LibrePy first when both
+# family OXTs are installed. Adding a product is one row here.
+class _Product(NamedTuple):
+    extension_id: str
+    display_name: str
+    manifest_title: str
+    is_default: bool = False
+
+
+_PRODUCTS: tuple[_Product, ...] = (
+    _Product(EXTENSION_ID_LIBREPY, "LibrePy", "LibrePy"),
+    _Product(EXTENSION_ID_WRITERAGENT, "WriterAgent", "WriterAgent", is_default=True),
+    _Product(EXTENSION_ID_LIBREHARPER, "LibreHarper", "LibreHarper"),
+)
+_KNOWN_EXTENSION_IDS = tuple(product.extension_id for product in _PRODUCTS)
+_DEFAULT_PRODUCT = next(product for product in _PRODUCTS if product.is_default)
+_LIBREHARPER_PRODUCT = next(product for product in _PRODUCTS if product.extension_id == EXTENSION_ID_LIBREHARPER)
 
 # Process image does not change. None means not computed yet (False is a real answer).
 _desktop_create_unsafe: bool | None = None
@@ -165,11 +180,11 @@ def desktop_create_is_unsafe() -> bool:
 def is_libreharper() -> bool:
     """Return True if running under the LibreHarper extension."""
     if _package_extension_id is not None:
-        return _package_extension_id == EXTENSION_ID_LIBREHARPER
+        return _package_extension_id == _LIBREHARPER_PRODUCT.extension_id
     try:
         from plugin._manifest import MODULES
 
-        return any(m.get("title") == "LibreHarper" for m in cast("list[dict[str, Any]]", MODULES))
+        return any(m.get("title") == _LIBREHARPER_PRODUCT.manifest_title for m in cast("list[dict[str, Any]]", MODULES))
     except ImportError:
         return False
 
@@ -209,7 +224,7 @@ def resolve_package_extension_id(ctx: Any | None = None) -> str:
         return _package_extension_id
 
     if not main.is_current():
-        return EXTENSION_ID_WRITERAGENT
+        return _DEFAULT_PRODUCT.extension_id
 
     pip = get_package_info(ctx)
     if pip is not None:
@@ -220,16 +235,18 @@ def resolve_package_extension_id(ctx: Any | None = None) -> str:
                 return extension_id
 
     # Last resort: default to WriterAgent when no package location matches.
-    return EXTENSION_ID_WRITERAGENT
+    return _DEFAULT_PRODUCT.extension_id
 
 
 def product_display_name(ctx: Any | None = None) -> str:
     """User-visible product name for dialog titles (LibrePy vs WriterAgent)."""
-    if resolve_package_extension_id(ctx) == EXTENSION_ID_LIBREPY:
-        return "LibrePy"
+    resolved = resolve_package_extension_id(ctx)
+    for product in _PRODUCTS:
+        if product.extension_id == resolved and product is not _DEFAULT_PRODUCT and product is not _LIBREHARPER_PRODUCT:
+            return product.display_name
     if is_libreharper():
-        return "LibreHarper"
-    return "WriterAgent"
+        return _LIBREHARPER_PRODUCT.display_name
+    return _DEFAULT_PRODUCT.display_name
 
 
 def _guard_returned_uno(obj: Any) -> Any:

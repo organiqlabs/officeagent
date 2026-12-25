@@ -477,6 +477,18 @@ def test_product_display_name_libreharper_auto_detect():
     ):
         assert product_display_name() == "LibreHarper"
 
+
+def test_product_registry_declares_each_product_once() -> None:
+    """One descriptor per product: probe order, default and display names stay in sync."""
+    from plugin.framework.uno_context import _DEFAULT_PRODUCT, _KNOWN_EXTENSION_IDS, _LIBREHARPER_PRODUCT, _PRODUCTS
+
+    assert _KNOWN_EXTENSION_IDS == tuple(p.extension_id for p in _PRODUCTS)
+    assert len({p.extension_id for p in _PRODUCTS}) == len(_PRODUCTS)
+    assert [p for p in _PRODUCTS if p.is_default] == [_DEFAULT_PRODUCT]
+    assert _DEFAULT_PRODUCT.display_name == "WriterAgent"
+    assert _LIBREHARPER_PRODUCT.display_name == "LibreHarper"
+    assert {p.display_name for p in _PRODUCTS} == {"LibrePy", "WriterAgent", "LibreHarper"}
+
 def test_get_package_info_returns_none_when_ctx_none():
     from plugin.framework.uno_context import get_package_info
     with patch("plugin.framework.uno_context.get_ctx", return_value=None):
