@@ -39,6 +39,38 @@ log = logging.getLogger(__name__)
 # Safe imports for optional PyUNO environment (ensures unit test compatibility outside of LO)
 HAVE_UNO = False
 
+# The 19 X* listener parents, by their module-local alias. The real imports
+# below and the TYPE_CHECKING stubs stay explicit (static analysis needs
+# named bases); this table drives only the no-PyUNO fallback stubs, so adding
+# a parent is one entry here plus its import/stub, not a third hand copy.
+_LISTENER_PARENTS = (
+    "_XEventListenerParent",
+    "_XActionListenerParent",
+    "_XItemListenerParent",
+    "_XTextListenerParent",
+    "_XKeyListenerParent",
+    "_XKeyHandlerParent",
+    "_XWindowListenerParent",
+    "_XAdjustmentListenerParent",
+    "_XDocumentEventListenerParent",
+    "_XActivationEventListenerParent",
+    "_XContainerListenerParent",
+    "_XMouseListenerParent",
+    "_XFocusListenerParent",
+    "_XMouseClickHandlerParent",
+    "_XTopWindowListenerParent",
+    "_XModifyListenerParent",
+    "_XCloseListenerParent",
+    "_XTerminateListenerParent",
+    "_XStatusListenerParent",
+)
+
+
+def _dummy_parent_name(alias: str) -> str:
+    """``_XEventListenerParent`` -> ``_DummyEventListener`` (fallback class name)."""
+    return "_Dummy" + alias.removeprefix("_X").removesuffix("Parent")
+
+
 if TYPE_CHECKING:
 
     class _BaseParent:
@@ -133,25 +165,9 @@ else:
         HAVE_UNO = True
     except ImportError:
         _BaseParent = type("_DummyBase", (), {})
-        _XEventListenerParent = type("_DummyEventListener", (), {})
-        _XActionListenerParent = type("_DummyActionListener", (), {})
-        _XItemListenerParent = type("_DummyItemListener", (), {})
-        _XTextListenerParent = type("_DummyTextListener", (), {})
-        _XKeyListenerParent = type("_DummyKeyListener", (), {})
-        _XKeyHandlerParent = type("_DummyKeyHandler", (), {})
-        _XWindowListenerParent = type("_DummyWindowListener", (), {})
-        _XAdjustmentListenerParent = type("_DummyAdjustmentListener", (), {})
-        _XDocumentEventListenerParent = type("_DummyDocumentEventListener", (), {})
-        _XActivationEventListenerParent = type("_DummyActivationListener", (), {})
-        _XContainerListenerParent = type("_DummyContainerListener", (), {})
-        _XMouseListenerParent = type("_DummyMouseListener", (), {})
-        _XFocusListenerParent = type("_DummyFocusListener", (), {})
-        _XMouseClickHandlerParent = type("_DummyMouseClickHandler", (), {})
-        _XTopWindowListenerParent = type("_DummyTopWindowListener", (), {})
-        _XModifyListenerParent = type("_DummyModifyListener", (), {})
-        _XCloseListenerParent = type("_DummyCloseListener", (), {})
-        _XTerminateListenerParent = type("_DummyTerminateListener", (), {})
-        _XStatusListenerParent = type("_DummyStatusListener", (), {})
+        for _alias in _LISTENER_PARENTS:
+            globals()[_alias] = type(_dummy_parent_name(_alias), (), {})
+        del _alias
 
 
 # Marker on wrappers from ``_catch_and_log``. Prefer this over ``id()`` so a
