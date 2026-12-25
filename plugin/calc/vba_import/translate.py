@@ -150,8 +150,12 @@ def _case_values(select: Select) -> list[Expr]:
 
 
 @final
-class _Function:
-    """One function: first what is known about its names, then its Python."""
+class _FunctionAnalysis:
+    """Name/kind analysis state for one VBA function, computed before code generation.
+
+    _Function copies this state by reference after construction, so the
+    code-generation methods read the same dicts/sets this analysis filled.
+    """
 
     def __init__(self, translator: Translator, module: Module, procedure: Procedure) -> None:
         self.ranges = translator.ranges.get(key(procedure.name), set())
@@ -198,7 +202,6 @@ class _Function:
         copied_empty = any(self.empty_callee(s.value) is not None for s in statements(self.procedure.body) if isinstance(s, Assign) and assigned_name(s) == self.me)
         self.zero_for_empty = self.is_untyped(self.me) and (copied_unset or copied_empty)
 
-    # --- Names and kinds ---
 
     def declare(self, name: str, declared: str | None, *, is_array: bool = False) -> None:
         """Give *name* a type and a Python name."""
@@ -524,7 +527,7 @@ class _Function:
                 return DECLARED[constant.type].kind if constant.type in DECLARED and constant.type else scope.kind(constant.value)
         return self.call_kind(Call(node, ()))
 
-    def constant(self, name: str) -> tuple[Variable, _Function] | None:
+    def constant(self, name: str) -> tuple[Variable, _FunctionAnalysis | _Function] | None:
         """The constant *name* of this function or of the project, and what its value sees."""
         if name in self.local_constants:
             return self.local_constants[name], self
@@ -607,7 +610,92 @@ class _Function:
             return _merged({self.kind(item) for item in node.args})
         return Kind.ANY
 
-    # --- Expressions ---
+
+    def empty_callee(self, node: Expr, seen: set[str] | None = None) -> str | None:
+        """The VBA name of a called function whose answer may be 0 where VBA has Empty."""
+        if isinstance(node, Call) and function_name(node.target) == "iif" and len(node.args) == 3:
+            return self.empty_callee(node.args[1], seen) or self.empty_callee(node.args[2], seen)
+        if isinstance(node, Name) and (name := variable_key(node)) is not None and name in self.names:
+            visited = seen if seen is not None else set()
+            if name in visited or not self.is_untyped(name):
+                return None
+            visited.add(name)
+            return next((found for s in statements(self.procedure.body) if isinstance(s, Assign) and assigned_name(s) == name and (found := self.empty_callee(s.value, visited))), None)
+        name = function_name(node.target) if isinstance(node, Call) else variable_key(node)
+        if (name not in self.names or name == self.me) and self.translator.project.sees(name, self.module):
+            callee = self.translator.prepared(name)
+            return callee.procedure.name if callee is not None and callee.zero_for_empty else None
+        return None
+
+
+
+@final
+class _Function:
+    """One function: first what is known about its names, then its Python."""
+
+    def __init__(self, translator: Translator, module: Module, procedure: Procedure) -> None:
+        analysis = _FunctionAnalysis(translator, module, procedure)
+        self.analysis = analysis
+        self.ranges = analysis.ranges
+        self.translator = analysis.translator
+        self.module = analysis.module
+        self.procedure = analysis.procedure
+        self.cells = analysis.cells
+        self.me = analysis.me
+        self.line = analysis.line
+        self.constants = analysis.constants
+        self.calls = analysis.calls
+        self.params = analysis.params
+        self.declared = analysis.declared
+        self.kinds = analysis.kinds
+        self.elements = analysis.elements
+        self.held = analysis.held
+        self.names = analysis.names
+        self.spelled = analysis.spelled
+        self.sources = analysis.sources
+        self.items = analysis.items
+        self.strict = analysis.strict
+        self.split_arrays = analysis.split_arrays
+        self.before_empty = analysis.before_empty
+        self.positive = analysis.positive
+        self.local_constants = analysis.local_constants
+        self.writes_numbers = analysis.writes_numbers
+        self.called = analysis.called
+        self.keeps_result = analysis.keeps_result
+        self.body = analysis.body
+        self.fixed_arrays = analysis.fixed_arrays
+        self.unset = analysis.unset
+        self.can_be_empty = analysis.can_be_empty
+        self.zero_for_empty = analysis.zero_for_empty
+        self.constant = analysis.constant
+        self.element_kind = analysis.element_kind
+        self.empty_callee = analysis.empty_callee
+        self.is_integer = analysis.is_integer
+        self.is_text_or_empty = analysis.is_text_or_empty
+        self.is_untyped = analysis.is_untyped
+        self.is_variant = analysis.is_variant
+        self.kind = analysis.kind
+        self.possible = analysis.possible
+        self.used_as = analysis.used_as
+
+    # line and writes_numbers are scalars the code-generation methods below
+    # update in place; delegating them keeps the analysis queries (which run
+    # after generation, for the argument kinds) reading the updated value.
+    @property
+    def line(self) -> int:
+        return self.analysis.line
+
+    @line.setter
+    def line(self, value: int) -> None:
+        self.analysis.line = value
+
+    @property
+    def writes_numbers(self) -> bool:
+        return self.analysis.writes_numbers
+
+    @writes_numbers.setter
+    def writes_numbers(self, value: bool) -> None:
+        self.analysis.writes_numbers = value
 
     def code(self, node: Expr) -> Code:
         if isinstance(node, Number):
@@ -722,20 +810,6 @@ class _Function:
         code = self.counted(node)
         return code if self.kind(node) is Kind.WHOLE else Code(f"vba.long({code.text})")
 
-    def empty_callee(self, node: Expr, seen: set[str] | None = None) -> str | None:
-        """The VBA name of a called function whose answer may be 0 where VBA has Empty."""
-        if isinstance(node, Call) and function_name(node.target) == "iif" and len(node.args) == 3:
-            return self.empty_callee(node.args[1], seen) or self.empty_callee(node.args[2], seen)
-        if isinstance(node, Name) and (name := variable_key(node)) is not None and name in self.names:
-            visited = seen if seen is not None else set()
-            if name in visited or not self.is_untyped(name):
-                return None
-            visited.add(name)
-            return next((found for s in statements(self.procedure.body) if isinstance(s, Assign) and assigned_name(s) == name and (found := self.empty_callee(s.value, visited))), None)
-        name = function_name(node.target) if isinstance(node, Call) else variable_key(node)
-        if (name not in self.names or name == self.me) and self.translator.project.sees(name, self.module):
-            callee = self.translator.prepared(name)
-            return callee.procedure.name if callee is not None and callee.zero_for_empty else None
         return None
 
     def refuse_empty(self, node: Expr) -> None:
@@ -1296,6 +1370,7 @@ class _Function:
                 default = "=" + EMPTY_VALUE[DECLARED[parameter.type].kind]
             parameters.append(self.names[name] + default)
         return parameters
+
 
 
 @final
