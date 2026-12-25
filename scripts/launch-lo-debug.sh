@@ -53,9 +53,14 @@ echo "SAL_LOG    = $SAL_LOG"
 echo "LO stderr  -> $LOG_FILE"
 echo "Plugin log -> $PLUGIN_LOG"
 
-# Kill existing instances
+# Kill existing instances, then wait until they are really gone: launching
+# into a profile that is still shutting down leaves a stale lock and the new
+# soffice exits (or shows "already running") instead of opening a window.
 pkill -f soffice 2>/dev/null
-sleep 2
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -f soffice >/dev/null 2>&1 || break
+    sleep 1
+done
 
 LO_ARGS=""
 if $NORESTORE; then
@@ -75,5 +80,8 @@ if [ -n "$WRITERAGENT_SET_CONFIG" ]; then
 fi
 
 echo "Launching LibreOffice ($SOFFICE)..."
-WRITERAGENT_SET_CONFIG="${WRITERAGENT_SET_CONFIG:-}" "$SOFFICE" $LO_ARGS ${COMPONENT:-"--writer"} 2>"$LOG_FILE" &
+# setsid detaches soffice into its own session: a plain background child dies
+# with the launching shell (terminal closed, make stopped, runner cleanup),
+# which made `make deploy` report success while no office app stayed up.
+WRITERAGENT_SET_CONFIG="${WRITERAGENT_SET_CONFIG:-}" setsid "$SOFFICE" $LO_ARGS ${COMPONENT:-"--writer"} </dev/null 2>"$LOG_FILE" &
 echo "LibreOffice launched. Tail log: tail -f $LOG_FILE"
