@@ -39,7 +39,7 @@ from ctypes import wintypes
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, NamedTuple, Sequence, final
+from typing import Any, Dict, List, NamedTuple, Sequence, final
 
 from plugin.framework.managed_subprocess import kill_process_tree
 from plugin.framework.worker_pool import run_in_background
@@ -2059,32 +2059,6 @@ def run_module_suite(
     return total_passed, total_failed, suite_log
 
 
-def _native_suite_save(
-    patch: dict[str, Any],
-    *,
-    event_key: str | None,
-    ctx: Any,
-    review_mode_override: Dict[str, Any],
-    original_save: Callable[..., None],
-) -> None:
-    """Stand-in for ``save`` while native suites run."""
-    if "doc.agent_edit_review_mode" in patch:
-        value = patch["doc.agent_edit_review_mode"]
-        review_mode_override["doc.agent_edit_review_mode"] = value
-        from plugin.framework.event_bus import get_event_bus
-
-        bus = get_event_bus()
-        if event_key:
-            bus.emit("config:changed", key=event_key, value=value, ctx=ctx)
-        else:
-            bus.emit("config:changed", ctx=ctx)
-        remaining = {k: v for k, v in patch.items() if k != "doc.agent_edit_review_mode"}
-        if remaining:
-            original_save(remaining, event_key=event_key)
-        return
-    original_save(patch, event_key=event_key)
-
-
 def run_all_tests(ctx: Any) -> str:
     """Run all in-process WriterAgent tests and return a JSON summary string.
 
@@ -2110,38 +2084,12 @@ def run_all_tests(ctx: Any) -> str:
     options = office.options
     office.urp_bridge_dead = False
     office.reset_lifecycle_breadcrumb()
-    # Mock doc.agent_edit_review_mode during tests to default to "off"
-    # and only track its test-specific overrides in memory.
-    import plugin.framework.config
-    original_get_config = plugin.framework.config.get_config
-    original_save = plugin.framework.config.save
-    original_get_config_dict = plugin.framework.config.get_config_dict
+    # Stage doc.agent_edit_review_mode in memory ("off" unless a suite sets
+    # it) for the whole run; scoped_config_overrides owns the save routing.
+    from plugin.framework.config import scoped_config_overrides
 
-    _review_mode_override: Dict[str, Any] = {}
-
-    def test_get_config(key: str) -> Any:
-        if key == "doc.agent_edit_review_mode":
-            return _review_mode_override.get(key, "off")
-        return original_get_config(key)
-
-    def test_save(patch: dict[str, Any], *, event_key: str | None = None) -> None:
-        _native_suite_save(
-            patch,
-            event_key=event_key,
-            ctx=ctx,
-            review_mode_override=_review_mode_override,
-            original_save=original_save,
-        )
-
-    def test_get_config_dict() -> dict[str, Any]:
-        base = original_get_config_dict()
-        merged = dict(base)
-        merged["doc.agent_edit_review_mode"] = _review_mode_override.get("doc.agent_edit_review_mode", "off")
-        return merged
-
-    setattr(plugin.framework.config, "get_config", test_get_config)
-    setattr(plugin.framework.config, "save", test_save)
-    setattr(plugin.framework.config, "get_config_dict", test_get_config_dict)
+    config_override = scoped_config_overrides({"doc.agent_edit_review_mode": "off"})
+    config_override.__enter__()
     try:
         suites: List[Dict[str, Any]] = []
         total_passed = 0
@@ -2424,9 +2372,7 @@ def run_all_tests(ctx: Any) -> str:
             summary["total_failed"] = total_failed
         return json.dumps(summary, ensure_ascii=False, indent=2)
     finally:
-        setattr(plugin.framework.config, "get_config", original_get_config)
-        setattr(plugin.framework.config, "save", original_save)
-        setattr(plugin.framework.config, "get_config_dict", original_get_config_dict)
+        config_override.__exit__(None, None, None)
 
 
 def _ensure_libreoffice_python_path() -> None:

@@ -2605,3 +2605,45 @@ def test_load_renames_plaintext_mixed_case_api_key_slot(tmp_path):
 
         assert api_key_slot_value("https://api.anthropic.com") == "sk-plain-mixed"
         assert get_config("api_keys_by_endpoint") == {"https://api.anthropic.com": "sk-plain-mixed"}
+
+
+def test_scoped_config_overrides_stage_in_memory_and_restore(tmp_path):
+    """Native suites stage review mode in memory; the file and later reads are untouched."""
+    from plugin.framework.config import scoped_config_overrides
+
+    reset_config_for_tests()
+    cfg_file = tmp_path / "writeragent.json"
+    cfg_file.write_text(json.dumps({"text_model": "file-model"}), encoding="utf-8")
+    with patch("plugin.framework.config.get_config_file_path", return_value=str(cfg_file)):
+        reset_config_for_tests()
+        with patch.object(get_event_bus(), "emit") as mock_emit:
+            with scoped_config_overrides({"doc.agent_edit_review_mode": "off"}) as layer:
+                assert get_config("doc.agent_edit_review_mode") == "off"
+                assert get_config("text_model") == "file-model"
+                assert get_config_dict()["doc.agent_edit_review_mode"] == "off"
+
+                save({"doc.agent_edit_review_mode": "wait"}, event_key="ai.review")
+                assert layer["doc.agent_edit_review_mode"] == "wait"
+                assert get_config("doc.agent_edit_review_mode") == "wait"
+                mock_emit.assert_called_once()
+                assert mock_emit.call_args.args[0] == "config:changed"
+                assert mock_emit.call_args.kwargs["key"] == "ai.review"
+                assert mock_emit.call_args.kwargs["value"] == "wait"
+                assert mock_emit.call_args.kwargs["keys"] == ("ai.review",)
+
+                # Re-saving the staged value is not a change, like a real save.
+                mock_emit.reset_mock()
+                save({"doc.agent_edit_review_mode": "wait"})
+                mock_emit.assert_not_called()
+
+                # A mixed patch stages the owned key and commits the rest.
+                save({"doc.agent_edit_review_mode": "record", "text_model": "other"})
+                assert get_config("doc.agent_edit_review_mode") == "record"
+                assert get_config("text_model") == "other"
+
+            assert get_config("doc.agent_edit_review_mode") != "wait"
+            assert get_config("doc.agent_edit_review_mode") != "record"
+        written = parse_config_json_text(cfg_file.read_text(encoding="utf-8"))
+        assert "doc.agent_edit_review_mode" not in written
+        assert written.get("text_model") == "other"
+        reset_config_for_tests()

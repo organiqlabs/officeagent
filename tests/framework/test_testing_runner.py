@@ -16,7 +16,6 @@ from typing import Any
 import pytest
 
 import plugin.framework.config as config_mod
-from plugin.framework.event_bus import get_event_bus
 import plugin.testing_runner as tr
 from tests.harness.strip_bundle import skip_if_release_build
 
@@ -29,7 +28,6 @@ from plugin.testing_runner import (
     _is_case_id,
     _module_matches_filters,
     _parse_dotted_selector,
-    _native_suite_save,
     _native_suite_sort_key,
     _test_function_filters,
     collect_post_test_death,
@@ -474,70 +472,6 @@ def test_exit_after_summary_keeps_systemexit_on_failure(monkeypatch) -> None:
         assert exc.code == 1
     else:
         raise AssertionError("expected SystemExit(1) on failure")
-
-
-def test_native_suite_save_forwards_text_model_event_key(monkeypatch) -> None:
-    """Sidebar setup calls set_text_model, which always passes event_key."""
-    from plugin.framework.client.model_fetcher import set_text_model
-
-    captured: list[tuple[dict[str, object], str | None]] = []
-
-    def original(patch: dict[str, object], *, event_key: str | None = None) -> None:
-        captured.append((patch, event_key))
-
-    override: dict[str, object] = {}
-
-    def wrapper(patch: dict[str, object], *, event_key: str | None = None) -> None:
-        _native_suite_save(
-            patch,
-            event_key=event_key,
-            ctx=object(),
-            review_mode_override=override,
-            original_save=original,
-        )
-
-    monkeypatch.setattr("plugin.framework.client.model_fetcher.get_config", lambda key: "")
-    monkeypatch.setattr("plugin.framework.client.model_fetcher.save", wrapper)
-
-    set_text_model("mock-model", update_lru=False)
-    assert captured == [({"text_model": "mock-model"}, None)]
-
-    set_text_model("mapped-model", update_lru=False, event_key="ai.text_model")
-    assert captured[-1] == ({"text_model": "mapped-model"}, "ai.text_model")
-
-
-def test_native_suite_save_review_mode_keeps_mapped_event_key(monkeypatch) -> None:
-    emitted: list[tuple[str, dict[str, object]]] = []
-
-    def emit(event: str, **data: object) -> None:
-        emitted.append((event, dict(data)))
-
-    monkeypatch.setattr(get_event_bus(), "emit", emit)
-    override: dict[str, object] = {}
-    ctx = object()
-
-    def original(patch: dict[str, object], *, event_key: str | None = None) -> None:
-        raise AssertionError("review mode stays in memory")
-
-    _native_suite_save(
-        {"doc.agent_edit_review_mode": "record"},
-        event_key=None,
-        ctx=ctx,
-        review_mode_override=override,
-        original_save=original,
-    )
-    assert override["doc.agent_edit_review_mode"] == "record"
-    assert emitted == [("config:changed", {"ctx": ctx})]
-
-    _native_suite_save(
-        {"doc.agent_edit_review_mode": "wait"},
-        event_key="ai.review",
-        ctx=ctx,
-        review_mode_override=override,
-        original_save=original,
-    )
-    assert override["doc.agent_edit_review_mode"] == "wait"
-    assert emitted[-1] == ("config:changed", {"key": "ai.review", "value": "wait", "ctx": ctx})
 
 
 def test_uno_module_import_error_fails_the_run(monkeypatch, tmp_path) -> None:

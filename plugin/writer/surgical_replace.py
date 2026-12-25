@@ -14,8 +14,8 @@ from typing import Any, Callable, NamedTuple
 
 from plugin.doc.compound_undo import next_surgical_undo_title
 from plugin.doc.text_helpers import TrackedDeletions, enumerable_range, go_right, iter_elements
-# Module-qualified on purpose: plugin/testing_runner.py replaces config.get_config while native
-# suites run (surgical thresholds read the test config); a from-import would keep the original.
+# Module-qualified on purpose: reads resolve through plugin.framework.config.get_config at
+# call time, so scoped config overrides apply; a from-import would bind the function object.
 from plugin.framework import config
 from plugin.framework.errors import uno_read
 from plugin.writer import edit_locks, review_authors, write_report

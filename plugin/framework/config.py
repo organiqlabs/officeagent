@@ -59,6 +59,16 @@ A batch that changes more than one emits ``key=""``.
 A failed load whose ``(path, st_mtime_ns, st_size)`` is unchanged is not
 parsed or warned again, and ``{}`` is not cached. ``get_config`` before
 ``init_config`` returns schema defaults and logs one warning.
+
+``scoped_config_overrides`` layers in-memory values over the file for test
+suites: ``get_config``/``get_config_dict`` consult the stack, and ``save``
+routes owned keys to the stack (emitting ``config:changed`` like a real
+change) instead of disk. The stack is process-wide dynamic scope — entered
+and exited by one owner, typically the native test runner around a whole
+run — and every function-object reference (module-qualified or from-import)
+sees it, because the check lives inside the readers themselves.
+``reset_config_for_tests`` deliberately does not clear the stack: the runner
+resets path/cache *inside* a scope when it recycles an office.
 """
 
 # crosshair: off
@@ -66,6 +76,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import contextlib
 import json
 import logging
 import os
@@ -73,7 +84,7 @@ import shutil
 import tempfile
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Callable, Dict
+from typing import TYPE_CHECKING, Any, Callable, Dict, Generator
 
 if TYPE_CHECKING:
     from plugin.framework.send_cancellation import SendCancellation
@@ -400,6 +411,41 @@ def _copy_config_value(value: Any) -> Any:
     return value
 
 
+# --- Scoped in-memory overrides (test suites) ---
+
+_override_stack: list[dict[str, Any]] = []
+
+
+def _scoped_override_value(key: str) -> tuple[bool, Any]:
+    """Topmost scoped value for *key*, if any layer shadows it."""
+    for layer in reversed(_override_stack):
+        if key in layer:
+            return True, _copy_config_value(layer[key])
+    return False, None
+
+
+@contextlib.contextmanager
+def scoped_config_overrides(initial: dict[str, Any] | None = None) -> Generator[dict[str, Any], None, None]:
+    """Layer in-memory config values over the file for the duration of the block.
+
+    ``get_config`` and ``get_config_dict`` read the topmost layer defining a
+    key; ``save`` writes owned keys back into that layer (and emits
+    ``config:changed`` on a real change) instead of touching disk. Values are
+    stored and returned as supplied, without schema coercion — consumers
+    validate on read, as they already must for file values. Yields the layer
+    dict so the owner can stage further values during the scope.
+    """
+    layer: dict[str, Any] = {k: _copy_config_value(v) for k, v in (initial or {}).items()}
+    _override_stack.append(layer)
+    try:
+        yield layer
+    finally:
+        for index in range(len(_override_stack) - 1, -1, -1):
+            if _override_stack[index] is layer:
+                del _override_stack[index]
+                break
+
+
 def _load(config_file_path: str | None = None, *, fail_on_unrepairable: bool = False) -> dict[str, Any]:
     """Load writeragent.json, rename legacy keys, repair, persist if changed, and cache."""
     global _config_uninitialized_warned
@@ -587,6 +633,9 @@ def _load(config_file_path: str | None = None, *, fail_on_unrepairable: bool = F
 
 def get_config(key: str) -> Any:
     """Get a config value by key. Reads cache, schema default, or env overrides in eval builds (see eval_config_overrides). Unknown key raises."""
+    found, scoped = _scoped_override_value(key)
+    if found:
+        return scoped
     if _get_eval_config_override is not None:
         override = _get_eval_config_override(key)
         if override is not None:
@@ -604,9 +653,13 @@ def configured_venv_path() -> str:
 
 
 def get_config_dict() -> dict[str, Any]:
-    """Return a deep copy of the sparse coerced file."""
+    """Return a deep copy of the sparse coerced file, with scoped overrides layered on top."""
     cached = _load()
-    return {k: _copy_config_value(v) for k, v in cached.items()}
+    merged = {k: _copy_config_value(v) for k, v in cached.items()}
+    for layer in _override_stack:
+        for k, v in layer.items():
+            merged[k] = _copy_config_value(v)
+    return merged
 
 
 def _emit_pending(
@@ -765,10 +818,28 @@ def _deliver_config_changed(effective: list[tuple[str, Any, Any]], *, event_key:
 
 
 def save(patch: dict[str, Any], *, event_key: str | None = None) -> None:
-    """Save a config patch. Validate, drop defaults, write, invalidate, emit."""
+    """Save a config patch. Validate, drop defaults, write, invalidate, emit.
+
+    Keys shadowed by ``scoped_config_overrides`` are staged in memory instead
+    of written; the rest of the patch commits to disk exactly as before.
+    """
     if not patch:
         return
-    _deliver_config_changed(_commit_save(get_config_file_path(), patch), event_key=event_key)
+    owned = {k: v for k, v in patch.items() if any(k in layer for layer in _override_stack)}
+    effective: list[tuple[str, Any, Any]] = []
+    for key, value in owned.items():
+        old = get_config(key)
+        for layer in reversed(_override_stack):
+            if key in layer:
+                layer[key] = _copy_config_value(value)
+                break
+        if old != value:
+            effective.append((key, _copy_config_value(value), old))
+    if effective:
+        _deliver_config_changed(effective, event_key=event_key)
+    remaining = {k: v for k, v in patch.items() if k not in owned}
+    if remaining:
+        _deliver_config_changed(_commit_save(get_config_file_path(), remaining), event_key=event_key)
 
 
 # --- Per-endpoint API keys ---
@@ -961,6 +1032,16 @@ def update_config_mapping(key: str, mutate: Callable[[Any], Any], *, event_key: 
     """
     if is_secret_patch_key(key):
         raise ConfigError(f"update_config_mapping does not support secret key {key!r}", code="CONFIG_ERROR")
+    found, scoped = _scoped_override_value(key)
+    if found:
+        # Owned keys stage through save() so the override layer, not the file,
+        # receives the mutation (and the change emits once, like a real save).
+        data = dict(scoped) if isinstance(scoped, dict) else {}
+        result = mutate(data)
+        if isinstance(result, dict):
+            data = result
+        save({key: data}, event_key=event_key)
+        return
     with _config_write_lock:
         current = get_config(key)
         data = dict(current) if isinstance(current, dict) else {}

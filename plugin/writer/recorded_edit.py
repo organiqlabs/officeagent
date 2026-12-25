@@ -15,8 +15,8 @@ from typing import Any, Callable, TypeVar
 
 from plugin.doc.compound_undo import commit_or_rollback, next_agent_edit_undo_title
 from plugin.doc.undo import commit_or_rollback_mutation
-# Module-qualified on purpose: plugin/testing_runner.py replaces config.get_config while native
-# suites run (review mode reads "off" unless a test sets it); a from-import would keep the original.
+# Module-qualified on purpose: reads resolve through plugin.framework.config.get_config at
+# call time, so scoped config overrides apply; a from-import would bind the function object.
 from plugin.framework import config
 from plugin.framework.doc_type import is_writer
 from plugin.framework.errors import append_warnings
