@@ -681,6 +681,97 @@ def _try(failed: list[str], name: str, fn: Any) -> None:
         failed.append(name)
 
 
+def _apply_shape_text(shape: Any, kwargs: dict[str, Any]) -> None:
+    text_str = "" if kwargs["text"] is None else str(kwargs["text"])
+    # Schema already exposes font_size/font_name; explicit font_size opts out of AUTOFIT.
+    if kwargs.get("action") == "edit":
+        apply_autofit = ("font_size" not in kwargs) and ("width" in kwargs or "height" in kwargs)
+    else:
+        apply_autofit = "font_size" not in kwargs
+    _clamp_shape_text_autogrow(shape, apply_autofit=apply_autofit)
+    set_shape_string(shape, text_str)
+
+
+def _clear_shape_fill_color(shape: Any) -> None:
+    shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "NONE"))
+
+
+def _apply_shape_fill_style(shape: Any, kwargs: dict[str, Any]) -> None:
+    style_str = (kwargs.get("fill_style") or "solid").lower()
+    if style_str in ("none", "transparent"):
+        shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "NONE"))
+    elif style_str == "solid":
+        shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "SOLID"))
+
+
+def _apply_shape_gradient(shape: Any, rgb_stops: list[int], angle_deg: float) -> None:
+    stops = tuple(
+        uno.createUnoStruct(
+            "com.sun.star.awt.ColorStop",
+            StopOffset=i / (len(rgb_stops) - 1),
+            StopColor=uno.createUnoStruct(
+                "com.sun.star.rendering.RGBColor",
+                Red=((c >> 16) & 0xFF) / 255.0,
+                Green=((c >> 8) & 0xFF) / 255.0,
+                Blue=(c & 0xFF) / 255.0,
+            ),
+        )
+        for i, c in enumerate(rgb_stops)
+    )
+    grad = uno.createUnoStruct(
+        "com.sun.star.awt.Gradient2",
+        Style=uno.Enum("com.sun.star.awt.GradientStyle", "LINEAR"),
+        StartColor=rgb_stops[0],
+        EndColor=rgb_stops[-1],
+        Angle=int(angle_deg * 10) % 3600,
+        Border=0,
+        XOffset=0,
+        YOffset=0,
+        StartIntensity=100,
+        EndIntensity=100,
+        StepCount=0,
+        ColorStops=stops,
+    )
+    shape.setPropertyValue("FillGradient", grad)
+    shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "GRADIENT"))
+
+
+def _apply_shape_line_style(shape: Any, explicit_line_style: Any, target_line_style: str) -> None:
+    if explicit_line_style is None and shape.getPropertyValue("LineStyle") != _drawing_enum("LineStyle", "NONE"):
+        return
+    shape.setPropertyValue("LineStyle", _drawing_enum("LineStyle", target_line_style))
+
+
+def _apply_shape_text_properties(shape: Any, kwargs: dict[str, Any], failed_props: list[str]) -> None:
+    char_res = apply_character_properties(
+        shape,
+        font_name=kwargs.get("font_name"),
+        font_size_pt=kwargs.get("font_size"),
+        bold=kwargs.get("bold"),
+        italic=kwargs.get("italic"),
+        color=kwargs.get("text_color"),
+    )
+    for prop_name, ok in char_res.items():
+        if not ok:
+            failed_props.append(prop_name)
+
+
+def _apply_shape_h_align(shape: Any, kwargs: dict[str, Any]) -> None:
+    # BLOCK makes the text area span the shape width so ParaAdjust aligns
+    # against the shape edges; RectangleShape and EllipseShape default to
+    # CENTER, which centres the text block and ignores left/right
+    # (svx/source/svdraw/svdotextdecomposition.cxx: SdrTextObj::impDecomposeBlockTextPrimitive).
+    shape.setPropertyValue("TextHorizontalAdjust", _drawing_enum("TextHorizontalAdjust", "BLOCK"))
+    shape.setPropertyValue("ParaAdjust", para_adjust_to_uno(kwargs["h_align"]))
+
+
+def _apply_shape_flip(shape: Any, key: str, val: bool) -> None:
+    geom_props = [p for p in (shape.getPropertyValue("CustomShapeGeometry") or ()) if p.Name != key]
+    geom_props.append(PropertyValue(Name=key, Value=val))
+    prop_seq = uno_any("[]com.sun.star.beans.PropertyValue", tuple(geom_props))
+    uno.invoke(shape, "setPropertyValue", cast("Any", ("CustomShapeGeometry", prop_seq)))
+
+
 def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
     """Helper to apply rich formatting properties to a shape. Returns list of failed property names."""
     failed_props: list[str] = []
@@ -688,17 +779,7 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
     # "text" in kwargs (not truthy) so paper-form fills can write "" or keep a Name-only edit.
     if "text" in kwargs and shape_has_text(shape):
 
-        def _apply_text() -> None:
-            text_str = "" if kwargs["text"] is None else str(kwargs["text"])
-            # Schema already exposes font_size/font_name; explicit font_size opts out of AUTOFIT.
-            if kwargs.get("action") == "edit":
-                apply_autofit = ("font_size" not in kwargs) and ("width" in kwargs or "height" in kwargs)
-            else:
-                apply_autofit = "font_size" not in kwargs
-            _clamp_shape_text_autogrow(shape, apply_autofit=apply_autofit)
-            set_shape_string(shape, text_str)
-
-        _try(failed_props, "text", _apply_text)
+        _try(failed_props, "text", lambda: _apply_shape_text(shape, kwargs))
 
     stripped_name = _wanted_name(kwargs)
     if stripped_name and hasattr(shape, "Name"):
@@ -710,10 +791,7 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
         fill_color = kwargs["fill_color"]
         if isinstance(fill_color, str) and fill_color.strip().lower() in ("none", "transparent") and hasattr(shape, "FillStyle"):
 
-            def _clear_fill_color() -> None:
-                shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "NONE"))
-
-            _try(failed_props, "fill_color", _clear_fill_color)
+            _try(failed_props, "fill_color", lambda: _clear_shape_fill_color(shape))
         else:
             color = parse_color_to_uno_int(fill_color)
             if color is None:
@@ -734,14 +812,7 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
     # Fill Style (solid, transparent, etc; ensure fill is visible when fill_color is set)
     if (kwargs.get("fill_style") or fill_color_set) and hasattr(shape, "FillStyle"):
 
-        def _apply_fill_style() -> None:
-            style_str = (kwargs.get("fill_style") or "solid").lower()
-            if style_str in ("none", "transparent"):
-                shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "NONE"))
-            elif style_str == "solid":
-                shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "SOLID"))
-
-        _try(failed_props, "fill_style", _apply_fill_style)
+        _try(failed_props, "fill_style", lambda: _apply_shape_fill_style(shape, kwargs))
 
     # Gradient fill
     if kwargs.get("gradient") is not None and hasattr(shape, "FillGradient"):
@@ -753,38 +824,7 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
             rgb_stops = [c for c in parsed_stops if c is not None]
             angle_deg = float(kwargs.get("gradient_angle") or 0)
 
-            def _apply_gradient() -> None:
-                stops = tuple(
-                    uno.createUnoStruct(
-                        "com.sun.star.awt.ColorStop",
-                        StopOffset=i / (len(rgb_stops) - 1),
-                        StopColor=uno.createUnoStruct(
-                            "com.sun.star.rendering.RGBColor",
-                            Red=((c >> 16) & 0xFF) / 255.0,
-                            Green=((c >> 8) & 0xFF) / 255.0,
-                            Blue=(c & 0xFF) / 255.0,
-                        ),
-                    )
-                    for i, c in enumerate(rgb_stops)
-                )
-                grad = uno.createUnoStruct(
-                    "com.sun.star.awt.Gradient2",
-                    Style=uno.Enum("com.sun.star.awt.GradientStyle", "LINEAR"),
-                    StartColor=rgb_stops[0],
-                    EndColor=rgb_stops[-1],
-                    Angle=int(angle_deg * 10) % 3600,
-                    Border=0,
-                    XOffset=0,
-                    YOffset=0,
-                    StartIntensity=100,
-                    EndIntensity=100,
-                    StepCount=0,
-                    ColorStops=stops,
-                )
-                shape.setPropertyValue("FillGradient", grad)
-                shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "GRADIENT"))
-
-            _try(failed_props, "gradient", _apply_gradient)
+            _try(failed_props, "gradient", lambda: _apply_shape_gradient(shape, rgb_stops, angle_deg))
 
     if kwargs.get("transparency") is not None and hasattr(shape, "FillTransparence"):
         _try(failed_props, "transparency", lambda: shape.setPropertyValue("FillTransparence", int(kwargs["transparency"])))
@@ -807,12 +847,7 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
     if (explicit_line_style is not None or kwargs.get("line_color") not in (None, "") or kwargs.get("line_width") is not None) and hasattr(shape, "LineStyle"):
         target_line_style = "NONE" if str(explicit_line_style or "solid").lower() == "none" else "SOLID"
 
-        def _apply_line_style() -> None:
-            if explicit_line_style is None and shape.getPropertyValue("LineStyle") != _drawing_enum("LineStyle", "NONE"):
-                return
-            shape.setPropertyValue("LineStyle", _drawing_enum("LineStyle", target_line_style))
-
-        _try(failed_props, "line_style", _apply_line_style)
+        _try(failed_props, "line_style", lambda: _apply_shape_line_style(shape, explicit_line_style, target_line_style))
 
     if kwargs.get("line_transparency") is not None and hasattr(shape, "LineTransparence"):
         _try(failed_props, "line_transparency", lambda: shape.setPropertyValue("LineTransparence", int(kwargs["line_transparency"])))
@@ -835,32 +870,11 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
         or kwargs.get("italic") is not None
     ):
 
-        def _apply_text_properties() -> None:
-            char_res = apply_character_properties(
-                shape,
-                font_name=kwargs.get("font_name"),
-                font_size_pt=kwargs.get("font_size"),
-                bold=kwargs.get("bold"),
-                italic=kwargs.get("italic"),
-                color=kwargs.get("text_color"),
-            )
-            for prop_name, ok in char_res.items():
-                if not ok:
-                    failed_props.append(prop_name)
-
-        _try(failed_props, "text_properties", _apply_text_properties)
+        _try(failed_props, "text_properties", lambda: _apply_shape_text_properties(shape, kwargs, failed_props))
 
     if kwargs.get("h_align"):
 
-        def _apply_h_align() -> None:
-            # BLOCK makes the text area span the shape width so ParaAdjust aligns
-            # against the shape edges; RectangleShape and EllipseShape default to
-            # CENTER, which centres the text block and ignores left/right
-            # (svx/source/svdraw/svdotextdecomposition.cxx: SdrTextObj::impDecomposeBlockTextPrimitive).
-            shape.setPropertyValue("TextHorizontalAdjust", _drawing_enum("TextHorizontalAdjust", "BLOCK"))
-            shape.setPropertyValue("ParaAdjust", para_adjust_to_uno(kwargs["h_align"]))
-
-        _try(failed_props, "h_align", _apply_h_align)
+        _try(failed_props, "h_align", lambda: _apply_shape_h_align(shape, kwargs))
 
     if kwargs.get("v_align"):
         _try(
@@ -878,12 +892,6 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
         _try(failed_props, "corner_radius", lambda: _apply_corner_radius(shape, int(kwargs["corner_radius"])))
 
     # Flips (CustomShapeGeometry MirroredX / MirroredY)
-    def _apply_flip(key: str, val: bool) -> None:
-        geom_props = [p for p in (shape.getPropertyValue("CustomShapeGeometry") or ()) if p.Name != key]
-        geom_props.append(PropertyValue(Name=key, Value=val))
-        prop_seq = uno_any("[]com.sun.star.beans.PropertyValue", tuple(geom_props))
-        uno.invoke(shape, "setPropertyValue", cast("Any", ("CustomShapeGeometry", prop_seq)))
-
     if "flip_h" in kwargs or "flip_v" in kwargs:
         if "CustomShape" not in str(shape.getShapeType()):
             for arg in ("flip_h", "flip_v"):
@@ -892,7 +900,7 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
         else:
             for key, arg in (("MirroredX", "flip_h"), ("MirroredY", "flip_v")):
                 if arg in kwargs:
-                    _try(failed_props, arg, lambda k=key, v=bool(kwargs[arg]): _apply_flip(k, v))
+                    _try(failed_props, arg, lambda k=key, v=bool(kwargs[arg]): _apply_shape_flip(shape, k, v))
 
     return failed_props
 
