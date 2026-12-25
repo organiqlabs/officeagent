@@ -32,9 +32,10 @@ TASK_STATUSES = frozenset({"Ready", "Headed-ready"})
 MODEL_ROLES = frozenset({"gate", "headed", "catalog"})
 PARKED_SLOT = 7
 
-# Okabe–Ito (same family as plot_pareto.py) plus an honest empty fill.
-COLOR_HAPPY = "#009E73"
-COLOR_NOT_HAPPY = "#D55E00"
+# Okabe–Ito hues (same family as plot_pareto.py) darkened so white cell
+# labels clear WCAG AA 4.5:1, plus an honest empty fill.
+COLOR_HAPPY = "#007E5C"
+COLOR_NOT_HAPPY = "#AA4B00"
 COLOR_BLOCKED = "#0072B2"
 COLOR_EMPTY = "#F1F3F4"
 COLOR_INK = "#202124"

@@ -587,3 +587,20 @@ def test_has_recorded_partial_only_for_recorded_quality(tmp_path: Path) -> None:
     assert pel.has_recorded_partial(by_model["c/b"]) is False
     assert pel.has_recorded_partial(by_model["c/c"]) is True
     assert pel.has_recorded_partial(by_model["c/d"]) is False
+
+
+def _wcag_contrast_ratio(foreground: str, background: str) -> float:
+    def luminance(hex_color: str) -> float:
+        digits = hex_color.lstrip("#")
+        channels = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    hi, lo = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_heatmap_white_labels_meet_aa_contrast() -> None:
+    """White HAPPY/NOT_HAPPY/BLOCKED cell labels clear WCAG AA 4.5:1 on their fills."""
+    for fill in (pel.COLOR_HAPPY, pel.COLOR_NOT_HAPPY, pel.COLOR_BLOCKED):
+        assert _wcag_contrast_ratio("#ffffff", fill) >= 4.5, fill
