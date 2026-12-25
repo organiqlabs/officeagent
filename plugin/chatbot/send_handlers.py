@@ -29,7 +29,6 @@ from plugin.framework.config import get_config
 from plugin.framework.config_schema import DEFAULT_IMAGE_BASE_SIZE, as_bool
 from plugin.framework.prompts import get_core_directives_for_type
 from plugin.chatbot.agent_manual import full_manual
-from plugin.framework.llm_lanes import llm_request_lane
 from plugin.framework.send_cancellation import is_cancelled
 from plugin.chatbot.send_state import spawn_scope
 from plugin.acp import get_backend
@@ -486,10 +485,10 @@ class SendHandlersMixin:
                 if extra:
                     lean_system_prompt += "\n\n" + extra
 
-                def status_cb(t: str) -> None:
-                    turn.put((StreamQueueKind.STATUS, t))
-                with llm_request_lane(status_callback=status_cb, resume_status=_("Thinking...")):
-                    adapter.send(queue=turn, user_message=query_text, document_context=doc_context, document_url=document_url, system_prompt=lean_system_prompt, mcp_url=mcp_url, cancel=cancel_scope)
+                # No llm_request_lane: the adapter is an external ACP process with its
+                # own session per panel, so agent turns in two documents run at the
+                # same time instead of queueing behind each other.
+                adapter.send(queue=turn, user_message=query_text, document_context=doc_context, document_url=document_url, system_prompt=lean_system_prompt, mcp_url=mcp_url, cancel=cancel_scope)
             except BlockingWaitStopped:
                 turn.put((StreamQueueKind.STOPPED,))
             except Exception as e:

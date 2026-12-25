@@ -734,7 +734,7 @@ class ToolCallingMixin:
                     if model_fetcher.has_native_vision(turn.text_model, turn.endpoint, api_key_override=typed_key) is not True:
                         _strip_user_image(session, image_msg, turn.active_query_text or "")
 
-            with llm_request_lane(status_callback=status_cb, resume_status=resume_status):
+            with llm_request_lane(status_callback=status_cb, resume_status=resume_status, endpoint=client.endpoint()):
                 # Compact + stream share one lane hold. compaction.py must
                 # not take the non-reentrant lock itself.
                 if not _compact_bound_session(

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 20:52+0100\n"
+"POT-Creation-Date: 2026-12-25 20:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1061,8 +1061,8 @@ msgstr ""
 msgid "Compacting conversation..."
 msgstr ""
 
-#: plugin/chatbot/compaction.py plugin/chatbot/send_handlers.py
-#: plugin/chatbot/slash_commands.py plugin/chatbot/tool_loop.py
+#: plugin/chatbot/compaction.py plugin/chatbot/slash_commands.py
+#: plugin/chatbot/tool_loop.py
 msgid "Thinking..."
 msgstr ""
 

@@ -151,6 +151,63 @@ def test_llm_request_lane_restores_status_after_waiting():
     assert status_calls[1] == "Thinking..."
 
 
+def test_llm_request_lane_remote_endpoint_bypasses_contended_lock() -> None:
+    """Remote endpoints run concurrently: no wait, no waiting status, even under contention."""
+    status_calls: list[str] = []
+    assert lc._LLM_REQUEST_LOCK.acquire(blocking=False)
+    try:
+        with lc.llm_request_lane(timeout=2.0, status_callback=status_calls.append, endpoint="https://opencode.ai/inference/go/openai"):
+            pass
+    finally:
+        lc._LLM_REQUEST_LOCK.release()
+    assert status_calls == []
+
+
+def test_llm_request_lane_local_endpoint_still_waits() -> None:
+    """A local single-slot endpoint still serializes and reports the wait."""
+    status_calls: list[str] = []
+    waiting_notified = threading.Event()
+
+    def status_callback(msg: str) -> None:
+        status_calls.append(msg)
+        waiting_notified.set()
+
+    def worker() -> None:
+        waiting_notified.wait(timeout=2.0)
+        lc._LLM_REQUEST_LOCK.release()
+
+    assert lc._LLM_REQUEST_LOCK.acquire(blocking=False)
+    t = threading.Thread(target=worker)
+    t.start()
+    try:
+        with lc.llm_request_lane(timeout=2.0, status_callback=status_callback, endpoint="http://localhost:11434/v1"):
+            pass
+    finally:
+        t.join(timeout=2.0)
+    # Waiting text, then the empty resume status after acquiring.
+    assert status_calls == ["Waiting for another document's reply...", ""]
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "expected_local"),
+    [
+        ("http://localhost:11434", True),
+        ("http://127.0.0.1:11434/v1", True),
+        ("http://192.168.1.5:1234", True),
+        ("http://10.0.0.2:8080", True),
+        ("http://ollama:11434", True),
+        ("https://opencode.ai/inference/go/openai", False),
+        ("https://api.openai.com/v1", False),
+        ("http://8.8.8.8:8080", False),
+        (None, True),
+        ("", True),
+        (MagicMock(), True),
+    ],
+)
+def test_endpoint_is_local(endpoint: object, expected_local: bool) -> None:
+    assert lc._endpoint_is_local(endpoint) is expected_local
+
+
 def test_llm_request_lane_uncontended_does_not_call_status():
     from plugin.framework.llm_lanes import llm_request_lane, _LLM_REQUEST_LOCK
 

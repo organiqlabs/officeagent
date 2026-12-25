@@ -5,16 +5,22 @@
 
 """LLM request lane and concurrency gates.
 
-Serializes HTTP requests to local or concurrency-limited LLM providers.
+Serializes HTTP requests to local LLM providers: a single-slot local server
+(Ollama, llama.cpp) can only serve one request at a time process-wide, so
+concurrent sends from two documents queue on the lane. Remote endpoints
+bypass the lane — the provider handles concurrency and each panel owns its
+own client, so sends in different documents run at the same time.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import threading
 import time
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Any, Callable
+from urllib.parse import urlparse
 
 from plugin.framework import config
 from plugin.framework.errors import BlockingWaitStopped
@@ -36,12 +42,38 @@ _GRAMMAR_INFLIGHT_COUNT = 0
 _LLM_LANE_POLL_SEC = 0.25
 
 
+def _endpoint_is_local(endpoint: Any) -> bool:
+    """True when *endpoint* names a local (single-slot) server that the lane must serialize.
+
+    Unknown or unparseable endpoints count as local: serializing is the safe
+    default. A bare single-label host (``ollama`` in a container network) is a
+    local name, not a public FQDN.
+    """
+    if not isinstance(endpoint, str) or not endpoint.strip():
+        return True
+    host = urlparse(endpoint).hostname
+    if not host:
+        return True
+    host = host.lower()
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return "." not in host
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast
+
+
 @contextmanager
-def llm_request_lane(timeout: float | None = None, status_callback: Callable[[str], None] | None = None, resume_status: str | None = None) -> Generator[None, None, None]:
-    """Serialize LLM requests when callers choose to opt in.
+def llm_request_lane(timeout: float | None = None, status_callback: Callable[[str], None] | None = None, resume_status: str | None = None, endpoint: Any = None) -> Generator[None, None, None]:
+    """Serialize LLM requests to local endpoints when callers choose to opt in.
 
     A single global lock exists for single-slot local servers (like Ollama or llama.cpp)
-    that can only process one request at a time process-wide.
+    that can only process one request at a time process-wide. When *endpoint* is a
+    remote URL the lane is bypassed entirely: the provider handles concurrency, so
+    sends in different documents proceed at the same time instead of queueing with
+    a "Waiting for another document's reply..." status. *endpoint=None* (unknown)
+    serializes, as before.
 
     `status_callback` must not block, marshal (`main.call`/`main.run`/`main.post`),
     or take a lock another thread can hold while waiting on this lane (this
@@ -52,6 +84,9 @@ def llm_request_lane(timeout: float | None = None, status_callback: Callable[[st
     starting. The lock is not reentrant, so acquiring it from the callback
     deadlocks. Callers only enqueue a status item or log.
     """
+    if endpoint is not None and not _endpoint_is_local(endpoint):
+        yield
+        return
     wait_seconds: float = config.get_config("request_timeout") if timeout is None else timeout
 
     deadline = time.monotonic() + wait_seconds

@@ -832,7 +832,7 @@ def run_slash_compact_sync(
         return auth_line, "error"
 
     try:
-        with llm_request_lane(status_callback=status_cb, resume_status=_("Thinking...")):
+        with llm_request_lane(status_callback=status_cb, resume_status=_("Thinking..."), endpoint=client.config.get("endpoint")):
             result = compact_session(
                 session,
                 client,

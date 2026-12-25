@@ -129,32 +129,34 @@ def test_agent_backend_prompt_omits_mcp_when_server_stopped():
     assert len(status_texts) == 1
 
 
-def test_agent_backend_lane_status_callback_queues_status() -> None:
-    from contextlib import contextmanager
+def test_agent_backend_send_does_not_take_llm_lane() -> None:
+    """ACP sends run concurrently across documents: the agent path must not take the lane.
+
+    Taking the lane here serialized whole agent turns process-wide, so a send in a
+    second document waited on the first document's reply. The spy lock raises on
+    acquire; if the lane were taken, run_agent would queue an ERROR item instead.
+    """
     from typing import Any
 
-    from tests.framework.lane_probe import assert_lane_callback_safe
+    import plugin.framework.llm_lanes as llm_lanes_mod
 
     panel = DummyChatbotPanel()
     panel._get_mcp_url = lambda: "http://localhost:18765/mcp"  # type: ignore
     adapter = MagicMock()
     adapter.is_available.return_value = True
 
-    saved_callback: list[Any] = []
+    class _ExplodingLock:
+        def acquire(self, *args: Any, **kwargs: Any) -> bool:
+            raise AssertionError("agent backend path must not take llm_request_lane")
 
-    @contextmanager
-    def fake_lane(*, status_callback: Any = None, **kwargs: Any) -> Any:
-        if status_callback is not None:
-            saved_callback.append(status_callback)
-        yield
+        def release(self) -> None:
+            pass
 
     captured_drain_q: list[Any] = []
 
     def fake_drain(q: Any, run_agent: Any, *args: Any, **kwargs: Any) -> None:
         captured_drain_q.append(q)
         run_agent()
-        assert len(saved_callback) == 1
-        assert_lane_callback_safe(saved_callback[0], "lane-probe")
 
     panel._run_unified_worker_drain_loop = fake_drain  # type: ignore
     with (
@@ -162,7 +164,7 @@ def test_agent_backend_lane_status_callback_queues_status() -> None:
         patch("plugin.chatbot.send_handlers.get_backend", return_value=adapter),
         patch("plugin.mcp_server.is_mcp_server_running", return_value=False),
         patch("plugin.chatbot.send_handlers.get_config", return_value="builtin"),
-        patch("plugin.chatbot.send_handlers.llm_request_lane", fake_lane),
+        patch.object(llm_lanes_mod, "_LLM_REQUEST_LOCK", _ExplodingLock()),
     ):
         panel._execute_agent_backend_effect("hello", MagicMock(), "writer")
 
@@ -171,7 +173,7 @@ def test_agent_backend_lane_status_callback_queues_status() -> None:
     drain_items: list[Any] = []
     while not drain_q.empty():
         drain_items.append(drain_q.get())
-    assert (StreamQueueKind.STATUS, "lane-probe") in drain_items
+    assert all(kind != StreamQueueKind.ERROR for kind, *_rest in drain_items)
 
 
 def test_agent_backend_prompt_includes_mcp_when_server_running():
