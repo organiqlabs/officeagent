@@ -755,24 +755,15 @@ def _intersect_range_arg(arg: Any, state: _CodegenState, *, as_range: bool = Fal
     return state.cell_range_expr(cell) if as_range else state.ref_expr(cell)
 
 
-def _emit_function(node: FunctionNode, state: _CodegenState) -> str:
-    raw_name = str(node.tvalue).upper().replace("_XLFN.", "")
-    raw_name = _EXCEL_2010_NAMES.get(raw_name, raw_name)
-    if raw_name in _NATIVE_DOUBLE_ADDINS:
-        raise TranslationError("UNSUPPORTED_FUNCTION", f"add-in variant {raw_name} differs from built-in helper")
-    name = raw_name if raw_name in FUNCTION_EMITTERS else raw_name.removeprefix(_ANALYSIS_ADDIN_PREFIX)
-    spec = _ROW_COL_EMITTERS.get(name)
-    if spec is not None:
-        # ROWS/COLUMNS read a whole array, so a one-value function inside must not intersect.
-        state.func_stack.append(name)
-        try:
-            return spec[0](spec[1], node, state)
-        finally:
-            state.func_stack.pop()
-    emitted = FUNCTION_EMITTERS.get(name)
-    if emitted is None:
-        raise TranslationError("UNSUPPORTED_FUNCTION", f"unsupported function {name}")
-    first = node.args[0] if node.args else None
+def _check_function_refusals(
+    name: str,
+    node: FunctionNode,
+    state: _CodegenState,
+    first: Any,
+    arg_nodes: list[Any],
+    text_positions: list[int],
+) -> str | None:
+    """Raise for formulas that stay native; return the ISBLANK shortcut code, else None."""
     if name in _SINGLE_CELL_BLANK_TESTS and _ref_kind(first) == "name":
         raise _blank_test_error(name)
     if name in ("ISTEXT", "ISLOGICAL") and _ref_kind(first) == "cell":
@@ -799,9 +790,6 @@ def _emit_function(node: FunctionNode, state: _CodegenState) -> str:
         raise TranslationError("UNSUPPORTED_FUNCTION", "INDEX of a whole row or column stays native where one value is needed")
     if _error_input_ref(name, list(node.args or [])):
         raise TranslationError("UNSUPPORTED_FUNCTION", f"{name} of a reference stays native (an error there stops =PY() before {name} runs)")
-    intersect = name in _ONE_VALUE_FUNCTIONS and all(f in _INTERSECTION_CONTEXT for f in state.func_stack)
-    text_positions = _text_arg_positions(name, node)
-    arg_nodes = list(node.args or [])
     if name in _SUM_LIKE | _A_FUNCTIONS and any(_is_text_operand(arg) for arg in arg_nodes):
         # Calc converts a direct text argument by the document's conversion setting.
         raise TranslationError("UNSUPPORTED_FUNCTION", f"{name} of a text argument stays native")
@@ -817,8 +805,20 @@ def _emit_function(node: FunctionNode, state: _CodegenState) -> str:
             raise _blank_test_error(name)
         if name == "CONCATENATE" and _ref_kind(arg) == "range":
             raise TranslationError("UNSUPPORTED_FUNCTION", "CONCATENATE of a range stays native")
-    one_value_context = all(f in _INTERSECTION_CONTEXT for f in state.func_stack)
-    lookup_value = name in _LOOKUP_VALUE_FUNCTIONS and one_value_context
+    return None
+
+def _emit_function_args(
+    name: str,
+    node: FunctionNode,
+    state: _CodegenState,
+    first: Any,
+    arg_nodes: list[Any],
+    text_positions: list[int],
+    intersect: bool,
+    lookup_value: bool,
+    one_value_context: bool,
+) -> list[str]:
+    """Emit the argument codes with *name* pushed for nested-call context."""
     state.func_stack.append(name)
     try:
         criteria = set(range(len(arg_nodes))[_CRITERION_POSITIONS[name]]) if name in _CRITERION_POSITIONS and one_value_context else set()
@@ -865,6 +865,18 @@ def _emit_function(node: FunctionNode, state: _CodegenState) -> str:
             ]
     finally:
         state.func_stack.pop()
+    return args
+
+
+def _rewrite_function_args(
+    name: str,
+    state: _CodegenState,
+    args: list[str],
+    arg_nodes: list[Any],
+    text_positions: list[int],
+    first: Any,
+) -> list[str]:
+    """Rewrite emitted argument codes for Calc coercion and laziness rules."""
     if name in _CONDITION_ARGS:
         # A cell as a condition is read with Calc's rules: the text FALSE is false, not a
         # non-empty Python string.
@@ -902,6 +914,37 @@ def _emit_function(node: FunctionNode, state: _CodegenState) -> str:
         # A computed argument is passed as a function so Python skips it too.
         for i in range(len(arg_nodes))[_LAZY_ARGS[name]]:
             args[i] = _lazy_arg(args[i], arg_nodes[i])
+    return args
+
+
+def _emit_function(node: FunctionNode, state: _CodegenState) -> str:
+    raw_name = str(node.tvalue).upper().replace("_XLFN.", "")
+    raw_name = _EXCEL_2010_NAMES.get(raw_name, raw_name)
+    if raw_name in _NATIVE_DOUBLE_ADDINS:
+        raise TranslationError("UNSUPPORTED_FUNCTION", f"add-in variant {raw_name} differs from built-in helper")
+    name = raw_name if raw_name in FUNCTION_EMITTERS else raw_name.removeprefix(_ANALYSIS_ADDIN_PREFIX)
+    spec = _ROW_COL_EMITTERS.get(name)
+    if spec is not None:
+        # ROWS/COLUMNS read a whole array, so a one-value function inside must not intersect.
+        state.func_stack.append(name)
+        try:
+            return spec[0](spec[1], node, state)
+        finally:
+            state.func_stack.pop()
+    emitted = FUNCTION_EMITTERS.get(name)
+    if emitted is None:
+        raise TranslationError("UNSUPPORTED_FUNCTION", f"unsupported function {name}")
+    first = node.args[0] if node.args else None
+    arg_nodes = list(node.args or [])
+    intersect = name in _ONE_VALUE_FUNCTIONS and all(f in _INTERSECTION_CONTEXT for f in state.func_stack)
+    text_positions = _text_arg_positions(name, node)
+    refused = _check_function_refusals(name, node, state, first, arg_nodes, text_positions)
+    if refused is not None:
+        return refused
+    one_value_context = all(f in _INTERSECTION_CONTEXT for f in state.func_stack)
+    lookup_value = name in _LOOKUP_VALUE_FUNCTIONS and one_value_context
+    args = _emit_function_args(name, node, state, first, arg_nodes, text_positions, intersect, lookup_value, one_value_context)
+    args = _rewrite_function_args(name, state, args, arg_nodes, text_positions, first)
     if name in ("AND", "OR") and arg_nodes and all(_is_plain_test(arg) for arg in arg_nodes):
         # Calc gives TRUE or FALSE for each test and never an error, so a skipped test could not change Calc's answer.
         word = f" {name.lower()} "
