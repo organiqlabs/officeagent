@@ -82,7 +82,7 @@ def spawn_recording_process(exe: str, output_path: str, *, silence_config: Silen
     # then signals flatpak-spawn and the host Python keeps the microphone until
     # MAX_RECORDING_DURATION_SEC (4 hours). --watch-bus ties that host child to
     # the caller bus, including when the bus drops. That is the same choice as
-    # stt_service._run_cmd.
+    # stt_service.run_cmd.
     managed = ManagedSubprocess(
         cmd,
         base_env=scrub_subprocess_env(dict(os.environ)),

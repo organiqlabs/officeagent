@@ -144,7 +144,7 @@ def test_local_transcribe_emits_on_status(monkeypatch: pytest.MonkeyPatch) -> No
         del timeout, kwargs
         return stt_service.SttCommandResult(0, '{"status":"ok","text":"hi"}\n', "")
 
-    monkeypatch.setattr(stt_service, "_run_cmd", fake_run)
+    monkeypatch.setattr(stt_service, "run_cmd", fake_run)
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
     monkeypatch.setattr(stt_service, "_local_whisper_weights_cached", lambda model: False)
     assert stt_service._transcribe_local("/tmp/a.wav", "tiny", statuses.append) == "hi"
@@ -174,7 +174,7 @@ def test_missing_package_errors_with_install_hint_and_does_not_pip(
             "",
         )
 
-    monkeypatch.setattr(stt_service, "_run_cmd", fake_run)
+    monkeypatch.setattr(stt_service, "run_cmd", fake_run)
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
     with pytest.raises(ConfigError, match='uv pip install faster-whisper "av<14"') as exc_info:
         stt_service._transcribe_local("/tmp/a.wav", "base")
@@ -196,7 +196,7 @@ def test_present_package_transcribes_via_child_script(monkeypatch: pytest.Monkey
         calls.append(list(cmd))
         return stt_service.SttCommandResult(0, '{"status":"ok","text":"hello world"}\n', "")
 
-    monkeypatch.setattr(stt_service, "_run_cmd", fake_run)
+    monkeypatch.setattr(stt_service, "run_cmd", fake_run)
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
     monkeypatch.setattr(stt_service, "_local_whisper_weights_cached", lambda model: True)
     assert stt_service._transcribe_local("/tmp/a.wav", "small") == "hello world"
@@ -251,7 +251,7 @@ def test_timeout_mentions_download_only_when_weights_missing(monkeypatch: pytest
         del cmd, timeout, kwargs
         return stt_service.SttCommandResult(None, "", "", timed_out=True)
 
-    monkeypatch.setattr(stt_service, "_run_cmd", fake_run)
+    monkeypatch.setattr(stt_service, "run_cmd", fake_run)
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
     monkeypatch.setattr(stt_service, "_local_whisper_weights_cached", lambda model: cached["yes"])
     with pytest.raises(ConfigError, match="timed out") as cached_exc:
@@ -283,7 +283,7 @@ def test_parse_whisper_stdout() -> None:
 
 
 def test_run_cmd_returns_child_stdout() -> None:
-    completed = stt_service._run_cmd([sys.executable, "-c", "print('hello-stt')"], 30)
+    completed = stt_service.run_cmd([sys.executable, "-c", "print('hello-stt')"], 30)
     assert isinstance(completed, stt_service.SttCommandResult)
     assert completed.returncode == 0
     assert completed.timed_out is False
@@ -307,7 +307,7 @@ def test_run_cmd_closes_pipes(monkeypatch: pytest.MonkeyPatch) -> None:
         self._proc = mock_proc  # type: ignore[assignment]
 
     monkeypatch.setattr(stt_service.ManagedSubprocess, "start", fake_start)
-    res = stt_service._run_cmd([sys.executable, "-c", "pass"], 5)
+    res = stt_service.run_cmd([sys.executable, "-c", "pass"], 5)
     assert isinstance(res, stt_service.SttCommandResult)
     mock_stdout.close.assert_called_once()
     mock_stderr.close.assert_called_once()
@@ -334,7 +334,7 @@ def test_killed_child_no_json_reports_exit_code_and_smaller_model(monkeypatch: p
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
     monkeypatch.setattr(
         stt_service,
-        "_run_cmd",
+        "run_cmd",
         lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", "Killed"),
     )
     with pytest.raises(ConfigError) as exc_info:
@@ -358,7 +358,7 @@ def test_killed_child_no_json_translates_error_strings(monkeypatch: pytest.Monke
     monkeypatch.setattr(stt_service, "_", lambda s: translations.get(s, s))
     monkeypatch.setattr(
         stt_service,
-        "_run_cmd",
+        "run_cmd",
         lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", ""),
     )
     with pytest.raises(ConfigError) as exc_info:
@@ -372,7 +372,7 @@ def test_json_error_wins_over_exit_code(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(stt_service, "configured_venv_python", lambda: py_exe)
     monkeypatch.setattr(
         stt_service,
-        "_run_cmd",
+        "run_cmd",
         lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(
             1, '{"status":"error","message":"cpu rejected int8"}\n', "some stderr"
         ),
@@ -394,7 +394,7 @@ def test_empty_stdout_reports_exit_code_when_message_translated(monkeypatch: pyt
     )
     monkeypatch.setattr(
         stt_service,
-        "_run_cmd",
+        "run_cmd",
         lambda cmd, timeout, **kwargs: stt_service.SttCommandResult(-9, "", "Killed"),
     )
     with pytest.raises(ConfigError) as exc_info:
@@ -449,7 +449,7 @@ def test_terminate_stt_tree_kills_session_group(tmp_path: Path) -> None:
         holder.append(managed)
 
     def run_stt() -> None:
-        stt_service._run_cmd([sys.executable, "-c", child_code], 3600.0, on_spawn=on_spawn)
+        stt_service.run_cmd([sys.executable, "-c", child_code], 3600.0, on_spawn=on_spawn)
 
     thread = threading.Thread(target=run_stt, daemon=True)
     thread.start()
@@ -479,7 +479,7 @@ def test_running_stt_killed_by_shutdown_all() -> None:
 
     def run_stt() -> None:
         result_holder.append(
-            stt_service._run_cmd([sys.executable, "-c", "import time; time.sleep(3600)"], 3600.0, on_spawn=on_spawn)
+            stt_service.run_cmd([sys.executable, "-c", "import time; time.sleep(3600)"], 3600.0, on_spawn=on_spawn)
         )
 
     thread = threading.Thread(target=run_stt, daemon=True)

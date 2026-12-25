@@ -93,7 +93,7 @@ def _clear_fake_stt_in_process() -> None:
 
         if _FAKE_STT_ORIG is not None:
             setattr(subprocess, "Popen", _FAKE_STT_ORIG["Popen"])
-            setattr(stt_service, "_run_cmd", _FAKE_STT_ORIG["_run_cmd"])
+            setattr(stt_service, "run_cmd", _FAKE_STT_ORIG["run_cmd"])
             import plugin.chatbot.audio_recorder as audio_recorder
 
             setattr(audio_recorder, "resolve_recording_python", _FAKE_STT_ORIG["resolve_recording_python"])
@@ -212,13 +212,13 @@ def _apply_fake_stt(mode: str) -> None:
         if _FAKE_STT_ORIG is None:
             _FAKE_STT_ORIG = {
                 "Popen": subprocess.Popen,
-                "_run_cmd": stt_service._run_cmd,
+                "run_cmd": stt_service.run_cmd,
                 "resolve_recording_python": audio_recorder.resolve_recording_python,
                 "transcribe": stt_service.transcribe,
             }
 
         orig_popen = _FAKE_STT_ORIG["Popen"]
-        orig_run_cmd = _FAKE_STT_ORIG["_run_cmd"]
+        orig_run_cmd = _FAKE_STT_ORIG["run_cmd"]
 
         if not getattr(subprocess.Popen, "_writeragent_fake_stt", False):
 
@@ -266,7 +266,7 @@ def _apply_fake_stt(mode: str) -> None:
                 return orig_run_cmd(*args, **kwargs)
 
             setattr(subprocess, "Popen", fake_popen)
-            setattr(stt_service, "_run_cmd", fake_run_cmd)
+            setattr(stt_service, "run_cmd", fake_run_cmd)
 
             # Record only spawns the venv recorder when a venv python resolves.
             # The fake replaces the child command anyway, so hand back the

@@ -152,12 +152,23 @@ _LOCAL_NETWORK_SUFFIXES: tuple[str, ...] = (
 )
 
 
+_research_group_cap_override: Callable[[str], int] | None = None
+
+
+def set_research_group_cap_override(fn: Callable[[str], int] | None) -> None:
+    """Test seam: replace the research group cap calculation (None restores the real rule)."""
+    global _research_group_cap_override
+    _research_group_cap_override = fn
+
+
 def research_group_cap(endpoint: str) -> int:
     """Most web researches one tool group runs at once.
 
     A local server gets 1: a request queued behind another research's reply can pass
     request_timeout, and the turn waits for the whole group anyway.
     """
+    if _research_group_cap_override is not None:
+        return _research_group_cap_override(endpoint)
     host = get_url_hostname(endpoint).rstrip(".")
     # Exclude IPv6 literals (contain ":") so a global IPv6 address is not treated as a bare hostname.
     if is_local_host(host) or (

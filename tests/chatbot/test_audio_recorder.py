@@ -681,7 +681,7 @@ def test_cleanup_failure_closes_wav():
     recorder.state = AudioRecorderState(status=AudioStatus.RECORDING)
     recording = MagicMock()
     recorder._recording = recording
-    with patch.object(recorder, "_apply_event", side_effect=RuntimeError("stop failed")):
+    with patch.object(recorder, "apply_event", side_effect=RuntimeError("stop failed")):
         recorder.cleanup()
     recording.terminate.assert_called_once_with()
     stream.stop.assert_called_once()
@@ -815,8 +815,8 @@ def test_notify_auto_stop_once_per_take(monkeypatch):
         counts += 1
 
     recorder.set_auto_stop_callbacks(on_auto_stop=_on_auto_stop)
-    recorder._notify_auto_stop("/tmp/a.wav")
-    recorder._notify_auto_stop("/tmp/a.wav")
+    recorder.notify_auto_stop("/tmp/a.wav")
+    recorder.notify_auto_stop("/tmp/a.wav")
     assert counts == 1
     assert recorder._auto_stopped_path == "/tmp/a.wav"
 
@@ -826,7 +826,7 @@ def test_notify_auto_stop_once_per_take(monkeypatch):
         recorder.start_recording()
         assert recorder._auto_stop_notified is False
 
-        recorder._notify_auto_stop("/tmp/b.wav")
+        recorder.notify_auto_stop("/tmp/b.wav")
         assert counts == 2
         assert recorder._auto_stopped_path == "/tmp/b.wav"
         recorder.stop_recording()

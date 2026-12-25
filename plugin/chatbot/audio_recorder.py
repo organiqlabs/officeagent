@@ -179,9 +179,9 @@ class AudioRecorder:
         No-op unless status is currently initializing.
         """
         if self.state.status == AudioStatus.INITIALIZING:
-            self._apply_event(DeviceReadyEvent())
+            self.apply_event(DeviceReadyEvent())
 
-    def _notify_auto_stop(self, path: str | None = None) -> None:
+    def notify_auto_stop(self, path: str | None = None) -> None:
         # _auto_stop_notified latches one STOP_REC_CLICKED per auto-stop; silent chunks must not re-post.
         with self._auto_stop_lock:
             if self._auto_stop_notified:
@@ -212,7 +212,7 @@ class AudioRecorder:
     def apply_recording_error(self, msg: str) -> None:
         """Apply a post-ready recording error without escaping ReportErrorEffect."""
         try:
-            self._apply_event(ErrorOccurredEvent(msg))
+            self.apply_event(ErrorOccurredEvent(msg))
         except RuntimeError:
             log.warning("audio recorder: %s", msg)
 
@@ -228,7 +228,7 @@ class AudioRecorder:
         # The recording's handoff is shared with stop. The monitor is the only stdout reader
         # after ready; stop waits on the handoff instead of reading the same pipe.
         recording.start_monitor(
-            on_auto_stopped=self._notify_auto_stop,
+            on_auto_stopped=self.notify_auto_stop,
             on_silence_progress=self._notify_silence_progress,
             on_error=self._notify_recording_error,
         )
@@ -447,7 +447,7 @@ class AudioRecorder:
                     if status:
                         log.debug("host recording status: %s", status)
                     if time.monotonic() - self._host_stream_start_time > MAX_RECORDING_DURATION_SEC:
-                        self._notify_auto_stop(self.temp_filename)
+                        self.notify_auto_stop(self.temp_filename)
                         self._notify_recording_error("Recording stopped: recording too long")
                         return
                     pcm = bytes(indata)
@@ -473,7 +473,7 @@ class AudioRecorder:
                     if detector.should_emit_silence_progress(result):
                         self._notify_silence_progress(result.silence_ms)
                     if result.should_stop:
-                        self._notify_auto_stop(self.temp_filename)
+                        self.notify_auto_stop(self.temp_filename)
 
                 stream = sd.RawInputStream(
                     samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", callback=callback
@@ -607,19 +607,34 @@ class AudioRecorder:
         elif isinstance(effect, ReportErrorEffect):
             raise RuntimeError(effect.error_message)
 
-    def _apply_event(self, event: AudioRecorderEvent) -> None:
+    def apply_event(self, event: AudioRecorderEvent) -> None:
         step = next_state(self.state, event)
         self.state = step.state
         for effect in step.effects:
             self._execute_effect(effect)
 
+    def prepare_stub_recording(self, error_message: str | None) -> None:
+        """Test seam for sidebar_test_hooks.try_stub_initialize: stub-ready or stub-failed state."""
+        self._auto_stopped_path = None
+        if error_message is not None:
+            self.apply_event(ErrorOccurredEvent(error_message))
+            return
+        self._take_new_temp_wav(self._epoch)
+        self._recording = None
+        self.apply_event(DeviceReadyEvent())
+
+    def reset_recording_handles(self) -> None:
+        """Test seam for sidebar_test_hooks.try_stub_stop: drop live recording handles."""
+        self._recording = None
+        self._silence_detector = None
+
     def start_recording(self) -> None:
         self.stop_deferred = False
-        self._apply_event(StartRequestedEvent())
+        self.apply_event(StartRequestedEvent())
 
     def stop_recording(self) -> str | None:
         self.stop_deferred = False
-        self._apply_event(StopRequestedEvent())
+        self.apply_event(StopRequestedEvent())
         path = self.temp_filename
         self.temp_filename = None
         return path
@@ -646,7 +661,7 @@ class AudioRecorder:
 
         if self._recording is not None or self.stream is not None or self.state.status in (AudioStatus.INITIALIZING, AudioStatus.RECORDING):
             try:
-                self._apply_event(StopRequestedEvent())
+                self.apply_event(StopRequestedEvent())
             except Exception:
                 # A failed Stop must not leave the host WAV open. The
                 # callback can still be inside writeframes, so stop the

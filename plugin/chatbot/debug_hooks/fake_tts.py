@@ -119,11 +119,11 @@ def _clear_fake_tts_in_process() -> None:
         if _FAKE_TTS_ORIG is not None:
             import plugin.audio.tts_service as tts_service
 
-            setattr(tts_service, "_popen_for_speech", _FAKE_TTS_ORIG["popen_for_speech"])
+            setattr(tts_service, "popen_for_speech", _FAKE_TTS_ORIG["popen_for_speech"])
             setattr(tts_service.shutil, "which", _FAKE_TTS_ORIG["which"])
             setattr(tts_service, "stop_speech", _FAKE_TTS_ORIG["stop_speech"])
-            setattr(tts_service, "_speak_system", _FAKE_TTS_ORIG["speak_system"])
-            setattr(tts_service, "_end_utterance", _FAKE_TTS_ORIG["end_utterance"])
+            setattr(tts_service, "speak_system", _FAKE_TTS_ORIG["speak_system"])
+            setattr(tts_service, "end_utterance", _FAKE_TTS_ORIG["end_utterance"])
             _FAKE_TTS_ORIG = None
 
         if _FAKE_TTS_SAVED is not None:
@@ -176,11 +176,11 @@ def _apply_fake_tts(mode: str) -> None:
 
         if _FAKE_TTS_ORIG is None:
             _FAKE_TTS_ORIG = {
-                "popen_for_speech": tts_service._popen_for_speech,
+                "popen_for_speech": tts_service.popen_for_speech,
                 "which": tts_service.shutil.which,
                 "stop_speech": tts_service.stop_speech,
-                "speak_system": tts_service._speak_system,
-                "end_utterance": tts_service._end_utterance,
+                "speak_system": tts_service.speak_system,
+                "end_utterance": tts_service.end_utterance,
             }
 
         orig_popen_for_speech = _FAKE_TTS_ORIG["popen_for_speech"]
@@ -189,7 +189,7 @@ def _apply_fake_tts(mode: str) -> None:
         orig_speak_system = _FAKE_TTS_ORIG["speak_system"]
         orig_end_utterance = _FAKE_TTS_ORIG["end_utterance"]
 
-        if not getattr(tts_service._popen_for_speech, "_writeragent_fake_tts", False):
+        if not getattr(tts_service.popen_for_speech, "_writeragent_fake_tts", False):
             def fake_which(cmd: str, *args: Any, **kwargs: Any) -> str | None:
                 if _FAKE_TTS_MODE == "missing":
                     return None
@@ -235,10 +235,10 @@ def _apply_fake_tts(mode: str) -> None:
                 # still calls on_complete after SIGKILL/cancel.
                 with _FAKE_TTS_LOCK:
                     try:
-                        cur_utt = getattr(tts_service, "_current", None)
+                        cur_utt = tts_service.current_utterance()
                         orig_stop_speech(*args, **kwargs)
                         if cur_utt is not None:
-                            tts_service._current = cur_utt
+                            tts_service.set_current_utterance(cur_utt)
                     finally:
                         for p in _FAKE_TTS_PROCS.values():
                             if p.poll() is None:
@@ -278,10 +278,10 @@ def _apply_fake_tts(mode: str) -> None:
             setattr(fake_speak_system, "_writeragent_fake_tts", True)
 
             setattr(tts_service.shutil, "which", fake_which)
-            setattr(tts_service, "_popen_for_speech", fake_popen_for_speech)
+            setattr(tts_service, "popen_for_speech", fake_popen_for_speech)
             setattr(tts_service, "stop_speech", fake_stop_speech)
-            setattr(tts_service, "_speak_system", fake_speak_system)
-            setattr(tts_service, "_end_utterance", fake_end_utterance)
+            setattr(tts_service, "speak_system", fake_speak_system)
+            setattr(tts_service, "end_utterance", fake_end_utterance)
 
         _fake_tts_refresh_locked()
 

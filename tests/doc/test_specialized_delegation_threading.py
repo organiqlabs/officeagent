@@ -183,7 +183,7 @@ def test_calc_delegate_guard_proxied_doc_presence_is_identity_safe(
     result: dict | None = None
     try:
         # Avoid modal MessageBox if a violation fires during the run.
-        with patch.object(tg, "_notify_thread_violation"):
+        with patch.object(tg, "notify_thread_violation"):
 
             def worker():
                 nonlocal err, result
@@ -250,7 +250,7 @@ def test_writer_delegate_marshals_get_tools_to_main_thread(smol_agent_mocks):
             except BaseException as exc:
                 err = exc
 
-        with patch.object(tg, "_notify_thread_violation"):
+        with patch.object(tg, "notify_thread_violation"):
             t = run_in_background(worker, name="spec-get-tools", dedicated=True)
             t.join(timeout=5.0)
     finally:
@@ -392,7 +392,7 @@ def test_document_research_delegate_off_main_does_not_touch_runtime_uid(
         ctx.active_domain = None
 
         gateway = registry.get("delegate_to_subagent")
-        with patch.object(tg, "_notify_thread_violation"):
+        with patch.object(tg, "notify_thread_violation"):
             with patch(
                 "plugin.doc.peer_message.list_v1_peers",
                 side_effect=_list_v1_peers_touching_runtime_uid,

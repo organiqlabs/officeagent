@@ -399,7 +399,7 @@ class MainThread:
     # deadlocks in set_context(). Two defenses prevent this:
     #   1. unwrap_uno() strips the guard proxy so UNO calls below don't
     #      trigger assert_main_thread at all.
-    #   2. _notify_thread_violation (thread_guard.py) bails early when
+    #   2. notify_thread_violation (thread_guard.py) bails early when
     #      ``not main.is_marshal_ready()``, which is exactly the state
     #      while this lock is held.
     # If you refactor here, preserve both or the bootstrap deadlocks.

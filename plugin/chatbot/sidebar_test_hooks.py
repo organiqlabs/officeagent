@@ -26,7 +26,6 @@ from typing import Any, Callable, TYPE_CHECKING
 from weakref import WeakKeyDictionary
 import uno
 
-from plugin.chatbot import tool_loop as _tool_loop
 from plugin.chatbot.panel import (
     StopButtonListener,
     notify_record_mouse_pressed,
@@ -291,10 +290,7 @@ def try_stub_initialize(recorder: Any) -> bool:
     flags["inject_wav"] = ctrl.get("wav")
     flags["start_count"] = flags.get("start_count", 0) + 1
 
-    recorder._auto_stopped_path = None
     if flags["fail_start"] or flags["hang_ready"]:
-        from plugin.chatbot.audio_recorder_state import ErrorOccurredEvent
-
         if flags["fail_start"]:
             err_msg = flags["fail_start"]
         else:
@@ -309,15 +305,11 @@ def try_stub_initialize(recorder: Any) -> bool:
             shown = timeout_s if timeout_s > 0 else 30
             # Same wording as Recording.wait_ready TimeoutExpired.
             err_msg = f"Recording subprocess timed out after {shown:g} seconds."
-        recorder._apply_event(ErrorOccurredEvent(err_msg))
+        recorder.prepare_stub_recording(err_msg)
         return True
 
     # Packet G: pretend the capture child said {"status":"ready"} without a mic.
-    recorder._take_new_temp_wav(recorder._epoch)
-    recorder._recording = None
-    from plugin.chatbot.audio_recorder_state import DeviceReadyEvent
-
-    recorder._apply_event(DeviceReadyEvent())
+    recorder.prepare_stub_recording(None)
     if ctrl.get("auto_stop"):
         _write_stub_injected_wav(recorder, flags.get("inject_wav"))
         # One-shot: G4 must not leave auto_stop for G5–G15.
@@ -330,7 +322,7 @@ def try_stub_initialize(recorder: Any) -> bool:
         # soffice. The worker post lands on a later VCL tick after
         # Record has returned.
         run_in_background(
-            recorder._notify_auto_stop,
+            recorder.notify_auto_stop,
             recorder.temp_filename,
             name="audio-rec-stub-auto-stop",
             dedicated=True,
@@ -350,10 +342,9 @@ def try_stub_stop(recorder: Any) -> bool:
     else:
         # Packet G native tests: skip venv/PortAudio spawn and use inject_wav.
         _write_stub_injected_wav(recorder, flags.get("inject_wav"))
-    recorder._recording = None
     recorder.stream = None
     recorder.wav_file = None
-    recorder._silence_detector = None
+    recorder.reset_recording_handles()
     return True
 
 
@@ -475,7 +466,6 @@ def _parse_debug_sidebar_command(command: str) -> tuple[str, str]:
 
 
 _SAVED_REQUEST_TIMEOUT: Any = None
-_SAVED_RESEARCH_GROUP_CAP: Any = None
 # KILL_VENV_WORKER count, reported in the snapshot so the URP test knows a kill landed.
 _VENV_WORKER_KILLS = 0
 
@@ -582,18 +572,16 @@ def _op_research_group_cap(sl: Any, op: str) -> bool:
     # Patch soffice-side research_group_cap so the URP overlap test can run two researches at once.
     if op not in ("RESEARCH_GROUP_CAP_2", "RESEARCH_GROUP_CAP_RESTORE"):
         return False
-    global _SAVED_RESEARCH_GROUP_CAP
+    from plugin.chatbot import tool_loop_actions
+
     if op == "RESEARCH_GROUP_CAP_2":
-        if _SAVED_RESEARCH_GROUP_CAP is None:
-            _SAVED_RESEARCH_GROUP_CAP = _tool_loop.research_group_cap
 
         def _cap_two(endpoint: str) -> int:
             return 2
 
-        setattr(_tool_loop, "research_group_cap", _cap_two)
-    elif _SAVED_RESEARCH_GROUP_CAP is not None:
-        setattr(_tool_loop, "research_group_cap", _SAVED_RESEARCH_GROUP_CAP)
-        _SAVED_RESEARCH_GROUP_CAP = None
+        tool_loop_actions.set_research_group_cap_override(_cap_two)
+    else:
+        tool_loop_actions.set_research_group_cap_override(None)
     _write_debug_snapshot(sl)
     return True
 
@@ -627,13 +615,7 @@ def _op_kill_venv_worker(sl: Any, op: str) -> bool:
     global _VENV_WORKER_KILLS
     from plugin.scripting import venv_worker
 
-    with venv_worker._registry_lock:
-        managers = list(venv_worker._instances.values())
-    for mgr in managers:
-        warm = mgr._warm
-        if warm is not None and warm.is_alive():
-            warm.kill()
-            _VENV_WORKER_KILLS += 1
+    _VENV_WORKER_KILLS += venv_worker.kill_live_warm_processes()
     _write_debug_snapshot(sl)
     return True
 
@@ -2247,15 +2229,15 @@ def press_change(query_override: str | None = None, *, listener: Any = None) -> 
     _require_debug()
     sl = _require_listener(listener)
     if query_override is None:
-        query_override = getattr(sl, "_approval_query_for_engine", None) or ""
-    sl._events.finish_inline_web_approval(True, query_override=query_override)
+        query_override = sl.approval_query()
+    sl.finish_inline_web_approval(True, query_override=query_override)
 
 
 def press_reject(*, listener: Any = None) -> None:
     """HITL Reject (Clear-button overlay). Not ``STOP_CLICKED``."""
     _require_debug()
     sl = _require_listener(listener)
-    sl._events.finish_inline_web_approval(False)
+    sl.finish_inline_web_approval(False)
 
 
 def approval_active(*, listener: Any = None) -> bool:
@@ -2416,7 +2398,7 @@ def fire_audio_auto_stop(*, listener: Any = None) -> None:
     rec = _live_audio_recorder(listener=listener)
     if rec is None:
         return
-    rec._notify_auto_stop(rec.temp_filename)
+    rec.notify_auto_stop(rec.temp_filename)
 
 
 @dataclass(frozen=True)
@@ -2509,7 +2491,7 @@ _THREAD_VIOLATION_ORIG: Any = None
 def get_thread_guard_violations() -> int:
     """Count thread-guard violations reported since the first call (Packet R7).
 
-    Wraps ``thread_guard._notify_thread_violation`` (looked up at call time by the
+    Wraps ``thread_guard.notify_thread_violation`` (looked up at call time by the
     guard) so every violation in this soffice process is counted, not log-scraped.
     """
     _require_debug()
@@ -2517,14 +2499,14 @@ def get_thread_guard_violations() -> int:
     import plugin.framework.thread_guard as tg
 
     if _THREAD_VIOLATION_ORIG is None:
-        _THREAD_VIOLATION_ORIG = tg._notify_thread_violation
+        _THREAD_VIOLATION_ORIG = tg.notify_thread_violation
 
         def _counting_notify(msg: str) -> None:
             global _THREAD_VIOLATION_COUNT
             _THREAD_VIOLATION_COUNT += 1
             _THREAD_VIOLATION_ORIG(msg)
 
-        setattr(tg, "_notify_thread_violation", _counting_notify)
+        setattr(tg, "notify_thread_violation", _counting_notify)
     return _THREAD_VIOLATION_COUNT
 
 

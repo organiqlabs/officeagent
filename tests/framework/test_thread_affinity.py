@@ -256,7 +256,7 @@ def test_sync_host_dispatch_nesting_and_cleanup():
 
 
 def test_notify_thread_violation_never_blocks(monkeypatch):
-    """_notify_thread_violation must post asynchronously and never main.call (#402)."""
+    """notify_thread_violation must post asynchronously and never main.call (#402)."""
     from plugin.framework import queue_executor
 
     execute_called = False
@@ -282,6 +282,6 @@ def test_notify_thread_violation_never_blocks(monkeypatch):
     with tg._violation_ui_lock:
         tg._violation_dialog_open = False
 
-    tg._notify_thread_violation("test violation from background worker")
+    tg.notify_thread_violation("test violation from background worker")
     assert execute_called is False
     assert post_called is True

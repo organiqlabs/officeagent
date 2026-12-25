@@ -263,6 +263,19 @@ _instances: dict[str, PythonWorkerManager] = {}
 _registry_lock = threading.Lock()
 
 
+def kill_live_warm_processes() -> int:
+    """SIGKILL every live warm child across registered managers; return the kill count."""
+    with _registry_lock:
+        managers = list(_instances.values())
+    killed = 0
+    for mgr in managers:
+        warm = mgr._warm
+        if warm is not None and warm.is_alive():
+            warm.kill()
+            killed += 1
+    return killed
+
+
 @dataclass
 class _TurnState:
     """Replay guards for one request; survives an exception out of the read loop."""

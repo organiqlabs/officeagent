@@ -166,7 +166,7 @@ class background_if_dummy_thread:  # Named like a function: callers write ``with
             set_background_task(self._prev)
 
 
-def _notify_thread_violation(msg: str) -> None:
+def notify_thread_violation(msg: str) -> None:
     """Log always; post one dialog except under test_inline; the post is unscoped so Stop cannot drop it."""
     log.error(msg, stack_info=True)
     # Cycle: queue_executor imports thread_guard at module top.
@@ -228,7 +228,7 @@ def assert_main_thread(what: str) -> None:
     task = get_background_task_name() or threading.current_thread().name
     msg = "%s: %r touched UNO from background task %r; marshal via main.call()." % (THREAD_VIOLATION_MARK, what, task)
     if GUARD_ON:
-        _notify_thread_violation(msg)
+        notify_thread_violation(msg)
         raise RuntimeError(msg)
     log.warning(msg, stack_info=True)
 

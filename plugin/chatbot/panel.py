@@ -490,6 +490,14 @@ class SendButtonListener(BaseActionListener):
         """Whether a send turn is busy; sidebar mode switches must not rebind while one runs."""
         return self.sidebar_state.send.is_busy
 
+    def approval_query(self) -> str:
+        """Pending inline web-approval query text, or "" when none is waiting."""
+        return self._approval_query_for_engine or ""
+
+    def finish_inline_web_approval(self, approved: bool, query_override: str | None = None) -> None:
+        """Finish the pending inline web approval through the events controller."""
+        self._events.finish_inline_web_approval(approved, query_override=query_override)
+
     def _subscribe(self, bus: Any, event: str, handler: Any) -> None:
         """Track subscriptions for clean teardown in disposing.
 

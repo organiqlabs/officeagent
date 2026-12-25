@@ -1528,12 +1528,12 @@ def test_fake_tts_hold_only_intercepts_tts_commands(monkeypatch, _fake_hook_env)
         return _DummyProc()
 
     monkeypatch.setattr(subprocess, "Popen", _orig_popen)
-    monkeypatch.setattr(tts_service, "_popen_for_speech", _orig_popen_for_speech)
+    monkeypatch.setattr(tts_service, "popen_for_speech", _orig_popen_for_speech)
     try:
         fake_tts._apply_fake_tts("hold")
         subprocess.Popen(["firefox", "https://example.com"])
         subprocess.Popen(["/venv/bin/python", "/app/record_main.py", "--output", "a.wav"])
-        tts_service._popen_for_speech(["espeak", "-s", "160", "--stdin"], None)  # type: ignore[arg-type]
+        tts_service.popen_for_speech(["espeak", "-s", "160", "--stdin"], None)  # type: ignore[arg-type]
 
         assert seen_popen == [
             ["firefox", "https://example.com"],
@@ -1583,7 +1583,7 @@ def test_fake_stt_and_tts_preserve_orig_popen_and_compose(monkeypatch, _fake_hoo
         return SimpleNamespace(poll=lambda: 0, kill=lambda: None, pid=123)
 
     monkeypatch.setattr(subprocess, "Popen", _orig_popen)
-    monkeypatch.setattr(tts_service, "_popen_for_speech", _orig_popen_for_speech)
+    monkeypatch.setattr(tts_service, "popen_for_speech", _orig_popen_for_speech)
     try:
         fake_tts._apply_fake_tts("hold")
         fake_stt._apply_fake_stt("missing")
@@ -1596,7 +1596,7 @@ def test_fake_stt_and_tts_preserve_orig_popen_and_compose(monkeypatch, _fake_hoo
         subprocess.Popen(["/venv/bin/python", "-c", "print('ok')"])
         assert seen_popen[-1] == ["/venv/bin/python", "-c", "print('ok')"]
 
-        tts_service._popen_for_speech(["espeak", "-s", "160", "--stdin"], None)  # type: ignore[arg-type]
+        tts_service.popen_for_speech(["espeak", "-s", "160", "--stdin"], None)  # type: ignore[arg-type]
         assert seen_tts[-1][1:3] == ["-c", "import time; time.sleep(120)"]
 
         with pytest.raises(FileNotFoundError):
@@ -1604,7 +1604,7 @@ def test_fake_stt_and_tts_preserve_orig_popen_and_compose(monkeypatch, _fake_hoo
 
         # Clearing TTS leaves STT active; clearing STT restores _orig_popen.
         fake_tts._clear_fake_tts_in_process()
-        assert tts_service._popen_for_speech is _orig_popen_for_speech
+        assert tts_service.popen_for_speech is _orig_popen_for_speech
         with pytest.raises(FileNotFoundError):
             subprocess.Popen(["/venv/bin/python", "/app/record_main.py"])
 

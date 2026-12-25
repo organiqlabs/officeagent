@@ -240,7 +240,7 @@ def _read_stt_pipe(stream: Any, sink: list[str]) -> None:
     sink.append(data if isinstance(data, str) else "")
 
 
-def _run_cmd(
+def run_cmd(
     cmd: list[str],
     timeout: float,
     *,
@@ -397,7 +397,7 @@ def _transcribe_local(
     # Surface local Whisper weight download via on_status before transcription starts.
     notify_tts_status(_local_whisper_status(model_name), on_status)
     cmd = [py_exe, _WHISPER_SCRIPT, "--wav", wav_path, f"--model={model_name}"]
-    completed = _run_cmd(cmd, _TRANSCRIBE_TIMEOUT_SEC, on_spawn=on_spawn)
+    completed = run_cmd(cmd, _TRANSCRIBE_TIMEOUT_SEC, on_spawn=on_spawn)
     tail = completed.stderr.strip()[-500:]
 
     if completed.spawn_failed:

@@ -83,6 +83,17 @@ _speech_active: bool = False
 _speech_lock = threading.Lock()
 _current: Utterance | None = None
 
+
+def current_utterance() -> Utterance | None:
+    """The utterance currently speaking, if any (read seam for fake TTS tests)."""
+    return _current
+
+
+def set_current_utterance(utt: Utterance | None) -> None:
+    """Replace the current utterance (write seam for fake TTS tests)."""
+    global _current
+    _current = utt
+
 # Six clips is enough that a one-word sentence can be playing while the next
 # long sentence (and a few after it) are already synthesized.
 SPEECH_READY_MAX_CLIPS = 6
@@ -407,7 +418,7 @@ def _begin_utterance() -> Utterance:
     return utt
 
 
-def _end_utterance(utt: Utterance) -> bool:
+def end_utterance(utt: Utterance) -> bool:
     """Tear down per-reply state when the worker thread finishes."""
     global _speech_active
     with _speech_lock:
@@ -440,7 +451,7 @@ def _release_temp(path: str | None) -> None:
     _unlink_quiet(path)
 
 
-def _popen_for_speech(
+def popen_for_speech(
     cmd: list[str],
     cancel: SendCancellation,
     *,
@@ -653,7 +664,7 @@ def _play_audio_file(file_path: str, cancel: SendCancellation, rate: float = 1.0
         proc: subprocess.Popen[Any] | None = None
         try:
             log.info("Playing audio with command: %s", " ".join(cmd))
-            proc = _popen_for_speech(
+            proc = popen_for_speech(
                 cmd,
                 cancel,
                 stderr=subprocess.PIPE,
@@ -738,7 +749,7 @@ def _endpoint_chunks(text: str) -> list[str]:
     return [text[:cut].strip()] + _chunk_text(text[cut:].strip(), _DEFAULT_CHUNK_CHARS)
 
 
-def _speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) -> None:
+def speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) -> None:
     """Speak text using built-in OS speech synthesis utilities."""
     temp_txt: str | None = None
     try:
@@ -784,12 +795,12 @@ def _speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) ->
                     c_cmd = ["spd-say", "-r", str(rate_pct), "-w", "--", chunk]
                     chunk_proc: subprocess.Popen[Any] | None = None
                     try:
-                        chunk_proc = _popen_for_speech(c_cmd, cancel)
+                        chunk_proc = popen_for_speech(c_cmd, cancel)
                         if chunk_proc is None:
                             return
                         ret = chunk_proc.wait()
                     except OSError as exc:
-                        log.warning("_speak_system spd-say OSError: %s", exc)
+                        log.warning("speak_system spd-say OSError: %s", exc)
                         return
                     finally:
                         _clear_speech_proc(chunk_proc)
@@ -807,7 +818,7 @@ def _speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) ->
         proc: subprocess.Popen[Any] | None = None
         try:
             log.info("Speaking via system command: %s", " ".join(cmd[:3]))
-            proc = _popen_for_speech(
+            proc = popen_for_speech(
                 cmd,
                 cancel,
                 stdin=subprocess.PIPE if stdin_input is not None else None,
@@ -824,9 +835,9 @@ def _speak_system(text: str, speed: float = 1.0, *, cancel: SendCancellation) ->
                 proc.wait()
             log.info("System speech playback completed")
         except OSError as exc:
-            log.warning("_speak_system OS error: %s", exc)
+            log.warning("speak_system OS error: %s", exc)
         except Exception as exc:
-            log.debug("_speak_system error: %s", exc, exc_info=True)
+            log.debug("speak_system error: %s", exc, exc_info=True)
         finally:
             _clear_speech_proc(proc)
     finally:
@@ -927,7 +938,7 @@ def _run_synth(
         env=scrub_subprocess_env(dict(os.environ)),
         watch_bus=True,
     )
-    proc = _popen_for_speech(
+    proc = popen_for_speech(
         wrapped_cmd,
         cancel,
         stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL,
@@ -1228,7 +1239,7 @@ def _speak_local(
     py_exe = configured_venv_python()
     if not py_exe:
         _warn_no_venv(engine)
-        _speak_system(text, speed=speed, cancel=cancel)
+        speak_system(text, speed=speed, cancel=cancel)
         return
     if provider == "kokoro":
         lang = kokoro_g2p_lang(text, voice)
@@ -1248,7 +1259,7 @@ def _speak_local(
         )
     else:
         log.warning("Piper synthesis failed for voice %s; falling back to OS speech", voice)
-    _speak_system(text, speed=speed, cancel=cancel)
+    speak_system(text, speed=speed, cancel=cancel)
 
 
 def _synthesize_sentence_clip(
@@ -1295,7 +1306,7 @@ def _play_ready_queue(
             try:
                 played = clip.path and _play_audio_file(clip.path, cancel=cancel, rate=clip.rate)
                 if not played and not is_cancelled(cancel):
-                    _speak_system(clip.text, speed=speed, cancel=cancel)
+                    speak_system(clip.text, speed=speed, cancel=cancel)
             finally:
                 _release_temp(clip.path)
     finally:
@@ -1566,11 +1577,11 @@ def speak_text_async(
                     on_status=on_status,
                 )
             else:
-                _speak_system(clean, speed=speed_val, cancel=cancel)
+                speak_system(clean, speed=speed_val, cancel=cancel)
         except Exception as exc:
             log.exception("speak_text_async worker error: %s", exc)
         finally:
-            if _end_utterance(utt) and on_complete:
+            if end_utterance(utt) and on_complete:
                 best_effort(on_complete, "on_complete callback error")
 
     try:
@@ -1581,5 +1592,5 @@ def speak_text_async(
         # so end the utterance here; otherwise is_speaking() stays true and the sidebar Stop control
         # stays enabled.
         log.exception("speak_text_async: failed to start speech worker")
-        _end_utterance(utt)
+        end_utterance(utt)
         raise
