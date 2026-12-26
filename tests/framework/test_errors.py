@@ -30,6 +30,29 @@ class DummyTool(ToolBase):
         pass
 
 
+class CustomDisposedException(Exception):
+    pass
+
+
+class CustomRuntimeException(Exception):
+    pass
+
+
+class RuntimeException(Exception):
+    pass
+
+
+class BlankUnoMessage(Exception):
+    """Fake UNO exception: blank str(), message carried in ``Message``."""
+
+    def __init__(self, msg: str):
+        super().__init__("")
+        self.Message = msg
+
+    def __str__(self) -> str:
+        return ""
+
+
 class TestErrorHandling:
     def test_format_error_payload_writer_agent_exception(self):
         exc = WriterAgentException("Test message", code="TEST_CODE", details={"key": "value"})
@@ -301,12 +324,6 @@ class TestSuppressDisposed:
     def test_is_disposal_bare_runtime_not_disposal(self):
         from plugin.framework.errors import DocumentDisposedError, is_disposal
 
-        class CustomDisposedException(Exception):
-            pass
-
-        class CustomRuntimeException(Exception):
-            pass
-
         # Bare RuntimeException is a real UNO error, not dispose.
         assert not is_disposal(CustomRuntimeException(""))
         assert is_disposal(CustomDisposedException("Disposed"))
@@ -315,12 +332,6 @@ class TestSuppressDisposed:
 
     def test_disposal_predicates_truth_table(self):
         from plugin.framework.errors import DocumentDisposedError, document_is_disposed, is_disposal
-
-        class CustomDisposedException(Exception):
-            pass
-
-        class CustomRuntimeException(Exception):
-            pass
 
         class NoCallableDoc:
             getURL = "not_callable"
@@ -418,9 +429,6 @@ class TestSuppressDisposed:
     def test_suppress_disposed_swallows_runtime_exception_not_illegal_argument(self):
         from plugin.framework.errors import suppress_disposed
 
-        class RuntimeException(Exception):
-            pass
-
         class IllegalArgumentException(Exception):
             pass
 
@@ -480,9 +488,6 @@ def test_uno_call_reraises_writer_agent_exception():
 
 def test_uno_read_wraps_real_disposal_and_defaults_otherwise():
     from plugin.framework.errors import DocumentDisposedError, uno_read
-
-    class RuntimeException(Exception):
-        pass
 
     def boom(exc):
         def fn():
@@ -556,15 +561,7 @@ def test_format_error_message_urlerror_ssl_is_tls():
 def test_format_error_message_uses_uno_message_attribute():
     from plugin.framework.errors import format_error_message
 
-    class CustomUnoException(Exception):
-        def __init__(self, message: str):
-            super().__init__("")
-            self.Message = message
-
-        def __str__(self) -> str:
-            return ""
-
-    exc = CustomUnoException("sheet is protected")
+    exc = BlankUnoMessage("sheet is protected")
     msg = format_error_message(exc)
     assert "sheet is protected" in msg
 
@@ -572,19 +569,7 @@ def test_format_error_message_uses_uno_message_attribute():
 def test_uno_call_uses_uno_message():
     from plugin.framework.errors import UnoObjectError, uno_call
 
-    class CustomUnoException(Exception):
-        def __init__(self, message: str):
-            super().__init__("")
-            self.Message = message
-
-        def __str__(self) -> str:
-            return ""
-
-    class RuntimeException(Exception):
-        def __str__(self) -> str:
-            return ""
-
-    exc = CustomUnoException("sheet is protected")
+    exc = BlankUnoMessage("sheet is protected")
 
     def _raise_exc():
         raise exc
@@ -614,23 +599,15 @@ def test_resolve_exception_message_total():
         def Message(self) -> str:
             raise RuntimeError("Message exploded")
 
-    class BlankStrWithMessage(Exception):
-        def __init__(self, msg: str):
-            super().__init__("")
-            self.Message = msg
-
-        def __str__(self) -> str:
-            return ""
-
     assert resolve_exception_message(StrExplodes()) == "StrExplodes"
     assert format_error_message(StrExplodes()) == "StrExplodes"
 
     assert resolve_exception_message(MsgExplodes()) == "MsgExplodes"
     assert format_error_message(MsgExplodes()) == "MsgExplodes"
 
-    assert resolve_exception_message(BlankStrWithMessage("uno message")) == "uno message"
-    assert format_error_message(BlankStrWithMessage("uno message")) == "uno message"
-    assert format_error_payload(ToolExecutionError(BlankStrWithMessage("uno message")))["message"] == "uno message"
+    assert resolve_exception_message(BlankUnoMessage("uno message")) == "uno message"
+    assert format_error_message(BlankUnoMessage("uno message")) == "uno message"
+    assert format_error_payload(ToolExecutionError(BlankUnoMessage("uno message")))["message"] == "uno message"
 
     class UnoEmptyMessage(Exception):
         __pyunostruct__ = "com.sun.star.uno.RuntimeException"
@@ -698,15 +675,7 @@ def test_is_document_disposed_handles_exploding_attributes():
 
 
 def test_writer_agent_exception_unified_message():
-    class BlankWithUnoMessage(Exception):
-        def __init__(self, msg: str):
-            super().__init__("")
-            self.Message = msg
-
-        def __str__(self) -> str:
-            return ""
-
-    exc_uno = BlankWithUnoMessage("UNO detail")
+    exc_uno = BlankUnoMessage("UNO detail")
     tool_err = ToolExecutionError(exc_uno)
     assert str(tool_err) == "UNO detail"
     assert tool_err.args[0] == "UNO detail"
@@ -725,9 +694,6 @@ def test_reraise_if_disposed_preserves_instance():
         pass
 
     LocalDisposedException.__name__ = "com.sun.star.lang.DisposedException"
-
-    class RuntimeException(Exception):
-        pass
 
     orig = DocumentDisposedError("keep this", object_type="TextRange", details={"line": 7})
     with pytest.raises(DocumentDisposedError) as exc_info:
