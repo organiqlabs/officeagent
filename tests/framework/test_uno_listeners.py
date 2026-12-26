@@ -26,6 +26,8 @@ from plugin.framework.uno_listeners import (
     BaseTerminateListener,
     CallbackListener,
     ListenerBoundary,
+    _controller_model,
+    controller_alive,
     install_view_doc_listener,
 )
 from plugin.tests.testing_utils import DisposedException
@@ -665,3 +667,18 @@ def test_base_focus_listener_dispatches_events():
     listener.focusGained(ev)
     listener.focusLost(ev)
     assert seen == ["gained", "lost"]
+
+
+def test_controller_model_unifies_alive_and_unload_lookups() -> None:
+    model = MagicMock()
+    live = MagicMock()
+    live.getModel.return_value = model
+    assert _controller_model(live) is model
+    assert controller_alive(live) is True
+
+    broken = MagicMock()
+    broken.getModel.side_effect = RuntimeError("disposed")
+    assert _controller_model(broken) is None
+    assert controller_alive(broken) is False
+    assert _controller_model(None) is None
+    assert controller_alive(None) is False

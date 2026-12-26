@@ -658,12 +658,17 @@ class BaseStatusListener(BaseListener, _XStatusListenerParent):
         pass
 
 
+def _controller_model(controller: Any) -> Any | None:
+    """The controller's model, or None when it has none or the lookup fails."""
+    try:
+        return controller.getModel()
+    except Exception:
+        return None
+
+
 def controller_alive(controller: Any) -> bool:
     """Pruning must never raise: uno_read re-raises real disposal."""
-    try:
-        return controller.getModel() is not None
-    except Exception:
-        return False
+    return _controller_model(controller) is not None
 
 
 class _NewDocListener(BaseDocumentEventListener):
@@ -687,12 +692,7 @@ class _NewDocListener(BaseDocumentEventListener):
         if self._on_unload is None:
             return
         controller = Event.ViewController
-        model = None
-        if controller is not None:
-            try:
-                model = controller.getModel()
-            except Exception:
-                model = None
+        model = _controller_model(controller)
         self._on_unload(model if model is not None else Event.Source)
 
     def _on_view_or_load_event(self, Event: Any) -> None:
