@@ -117,9 +117,8 @@ def writeragent_finish(
     bootstrap_mod.mark_initialized()
 
     module_phase_failed = False
-    modules = loaded_modules()
     try:
-        modules.extend(ModuleLoader.load_modules(services))
+        new_modules = ModuleLoader.load_modules(services)
     except Exception as exc:
         module_phase_failed = True
         log.exception("bootstrap failed while loading modules")
@@ -128,12 +127,14 @@ def writeragent_finish(
         # Drop the half-built registries too: get_services()/get_tools() only retry
         # bootstrap while the globals are None, so publishing them here would
         # serve the half-built pair instead of the retry this branch promises.
-        if not modules:
+        if not loaded_modules():
             _clear_published()
             bootstrap_mod.mark_uninitialized()
             return
+    else:
+        _extend_loaded_modules(new_modules)
 
-    for mod in modules:
+    for mod in loaded_modules():
         try:
             mod.start_background(services)
         except Exception as exc:
@@ -252,9 +253,19 @@ def set_tools(tools: ToolRegistry) -> None:
     _tools = tools
 
 
+def _extend_loaded_modules(new_modules: list[ModuleBase]) -> None:
+    """Append freshly loaded modules to the registry that bootstrap finish publishes."""
+    _modules.extend(new_modules)
+
+
 def loaded_modules() -> list[ModuleBase]:
-    """The live list of loaded modules; bootstrap finish extends it in place."""
-    return _modules
+    """A copy of the loaded-module registry.
+
+    Callers get a snapshot they may freely mutate; command dispatch reads the
+    registry itself, so only bootstrap finish changes it, through
+    _extend_loaded_modules().
+    """
+    return list(_modules)
 
 
 def terminate_listener() -> Any | None:

@@ -70,6 +70,35 @@ print("RETRY_OK")
     assert "RETRY_OK" in result.stdout
 
 
+def test_loaded_modules_returns_copy_not_the_registry() -> None:
+    """Mutating the loaded_modules() result must not change command dispatch.
+
+    The getter hands out a snapshot; the registry itself only changes through
+    the internal _extend_loaded_modules() path used by bootstrap finish.
+    """
+    program = """
+import sys
+from types import SimpleNamespace
+
+sys.path.insert(0, ".")
+import plugin.app as app
+
+fake = SimpleNamespace(name="fakeprobe")
+app._extend_loaded_modules([fake])
+snapshot = app.loaded_modules()
+assert snapshot == [fake]
+snapshot.append(SimpleNamespace(name="injected"))
+snapshot.clear()
+assert app.loaded_modules() == [fake], "mutating the returned list changed the registry"
+mod, mod_name, action = app._module_for_command("fakeprobe.run")
+assert mod is fake and mod_name == "fakeprobe" and action == "run"
+print("COPY_OK")
+"""
+    result = subprocess.run([sys.executable, "-c", program], cwd=str(_ROOT), capture_output=True, text=True, timeout=120, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "COPY_OK" in result.stdout
+
+
 def test_getters_raise_without_bootstrap_and_never_load_modules() -> None:
     """Unbootstrapped get_services()/get_tools() raise BOOTSTRAP_FAILED; menu getters stay static.
 
