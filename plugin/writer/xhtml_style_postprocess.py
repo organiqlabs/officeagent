@@ -2400,6 +2400,45 @@ class _SemanticTransformer(HtmlPassthroughParser):
         self._out.append(self.get_starttag_text() or ("<%s/>" % tag))
         self._bookmarks.on_startendtag(t, attrs, self._out, tag_index=tag_index)
 
+    def _finish_closed_block(self, entry: _OpenBlock) -> bool:
+        """Trim tab-handling newlines and drop a deleted/emptied block. True when the block was dropped."""
+        is_para_block = entry.is_block and entry.tag not in ("li", "ul", "ol")
+        if entry.has_tab_handling:
+            for idx in entry.br_newline_indices:
+                if idx < len(self._out) and self._out[idx].startswith("\n"):
+                    self._out[idx] = self._out[idx][1:]
+            # body.xsl:592,608 emit trailing newlines after every node in a tabHandling <p>.
+            while len(self._out) > entry.start + 1:
+                tail = self._out[-1]
+                if not tail:
+                    self._out.pop()
+                elif tail.endswith("\n"):
+                    trimmed = tail.rstrip("\n")
+                    if trimmed:
+                        self._out[-1] = trimmed
+                        break
+                    self._out.pop()
+                else:
+                    break
+        # Drop the block only at its end tag so inner spans and list labels go with it.
+        # Propagating lost_child collapses an emptied <li>/<ul>/<ol> while keeping live empty lists.
+        if entry.is_block and (
+            entry.deleted or (entry.lost_child and not "".join(self._out[entry.start + 1 :]).strip())
+        ):
+            del self._out[entry.start:]
+            self._bookmarks.block_closed(
+                self._out,
+                is_para_block=is_para_block,
+                deleted_from=entry.start,
+                block_stack=self._block_stack,
+            )
+            if self._block_stack:
+                self._block_stack[-1].lost_child = True
+            return True
+        if is_para_block:
+            self._bookmarks.block_closed(self._out, is_para_block=True)
+        return False
+
     def handle_endtag(self, tag: str) -> None:
         # crosshair: off
         self._flush_pending_bare_span()
@@ -2448,41 +2487,8 @@ class _SemanticTransformer(HtmlPassthroughParser):
             self._table_depth -= 1
         if self._block_stack and self._block_stack[-1].tag == t:
             entry = self._block_stack.pop()
-            is_para_block = entry.is_block and entry.tag not in ("li", "ul", "ol")
-            if entry.has_tab_handling:
-                for idx in entry.br_newline_indices:
-                    if idx < len(self._out) and self._out[idx].startswith("\n"):
-                        self._out[idx] = self._out[idx][1:]
-                # body.xsl:592,608 emit trailing newlines after every node in a tabHandling <p>.
-                while len(self._out) > entry.start + 1:
-                    tail = self._out[-1]
-                    if not tail:
-                        self._out.pop()
-                    elif tail.endswith("\n"):
-                        trimmed = tail.rstrip("\n")
-                        if trimmed:
-                            self._out[-1] = trimmed
-                            break
-                        self._out.pop()
-                    else:
-                        break
-            # Drop the block only at its end tag so inner spans and list labels go with it.
-            # Propagating lost_child collapses an emptied <li>/<ul>/<ol> while keeping live empty lists.
-            if entry.is_block and (
-                entry.deleted or (entry.lost_child and not "".join(self._out[entry.start + 1:]).strip())
-            ):
-                del self._out[entry.start:]
-                self._bookmarks.block_closed(
-                    self._out,
-                    is_para_block=is_para_block,
-                    deleted_from=entry.start,
-                    block_stack=self._block_stack,
-                )
-                if self._block_stack:
-                    self._block_stack[-1].lost_child = True
+            if self._finish_closed_block(entry):
                 return
-            if is_para_block:
-                self._bookmarks.block_closed(self._out, is_para_block=True)
         self._out.append("</%s>" % tag)
 
 
