@@ -492,13 +492,29 @@ _SVG_SUB_H = 16
 _SVG_GAP = 8
 _SVG_ROW_H = 22
 # class, light fill, light text — CSS overrides fills in dark mode.
+# Covers every value job_conclusion can return (terminal conclusions, the
+# queued/in-progress status family, and its "unknown" fallback) plus the
+# synthetic "no run"; timed_out/startup_failure share failure's red style.
+# _DEFAULT_CONCLUSION_STYLE stays as the fallback for future API values.
 _CONCLUSION_STYLE: dict[str, tuple[str, str, str]] = {
     "success": ("ok", "#cfc", "#1a7f37"),
     "failure": ("fail", "#fcc", "#b31d28"),
+    "timed_out": ("fail", "#fcc", "#b31d28"),
+    "startup_failure": ("fail", "#fcc", "#b31d28"),
     "cancelled": ("cancel", "#eee", "#59636e"),
+    "skipped": ("cancel", "#eee", "#59636e"),
+    "neutral": ("cancel", "#eee", "#59636e"),
+    "stale": ("cancel", "#eee", "#59636e"),
+    "action_required": ("prog", "#ffc", "#9a6700"),
     "in_progress": ("prog", "#ffc", "#9a6700"),
     "in-progress": ("prog", "#ffc", "#9a6700"),
+    "queued": ("prog", "#ffc", "#9a6700"),
+    "waiting": ("prog", "#ffc", "#9a6700"),
+    "requested": ("prog", "#ffc", "#9a6700"),
+    "pending": ("prog", "#ffc", "#9a6700"),
     "no run": ("norun", "#f6f8fa", "#59636e"),
+    "completed": ("unk", "#fff", "#111"),
+    "unknown": ("unk", "#fff", "#111"),
 }
 _DEFAULT_CONCLUSION_STYLE = ("unk", "#fff", "#111")
 
@@ -600,6 +616,9 @@ def render_html(rows: list[StatusRow], *, repo: str, generated_at: str) -> str:
         css = row.conclusion.replace(" ", "-")
         body_rows.append(f'<tr><td>{_cell(row.suite)}</td><td>{_cell(row.os)}</td><td class="{_cell(css)}">{_cell(row.conclusion)}</td><td><code>{_cell(row.sha)}</code></td><td>{_cell(row.when)}</td><td>{link}</td></tr>')
     table_body = "\n".join(body_rows)
+    # HTML tints come from the same style map as the SVG, so the two outputs
+    # cannot drift on a conclusion the map already knows.
+    conclusion_css = "".join(f"td.{conclusion.replace(' ', '-')} {{ background: {bg}; }}\n" for conclusion, (_css, bg, _ink) in _CONCLUSION_STYLE.items())
     return (
         "<!DOCTYPE html>\n"
         '<html lang="en">\n'
@@ -616,12 +635,7 @@ def render_html(rows: list[StatusRow], *, repo: str, generated_at: str) -> str:
         "  table { table-layout: fixed; width: 100%; }\n"
         "  th, td { overflow-wrap: anywhere; }\n"
         "}\n"
-        "td.success { background: #cfc; }\n"
-        "td.failure { background: #fcc; }\n"
-        "td.cancelled { background: #eee; }\n"
-        "td.in_progress { background: #ffc; }\n"
-        "td.in-progress { background: #ffc; }\n"
-        "td.no-run { background: #f6f8fa; }\n"
+        f"{conclusion_css}"
         "</style>\n"
         "</head>\n"
         "<body>\n"

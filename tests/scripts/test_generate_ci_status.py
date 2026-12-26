@@ -768,6 +768,37 @@ def test_render_html_styles_no_run_and_in_progress_cells() -> None:
     assert "td.in-progress { background: #ffc; }" in html
 
 
+def test_every_known_conclusion_has_an_explicit_style() -> None:
+    """Every value job_conclusion can emit is styled in both renderers; timed_out reads as failure."""
+    from scripts.generate_ci_status import _CONCLUSION_STYLE, _conclusion_style
+
+    known = {
+        "success",
+        "failure",
+        "timed_out",
+        "startup_failure",
+        "cancelled",
+        "skipped",
+        "neutral",
+        "stale",
+        "action_required",
+        "in_progress",
+        "in-progress",
+        "queued",
+        "waiting",
+        "requested",
+        "pending",
+        "completed",
+        "unknown",
+        "no run",
+    }
+    assert known <= _CONCLUSION_STYLE.keys()
+    assert _conclusion_style("timed_out") == _conclusion_style("failure")
+    html = render_html([], repo="KeithCu/writeragent", generated_at="2026-09-03T00:00:00Z")
+    for conclusion in known:
+        assert f"td.{conclusion.replace(' ', '-')} " in html, conclusion
+
+
 def test_render_html_has_viewport_meta_and_wrapping_cells() -> None:
     """Narrow viewports reflow instead of scrolling sideways at the long run URL."""
     rows = [StatusRow(suite="Suite", os="ubuntu-latest", conclusion="success", sha="96912c4", when="2026-09-03T18:15:33Z", run_url="https://github.com/KeithCu/writeragent/actions/runs/33788378302")]
