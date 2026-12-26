@@ -2557,7 +2557,13 @@ _EXPORT_SPACE_PAIRS_RE = re.compile(r"(?:\xa0 ){4,}")
 
 def _text_tail(text: str) -> str:
     """The last characters of *text* without spaces, enough to tell places in a document apart."""
-    return "".join(ch for ch in text[-200:] if ch == "\t" or not ch.isspace())[-8:]
+    chars: list[str] = []
+    for ch in reversed(text[-200:]):
+        if ch == "\t" or not ch.isspace():
+            chars.append(ch)
+            if len(chars) == 8:
+                break
+    return "".join(reversed(chars))
 
 
 def _trailing_space_count(text: str, prior: int = 0) -> int:

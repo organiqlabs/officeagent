@@ -25,6 +25,9 @@ _deal_lo_formula_ok = _deal_lo_formula_ok_pytest
 # Track both "..." and '...' literals plus {...} depth so ';' inside quoted sheet names
 # or array constants is not rewritten to ','.
 def _scan_quotes(s: str) -> str:
+    if ";" not in s:
+        # Nothing to rewrite and no empty-argument collapse (that only follows a ';').
+        return s
     out: list[str] = []
     i = 0
     quote = ""  # open text literal or quoted sheet name

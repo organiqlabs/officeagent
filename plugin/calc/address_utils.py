@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 from typing import Any
 
 from plugin.framework.deal_shim import DEAL_MAX_CELL_REF, DEAL_MAX_COL_INDEX, DEAL_MAX_COL_LETTERS, DEAL_MAX_ROW_INDEX, ascii_bounded, deal, inverse_ensure
@@ -100,6 +101,7 @@ _SHEET_PREFIX = re.compile(
 )
 
 
+@lru_cache(maxsize=8192)
 def split_sheet_prefix(ref: str) -> tuple[str | None, str]:
     """Split a reference into ``(sheet_name, address)``.
 
@@ -308,6 +310,7 @@ def format_range_address(addr: Any, *, collapse_single: bool = False) -> str:
     )
 
 
+@lru_cache(maxsize=8192)
 def _canonical(ref: str, *, casefold_sheet: bool = False, keep_absolute: bool = False) -> str:
     s = ref.strip()
     if not s:
