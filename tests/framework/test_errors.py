@@ -1132,6 +1132,18 @@ def _sys_modules_uno_exc(node: object, arities: dict[tuple[str, str], int]) -> i
     return None
 
 
+def _argument_scope(args: ast.arguments) -> dict[str, object]:
+    """Parameter bindings for one function/lambda scope (names mapped to None)."""
+    scope: dict[str, object] = {}
+    for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs):
+        scope[arg.arg] = None
+    if args.vararg:
+        scope[args.vararg.arg] = None
+    if args.kwarg:
+        scope[args.kwarg.arg] = None
+    return scope
+
+
 def _find_partial_uno_exception_calls(
     source: str,
     filename: str,
@@ -1230,14 +1242,7 @@ def _find_partial_uno_exception_calls(
             for item in (*node.decorator_list, *node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)):
                 self.visit(item)
             self._bind(node.name, None)
-            new_scope: dict[str, object] = {}
-            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
-                new_scope[arg.arg] = None
-            if node.args.vararg:
-                new_scope[node.args.vararg.arg] = None
-            if node.args.kwarg:
-                new_scope[node.args.kwarg.arg] = None
-            self.scopes.append((new_scope, False))
+            self.scopes.append((_argument_scope(node.args), False))
             for stmt in node.body:
                 self.visit(stmt)
             self.scopes.pop()
@@ -1248,14 +1253,7 @@ def _find_partial_uno_exception_calls(
         def visit_Lambda(self, node: ast.Lambda) -> None:
             for item in (*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)):
                 self.visit(item)
-            new_scope: dict[str, object] = {}
-            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
-                new_scope[arg.arg] = None
-            if node.args.vararg:
-                new_scope[node.args.vararg.arg] = None
-            if node.args.kwarg:
-                new_scope[node.args.kwarg.arg] = None
-            self.scopes.append((new_scope, False))
+            self.scopes.append((_argument_scope(node.args), False))
             self.visit(node.body)
             self.scopes.pop()
 
