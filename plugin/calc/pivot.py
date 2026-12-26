@@ -286,6 +286,10 @@ def _measure_pivot_size(doc: Any, dest_sheet: Any, dp_tables: Any, pivot_name: s
         raise
     except Exception as exc:
         reraise_if_disposed(exc)
+        # Log and fall through with size=None: callers fall back to a 1x1
+        # estimate or a destination-cell refusal, so the probe failure must
+        # stay visible instead of looking like an unmeasurable pivot.
+        log.exception("Probing pivot %r failed; its size is unknown", pivot_name)
     if not group.rolled_back:
         _drop_stray_pivot(dp_tables, pivot_name, "remove probe pivot")
     return size

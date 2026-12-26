@@ -683,6 +683,26 @@ def test_pivot_measure_propagates_rollback_failed_and_insert_overflow_cleans_up(
     dp_overflow.removeByName.assert_called_once_with("OverflowPivot")
 
 
+def test_pivot_measure_logs_probe_failure_and_returns_none(caplog):
+    from plugin.calc.pivot import _measure_pivot_size
+
+    # A probe insert failure must stay visible in the log: returning None alone
+    # is indistinguishable from an unmeasurable pivot to the caller.
+    dp_probe = MagicMock()
+    dp_probe.insertNewByName.side_effect = RuntimeError("probe insert failed")
+    sheet_probe = _sheet("Sheet1", dp=dp_probe)
+    doc_probe = _doc(sheet_probe)
+    doc_probe.getUndoManager.return_value = FakeUndoManager(drop_empty=True)
+
+    with caplog.at_level("ERROR", logger="plugin.calc.pivot"):
+        size = _measure_pivot_size(doc_probe, sheet_probe, dp_probe, "ProbePivot", 0, MagicMock, used_end=(1, 2))
+
+    assert size is None
+    failures = [record for record in caplog.records if record.name == "plugin.calc.pivot" and record.exc_info is not None]
+    assert len(failures) == 1
+    assert "ProbePivot" in failures[0].getMessage()
+
+
 def test_pivot_create_keeps_pivot_on_undo_context_leak():
     class _LeakingUndoManager(FakeUndoManager):
         def leaveUndoContext(self) -> None:
