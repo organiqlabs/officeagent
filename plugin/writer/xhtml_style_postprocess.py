@@ -1139,6 +1139,37 @@ def inject_attr(start_tag: str, attr: str) -> str:
     return start_tag + attr
 
 
+def _inject_block_attrs(
+    raw: str,
+    *,
+    token: str | None,
+    para_css: str,
+    list_style: str | None,
+    list_id: str | None,
+    list_level: int,
+    list_restart: int | None,
+    list_unnumbered: bool,
+) -> str:
+    """Stamp the resolved dialog/list metadata onto one block start tag as data-lo-* attributes."""
+    if token:
+        raw = inject_attr(raw, ' data-lo-style="%s"' % _html.escape(token, quote=True))
+    if para_css:
+        # ODF values are unescaped before this (a font name can contain "). Without
+        # quote=True the injected attribute closes early and the tag is not well-formed.
+        raw = inject_attr(raw, ' data-lo-para="%s"' % _html.escape(para_css, quote=True))
+    if list_style:
+        raw = inject_attr(raw, ' data-lo-list="%s"' % _html.escape(list_style, quote=True))
+    if list_id:
+        raw = inject_attr(raw, ' data-lo-list-id="%s"' % _html.escape(list_id, quote=True))
+    if list_level > 0:
+        raw = inject_attr(raw, ' data-lo-list-level="%d"' % list_level)
+    if list_restart is not None:
+        raw = inject_attr(raw, ' data-lo-list-restart="%d"' % list_restart)
+    if list_unnumbered:
+        raw = inject_attr(raw, ' data-lo-list-unnumbered="true"')
+    return raw
+
+
 def _attr_value(attrs: list[tuple[str, str | None]], key: str) -> str:
     # crosshair: off
     for k, v in attrs:
@@ -1986,23 +2017,16 @@ class _SemanticTransformer(HtmlPassthroughParser):
             self._block_stack[-1].colored = True
         if raw_suffix is not None and (case := self._para_case.get(raw_suffix)):
             raw = edit_style_attr(raw, lambda css: add_css(css, case))
-        if token:
-            raw = inject_attr(raw, ' data-lo-style="%s"' % _html.escape(token, quote=True))
-        if para_css:
-            # ODF values are unescaped before this (a font name can contain "). Without
-            # quote=True the injected attribute closes early and the tag is not well-formed.
-            raw = inject_attr(raw, ' data-lo-para="%s"' % _html.escape(para_css, quote=True))
-        if list_style:
-            raw = inject_attr(raw, ' data-lo-list="%s"' % _html.escape(list_style, quote=True))
-        if list_id:
-            raw = inject_attr(raw, ' data-lo-list-id="%s"' % _html.escape(list_id, quote=True))
-        if list_level > 0:
-            raw = inject_attr(raw, ' data-lo-list-level="%d"' % list_level)
-        if list_restart is not None:
-            raw = inject_attr(raw, ' data-lo-list-restart="%d"' % list_restart)
-        if list_unnumbered:
-            raw = inject_attr(raw, ' data-lo-list-unnumbered="true"')
-        return raw
+        return _inject_block_attrs(
+            raw,
+            token=token,
+            para_css=para_css,
+            list_style=list_style,
+            list_id=list_id,
+            list_level=list_level,
+            list_restart=list_restart,
+            list_unnumbered=list_unnumbered,
+        )
 
     def _rewrite_section_div(self, raw: str, attrs: list[tuple[str, str | None]]) -> str:
         # crosshair: off
