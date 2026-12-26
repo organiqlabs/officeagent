@@ -605,11 +605,17 @@ def render_html(rows: list[StatusRow], *, repo: str, generated_at: str) -> str:
         '<html lang="en">\n'
         "<head>\n"
         '<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         "<title>OfficeAgent CI status</title>\n"
         "<style>\n"
         "body { font-family: sans-serif; margin: 1em; }\n"
-        "table { border-collapse: collapse; }\n"
-        "th, td { border: 1px solid #333; padding: 4px 8px; text-align: left; }\n"
+        "table { border-collapse: collapse; max-width: 100%; }\n"
+        "th, td { border: 1px solid #333; padding: 4px 8px; text-align: left; overflow-wrap: break-word; }\n"
+        "a, code { overflow-wrap: anywhere; }\n"
+        "@media (max-width: 480px) {\n"
+        "  table { table-layout: fixed; width: 100%; }\n"
+        "  th, td { overflow-wrap: anywhere; }\n"
+        "}\n"
         "td.success { background: #cfc; }\n"
         "td.failure { background: #fcc; }\n"
         "td.cancelled { background: #eee; }\n"

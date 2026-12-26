@@ -766,3 +766,12 @@ def test_render_html_styles_no_run_and_in_progress_cells() -> None:
     assert 'class="in-progress"' in html
     assert "td.no-run { background: #f6f8fa; }" in html
     assert "td.in-progress { background: #ffc; }" in html
+
+
+def test_render_html_has_viewport_meta_and_wrapping_cells() -> None:
+    """Narrow viewports reflow instead of scrolling sideways at the long run URL."""
+    rows = [StatusRow(suite="Suite", os="ubuntu-latest", conclusion="success", sha="96912c4", when="2026-09-03T18:15:33Z", run_url="https://github.com/KeithCu/writeragent/actions/runs/33788378302")]
+    page = render_html(rows, repo="KeithCu/writeragent", generated_at="2026-09-03T18:30:00Z")
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page
+    assert "overflow-wrap: anywhere" in page
+    assert "max-width: 100%" in page
