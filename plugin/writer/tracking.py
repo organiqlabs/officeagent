@@ -57,6 +57,10 @@ def _identity_keys(objs: list[Any]) -> list[tuple[Any, ...]] | None:
             hash(k)
             keys.append(k)
         except Exception:
+            # Callers turn None into a generic "couldn't read identity" refusal,
+            # so without this the UNO/hash failure behind it is unrecoverable
+            # from logs.
+            log.exception("tracking: could not read a redline identity key")
             return None
     return keys
 

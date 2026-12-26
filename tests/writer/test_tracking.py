@@ -684,6 +684,26 @@ def test_track_changes_stop_with_pending_changes_in_off_mode_omits_record_wait_n
     assert "tracking_stop has no effect on agent edits" not in res["warning"]
 
 
+def test_identity_keys_logs_failure_before_returning_none(monkeypatch, caplog):
+    """A failed identity read is logged before _identity_keys returns None.
+
+    Callers turn None into a generic refusal, so the logged exception is the
+    only record of why the identity could not be read.
+    """
+    import logging
+
+    from plugin.writer import tracking
+
+    def _boom(_redline):
+        raise RuntimeError("identity boom")
+
+    monkeypatch.setattr(tracking, "redline_identity_key", _boom)
+    with caplog.at_level(logging.ERROR, logger=tracking.log.name):
+        assert tracking._identity_keys([object()]) is None
+    assert "could not read a redline identity key" in caplog.text
+    assert "identity boom" in caplog.text
+
+
 def test_hidden_markup_overlap_other_bounds_error_omits_shown_index():
     from plugin.writer.tracking import _overlap_refusal
 
