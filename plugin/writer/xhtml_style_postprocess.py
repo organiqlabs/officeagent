@@ -2290,6 +2290,53 @@ class _SemanticTransformer(HtmlPassthroughParser):
         super().handle_charref(name)
         self._bookmarks.char_ref(is_nbsp=is_nbsp, out=self._out)
 
+    def _dispatch_starttag(
+        self, t: str, raw: str, attrs: list[tuple[str, str | None]], *, in_list_parent: bool
+    ) -> tuple[str, bool]:
+        """Route one start tag to its rewrite; returns (tag html, is paragraph block)."""
+        # A list paragraph is a direct child of <li> outside tables; odf2xhtml emits it as
+        # <p> or, when it holds a frame (e.g. an image), as a bare-class <div>. Frame
+        # wrappers and paragraphs inside text frames sit deeper and are not list paragraphs.
+        in_list_item = self._table_depth == 0 and in_list_parent
+        if t == "table":
+            self._table_depth += 1
+            return raw, False
+        if t in BLOCK_TAGS or (t == "div" and (in_list_item or _has_para_class(_attr_value(attrs, "class")))):
+            # A paragraph that holds a frame (an image) is exported as <div class="paragraph-X">:
+            # it is one Writer paragraph, so it gets its data-lo-style like a <p>. Without it the
+            # write side's positional styles would skip that paragraph and shift the next ones.
+            if t == "li" and self._table_depth == 0:
+                start_val = self._list_restarts.get(self._li_index)
+                self._li_index += 1
+                self._li_has_restart = start_val is not None
+                if start_val is not None:
+                    raw = inject_attr(raw, ' data-lo-list-restart="%d"' % start_val)
+            list_continuation = False
+            if in_list_item:
+                li_block = self._block_stack[-1]
+                list_continuation = li_block.para_count > 0
+                li_block.para_count += 1
+            self._block_stack.append(_OpenBlock(t, len(self._out), in_list=in_list_parent))
+            return self._rewrite_block(raw, attrs, in_list=in_list_item, list_continuation=list_continuation), t != "li"
+        if t in ("ul", "ol"):
+            self._block_stack.append(_OpenBlock(t, len(self._out)))
+            return raw, False
+        if t == "div":
+            # Track every div so an inner </div> cannot pop an outer <div class="paragraph-X"> early.
+            self._block_stack.append(_OpenBlock(t, len(self._out), is_block=False))
+            return self._rewrite_section_div(raw, attrs), False
+        if t == "span":
+            self._inline_depth += 1
+            return self._rewrite_span(raw, attrs), False
+        if t == "a":
+            self._in_link = bool(_attr_value(attrs, "href"))
+            return self._rewrite_anchor(raw, attrs), False
+        if t == "br" and self._in_plain_p(outside_tab_span=False):
+            self._after_br = True
+        elif t not in _NON_INLINE_TAGS:
+            self._inline_depth += 1
+        return raw, False
+
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # crosshair: off
         self._flush_pending_bare_span()
@@ -2320,53 +2367,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
         if t in _RESET_NBSP_TAGS:
             self._reset_line_state()
         in_list_parent = bool(self._block_stack) and self._block_stack[-1].tag == "li"
-        # A list paragraph is a direct child of <li> outside tables; odf2xhtml emits it as
-        # <p> or, when it holds a frame (e.g. an image), as a bare-class <div>. Frame
-        # wrappers and paragraphs inside text frames sit deeper and are not list paragraphs.
-        in_list_item = self._table_depth == 0 and in_list_parent
-        is_para_block = False
-        tag_html = raw
-        if t == "table":
-            self._table_depth += 1
-        elif t in BLOCK_TAGS or (
-            t == "div" and (in_list_item or _has_para_class(_attr_value(attrs, "class")))
-        ):
-            # A paragraph that holds a frame (an image) is exported as <div class="paragraph-X">:
-            # it is one Writer paragraph, so it gets its data-lo-style like a <p>. Without it the
-            # write side's positional styles would skip that paragraph and shift the next ones.
-            if t == "li" and self._table_depth == 0:
-                start_val = self._list_restarts.get(self._li_index)
-                self._li_index += 1
-                self._li_has_restart = start_val is not None
-                if start_val is not None:
-                    raw = inject_attr(raw, ' data-lo-list-restart="%d"' % start_val)
-            list_continuation = False
-            if in_list_item:
-                li_block = self._block_stack[-1]
-                list_continuation = li_block.para_count > 0
-                li_block.para_count += 1
-            self._block_stack.append(_OpenBlock(t, len(self._out), in_list=in_list_parent))
-            tag_html = self._rewrite_block(
-                raw, attrs, in_list=in_list_item, list_continuation=list_continuation
-            )
-            is_para_block = t != "li"
-        elif t in ("ul", "ol"):
-            self._block_stack.append(_OpenBlock(t, len(self._out)))
-        elif t == "div":
-            # Track every div so an inner </div> cannot pop an outer <div class="paragraph-X"> early.
-            self._block_stack.append(_OpenBlock(t, len(self._out), is_block=False))
-            tag_html = self._rewrite_section_div(raw, attrs)
-        elif t == "span":
-            self._inline_depth += 1
-            tag_html = self._rewrite_span(raw, attrs)
-        elif t == "a":
-            self._in_link = bool(_attr_value(attrs, "href"))
-            tag_html = self._rewrite_anchor(raw, attrs)
-        else:
-            if t == "br" and self._in_plain_p(outside_tab_span=False):
-                self._after_br = True
-            elif t not in _NON_INLINE_TAGS:
-                self._inline_depth += 1
+        tag_html, is_para_block = self._dispatch_starttag(t, raw, attrs, in_list_parent=in_list_parent)
         tag_index = len(self._out)
         self._out.append(tag_html)
         self._bookmarks.on_starttag(
