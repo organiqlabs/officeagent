@@ -827,7 +827,10 @@ def test_iter_held_redlines_caps_holds_and_releases_on_break():
     del first, second
     assert released == []
     assert list(gen) == []
-    assert released == [0, 1]
+    # Both held items are released when the generator closes. Their release
+    # order is frame-teardown order, which varies between interpreters, so
+    # only the released set is part of the contract.
+    assert sorted(released) == [0, 1]
 
     # Breaking out of the loop closes the generator and releases the held list.
     released.clear()
