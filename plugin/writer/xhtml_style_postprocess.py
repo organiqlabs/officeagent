@@ -1980,6 +1980,28 @@ class _SemanticTransformer(HtmlPassthroughParser):
                     para_css = self._resolve_para_char_bg(para_css)
         return token, ambig_odf_name, para_css
 
+    def _apply_block_css_edits(self, raw: str, raw_suffix: str | None, *, in_list: bool) -> str:
+        """Strip leaked classes and fold this block's direct CSS facts into the start tag."""
+        # Strip every paragraph-*, merged-border, and bare list class so it never leaks.
+        raw = _strip_class_names(raw, strip_all=in_list)
+        if in_list:
+            raw = _LIST_INDENT_STYLE_RE.sub("", raw)
+        if raw_suffix is not None and raw_suffix in self._para_line_through:
+            self._block_stack[-1].struck = True
+            if not self._is_named_style(raw_suffix):
+                # Emit as inline style rather than data-lo-para for automatic styles so StarWriter
+                # import re-applies it on write-back; named styles already carry it via data-lo-style.
+                raw = edit_style_attr(raw, _merge_line_through_css)
+        if self._table_depth and raw_suffix is not None and not self._is_named_style(raw_suffix):
+            # Cells carry no data-lo-para.
+            if cell_css := para_text_css(self._autostyle_overrides.get(raw_suffix, "")):
+                raw = edit_style_attr(raw, lambda css: add_css(css, cell_css))
+        if raw_suffix is not None and raw_suffix in self._colored_paras:
+            self._block_stack[-1].colored = True
+        if raw_suffix is not None and (case := self._para_case.get(raw_suffix)):
+            raw = edit_style_attr(raw, lambda css: add_css(css, case))
+        return raw
+
     def _rewrite_block(
         self,
         raw: str,
@@ -1999,24 +2021,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
             classes, cls_list, raw, suffix=suffix, ambig_odf_name=ambig_odf_name,
             in_list=in_list, list_continuation=list_continuation,
         )
-        # Strip every paragraph-*, merged-border, and bare list class so it never leaks.
-        raw = _strip_class_names(raw, strip_all=in_list)
-        if in_list:
-            raw = _LIST_INDENT_STYLE_RE.sub("", raw)
-        if raw_suffix is not None and raw_suffix in self._para_line_through:
-            self._block_stack[-1].struck = True
-            if not self._is_named_style(raw_suffix):
-                # Emit as inline style rather than data-lo-para for automatic styles so StarWriter
-                # import re-applies it on write-back; named styles already carry it via data-lo-style.
-                raw = edit_style_attr(raw, _merge_line_through_css)
-        if self._table_depth and raw_suffix is not None and not self._is_named_style(raw_suffix):
-            # Cells carry no data-lo-para.
-            if cell_css := para_text_css(self._autostyle_overrides.get(raw_suffix, "")):
-                raw = edit_style_attr(raw, lambda css: add_css(css, cell_css))
-        if raw_suffix is not None and raw_suffix in self._colored_paras:
-            self._block_stack[-1].colored = True
-        if raw_suffix is not None and (case := self._para_case.get(raw_suffix)):
-            raw = edit_style_attr(raw, lambda css: add_css(css, case))
+        raw = self._apply_block_css_edits(raw, raw_suffix, in_list=in_list)
         return _inject_block_attrs(
             raw,
             token=token,
