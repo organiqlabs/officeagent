@@ -203,6 +203,46 @@ def test_transcribe_audio_openrouter_uses_json_body(mock_sync):
         assert body["input_audio"]["data"]  # base64 payload present
 
 
+@patch("plugin.framework.client.llm_client.LlmClient._request_json")
+def test_transcribe_audio_delegates_encoding_to_shim(mock_sync):
+    """The endpoint request is exactly what the provider shim builds."""
+    mock_sync.return_value = {"text": "from shim"}
+    ctx = MagicMock()
+
+    with patch("plugin.framework.client.model_fetcher.has_native_audio", return_value=False):
+        client = LlmClient({"endpoint": "http://test", "stt_model": "whisper-1"}, ctx)
+        fake_shim = MagicMock()
+        fake_shim.build_transcription_request.return_value = ("POST", "/v1/audio/transcriptions", b"sentinel-body", {"X-Test": "1"})
+        client._get_shim = lambda: fake_shim
+        result = client.transcribe_audio("dummy.wav")
+
+    assert result == "from shim"
+    fake_shim.build_transcription_request.assert_called_once_with("dummy.wav", "whisper-1")
+    _method, path, body, headers = mock_sync.call_args.args
+    assert (path, body, headers) == ("/v1/audio/transcriptions", b"sentinel-body", {"X-Test": "1"})
+
+
+@patch("plugin.framework.client.llm_client.LlmClient.chat_completion_sync")
+def test_transcribe_audio_native_fallback_uses_shim_messages(mock_sync_chat):
+    """The multimodal-chat fallback messages come from the provider shim."""
+    mock_sync_chat.return_value = "from chat shim"
+    ctx = MagicMock()
+
+    with patch("plugin.framework.client.model_fetcher.has_native_audio", return_value=True):
+        client = LlmClient({"endpoint": "http://test", "stt_model": "gemini-flash"}, ctx)
+        fake_shim = MagicMock()
+        fake_shim.transcription_chat_messages.return_value = [{"role": "user", "content": "sentinel"}]
+        client._get_shim = lambda: fake_shim
+        m = mock_open(read_data=b"dummy audio data")
+        with patch("builtins.open", m):
+            result = client.transcribe_audio("dummy.wav")
+
+    assert result == "from chat shim"
+    fake_shim.transcription_chat_messages.assert_called_once()
+    messages = mock_sync_chat.call_args.args[0]
+    assert messages == [{"role": "user", "content": "sentinel"}]
+
+
 def test_llm_client_chat_with_tools_normalizes():
     """
     Test that request_with_tools normalizes standard chat completion responses.

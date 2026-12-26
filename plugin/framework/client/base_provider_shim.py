@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import os
 import uuid
 from typing import Any
 
@@ -705,3 +706,28 @@ class BaseProviderShim:
             elif is_http_url(url := it.get("url")):
                 out.append(url)
         return out
+
+    def build_transcription_request(self, wav_path: str, model_name: str) -> tuple[str, str, bytes, dict[str, str]]:
+        """Build a transcription request (standard OpenAI multipart format)."""
+        boundary = "Boundary-%s" % uuid.uuid4().hex
+        parts = [
+            ("--%s" % boundary).encode("utf-8"),
+            ('Content-Disposition: form-data; name="file"; filename="%s"' % os.path.basename(wav_path)).encode("utf-8"),
+            b"Content-Type: audio/wav",
+            b"",
+        ]
+        with open(wav_path, "rb") as f:
+            parts.append(f.read())
+        parts.append(("--%s" % boundary).encode("utf-8"))
+        parts.append(b'Content-Disposition: form-data; name="model"')
+        parts.append(b"")
+        parts.append(model_name.encode("utf-8"))
+        parts.append(("--%s--" % boundary).encode("utf-8"))
+        parts.append(b"")
+        headers = self.client.headers()
+        headers["Content-Type"] = "multipart/form-data; boundary=%s" % boundary
+        return "POST", get_url_path_and_query(self._url("/audio/transcriptions")), b"\r\n".join(parts), headers
+
+    def transcription_chat_messages(self, audio_b64: str) -> list[dict[str, Any]]:
+        """Multimodal-chat transcription messages (OpenAI ``input_audio`` part format)."""
+        return [{"role": "user", "content": [{"type": "text", "text": "Transcribe this audio exactly. Output ONLY the transcript. No preamble, no markers."}, {"type": "input_audio", "input_audio": {"data": audio_b64, "format": "wav"}}]}]

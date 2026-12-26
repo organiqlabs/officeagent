@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import base64
 from typing import Any
 
 from plugin.framework.openrouter_model_id import resolve_openrouter_catalog_id
@@ -296,6 +297,12 @@ class OpenRouterShim(BaseProviderShim):
             data["input_references"] = [{"type": "image_url", "image_url": {"url": ref}}]
 
         return self._post(url, data)
+
+    def build_transcription_request(self, wav_path: str, model_name: str) -> tuple[str, str, bytes, dict[str, str]]:
+        # OpenRouter STT uses JSON + base64 input_audio, not OpenAI-style multipart/form-data.
+        with open(wav_path, "rb") as f:
+            audio_b64 = base64.b64encode(f.read()).decode("utf-8")
+        return self._post(self._url("/audio/transcriptions"), {"model": model_name, "input_audio": {"data": audio_b64, "format": "wav"}})
 
 
 class TogetherShim(BaseProviderShim):

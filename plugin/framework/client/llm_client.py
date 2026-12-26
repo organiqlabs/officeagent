@@ -43,9 +43,7 @@ import base64
 import collections
 import json
 import logging
-import os
 import re
-import uuid
 from typing import TYPE_CHECKING, Any, Callable, NoReturn, cast
 
 if TYPE_CHECKING:
@@ -67,7 +65,7 @@ from plugin.framework.tool_schema import normalize_outbound_tool_calls
 from plugin.framework.logging import redact_sensitive_payload_for_log
 from plugin.framework.client.auth import AuthError, resolve_auth_for_config, build_auth_headers
 from plugin.framework.errors import NetworkError, ToolExecutionError, WriterAgentException, is_disposal
-from plugin.framework.url_utils import get_api_version_suffix, get_url_path_and_query, normalize_endpoint_url
+from plugin.framework.url_utils import get_api_version_suffix, normalize_endpoint_url
 
 from plugin.framework.errors import format_error_message
 from .errors import format_http_error_response, log_chat_request_body_diag, log_http_500_request_diag, parse_provider_envelope, append_zai_unknown_model_hint, stream_error_is_overload, stream_error_message
@@ -79,7 +77,6 @@ from . import model_fetcher
 from .base_provider_shim import LOWEST_SENTINEL, accepted_effort_body, closest_named_aspect, effort_omit_body, effort_parameter_unsupported, effort_retry_bodies, remember_accepted_effort
 
 from .openai_shim import get_provider_shim_class
-from .provider_detection import is_openrouter_endpoint
 from .shim_helpers import anthropic_response_cache_facts, cache_read_count, is_anthropic_message_id
 
 # Requests already at or below low gain nothing from the low-effort retry.
@@ -541,6 +538,7 @@ class LlmClient:
         # Determine model
         # Client dict may carry the Speech-tab key or the legacy top-level key.
         model_name = model or self.config.get("audio.stt_model") or self.config.get("stt_model") or "whisper-1"
+        shim = self._get_shim()
 
         # 1. Check if the STT model itself supports native audio.
         # None means unknown, which ``has_native_audio`` documents as "try
@@ -551,7 +549,7 @@ class LlmClient:
                 with open(wav_path, "rb") as f:
                     audio_b64 = base64.b64encode(f.read()).decode("utf-8")
 
-                messages = [{"role": "user", "content": [{"type": "text", "text": "Transcribe this audio exactly. Output ONLY the transcript. No preamble, no markers."}, {"type": "input_audio", "input_audio": {"data": audio_b64, "format": "wav"}}]}]
+                messages = shim.transcription_chat_messages(audio_b64)
 
                 # Using synchronous chat completion with model override.
                 # Pass status_callback so 429 waits are visible on this path too.
@@ -572,40 +570,9 @@ class LlmClient:
                 # propagates too.
                 log.exception("Multimodal transcription failed; falling back to stt endpoint")
 
-        endpoint = self.endpoint()
-        api_path = self.api_path()
-        url = endpoint + api_path + "/audio/transcriptions"
-        headers = self.headers()
-
-        # OpenRouter STT uses JSON + base64 input_audio, not OpenAI-style multipart/form-data.
-        if is_openrouter_endpoint(endpoint, explicit_is_openrouter=self.config.get("is_openrouter")):
-            with open(wav_path, "rb") as f:
-                audio_b64 = base64.b64encode(f.read()).decode("utf-8")
-            body_bytes = json.dumps({"model": model_name, "input_audio": {"data": audio_b64, "format": "wav"}}).encode("utf-8")
-        else:
-            # Standard multipart fallback (OpenAI Whisper, local servers, etc.)
-            boundary = "Boundary-%s" % uuid.uuid4().hex
-            parts = []
-            filename = os.path.basename(wav_path)
-            parts.append(("--%s" % boundary).encode("utf-8"))
-            parts.append(('Content-Disposition: form-data; name="file"; filename="%s"' % filename).encode("utf-8"))
-            parts.append(b"Content-Type: audio/wav")
-            parts.append(b"")
-            with open(wav_path, "rb") as f:
-                parts.append(f.read())
-            parts.append(("--%s" % boundary).encode("utf-8"))
-            parts.append(('Content-Disposition: form-data; name="model"').encode("utf-8"))
-            parts.append(b"")
-            parts.append(model_name.encode("utf-8"))
-            parts.append(("--%s--" % boundary).encode("utf-8"))
-            parts.append(b"")
-            headers["Content-Type"] = "multipart/form-data; boundary=%s" % boundary
-            body_bytes = b"\r\n".join(parts)
+        _method, req_path, body_bytes, headers = shim.build_transcription_request(wav_path, model_name)
 
         # Same transport as chat so Stop closes the socket and 429/503 retries.
-        # Passing api_path alone drops the endpoint's own path prefix.
-        # get_url_path_and_query keeps both.
-        req_path = get_url_path_and_query(url)
         log.debug("=== STT Request ===")
         # bare path: see log_target
         log.debug("URL: %s", log_target(req_path))
