@@ -29,7 +29,8 @@
 #   - Colliding compact tokens (two UNO names -> same space-free token): read emits exact
 #     names so both round-trip; write prefers exact match before compact matching.
 #
-# No UNO / no model access in this module — string pipeline only.
+# No UNO / no model access in this module — string pipeline only. Flat-ODF transforms
+# live in xhtml_fodt_transforms.py; export heading relabelling lives in xhtml_heading_relabel.py.
 from __future__ import annotations
 
 import html as _html
@@ -40,7 +41,8 @@ from html.parser import HTMLParser
 from typing import TYPE_CHECKING, NamedTuple, TypeVar, final
 
 from plugin.framework.deal_shim import deal
-from plugin.framework.html_stripper import HTML_TAG_RE
+from plugin.writer.xhtml_fodt_transforms import DELETED_MARK, ODF_TAG_RE, TRACKED_CHANGES_RE
+from plugin.writer.xhtml_heading_relabel import LIST_LABEL_STYLE_RE, visible_html_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -56,8 +58,6 @@ _STYLE_BLOCK_RE = re.compile(r"<style[^>]*>(.*?)</style>", re.DOTALL | re.IGNORE
 # (xmloff/source/core/xmluconv.cxx:843-895), never whitespace or CSS selector punctuation.
 _RULE_RE = re.compile(r"\.([^\s\"'{},;:.]+)\s*\{([^}]*)\}")
 _BODY_RE = re.compile(r"<body[^>]*>(.*)</body>", re.DOTALL | re.IGNORECASE)
-# Unicode noncharacter carried as text through the scratch copy, outside the math placeholder range (U+E000+).
-DELETED_MARK = "\ufdd0"
 # Space/NBSP-only trailing <p> (excludes \t so a tab-only paragraph is never dropped).
 _EMPTY_P_BODY = r"<p\b[^>]*>(?:[ \n\r]|&nbsp;|&#160;|&#xa0;|\xa0)*</p>"
 _SOLE_EMPTY_P_RE = re.compile(r"^\s*" + _EMPTY_P_BODY + r"\s*$", re.IGNORECASE)
@@ -748,7 +748,7 @@ def parse_fodt_section_names(fodt: str) -> list[str]:
     if "<text:section" not in text:
         return []
     body_m = _FODT_BODY_TEXT_RE.search(text)
-    body = _TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else text)
+    body = TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else text)
     return [_html.unescape(m.group(1)) for m in _FODT_SECTION_NAME_RE.finditer(body)]
 
 
@@ -762,7 +762,7 @@ def parse_fodt_ambiguous_para_styles(fodt: str, ambiguous_css_to_odf: dict[str, 
         return {}
     odf_to_css = {odf: css for css, odfs in ambiguous_css_to_odf.items() for odf in odfs}
     body_m = _FODT_BODY_TEXT_RE.search(fodt)
-    body = _TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else fodt)
+    body = TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else fodt)
     table_depth = 0
     note_depth = 0
     result: dict[str, list[str]] = {}
@@ -805,7 +805,7 @@ def parse_fodt_list_restarts(fodt: str) -> dict[int, int]:
         return {}
     auto_lists = _fodt_auto_list_names(text)
     body_m = _FODT_BODY_TEXT_RE.search(text)
-    body = _TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else text)
+    body = TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else text)
     table_depth = 0
     item_index = 0
     seen_named: set[str] = set()
@@ -928,7 +928,7 @@ def parse_fodt_bookmark_ranges(fodt: str) -> dict[str, BookmarkRangeSpec]:
     if type(fodt) is not str or "<text:bookmark-end" not in fodt:
         return {}
     body_m = _FODT_BODY_TEXT_RE.search(fodt)
-    body = _TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else fodt)
+    body = TRACKED_CHANGES_RE.sub("", body_m.group(1) if body_m else fodt)
     if "<text:bookmark-end" not in body:
         return {}
 
@@ -951,7 +951,7 @@ def parse_fodt_bookmark_ranges(fodt: str) -> dict[str, BookmarkRangeSpec]:
                 entry.char_count += count
         _clear_closed_bookmarks(closed_in_para, finished, scope)
 
-    for m in _ODF_TAG_RE.finditer(body):
+    for m in ODF_TAG_RE.finditer(body):
         scope = (frame_depth, note_depth)
         if skip_depth == 0 and para_depth.get(scope, 0) > 0 and m.start() > pos:
             chunk = body[pos : m.start()]
@@ -1160,7 +1160,6 @@ class _ActiveBookmark:
     at_para_end: bool
 
 
-_LIST_LABEL_STYLE_RE = re.compile(r"display:block;float:(?:left|right);min-width:")
 _HEADING_TAG_SET = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _PARA_CLOSE_TAGS = frozenset({"</p>", "</h1>", "</h2>", "</h3>", "</h4>", "</h5>", "</h6>"})
 _CONTAINER_TAG_RE = re.compile(r"^</?(?:ul|ol|li|div)(?:\s[^>]*)?>$", re.IGNORECASE)
@@ -1179,7 +1178,7 @@ def _is_non_body_span(attrs: list[tuple[str, str | None]]) -> bool:
     cls = _attr_value(attrs, "class")
     if "annotation_style_by_filter" in cls.split():
         return True
-    return bool(_LIST_LABEL_STYLE_RE.search(_attr_value(attrs, "style")))
+    return bool(LIST_LABEL_STYLE_RE.search(_attr_value(attrs, "style")))
 
 
 def _advance_visible_index(data: str, pos: int, count: int) -> int:
@@ -2125,7 +2124,7 @@ class _SemanticTransformer(HtmlPassthroughParser):
                 return
         if t in ("div", "span"):
             enter_box = self._box_next
-            is_label = t == "span" and _LIST_LABEL_STYLE_RE.search(_attr_value(attrs, "style"))
+            is_label = t == "span" and LIST_LABEL_STYLE_RE.search(_attr_value(attrs, "style"))
             self._open.append("box" if self._box_next else "label" if is_label else "")
             self._box_next = False
         if t in _RESET_NBSP_TAGS:
@@ -2579,474 +2578,3 @@ def xhtml_to_semantic_html(
         tr = run(cur_lists, cur_sections, cur_ambig, infer_list_unnumbered=infer_unnumbered)
     out = _drop_trailing_empty_paragraphs(tr.result())
     return out.strip()
-
-
-_ODF_TAG_RE = re.compile(r"<(/?)([\w.-]+:[\w.-]+)((?:\s[^<>]*?)?)(/?)>")
-_TRACKED_CHANGES_RE = re.compile(r"<text:tracked-changes\b.*?</text:tracked-changes>", re.DOTALL)
-_CHANGED_REGION_RE = re.compile(r'<text:changed-region\b[^<>]*?\btext:id="([^"]+)"[^<>]*>(.*?)</text:changed-region>', re.DOTALL)
-_DELETION_BODY_RE = re.compile(r"<text:deletion>(.*?)</text:deletion>", re.DOTALL)
-# A redline comment is a text:p inside office:change-info (XMLRedlineExport::WriteComment,
-# xmloff/source/text/XMLRedlineExport.cxx), so it would count as one more deleted block.
-_CHANGE_INFO_RE = re.compile(r"<office:change-info\b.*?</office:change-info>", re.DOTALL)
-_CHANGE_ID_RE = re.compile(r'text:change-id="([^"]+)"')
-_XML_ID_ATTR_RE = re.compile(r'\s+xml:id="[^"]*"')
-_START_VALUE_ATTR_RE = re.compile(r'\s+text:start-value="[^"]*"')
-
-
-@dataclass
-class _DeletedBlock:
-    name: str
-    attrs: str
-    has_content: bool = False
-
-
-@dataclass
-class _OpenTag:
-    name: str
-    attrs: str
-    live: bool = False
-    struck: bool = False
-    slot: int | None = None
-
-
-def _deleted_blocks(deletion: str) -> list[_DeletedBlock]:
-    """Return top-level ``text:p`` / ``text:h`` blocks in *deletion*.
-
-    Tracks nesting depth across ``table:table``, ``text:p``, and ``text:h`` so
-    paragraphs inside tables, annotations, notes, or text boxes are not counted.
-    """
-    blocks: list[_DeletedBlock] = []
-    current: _DeletedBlock | None = None
-    depth = 0
-    prev_end = 0
-    for m in _ODF_TAG_RE.finditer(deletion):
-        if current is not None and deletion[prev_end : m.start()].strip():
-            current.has_content = True
-        prev_end = m.end()
-        close, name, attrs, empty = m.groups()
-        if current is not None and not close and name.startswith("draw:"):
-            current.has_content = True
-        if name not in ("table:table", "text:p", "text:h"):
-            continue
-        if close:
-            depth = max(0, depth - 1)
-            if not depth:
-                current = None
-            continue
-        if name in ("text:p", "text:h") and not depth:
-            block = _DeletedBlock(name, attrs)
-            blocks.append(block)
-            if not empty:
-                current = block
-        if not empty:
-            depth += 1
-    return blocks
-
-
-def expand_tracked_deletions(fodt: str) -> str | None:
-    """Mark wholly struck paragraphs and split leading deleted blocks in flat ODF, or return None.
-
-    ``SwXMLExport::exportDoc`` sets ``RedlineFlags::ShowInsert``
-    (``sw/source/filter/xml/xmlexp.cxx``), which hides deletions via
-    ``SwRangeRedline::Hide`` / ``MoveToSection`` (``sw/source/core/doc/docredln.cxx``),
-    whose ``MoveAndJoin`` joins paragraphs across a multi-paragraph deletion the same
-    way Accept All (``SwDoc::DeleteAndJoin``) does. When live content already precedes
-    ``<text:change/>`` in the paragraph, the deleted break stays joined so a
-    subsequent write-back does not restore it. When no live content precedes
-    ``<text:change/>``, leading wholly struck blocks are split out and marked
-    with ``DELETED_MARK`` so the transformer omits only struck paragraphs while
-    preserving real blank paragraphs and pre-Accept list numbers.
-    """
-    # crosshair: off
-    regions: dict[str, list[_DeletedBlock]] = {}
-    for cid, region in _CHANGED_REGION_RE.findall(fodt):
-        del_match = _DELETION_BODY_RE.search(region)
-        if del_match:
-            blocks = _deleted_blocks(_CHANGE_INFO_RE.sub("", del_match.group(1)))
-            if blocks:
-                regions[cid] = blocks
-    if not regions:
-        return None
-    skip = iter([m.span() for m in _TRACKED_CHANGES_RE.finditer(fodt)])
-    span = next(skip, None)
-    out: list[str] = []
-    pos = 0
-    scan = 0
-    changed = False
-    stack: list[_OpenTag] = []
-
-    def finish(tag: _OpenTag) -> None:
-        nonlocal changed
-        if tag.struck and tag.slot is not None and not tag.live:
-            out[tag.slot] = DELETED_MARK
-            changed = True
-
-    for m in _ODF_TAG_RE.finditer(fodt):
-        while span and m.start() >= span[1]:
-            span = next(skip, None)
-        if span and m.start() >= span[0]:
-            scan = m.end()
-            continue
-        if fodt[scan : m.start()].strip():
-            for t in stack:
-                t.live = True
-        scan = m.end()
-        close, name, attrs, empty = m.groups()
-        if not close and name.startswith("draw:"):
-            for t in stack:
-                t.live = True
-        if close:
-            closed = stack.pop()
-            finish(closed)
-            # When a deletion crosses between text:h and text:p, the split block's tag name differs;
-            # otherwise the copy is malformed, fails to load, and the fallback shows struck text.
-            if closed.name != name:
-                out.append(fodt[pos : m.start()] + "</%s>" % closed.name)
-                pos = m.end()
-            continue
-        if not empty:
-            if name in ("text:p", "text:h"):
-                # Mark before any text:a: odf2xhtml builds an outline href from link text,
-                # and a marked link would be counted by _put_outline_urls.
-                out.append(fodt[pos : m.end()])
-                pos = m.end()
-                slot = len(out)
-                out.append("")
-                stack.append(_OpenTag(name, attrs, slot=slot))
-            else:
-                stack.append(_OpenTag(name, attrs))
-            continue
-        if name != "text:change":
-            continue
-        para = next((i for i in reversed(range(len(stack))) if stack[i].name in ("text:p", "text:h")), None)
-        cid_match = _CHANGE_ID_RE.search(attrs)
-        cid_blocks = regions.get(cid_match.group(1)) if cid_match else None
-        if para is None or not cid_blocks:
-            continue
-        if stack[para].live:
-            continue
-        # A paragraph in a list item becomes a new item, so it keeps its number.
-        top = para - 1 if para > 0 and stack[para - 1].name == "text:list-item" else para
-        out.append(fodt[pos : m.start()] if len(cid_blocks) > 1 else fodt[pos : m.end()])
-        pos = m.end()
-        stack[para].struck = True
-        for i, block in enumerate(cid_blocks[1:], start=1):
-            changed = True
-            out.extend("</%s>" % t.name for t in reversed(stack[top:]))
-            finish(stack[para])
-            stack[para] = _OpenTag(block.name, block.attrs)
-            for idx, t in enumerate(stack[top:], start=top):
-                cleaned = _XML_ID_ATTR_RE.sub("", t.attrs)
-                if idx != para:
-                    cleaned = _START_VALUE_ATTR_RE.sub("", cleaned)
-                out.append("<%s%s>" % (t.name, cleaned))
-                if idx == para:
-                    stack[para].slot = len(out)
-                    out.append("")
-            if i < len(cid_blocks) - 1 or block.has_content:
-                stack[para].struck = True
-    return "".join(out) + fodt[pos:] if changed else None
-
-
-# filter/source/xslt/odf2xhtml/export/xhtml/body.xsl skips <text:section text:display="none">;
-# XMLSectionExport::ExportRegularSectionStart (xmloff/source/text/XMLSectionExport.cxx) writes
-# text:display="condition" when IsVisible is false, which odf2xhtml leaks into HTML as literal
-# "display:condition; ".
-_HIDDEN_SECTION_DISPLAY_RE = re.compile(r'(<text:section\b[^<>]*?)\s+text:display="(?:none|condition)"([^<>]*>)')
-
-
-def show_hidden_sections(fodt: str) -> str:
-    """Strip ``text:display="none|condition"`` from ``<text:section>`` open tags in flat ODF."""
-    return _HIDDEN_SECTION_DISPLAY_RE.sub(r"\1\2", fodt)
-
-
-def drop_tracked_changes(fodt: str) -> str:
-    """Remove every ``<text:tracked-changes>`` block from flat ODF.
-
-    ODF keeps deleted text only inside these blocks
-    (``xmloff/source/text/XMLRedlineExport.cxx`` ``ExportChangedRegion``), so a
-    document loaded from the result has none of it. Body change markers stay
-    and load as plain text.
-    """
-    return _TRACKED_CHANGES_RE.sub("", fodt)
-
-
-# filter/source/xslt/odf2xhtml/export/xhtml/body.xsl has no template for these elements, so their
-# svg:title and text come out without a wrapper. draw:custom-shape and draw:g are dropped whole
-# (common/body.xsl), and draw:frame gets a wrapper (createDrawFrame).
-_BARE_SHAPES = frozenset("draw:" + n for n in ("rect", "line", "polyline", "polygon", "regular-polygon", "path", "circle", "ellipse", "connector", "caption", "measure", "control"))
-_EMPTY_DRAW_LINK_RE = re.compile(r"<draw:a\b[^<>]*>\s*</draw:a>")
-_MATH_OBJECT_RE = re.compile(r"\s*<math\b")
-
-
-def _exportable_drawing(name: str, attrs: str, body: str) -> str:
-    # shapeexport.cxx writes title, events and glue points before the text.
-    text_at = body.find("<text:")
-    if name == "draw:object" or text_at < 0 or not re.sub(r"<[^<>]*>", "", body[text_at:]).strip():
-        return ""
-    return "<draw:frame%s><draw:text-box>%s</draw:text-box></draw:frame>" % (attrs, body[text_at:])
-
-
-def simplify_drawings(fodt: str) -> str:
-    """Rewrite bare shapes with text as text-box frames and drop empty shapes and non-math OLE objects.
-
-    Non-math ``draw:object`` elements are dropped whole (keeping any sibling ``draw:image``
-    preview) because the reloaded copy holds a real OLE object and LibreOffice writes its
-    metadata again on export, so trimming only metadata cannot work. Nesting depth is
-    counted because an embedded Writer document can hold its own ``draw:object``.
-    """
-    # crosshair: off
-    out: list[str] = []
-    pos = 0
-    name = ""
-    attrs = ""
-    start = 0
-    end = 0
-    depth = 0
-    for m in _ODF_TAG_RE.finditer(fodt):
-        close, tag, tag_attrs, empty = m.groups()
-        if depth:
-            if tag == name and not empty:
-                depth += -1 if close else 1
-            if depth:
-                continue
-            out.extend((fodt[pos:start], _exportable_drawing(name, attrs, fodt[end : m.start()])))
-            pos = m.end()
-        elif close:
-            continue
-        elif tag in _BARE_SHAPES or (tag == "draw:object" and not empty and not _MATH_OBJECT_RE.match(fodt, m.end())):
-            name, attrs, start, end = tag, tag_attrs, m.start(), m.end()
-            if empty:
-                out.append(fodt[pos:start])
-                pos = end
-            else:
-                depth = 1
-    if not out:
-        return fodt
-    return _EMPTY_DRAW_LINK_RE.sub("", "".join(out) + fodt[pos:])
-
-
-class HeadingLabel(NamedTuple):
-    """One live outline paragraph: exported heading level, ListLabelString, text, list flag."""
-
-    level: int
-    label: str
-    text: str
-    is_list: bool = False
-
-
-# LibreOffice's XHTML export (filter/source/xslt/odf2xhtml/export/xhtml/body.xsl,
-# template create-heading-anchor2) builds heading ids as "a_" + heading number + "_" +
-# title with spaces, punctuation, and non-ASCII characters folded to "_". Building the
-# pattern from the heading keeps ASCII letters/digits exact and lets other characters
-# match either "_" or themselves, avoiding cross-script collisions (e.g. Cyrillic).
-def heading_id_pattern(heading: str) -> str:
-    # Per-character re.escape loop over unbounded input
-    # crosshair: off
-    parts: list[str] = []
-    for ch in heading:
-        escaped = re.escape(ch)
-        # Emit a plain "_" when ch is "_" (or escapes to "_") so runs of underscores
-        # never become "(?:_|_)" and trigger exponential regex backtracking on misses.
-        if (ch.isascii() and ch.isalnum()) or escaped == "_":
-            parts.append(escaped)
-        else:
-            parts.append(f"(?:_|{escaped})")
-    return "".join(parts)
-
-
-# LibreOffice's XHTML export (filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:1242-1313,
-# templates create-heading-anchor and create-heading-anchor2) emits
-# <hN><a id="a_<num>_<title>"><span [class="heading_numbering"]>num</span></a>Title</hN>
-# (or <span/> when unnumbered) as the first child of each outline heading.
-# html_export.shorten_outline_anchor_ids replaces long a__ heading ids with this form, dropping the label.
-_SHORT_OUTLINE_ID_RE = re.compile(r"a__[0-9a-f]{8}")
-EXPORT_HEADING_ANCHOR_RE = re.compile(
-    r'(?P<open><h(?P<level>[1-6])\b[^>]*>)\s*<a id="(?P<id>a_[^"]*)">\s*'
-    r"(?P<span><span\b[^>]*?)(?:/>|>(?P<label>[^<]*)</span>)(?P<close>\s*</a>)"
-)
-
-# LibreOffice's XHTML export (filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:2069-2157)
-# emits list-item labels as <span style="display:block;float:(left|right);min-width:...">label</span>.
-# The class is the list level's character style (or omitted), so the float/min-width style
-# identifies the exported label regardless of style name. Each comment must end at its first
-# '-->'; under DOTALL, '.*?' lets one comment span several, causing 2^k backtracking on an unclosed </span>.
-_EXPORT_LIST_LABEL_INNER = (
-    rf'(?P<span><span\b(?=[^>]*\bstyle=(?:"[^"]*{_LIST_LABEL_STYLE_RE.pattern}[^"]*"'
-    rf"|\'[^\']*{_LIST_LABEL_STYLE_RE.pattern}[^\']*\'))[^>]*?)"
-    r"(?:/>|>(?P<label>(?:[^<]|<!--(?:(?!-->).)*-->)*)</span>)"
-)
-EXPORT_LIST_LABEL_RE = re.compile(_EXPORT_LIST_LABEL_INNER, re.DOTALL)
-
-# LibreOffice's XHTML export (filter/source/xslt/odf2xhtml/export/xhtml/body.xsl:2636-2685,
-# text:h in mode list-item-children) emits list-numbered headings as
-# <hN ...><span style="display:block;float:...;min-width:...">label</span>
-# <a id="a_<label>_<title>">...title...</a><span class="odfLiEnd"/>&#160;</hN>, where
-# N is the 1-based list depth (NumberingLevel + 1, 1..10). The float span is optional
-# so write-back unwrapping also matches headings whose label span was edited out;
-# relabelling requires m["span"] is not None.
-EXPORT_LIST_HEADING_ANCHOR_RE = re.compile(
-    r"(?P<prefix>(?P<open><h(?P<level>10|[1-9])\b(?P<attrs>[^>]*)>\s*)"
-    r"(?:" + _EXPORT_LIST_LABEL_INNER + r"(?P<between>\s*))?)"
-    r'<a id="(?P<id>a_[^"]*)">',
-    re.DOTALL,
-)
-_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-
-
-def export_list_label_text(raw_label: str | None) -> str:
-    """Return unescaped label text from an ``EXPORT_LIST_LABEL_RE`` ``label`` capture."""
-    return _html.unescape(_HTML_COMMENT_RE.sub("", raw_label or ""))
-
-
-def export_heading_title_start(label: str, anchor_id: str) -> int | None:
-    """Return the index in *anchor_id* after ``a_<label>_``, or ``None`` if *label* does not match."""
-    # Dynamic regex match over unbounded input
-    # crosshair: off
-    # A shortened id began "a__", so its label was empty or began with a character the id writes as "_".
-    if _SHORT_OUTLINE_ID_RE.fullmatch(anchor_id) and not re.match("[A-Za-z0-9]", label):
-        return len("a__")
-    normalized = " ".join(label.split())
-    m = re.match("a_" + heading_id_pattern(normalized) + "_", anchor_id)
-    if m is None and label != normalized:
-        # body.xsl:2674 omits normalize-space() on $listLabelElement, preserving leading/trailing spaces.
-        m = re.match("a_" + heading_id_pattern(label) + "_", anchor_id)
-    return m.end() if m is not None else None
-
-
-_HEADING_BOUNDARY_RE = re.compile(r"</?h(?:10|[1-9])\b")
-
-
-def visible_html_text(fragment: str) -> str:
-    """Tag-stripped, entity-unescaped text of an HTML fragment."""
-    return _html.unescape(HTML_TAG_RE.sub("", fragment))
-
-
-def _fold(text: str) -> str:
-    return "".join(ch for ch in text.casefold() if ch.isalnum())
-
-
-def _heading_visible_fold(xhtml: str, pos: int) -> str:
-    end_m = _HEADING_BOUNDARY_RE.search(xhtml, pos)
-    frag = xhtml[pos : end_m.start()] if end_m is not None else xhtml[pos:]
-    return _fold(visible_html_text(frag))
-
-
-class _ExportHeadingAnchor(NamedTuple):
-    match: re.Match[str]
-    title_start: int
-    level: int
-    id_fold: str
-    text_fold: str
-    is_list: bool = False
-
-
-def _anchor_matches(live_level: int, live_fold: str, live_is_list: bool, anchor: _ExportHeadingAnchor, *, exact: bool = False) -> bool:
-    if live_is_list != anchor.is_list or live_level != anchor.level:
-        return False
-    if exact:
-        return live_fold == anchor.id_fold or live_fold == anchor.text_fold
-    return live_fold in anchor.id_fold or live_fold in anchor.text_fold
-
-
-def relabel_export_heading_numbers(xhtml: str, headings: Sequence[HeadingLabel]) -> str:
-    """Replace filter-counted heading anchor numbers with live ``ListLabelString`` values.
-
-    ``filter/source/xslt/odf2xhtml/export/xhtml/body.xsl`` computes outline heading numbers
-    from ``preceding-sibling::text:h`` (:1343-1460) inside ``create-heading-anchor`` /
-    ``create-heading-anchor2`` (:1242-1313), drops headings without text nodes (:1187), and
-    emits list-numbered headings with a float label span and ``<a id="a_<label>_<title>">``
-    in ``text:h`` mode ``list-item-children`` (:2636-2685). Those labels disagree with
-    Writer's live ``ListLabelString`` on unnumbered headings, restarts, sections, tables,
-    legal numbering, tracked-deletion copies, and scratch-copy range/selection reads.
-
-    Each matching anchor takes the next live heading of the same kind (outline or
-    list-numbered) and ``<hN>`` level whose alphanumeric fold appears in either the anchor's
-    id title or its visible heading text (LibreOffice writes non-ASCII id characters as
-    ``_``); anchors with no live match (such as headings inside text frames or footnotes)
-    show no number. An exact fold match is preferred over containment: a substring-only
-    match yields to an unmatched later exact anchor (so an earlier frame heading containing
-    a body title does not steal its number), and a stray containment-only live entry yields
-    to a later exact live entry. On a miss, any live entry that matches no remaining anchor
-    is skipped so a stray live heading does not stall the rest of the document; if an
-    unmatched live entry still matches a later anchor's level, kind, and fold, the pointer
-    pauses until that anchor is reached. To avoid stalls or mis-pairing, the live walk
-    excludes tracked-deleted text, struck tables, and empty-fold headings.
-    """
-    # Regex scan and html.unescape over unbounded XHTML
-    # crosshair: off
-    if 'id="a_' not in xhtml:
-        return xhtml
-    matches: list[_ExportHeadingAnchor] = [
-        _ExportHeadingAnchor(m, start, int(m["level"]), _fold(_html.unescape(m["id"][start:])), _heading_visible_fold(xhtml, m.end())) for m in EXPORT_HEADING_ANCHOR_RE.finditer(xhtml) if (start := export_heading_title_start(_html.unescape(m["label"] or ""), m["id"])) is not None
-    ]
-    # Outline anchors place <span> inside <a>; list anchors place the float <span> before <a>,
-    # so the two patterns match disjoint headings and sorting by match.start() gives document order.
-    if "display:block;float:" in xhtml:
-        for m in EXPORT_LIST_HEADING_ANCHOR_RE.finditer(xhtml):
-            if m["span"] is None:
-                continue
-            raw_label = export_list_label_text(m["label"])
-            start = export_heading_title_start(raw_label, m["id"])
-            if start is not None:
-                matches.append(_ExportHeadingAnchor(m, start, int(m["level"]), _fold(_html.unescape(m["id"][start:])), _heading_visible_fold(xhtml, m.end()), is_list=True))
-        matches.sort(key=lambda a: a.match.start())
-    if not matches:
-        return xhtml
-    live = [(h.level if h.is_list else min(h.level, 6), h.label, folded, h.is_list) for h in headings if (folded := _fold(h.text))]
-
-    def _has_unmatched_later_exact(live_idx: int, after_anchor: int) -> bool:
-        lvl, _lbl, fld, is_lst = live[live_idx]
-        later_exact = sum(1 for j in range(after_anchor + 1, len(matches)) if _anchor_matches(lvl, fld, is_lst, matches[j], exact=True))
-        later_live = sum(1 for k in range(live_idx + 1, len(live)) if live[k][0] == lvl and live[k][2] == fld and live[k][3] == is_lst)
-        return later_exact > later_live
-
-    out: list[str] = []
-    cursor = 0
-    idx = 0
-    for a_idx, anchor in enumerate(matches):
-        # Skip live entries that cannot match this or any remaining anchor (for example a
-        # heading without text nodes dropped by body.xsl:1187) so one stray live heading
-        # does not blank every later heading; pause when live[idx] still matches a later
-        # anchor (this anchor is an extra, e.g. a text frame or footnote heading). Also skip
-        # a stray containment-only live entry when a later live entry matches this anchor
-        # exactly and has no unmatched later exact anchor waiting for it.
-        while idx < len(live):
-            live_level, _live_label, live_fold, live_is_list = live[idx]
-            if _anchor_matches(live_level, live_fold, live_is_list, anchor, exact=True):
-                break
-            has_later_match = any(_anchor_matches(live_level, live_fold, live_is_list, matches[j]) for j in range(a_idx + 1, len(matches)))
-            if _anchor_matches(live_level, live_fold, live_is_list, anchor):
-                if has_later_match:
-                    break
-                later_exact_live = any(_anchor_matches(live[k][0], live[k][2], live[k][3], anchor, exact=True) and not _has_unmatched_later_exact(k, a_idx) for k in range(idx + 1, len(live)))
-                if not later_exact_live:
-                    break
-            elif has_later_match:
-                break
-            idx += 1
-        label = ""
-        if idx < len(live):
-            live_level, live_label, live_fold, live_is_list = live[idx]
-            if _anchor_matches(live_level, live_fold, live_is_list, anchor):
-                # A frame heading exported before the body heading whose title contains the
-                # body title must not take its number; defer when unmatched later exact
-                # anchors exceed later live entries with the same level, fold, and kind.
-                if _anchor_matches(live_level, live_fold, live_is_list, anchor, exact=True) or not _has_unmatched_later_exact(idx, a_idx):
-                    label = live_label
-                    idx += 1
-        m = anchor.match
-        title = m["id"][anchor.title_start :]
-        # heading_id_pattern accepts "_" for every character that is not an ASCII letter or
-        # digit, so strip_export_heading_numbers always recognises the rebuilt id, and the id
-        # needs no attribute escaping.
-        idl = "".join(ch if (ch.isascii() and ch.isalnum()) else "_" for ch in " ".join(label.split()))
-        span_end = ">" + _html.escape(label, quote=False) + "</span>" if label else "/>"
-        out.append(xhtml[cursor : m.start()])
-        if anchor.is_list:
-            out.append(m["open"] + m["span"] + span_end + m["between"] + '<a id="a_' + idl + "_" + title + '">')
-        else:
-            out.append(m["open"] + '<a id="a_' + idl + "_" + title + '">' + m["span"] + span_end + m["close"])
-        cursor = m.end()
-    out.append(xhtml[cursor:])
-    return "".join(out)

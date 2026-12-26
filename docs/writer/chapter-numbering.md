@@ -41,7 +41,7 @@ in `range_copy._SYNCED_STYLE_PROPERTIES` so Word-style list-numbered headings
 keep their `<hN>` tags in scratch copies) so scratch copies show live labels
 rather than empty spans or a restarted recount.
 
-`xhtml_style_postprocess.relabel_export_heading_numbers` matches both outline
+`xhtml_heading_relabel.relabel_export_heading_numbers` matches both outline
 anchors (`<hN><a id="a_..."><span>...</span></a>`, `min(OutlineLevel, 6) == N`)
 and list-heading anchors (`<hN><span style="display:block;float:...">...</span><a id="a_...">`,
 `NumberingLevel + 1 == N`) in document order against the next live heading of
@@ -63,7 +63,7 @@ struck tables, and empty-fold headings to stay aligned.
 
 On HTML write-back, `html_import_prep.strip_export_heading_numbers` uses the
 shared `EXPORT_HEADING_ANCHOR_RE`, `EXPORT_LIST_HEADING_ANCHOR_RE`, and
-`export_heading_title_start` helpers to strip both outline and list-heading
+`export_heading_title_start` helpers in `xhtml_heading_relabel.py` to strip both outline and list-heading
 relabelled anchors cleanly, leaving native numbering untouched. `heading_links.resolve_heading_links` accepts both
 digit and non-digit label prefixes (such as `A.`, `(a)`, and `Article II.`) in
 copied `#a_<label>_<title>` fragments while keeping unnumbered `#a__<title>`

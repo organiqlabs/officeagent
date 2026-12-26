@@ -239,11 +239,11 @@ def test_range_xhtml_disposal_does_not_fall_back():
 
 
 def test_range_starwriter_fallback_strips_deleted_mark():
-    from plugin.writer import html_export, xhtml_style_postprocess as xhtml_post
+    from plugin.writer import html_export, xhtml_fodt_transforms as xhtml_fodt
 
-    with patch.object(html_export, "_export_starwriter_html", return_value=f"<p>{xhtml_post.DELETED_MARK}</p>"):
+    with patch.object(html_export, "_export_starwriter_html", return_value=f"<p>{xhtml_fodt.DELETED_MARK}</p>"):
         out = _run_range_export([_para("Standard")], export_side_effect=RuntimeError("xhtml failed"), passthrough_semantic=False)
-    assert xhtml_post.DELETED_MARK not in out
+    assert xhtml_fodt.DELETED_MARK not in out
 
 
 def test_range_starwriter_fallback_appends_warning():
@@ -821,7 +821,7 @@ def test_full_export_of_split_copy_reads_its_own_flat_odf():
         return xhtml
 
     with (
-        patch("plugin.writer.xhtml_style_postprocess.expand_tracked_deletions", return_value="<split/>"),
+        patch("plugin.writer.xhtml_fodt_transforms.expand_tracked_deletions", return_value="<split/>"),
         patch("plugin.writer.html_export.load_scratch_document", return_value=copy_doc),
         patch("plugin.writer.html_export.close_scratch_document"),
         patch("plugin.writer.html_export._read_filter_text", side_effect=fake_read),
@@ -875,7 +875,7 @@ def test_full_fallback_with_deletions_raises_when_no_scratch_copy():
 
 def test_export_full_simplifies_drawings_before_expanding_tracked_deletions():
     from plugin.writer import html_export as hx
-    from plugin.writer.xhtml_style_postprocess import DELETED_MARK
+    from plugin.writer.xhtml_fodt_transforms import DELETED_MARK
 
     struck_shape_fodt = (
         "<office:body><office:text>"

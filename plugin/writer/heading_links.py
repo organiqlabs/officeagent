@@ -13,7 +13,7 @@ from urllib.parse import unquote
 
 from plugin.doc.text_helpers import TrackedDeletions, enumerable_range, get_string_without_tracked_deletions, iter_elements, iter_xtext_paragraphs
 from plugin.framework.errors import Diagnostic, similar_names, uno_read
-from plugin.writer import shape_text_search, xhtml_style_postprocess as xhtml_post
+from plugin.writer import shape_text_search, xhtml_heading_relabel as xhtml_heading
 from plugin.writer.html_import_styles import written_heading_texts
 from plugin.writer.hyperlink_fixup import StaleReason, heading_renames, retarget_outline_links
 
@@ -116,7 +116,7 @@ def _compile_heading_id_pattern(heading: str) -> re.Pattern[str]:
     # "a_Article_II__Title"), or punctuation-wrapped ("a__a__Title" for "(a)",
     # "a___1__Title" for "§ 1."). A leading "_" requires a closing "_" before the separator
     # so an unnumbered heading like "a__2024_Review" does not match "Review".
-    return re.compile(r"a_(?:[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_*|_+[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_+)?_" + xhtml_post.heading_id_pattern(heading))
+    return re.compile(r"a_(?:[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_*|_+[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)*_+)?_" + xhtml_heading.heading_id_pattern(heading))
 
 
 _LINK_TARGET_ADVICE = 'Use the exact heading text, href="#Heading text|outline", or give the target element an id and link to that.'

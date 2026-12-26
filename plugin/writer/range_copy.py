@@ -19,7 +19,8 @@ from plugin.framework.errors import best_effort, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import lo_version_below, supports_service, uno_any
 from plugin.doc.text_helpers import FAILED, DeletionState, TrackedDeletions, get_string_without_tracked_deletions, go_right, iter_elements, iter_portions, textfield_service_name, visible_portions
 from plugin.writer.math.math_mml_export import OBJECT_REPLACEMENT, has_visible_non_math_text, is_display_formula_paragraph, portion_math_embed, read_starmath
-from .xhtml_style_postprocess import DELETED_MARK, encode_xhtml_id
+from .xhtml_fodt_transforms import DELETED_MARK
+from .xhtml_style_postprocess import encode_xhtml_id
 
 log = logging.getLogger("writeragent.writer")
 

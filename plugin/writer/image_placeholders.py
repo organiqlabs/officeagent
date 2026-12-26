@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, Literal, NamedTuple, NoReturn
 from plugin.doc.text_helpers import KeepViewSelection, TrackedDeletions, enumerable_range, iter_elements, paragraph_cursor
 from plugin.framework.errors import ToolExecutionError, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import supports_service, uno_same
+from . import xhtml_heading_relabel as xhtml_heading
 from . import xhtml_style_postprocess as xhtml_post
 from .html_import_prep import strip_export_list_labels
 from .math.math_mml_export import OBJECT_REPLACEMENT, MathExportBatch, read_starmath
@@ -395,7 +396,7 @@ def _html_plain_text(inner_html: str) -> str:
     text = _HTML_COMMENT_RE.sub("", inner_html)
     text = strip_export_list_labels(text)
     text = _BLOCK_TAG_RE.sub(" ", text)
-    return _normalize_plain_text(xhtml_post.visible_html_text(text))
+    return _normalize_plain_text(xhtml_heading.visible_html_text(text))
 
 
 _SKELETON_TAG_ALIASES = {"strong": "b", "em": "i", "del": "s", "strike": "s"}

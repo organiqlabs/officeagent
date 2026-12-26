@@ -455,7 +455,7 @@ def test_xhtml_to_semantic_html_drops_image_title_text():
 
 
 def test_expand_tracked_deletions_no_deletions_or_single_block():
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     assert expand_tracked_deletions("<office:body><office:text><text:p>a</text:p></office:text></office:body>") is None
 
@@ -464,7 +464,7 @@ def test_expand_tracked_deletions_no_deletions_or_single_block():
 
 
 def test_expand_tracked_deletions_ignores_change_comment():
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     # A tracked deletion with a comment, as WriterAgent's review edits write it.
     commented = (
@@ -481,7 +481,7 @@ def test_expand_tracked_deletions_ignores_change_comment():
 
 @pytest.mark.parametrize("nested_xml", ["<office:annotation><text:p>comment</text:p></office:annotation>", '<text:note text:note-class="footnote"><text:note-body><text:p>fn</text:p></text:note-body></text:note>', "<draw:frame><draw:text-box><text:p>box</text:p></draw:text-box></draw:frame>"])
 def test_expand_tracked_deletions_ignores_nested_paragraphs(nested_xml: str):
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     single = f'<office:body><office:text><text:tracked-changes><text:changed-region text:id="ct1"><text:deletion><text:p>struck{nested_xml}</text:p></text:deletion></text:changed-region></text:tracked-changes><text:p>Keep <text:change text:change-id="ct1"/>rest</text:p></office:text></office:body>'
     assert expand_tracked_deletions(single) is None
@@ -498,7 +498,7 @@ def test_expand_tracked_deletions_ignores_nested_paragraphs(nested_xml: str):
 
 
 def test_expand_tracked_deletions_three_blocks_reopens_span():
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     three = (
         "<office:body><office:text><text:tracked-changes>"
@@ -519,7 +519,7 @@ def test_expand_tracked_deletions_three_blocks_reopens_span():
 
 
 def test_expand_tracked_deletions_list_item_drops_start_value_and_xml_id():
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     list_fodt = (
         "<office:body><office:text><text:tracked-changes>"
@@ -536,7 +536,7 @@ def test_expand_tracked_deletions_list_item_drops_start_value_and_xml_id():
 
 
 def test_expand_tracked_deletions_deleted_heading_keeps_start_value():
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     fodt = (
         "<office:body><office:text><text:tracked-changes>"
@@ -553,7 +553,7 @@ def test_expand_tracked_deletions_deleted_heading_keeps_start_value():
 
 
 def test_expand_tracked_deletions_table_ignored_and_live_lead_stays_joined():
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     fodt = (
         "<office:body><office:text><text:tracked-changes>"
@@ -606,7 +606,7 @@ def test_expand_tracked_deletions_table_ignored_and_live_lead_stays_joined():
     ],
 )
 def test_expand_tracked_deletions_marks_wholly_struck_blocks(deletion: str, body: str, expected_body: str | None):
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     fodt = f'<office:body><office:text><text:tracked-changes><text:changed-region text:id="ct1"><text:deletion>{deletion}</text:deletion></text:changed-region></text:tracked-changes>{body}</office:text></office:body>'
     out = expand_tracked_deletions(fodt)
@@ -618,7 +618,7 @@ def test_expand_tracked_deletions_marks_wholly_struck_blocks(deletion: str, body
 
 
 def test_expand_tracked_deletions_partial_deletion_in_live_link_keeps_single_anchor():
-    from plugin.writer.xhtml_style_postprocess import expand_tracked_deletions
+    from plugin.writer.xhtml_fodt_transforms import expand_tracked_deletions
 
     fodt = (
         "<office:body><office:text><text:tracked-changes>"
@@ -636,7 +636,8 @@ def test_expand_tracked_deletions_partial_deletion_in_live_link_keeps_single_anc
 
 
 def test_xhtml_to_semantic_html_deleted_mark():
-    from plugin.writer.xhtml_style_postprocess import DELETED_MARK, xhtml_to_semantic_html
+    from plugin.writer.xhtml_fodt_transforms import DELETED_MARK
+    from plugin.writer.xhtml_style_postprocess import xhtml_to_semantic_html
 
     raw_xhtml = (
         "<html><body>"
@@ -695,7 +696,7 @@ def test_xhtml_to_semantic_html_para_div_keeps_text_and_self_closing_box_drops_t
 
 
 def test_show_hidden_sections_strips_display_none_and_condition():
-    from plugin.writer.xhtml_style_postprocess import show_hidden_sections
+    from plugin.writer.xhtml_fodt_transforms import show_hidden_sections
 
     fodt = '<office:body><office:text><text:section text:name="S1" text:display="none"><text:p>a</text:p></text:section><text:section text:display="condition" text:name="S2"><text:p>b</text:p></text:section><text:p text:display="none">keep</text:p></office:text></office:body>'
     out = show_hidden_sections(fodt)
@@ -708,7 +709,7 @@ def test_show_hidden_sections_strips_display_none_and_condition():
 
 
 def test_simplify_drawings_rewrites_shapes_and_drops_empty_or_ole():
-    from plugin.writer.xhtml_style_postprocess import DELETED_MARK, expand_tracked_deletions, simplify_drawings
+    from plugin.writer.xhtml_fodt_transforms import DELETED_MARK, expand_tracked_deletions, simplify_drawings
 
     plain = "<office:body><text:p>Hi</text:p></office:body>"
     assert simplify_drawings(plain) is plain
@@ -756,7 +757,7 @@ def test_xhtml_to_semantic_html_drops_field_breaks_and_normalizes_following_nbsp
 
 
 def test_drop_tracked_changes_keeps_body_markers_and_insertions():
-    from plugin.writer.xhtml_style_postprocess import drop_tracked_changes
+    from plugin.writer.xhtml_fodt_transforms import drop_tracked_changes
 
     fodt = (
         "<office:document>"
@@ -1250,7 +1251,8 @@ def test_bookmark_ranges_skip_list_labels_and_place_end_before_odf_li_end():
 
 
 def test_bookmark_ranges_across_and_ending_in_deleted_paragraphs():
-    from plugin.writer.xhtml_style_postprocess import DELETED_MARK, parse_fodt_bookmark_ranges, xhtml_to_semantic_html
+    from plugin.writer.xhtml_fodt_transforms import DELETED_MARK
+    from plugin.writer.xhtml_style_postprocess import parse_fodt_bookmark_ranges, xhtml_to_semantic_html
 
     # A range bookmark spanning a struck middle paragraph must end on the third paragraph
     # (not spill onto the fourth), and one ending inside a struck paragraph rescues its end
@@ -1712,7 +1714,7 @@ def test_fodt_text_frame_paragraph_does_not_consume_body_highlight():
 
 
 def test_relabel_export_heading_numbers_takes_live_labels():
-    from plugin.writer.xhtml_style_postprocess import EXPORT_HEADING_ANCHOR_RE, HeadingLabel, relabel_export_heading_numbers
+    from plugin.writer.xhtml_heading_relabel import EXPORT_HEADING_ANCHOR_RE, HeadingLabel, relabel_export_heading_numbers
 
     xhtml = "".join(
         (
@@ -1757,7 +1759,7 @@ def test_relabel_export_heading_numbers_takes_live_labels():
 
 
 def test_relabel_export_heading_numbers_matches_non_ascii_visible_text():
-    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
+    from plugin.writer.xhtml_heading_relabel import HeadingLabel, relabel_export_heading_numbers
 
     xhtml = '<h1 class="P1"><a id="a_2_________"><span>2</span></a>Введение</h1><h1 class="P1"><a id="a_3_________________"><span>3</span></a>Ελληνικά — τέλος</h1>'
     live = [HeadingLabel(1, "7", "Введение"), HeadingLabel(1, "8", "Ελληνικά — τέλος")]
@@ -1766,7 +1768,7 @@ def test_relabel_export_heading_numbers_matches_non_ascii_visible_text():
 
 
 def test_relabel_export_heading_numbers_never_shows_an_unmatched_number():
-    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
+    from plugin.writer.xhtml_heading_relabel import HeadingLabel, relabel_export_heading_numbers
 
     # Frame heading anchor with no live counterpart gets an empty span without shifting later headings;
     # a live tab-only heading is excluded without shifting.
@@ -1814,7 +1816,7 @@ def test_relabel_export_heading_numbers_never_shows_an_unmatched_number():
 
 def test_relabel_export_heading_numbers_list_style_headings():
     from plugin.writer.html_import_prep import strip_export_heading_numbers, strip_export_list_labels
-    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
+    from plugin.writer.xhtml_heading_relabel import HeadingLabel, relabel_export_heading_numbers
 
     # body.xsl:2636-2685 list-numbered headings carry a float label span before <a id="a_...">;
     # relabel rewrites both the float span and the anchor id, blanks unmatched frame headings,
@@ -1878,7 +1880,7 @@ def test_relabel_export_heading_numbers_list_style_headings():
 
 def test_relabelled_read_strips_like_the_filter_read():
     from plugin.writer.html_import_prep import strip_export_heading_numbers
-    from plugin.writer.xhtml_style_postprocess import HeadingLabel, relabel_export_heading_numbers
+    from plugin.writer.xhtml_heading_relabel import HeadingLabel, relabel_export_heading_numbers
 
     raw_numbered = '<h1><a id="a_1_Definitions"><span class="heading_numbering">1</span></a>Definitions</h1>'
     raw_empty = '<h1><a id="a__Definitions"><span/></a>Definitions</h1>'
@@ -1893,7 +1895,7 @@ def test_relabelled_read_strips_like_the_filter_read():
 
 
 def test_export_list_label_re_many_comments_does_not_hang():
-    from plugin.writer.xhtml_style_postprocess import EXPORT_LIST_HEADING_ANCHOR_RE, EXPORT_LIST_LABEL_RE, export_list_label_text
+    from plugin.writer.xhtml_heading_relabel import EXPORT_LIST_HEADING_ANCHOR_RE, EXPORT_LIST_LABEL_RE, export_list_label_text
 
     span_prefix = '<span style="display:block;float:left;min-width:1cm">'
     unclosed = span_prefix + "<!--x-->" * 40 + "<b>"

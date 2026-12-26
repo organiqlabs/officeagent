@@ -939,7 +939,7 @@ class DeletionState:
         LibreOffice's Accept All (``SwDoc::DeleteAndJoin`` / ``sw_GetJoinFlags``,
         ``sw/source/core/doc/docedt.cxx``) and flat-ODF export (``SwRangeRedline::Hide`` →
         ``MoveToSection`` → ``MoveAndJoin``, ``sw/source/core/doc/docredln.cxx``) join such a
-        paragraph onto its live predecessor, matching ``xhtml_style_postprocess.expand_tracked_deletions``
+        paragraph onto its live predecessor, matching ``xhtml_fodt_transforms.expand_tracked_deletions``
         (``stack[para].live``). Call ``end_paragraph(merged)`` after walking the paragraph.
         """
         opened = self.in_delete

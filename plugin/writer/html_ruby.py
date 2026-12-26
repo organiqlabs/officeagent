@@ -13,7 +13,7 @@ from typing import Any, Iterator, NamedTuple, Sequence
 
 from plugin.doc.text_helpers import FAILED, DeletionState, TrackedDeletions, iter_portions, iter_xtext_paragraphs
 from plugin.framework.errors import best_effort, uno_read
-from plugin.writer.xhtml_style_postprocess import visible_html_text
+from plugin.writer.xhtml_heading_relabel import visible_html_text
 
 log = logging.getLogger("writeragent.writer")
 

@@ -114,6 +114,8 @@ LIBREPY_PLUGIN_FILES: tuple[str, ...] = (
     "plugin/writer/html_ruby.py",
     "plugin/writer/range_copy.py",
     "plugin/writer/table_nesting.py",
+    "plugin/writer/xhtml_fodt_transforms.py",
+    "plugin/writer/xhtml_heading_relabel.py",
     "plugin/writer/xhtml_style_postprocess.py",
     "plugin/writer/page_png.py",
     "plugin/writer/text_analytics_egress.py",

@@ -37,7 +37,7 @@ from plugin.framework.uno_context import parse_uno_locale, supports_service, uno
 from .html_export import HEADER_FIELD_SPECS, UNO_DATETIME_RE, header_field_title, read_field_span
 from .range_copy import copy_field_into, field_presentation, portion_field
 from .word_diff_split import common_word_affix, split_change, tokenize
-from .xhtml_style_postprocess import visible_html_text
+from .xhtml_heading_relabel import visible_html_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence

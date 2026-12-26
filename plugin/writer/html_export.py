@@ -50,6 +50,8 @@ from plugin.framework.uno_context import create_property_value, get_desktop, lo_
 from plugin.writer.math.math_mml_export import has_visible_non_math_text, inject_exported_math_tex, is_display_formula_paragraph, portion_math_embed, substitute_math_placeholders
 from . import html_ruby
 from . import range_copy
+from . import xhtml_fodt_transforms as xhtml_fodt
+from . import xhtml_heading_relabel as xhtml_heading
 from . import xhtml_style_postprocess as xhtml_post
 from .image_placeholders import FRAME_HEAD
 
@@ -842,7 +844,7 @@ def _elements_between(text: Any, start: Any, end: Any) -> Iterator[Any]:
 
 def _copy_window_to_scratch(
     model: Any, temp_doc: Any, elements: Iterable[Any], deletions: TrackedDeletions, state: DeletionState, past_end: Callable[[Any], bool], window: _Window, walk_warnings: list[str] | None
-) -> tuple[list[Any], list[tuple[str, str, bool]], list[xhtml_post.ListParagraphMeta], list[xhtml_post.HeadingLabel]] | None:
+) -> tuple[list[Any], list[tuple[str, str, bool]], list[xhtml_post.ListParagraphMeta], list[xhtml_heading.HeadingLabel]] | None:
     """Copy *elements* matching *window* into *temp_doc*.
 
     *elements* and *state* come from the caller. A jump passes the paragraphs from the
@@ -857,7 +859,7 @@ def _copy_window_to_scratch(
     list_lookup = _ListStyleLookup(model)
     auto_scratch: dict[tuple[str, str], tuple[str, str]] = {}
     copied_list_meta: list[xhtml_post.ListParagraphMeta] = []
-    copied_headings: list[xhtml_post.HeadingLabel] = []
+    copied_headings: list[xhtml_heading.HeadingLabel] = []
     added_any = False
     copied_ruby = []
     math_records: list[tuple[str, str, bool]] = []
@@ -950,7 +952,7 @@ def _copy_window_to_scratch(
         if merging:
             if prev_heading_idx is not None and para_text:
                 prev_h = copied_headings[prev_heading_idx]
-                copied_headings[prev_heading_idx] = xhtml_post.HeadingLabel(prev_h.level, prev_h.label, prev_h.text + para_text, prev_h.is_list)
+                copied_headings[prev_heading_idx] = xhtml_heading.HeadingLabel(prev_h.level, prev_h.label, prev_h.text + para_text, prev_h.is_list)
             src_style = None
         else:
             if need_break:
@@ -980,7 +982,7 @@ def _copy_window_to_scratch(
                     temp_text.insertString(temp_cursor, para_text, False)
                 base_range = _range_before_inserted_text(para_text)
             else:
-                temp_cursor.setString(para_text + xhtml_post.DELETED_MARK if struck else para_text)
+                temp_cursor.setString(para_text + xhtml_fodt.DELETED_MARK if struck else para_text)
             range_copy.paint_direct_formatting(el, portions, temp_text, trim_start, trim_end, src_style, base_range=base_range)
             if not struck:
                 range_copy.clone_paragraph_bookmarks(el, temp_doc, temp_text, trim_start, trim_end, opened_in_delete=opened, open_bookmarks=open_bookmarks, base_range=base_range)
@@ -1151,8 +1153,8 @@ class _OutlineLabel(NamedTuple):
     label: str
     is_list: bool
 
-    def to_heading(self, text: str) -> xhtml_post.HeadingLabel:
-        return xhtml_post.HeadingLabel(self.level, self.label, text, self.is_list)
+    def to_heading(self, text: str) -> xhtml_heading.HeadingLabel:
+        return xhtml_heading.HeadingLabel(self.level, self.label, text, self.is_list)
 
 
 def _outline_label(para: Any, *, include_list: bool = True) -> _OutlineLabel | None:
@@ -1177,7 +1179,7 @@ def _outline_label(para: Any, *, include_list: bool = True) -> _OutlineLabel | N
     return _OutlineLabel(level, label, False)
 
 
-def _walk_table_headings(model: Any, table: Any, deletions: TrackedDeletions, out: list[xhtml_post.HeadingLabel], *, include_list: bool = True) -> None:
+def _walk_table_headings(model: Any, table: Any, deletions: TrackedDeletions, out: list[xhtml_heading.HeadingLabel], *, include_list: bool = True) -> None:
     """Append live ``HeadingLabel`` entries from *table*'s cells, skipping nested struck tables.
 
     When *include_list* is ``False``, skips every list-rule paragraph, numbered or not.
@@ -1189,7 +1191,7 @@ def _walk_table_headings(model: Any, table: Any, deletions: TrackedDeletions, ou
             _walk_live_headings(model, cell, deletions, out, include_list=include_list)
 
 
-def _walk_live_headings(model: Any, text_obj: Any, deletions: TrackedDeletions, out: list[xhtml_post.HeadingLabel], *, include_list: bool = True) -> None:
+def _walk_live_headings(model: Any, text_obj: Any, deletions: TrackedDeletions, out: list[xhtml_heading.HeadingLabel], *, include_list: bool = True) -> None:
     """Append live ``HeadingLabel`` entries from *text_obj* in export order.
 
     When *include_list* is ``False``, skips every list-rule paragraph, numbered or not.
@@ -1219,14 +1221,14 @@ def _walk_live_headings(model: Any, text_obj: Any, deletions: TrackedDeletions, 
             out.append(found.to_heading(visible))
 
 
-def _heading_labels(model: Any) -> list[xhtml_post.HeadingLabel]:
+def _heading_labels(model: Any) -> list[xhtml_heading.HeadingLabel]:
     """Return live ``HeadingLabel`` entries for body and table outline paragraphs in export order.
 
     Walks ``model.getText()`` so body and non-struck table paragraphs appear in export order
     with tracked-deleted text removed. Headings in text frames and footnotes are not walked,
     so their anchors show no number.
     """
-    result: list[xhtml_post.HeadingLabel] = []
+    result: list[xhtml_heading.HeadingLabel] = []
     _walk_live_headings(model, model.getText(), TrackedDeletions(model), result)
     return result
 
@@ -1294,7 +1296,7 @@ def _para_char_bg_kinds(doc: Any) -> list[tuple[bool, str]]:
     return uno_read(_scan, [])
 
 
-def _export_semantic(doc: Any, *, read_ruby: bool, fodt: str | None = None, live_doc: Any = None, name_doc: Any = None, list_paragraphs: list[xhtml_post.ListParagraphMeta] | None = None, headings: list[xhtml_post.HeadingLabel] | None = None) -> tuple[str, bool | None]:
+def _export_semantic(doc: Any, *, read_ruby: bool, fodt: str | None = None, live_doc: Any = None, name_doc: Any = None, list_paragraphs: list[xhtml_post.ListParagraphMeta] | None = None, headings: list[xhtml_heading.HeadingLabel] | None = None) -> tuple[str, bool | None]:
     """Export *doc* as XHTML and convert to semantic HTML using flat-ODF autostyles.
 
     The sidecar is a second full export unless the caller already has *fodt*. It
@@ -1318,7 +1320,7 @@ def _export_semantic(doc: Any, *, read_ruby: bool, fodt: str | None = None, live
     if headings is None and live_doc is not None and 'id="a_' in xhtml:
         headings = _heading_labels(live_doc)
     if headings is not None:
-        xhtml = xhtml_post.relabel_export_heading_numbers(xhtml, headings)
+        xhtml = xhtml_heading.relabel_export_heading_numbers(xhtml, headings)
     has_lists = "<ol" in xhtml or "<ul" in xhtml
     source = name_doc if name_doc is not None else (live_doc if live_doc is not None else doc)
     paragraph_styles = _collection_names(lambda: source.getStyleFamilies().getByName("ParagraphStyles"))
@@ -1425,7 +1427,7 @@ def range_to_content_via_temp_doc(model: Any, ctx: Any, start: int, end: int, ma
             reraise_if_disposed(e)
             log.exception("range_to_content_via_temp_doc (XHTML) failed; falling back to StarWriter")
             # Degraded path: strips the mark and leaves a blank paragraph rather than omitting it.
-            content = _export_starwriter_html(temp_doc).replace(xhtml_post.DELETED_MARK, "")
+            content = _export_starwriter_html(temp_doc).replace(xhtml_fodt.DELETED_MARK, "")
             _append_starwriter_fallback_warning(walk_warnings)
         content = _restore_anchor_hrefs(content, _body_hyperlink_urls(temp_doc), _ANCHOR_HREF_RE, _picture_urls(temp_doc))
         content = _apply_image_export_options(content, include_images=include_images)
@@ -1476,9 +1478,9 @@ def _export_full(model: Any, ctx: Any, deletions: bool, live_doc: Any = None, na
     fodt = _read_filter_text(model, FLAT_ODF_FILTER, ext=FODT_EXTENSION)
     # simplify_drawings must run before expand_tracked_deletions: any draw: tag marks a
     # paragraph live, so a struck paragraph holding only an empty shape would lose its style token.
-    readable = xhtml_post.show_hidden_sections(xhtml_post.simplify_drawings(fodt))
+    readable = xhtml_fodt.show_hidden_sections(xhtml_fodt.simplify_drawings(fodt))
     if deletions:
-        readable = xhtml_post.expand_tracked_deletions(readable) or readable
+        readable = xhtml_fodt.expand_tracked_deletions(readable) or readable
     if readable == fodt and not struck:
         return _export_semantic(model, read_ruby=True, fodt=fodt, live_doc=live_doc, name_doc=name_doc)
     with with_temp_buffer(readable, ext=FODT_EXTENSION) as (_path, url):
@@ -1506,13 +1508,13 @@ def _starwriter_without_deletions(model: Any, ctx: Any) -> str:
     keeps its place as an empty one.
     """
     fodt = _read_filter_text(model, FLAT_ODF_FILTER, ext=FODT_EXTENSION)
-    readable = xhtml_post.drop_tracked_changes(xhtml_post.expand_tracked_deletions(fodt) or fodt)
+    readable = xhtml_fodt.drop_tracked_changes(xhtml_fodt.expand_tracked_deletions(fodt) or fodt)
     with with_temp_buffer(readable, ext=FODT_EXTENSION) as (_path, url):
         copy = load_scratch_document(get_desktop(ctx), url)
         if copy is None:
             raise ToolExecutionError("Could not read the document (no scratch document).")
         try:
-            return _export_starwriter_html(copy).replace(xhtml_post.DELETED_MARK, "")
+            return _export_starwriter_html(copy).replace(xhtml_fodt.DELETED_MARK, "")
         finally:
             best_effort(lambda: close_scratch_document(copy), "_starwriter_without_deletions: close copy failed")
 
