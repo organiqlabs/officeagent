@@ -408,11 +408,11 @@ class LOBackend:
 default_backend = LOBackend()
 
 
-def _tool_ctx(doc, doc_type: str = "writer"):
+def _tool_ctx(doc, doc_type: str = "writer", backend: LOBackend = default_backend):
     from plugin.framework.tool import ToolContext
     from plugin.app import get_services
 
-    return ToolContext(doc, default_backend.ctx, doc_type, get_services(), "eval")
+    return ToolContext(doc, backend.ctx, doc_type, get_services(), "eval")
 
 
 def _coerce_calc_cell(raw: str) -> Any:
@@ -443,14 +443,14 @@ def _parse_tsv_grid(text: str) -> list[list[Any]]:
     return grid
 
 
-def _set_writer_text(content: str) -> None:
-    doc = default_backend.acquire_document("writer")
+def _set_writer_text(content: str, backend: LOBackend = default_backend) -> None:
+    doc = backend.acquire_document("writer")
     text = doc.getText()
     text.setString(content or "")
 
 
-def _set_calc_tsv(content: str) -> None:
-    doc = default_backend.acquire_document("calc")
+def _set_calc_tsv(content: str, backend: LOBackend = default_backend) -> None:
+    doc = backend.acquire_document("calc")
     grid = _parse_tsv_grid(content)
     if not grid:
         return
@@ -461,34 +461,34 @@ def _set_calc_tsv(content: str) -> None:
     rng.setDataArray(tuple(tuple(row) for row in padded))
 
 
-def _build_fixture(fixture: str) -> None:
+def _build_fixture(fixture: str, backend: LOBackend = default_backend) -> None:
     from toc_fixture import TOC_FIXTURE_ID, build_toc_fixture
 
     if fixture == TOC_FIXTURE_ID:
 
         def _do():
-            doc = default_backend.acquire_document("writer")
-            build_toc_fixture(doc, lambda name, args: _execute_lo_tool_impl(name, args))
+            doc = backend.acquire_document("writer")
+            build_toc_fixture(doc, lambda name, args: _execute_lo_tool_impl(name, args, backend=backend))
 
-        default_backend.call(_do)
+        backend.call(_do)
     else:
         raise ValueError(f"Unknown fixture id: {fixture!r}")
 
 
-def prepare_example(kind: str, initial_content: str, fixture: str = "") -> None:
+def prepare_example(kind: str, initial_content: str, fixture: str = "", backend: LOBackend = default_backend) -> None:
     """Close leftover doc and create a fresh factory document for this example."""
 
     def _do():
-        default_backend.reset_document(kind)
+        backend.reset_document(kind)
         if kind == "writer":
-            _set_writer_text(initial_content)
+            _set_writer_text(initial_content, backend)
         elif kind == "calc":
-            _set_calc_tsv(initial_content)
+            _set_calc_tsv(initial_content, backend)
         # draw: empty page from private:factory/sdraw
         if fixture:
-            _build_fixture(fixture)
+            _build_fixture(fixture, backend)
 
-    default_backend.call(_do)
+    backend.call(_do)
 
 
 def _compact_writer_html(html: str) -> str:
@@ -515,15 +515,15 @@ def _compact_writer_html(html: str) -> str:
     return LO_ALT_RENDERING.join(parts)
 
 
-def get_content_as_html() -> str:
+def get_content_as_html(backend: LOBackend = default_backend) -> str:
     """Return the Writer document as HTML (for eval judge). Empty string if export fails."""
 
     def _do():
         try:
-            doc = default_backend.acquire_document()
+            doc = backend.acquire_document()
             from plugin.app import get_tools
 
-            ctx = _tool_ctx(doc, "writer")
+            ctx = _tool_ctx(doc, "writer", backend)
             res = get_tools().execute_unguarded("get_content", ctx, scope="full")
             if isinstance(res, dict) and res.get("status") == "ok":
                 return _compact_writer_html(res.get("content", "") or "")
@@ -531,7 +531,7 @@ def get_content_as_html() -> str:
         except Exception:
             return ""
 
-    return default_backend.call(_do)
+    return backend.call(_do)
 
 
 def _read_sheet_cells(doc) -> tuple[list[list[Any]], dict[str, str]]:
@@ -567,7 +567,7 @@ def _read_sheet_cells(doc) -> tuple[list[list[Any]], dict[str, str]]:
     return grid, formulas
 
 
-def _execute_lo_tool_impl(name: str, args: dict[str, Any], python_tool_domain: str | None = None) -> str:
+def _execute_lo_tool_impl(name: str, args: dict[str, Any], python_tool_domain: str | None = None, backend: LOBackend = default_backend) -> str:
     """Run one production tool on the LO thread. Used by unit tests with mocks.
 
     ``python_tool_domain`` is the inner ``python_delegate_domains`` allowlist
@@ -576,9 +576,9 @@ def _execute_lo_tool_impl(name: str, args: dict[str, Any], python_tool_domain: s
     """
     from plugin.app import get_tools
 
-    kind = default_backend.current_kind()
-    doc = default_backend.acquire_document()
-    ctx = _tool_ctx(doc, kind)
+    kind = backend.current_kind()
+    doc = backend.acquire_document()
+    ctx = _tool_ctx(doc, kind, backend)
     if python_tool_domain:
         ctx.python_tool_domain = python_tool_domain
     res = get_tools().execute_unguarded(name, ctx, **args)
@@ -587,45 +587,45 @@ def _execute_lo_tool_impl(name: str, args: dict[str, Any], python_tool_domain: s
     return json.dumps(res, ensure_ascii=False)
 
 
-def execute_lo_tool(name: str, args: dict[str, Any], *, verbose: bool = False, python_tool_domain: str | None = None) -> str:
+def execute_lo_tool(name: str, args: dict[str, Any], *, verbose: bool = False, python_tool_domain: str | None = None, backend: LOBackend = default_backend) -> str:
     if verbose:
         print(f"  [Tool] {name} {args}", flush=True)
-    out = default_backend.call(_execute_lo_tool_impl, name, args, python_tool_domain)
+    out = backend.call(_execute_lo_tool_impl, name, args, python_tool_domain, backend)
     if verbose:
         print(f"  [Tool->] {out[:500]!r}{'...' if len(out) > 500 else ''}", flush=True)
     return out
 
 
-def get_draw_export() -> str:
+def get_draw_export(backend: LOBackend = default_backend) -> str:
     def _do():
         from plugin.app import get_tools
 
-        doc = default_backend.acquire_document()
-        ctx = _tool_ctx(doc, "draw")
+        doc = backend.acquire_document()
+        ctx = _tool_ctx(doc, "draw", backend)
         res = get_tools().execute_unguarded("shape_get_tree", ctx)
         return json.dumps(res, ensure_ascii=False, indent=2)
 
-    return default_backend.call(_do)
+    return backend.call(_do)
 
 
-def get_calc_export() -> str:
+def get_calc_export(backend: LOBackend = default_backend) -> str:
     """Sheet summary + grid snapshot so Tax / 0.8 / snapshot can appear."""
 
     def _do():
         from plugin.app import get_tools
 
-        doc = default_backend.acquire_document()
-        ctx = _tool_ctx(doc, "calc")
+        doc = backend.acquire_document()
+        ctx = _tool_ctx(doc, "calc", backend)
         summary = get_tools().execute_unguarded("get_sheet_summary", ctx)
         grid, formulas = _read_sheet_cells(doc)
         headers = grid[0] if grid else []
         payload = {"status": "ok", "snapshot": True, "sheet": "Sheet1", "summary": summary, "headers": headers, "grid": grid, "rows": grid, "formulas": formulas, "row_count": len(grid)}
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
-    return default_backend.call(_do)
+    return backend.call(_do)
 
 
-def export_writer_odt() -> str:
+def export_writer_odt(backend: LOBackend = default_backend) -> str:
     """Save the caller's Writer document to a temp ``.odt`` and return the path.
 
     Geometry scoring reads ``content.xml`` (HMM / inch sizes). HTML export
@@ -636,7 +636,7 @@ def export_writer_odt() -> str:
         import uno
         from com.sun.star.beans import PropertyValue
 
-        doc = default_backend.acquire_document("writer")
+        doc = backend.acquire_document("writer")
         fd, path = tempfile.mkstemp(suffix=".odt", prefix="wa-eval-flag-")
         os.close(fd)
         url = uno.systemPathToFileUrl(os.path.abspath(path))
@@ -646,12 +646,12 @@ def export_writer_odt() -> str:
         doc.storeToURL(url, (filt,))
         return path
 
-    return default_backend.call(_do)
+    return backend.call(_do)
 
 
-def get_eval_export(kind: str) -> str:
+def get_eval_export(kind: str, backend: LOBackend = default_backend) -> str:
     if kind == "draw":
-        return get_draw_export()
+        return get_draw_export(backend)
     if kind == "calc":
-        return get_calc_export()
-    return get_content_as_html() or ""
+        return get_calc_export(backend)
+    return get_content_as_html(backend) or ""

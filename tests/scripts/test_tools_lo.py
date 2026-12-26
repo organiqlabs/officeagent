@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import threading
@@ -249,3 +250,92 @@ def test_read_sheet_cells_anchors_at_a1_and_reads_formulas() -> None:
     cursor.gotoEndOfUsedArea.assert_called_once_with(False)
     assert grid == [["", "", ""], ["", 2.0, ""], ["", "", 6.0]]
     assert formulas == {"C3": "=B2*3"}
+
+
+class _FakeBackend:
+    """Inline-call backend double routed through the explicit ``backend`` parameter."""
+
+    def __init__(self) -> None:
+        self.ctx = MagicMock(name="fake_ctx")
+        self.doc = MagicMock(name="fake_doc")
+        self.acquired: list[Any] = []
+        self.reset: list[Any] = []
+
+    def call(self, func: Any, *args: Any, **kwargs: Any) -> Any:
+        return func(*args, **kwargs)
+
+    def acquire_document(self, kind: Any = None) -> Any:
+        self.acquired.append(kind)
+        return self.doc
+
+    def current_kind(self) -> str:
+        return "writer"
+
+    def reset_document(self, kind: str = "writer") -> Any:
+        self.reset.append(kind)
+        return self.doc
+
+
+def _rig_default_backend_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _boom(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("default_backend must not be touched")
+
+    for name in ("call", "acquire_document", "current_kind", "reset_document"):
+        monkeypatch.setattr(tl.default_backend, name, _boom)
+
+
+def test_execute_lo_tool_routes_through_explicit_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeBackend()
+    _rig_default_backend_to_fail(monkeypatch)
+    mock_tools = MagicMock()
+    mock_tools.execute_unguarded.return_value = {"status": "ok"}
+    monkeypatch.setattr("plugin.app.get_tools", lambda: mock_tools)
+    seen: dict[str, Any] = {}
+
+    def _capture_ctx(doc: Any, kind: Any, backend: Any = None) -> object:
+        seen.update(doc=doc, kind=kind, backend=backend)
+        return object()
+
+    monkeypatch.setattr(tl, "_tool_ctx", _capture_ctx)
+    out = tl.execute_lo_tool("get_content", {}, backend=fake)  # type: ignore[arg-type]
+    assert json.loads(out)["status"] == "ok"
+    assert fake.acquired == [None]
+    assert seen == {"doc": fake.doc, "kind": "writer", "backend": fake}
+
+
+def test_prepare_example_routes_through_explicit_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeBackend()
+    _rig_default_backend_to_fail(monkeypatch)
+    tl.prepare_example("writer", "hello", backend=fake)  # type: ignore[arg-type]
+    assert fake.reset == ["writer"]
+    assert fake.acquired == ["writer"]
+    fake.doc.getText.return_value.setString.assert_called_once_with("hello")
+
+
+def test_get_calc_export_routes_through_explicit_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _FakeBackend()
+    _rig_default_backend_to_fail(monkeypatch)
+    end_addr = MagicMock(EndColumn=0, EndRow=0)
+    cursor = MagicMock()
+    cursor.getRangeAddress.return_value = end_addr
+    rng = MagicMock()
+    rng.getDataArray.return_value = (("a",),)
+    rng.getFormulaArray.return_value = (("",),)
+    sheet = MagicMock()
+    sheet.createCursor.return_value = cursor
+    sheet.getCellRangeByPosition.return_value = rng
+    fake.doc.getSheets.return_value.getByIndex.return_value = sheet
+    mock_tools = MagicMock()
+    mock_tools.execute_unguarded.return_value = {"status": "ok"}
+    monkeypatch.setattr("plugin.app.get_tools", lambda: mock_tools)
+    seen: dict[str, Any] = {}
+
+    def _capture_ctx(doc: Any, kind: Any, backend: Any = None) -> object:
+        seen.update(doc=doc, kind=kind, backend=backend)
+        return object()
+
+    monkeypatch.setattr(tl, "_tool_ctx", _capture_ctx)
+    payload = json.loads(tl.get_calc_export(backend=fake))  # type: ignore[arg-type]
+    assert payload["headers"] == ["a"]
+    assert fake.acquired == [None]
+    assert seen == {"doc": fake.doc, "kind": "calc", "backend": fake}

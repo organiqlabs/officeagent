@@ -35,7 +35,7 @@ def test_execute_impl_uses_execute_unguarded(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr("plugin.app.get_tools", lambda: mock_tools)
     monkeypatch.setattr(tl.default_backend, "acquire_document", lambda kind=None: object())
     monkeypatch.setattr(tl.default_backend, "current_kind", lambda: "draw")
-    monkeypatch.setattr(tl, "_tool_ctx", lambda doc, kind: object())
+    monkeypatch.setattr(tl, "_tool_ctx", lambda doc, kind, backend=None: object())
 
     out = tl._execute_lo_tool_impl("shape_upsert", {"action": "create", "shape_type": "ellipse", "text": "Start", "x": 1000, "y": 500, "width": 3000, "height": 1500})
     assert json.loads(out)["status"] == "ok"
@@ -53,7 +53,7 @@ def test_lo_lane_rejects_names_and_args_live_rejects(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr("plugin.app.get_tools", eval_catalog.headless_registry)
     monkeypatch.setattr(tl.default_backend, "acquire_document", lambda kind=None: object())
     monkeypatch.setattr(tl.default_backend, "current_kind", lambda: "calc")
-    monkeypatch.setattr(tl, "_tool_ctx", lambda doc, kind: ToolContext(doc=None, ctx=None, doc_type="calc", services=None, caller="chat"))
+    monkeypatch.setattr(tl, "_tool_ctx", lambda doc, kind, backend=None: ToolContext(doc=None, ctx=None, doc_type="calc", services=None, caller="chat"))
 
     unknown = json.loads(tl._execute_lo_tool_impl("write_cell_range", {"range": ["C1"], "values": "Tax"}))
     assert unknown["code"] == "UNKNOWN_TOOL"
