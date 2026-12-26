@@ -148,6 +148,36 @@ def test_get_or_create_collection_missing_path_creates_fresh(tmp_path, monkeypat
     assert _COLL_CACHE[coll_path] == "fresh-coll"
 
 
+def test_maintain_zvec_dim_probe_failure_logs_and_falls_back(tmp_path, monkeypatch, caplog):
+    """A probe exception is recorded before the 384 fallback, not swallowed."""
+    import logging
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from plugin.embeddings import embeddings_fs
+
+    _patch_fake_zvec(monkeypatch, MagicMock())
+    entry = SimpleNamespace(name="broken.odt", path="/x/broken.odt", url="file:///x/broken.odt", modified=1.0)
+    monkeypatch.setattr(embeddings_fs, "guess_indexable_paths", lambda root: [entry])
+
+    def _boom(path, **kwargs):
+        raise RuntimeError("extract boom")
+
+    monkeypatch.setattr(embeddings_fs, "indexable_chunks_from_path", _boom)
+    monkeypatch.setattr(zv, "_open_for_search", MagicMock(side_effect=RuntimeError("no collection")))
+
+    with caplog.at_level(logging.DEBUG, logger=zv.__name__):
+        out = maintain_folder_zvec(str(tmp_path), "test-model", mode="cold")
+
+    assert out["mode"] == "zvec"
+    probe = [r for r in caplog.records if "dim probe failed" in r.getMessage()]
+    assert len(probe) == 1
+    assert "/x/broken.odt" in probe[0].getMessage()
+    assert probe[0].exc_info is not None and probe[0].exc_info[0] is RuntimeError
+    meta = json.loads((tmp_path / "writeragent_embeddings" / "corpus_meta.json").read_text())
+    assert str(meta["dim"]) == "384"
+
+
 def test_zvec_clear_cache_invalidates():
     """Verify zvec_clear_cache pops an item from _COLL_CACHE."""
     test_path = "/tmp/fake_collection"

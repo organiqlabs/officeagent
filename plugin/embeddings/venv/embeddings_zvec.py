@@ -358,7 +358,11 @@ def maintain_folder_zvec(listing_root: str, embedding_model: str, *, mode: str =
                     if v and v[0]:
                         dim = len(v[0])
                     break
-        except Exception:
+        except Exception as e:
+            # Record the failure before trying the next file: with no other
+            # diagnostic, an all-files failure looks like an empty corpus and
+            # the run silently falls back to the assumed 384 dimension below.
+            log.debug("zvec dim probe failed for %s: %s", f.path, e, exc_info=True)
             continue
     if dim <= 0:
         # Fallback common dim for many MiniLM models; will be corrected on first real embed batch.
