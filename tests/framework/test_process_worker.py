@@ -229,7 +229,9 @@ def test_owner_end_io_racing_signal_from_reaps_once() -> None:
     assert not t_killer.is_alive()
 
     assert end_res == [True]
-    assert sig_res in ([True], [False])
+    # The killer is not the IO owner: its signal is deferred to the owner's
+    # end_io (same contract as test_signal_during_io_defers_finish_to_end_io).
+    assert sig_res == [False]
     assert proc.stdin.closed is True
     assert proc.stdout.closed is True
     assert proc.stderr.closed is False
