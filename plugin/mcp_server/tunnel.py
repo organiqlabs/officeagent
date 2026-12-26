@@ -20,12 +20,17 @@ additional providers with :func:`register_provider`; a manager instantiates
 a provider registered after its construction on first start. See
 ``samples/custom_tunnel_provider.py``. Settings expose
 enable, provider select, and one shared ``mcp.tunnel_provider_token``
-(“Provider config”) whose meaning depends on the selected provider (ngrok
-authtoken, Cloudflare tunnel token, Bore server / optional secret). The
-token is an opaque per-provider config string: a provider needing several
-fields encodes them in it (Bore's ``server:secret`` is the built-in example;
-each provider documents its format in ``config_hint``). Tailscale ignores it
-(CLI login).
+(“Provider config”) whose meaning depends on the selected provider.
+
+A provider that needs several values declares them as ``config_fields``.
+The shared :func:`parse_provider_config` and :func:`encode_provider_config`
+helpers split the single string into whitespace-separated values in
+declaration order (the last value may contain spaces; trailing fields at
+their default are omitted). Builders read named fields through
+``Provider.config_values`` instead of inventing an encoding. A provider
+that declares no fields receives the whole string as one opaque ``token``.
+Bore still accepts its historical ``server:secret`` and bare-secret forms.
+Tailscale ignores Provider config (CLI login).
 """
 
 from __future__ import annotations
@@ -61,6 +66,49 @@ def normalize_provider(name: str | None) -> str:
 
 
 # ── Provider helpers (pure build/parse) ───────────────────────────────
+
+
+@dataclasses.dataclass(frozen=True)
+class ProviderConfigField:
+    """One named value inside a provider's single-string Provider config."""
+
+    key: str
+    label: str
+    default: str = ""
+
+
+def parse_provider_config(fields: tuple[ProviderConfigField, ...], provider_token: str) -> dict[str, str]:
+    """Named field values from *provider_token*, keyed by ``ProviderConfigField.key``.
+
+    Values are whitespace-separated in declaration order; missing trailing
+    fields take their declared default, and the last field may contain spaces.
+    A provider with no declared fields keeps the whole trimmed string under
+    the single key ``"token"``.
+    """
+    raw = (provider_token or "").strip()
+    if not fields:
+        return {"token": raw}
+    parts = raw.split(None, len(fields) - 1) if raw else []
+    values = {field.key: field.default for field in fields}
+    for field, part in zip(fields, parts):
+        values[field.key] = part
+    return values
+
+
+def encode_provider_config(fields: tuple[ProviderConfigField, ...], values: dict[str, str]) -> str:
+    """Canonical Provider config string for *values*, the inverse of parse_provider_config.
+
+    Trailing fields equal to their default are omitted, so a single-field or
+    default-valued config stays short. A provider with no declared fields
+    returns the raw ``"token"`` value.
+    """
+    if not fields:
+        return (values.get("token") or "").strip()
+    parts = [str(values.get(field.key) or field.default).strip() for field in fields]
+    while len(parts) > 1 and parts[-1] == fields[len(parts) - 1].default:
+        parts.pop()
+    return " ".join(parts)
+
 
 _CLOUDFLARE_QUICK_URL_RE = re.compile(r"(https://[\w.-]+\.trycloudflare\.com)")
 # cloudflared's route box is a line like "INF |  https://host". Any other
@@ -165,11 +213,6 @@ def parse_bore_provider_config(value: str) -> tuple[str, str]:
         return DEFAULT_BORE_SERVER, raw
 
     return raw, ""
-
-
-def build_bore_command(port: int, provider_token: str = "") -> list[str]:
-    server, _secret = parse_bore_provider_config(provider_token)
-    return ["bore", "local", str(int(port)), "--to", server]
 
 
 def parse_bore_url(line: str) -> Optional[str]:
@@ -306,10 +349,12 @@ class Provider:
     version_args: tuple[str, ...] = ()
     install_url: str = ""
     uses_token: bool = True
-    # What the shared Provider config field means for this provider. The
-    # token is one opaque string, so a provider with several fields (for
-    # example ``host:secret``) documents its encoding here and parses it in
-    # build_command/extra_env.
+    # Named values the shared Provider config string carries for this provider.
+    # Empty keeps the whole string as one opaque "token" field, which is what
+    # custom providers written against the original token-only interface get.
+    config_fields: tuple[ProviderConfigField, ...] = ()
+    # Optional help text for the shared Provider config field. When empty, the
+    # labels of config_fields describe what to enter.
     config_hint: str = ""
     # Snippet URL template shown before a tunnel connects (placeholders kept verbatim).
     default_url: str = ""
@@ -328,25 +373,38 @@ class Provider:
         """Short user-facing reason when a CLI line looks like auth failure, else None."""
         return None
 
+    def config_values(self, provider_token: str = "") -> dict[str, str]:
+        """Declared ``config_fields`` values parsed from *provider_token*.
+
+        Single-field providers receive the whole trimmed string; a provider
+        with no declared fields receives it under ``"token"``.
+        """
+        return parse_provider_config(self.config_fields, provider_token)
+
+    def encode_config(self, values: dict[str, str]) -> str:
+        """Canonical Provider config string for *values*, the inverse of config_values."""
+        return encode_provider_config(self.config_fields, values)
+
 
 class CloudflareProvider(Provider):
     name: str = "cloudflare"
     label: str = "Cloudflare"
     version_args: tuple[str, ...] = ("cloudflared", "--version")
     install_url: str = "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
-    config_hint: str = "Tunnel token"
+    config_fields = (ProviderConfigField("token", "Tunnel token"),)
     default_url: str = "https://<subdomain>.trycloudflare.com/mcp"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
-        return build_cloudflare_command(port, provider_token)
+        return build_cloudflare_command(port, self.config_values(provider_token)["token"])
 
     def parse_line(self, line: str) -> str | None:
         return parse_cloudflare_url(line)
 
     def extra_env(self, provider_token: str = "") -> dict[str, str]:
-        if not provider_token:
+        token = self.config_values(provider_token)["token"]
+        if not token:
             return {}
-        return {"TUNNEL_TOKEN": provider_token}
+        return {"TUNNEL_TOKEN": token}
 
     def detect_auth_error(self, line: str) -> Optional[str]:
         lower = line.lower()
@@ -360,19 +418,32 @@ class BoreProvider(Provider):
     label: str = "Bore"
     version_args: tuple[str, ...] = ("bore", "--version")
     install_url: str = "https://github.com/ekzhang/bore/releases"
+    config_fields = (
+        ProviderConfigField("server", "Server", default=DEFAULT_BORE_SERVER),
+        ProviderConfigField("secret", "Secret"),
+    )
     config_hint: str = "server[:secret]"
     default_url: str = "http://bore.pub:<remote-port>/mcp"
 
+    def config_values(self, provider_token: str = "") -> dict[str, str]:
+        """Bore's historical string forms mapped onto its declared fields.
+
+        ``parse_bore_provider_config`` accepts ``server``, ``server secret``,
+        ``server:secret``, a bare secret for bore.pub, and an IPv6 server
+        literal; each maps to the same ``server``/``secret`` fields.
+        """
+        server, secret = parse_bore_provider_config(provider_token)
+        return {"server": server, "secret": secret}
+
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
-        return build_bore_command(port, provider_token)
+        server = self.config_values(provider_token)["server"]
+        return ["bore", "local", str(int(port)), "--to", server]
 
     def parse_line(self, line: str) -> str | None:
         return parse_bore_url(line)
 
     def extra_env(self, provider_token: str = "") -> dict[str, str]:
-        if not provider_token:
-            return {}
-        _server, secret = parse_bore_provider_config(provider_token)
+        secret = self.config_values(provider_token)["secret"]
         if secret:
             return {"BORE_SECRET": secret}
         return {}
@@ -389,19 +460,20 @@ class NgrokProvider(Provider):
     label: str = "Ngrok"
     version_args: tuple[str, ...] = ("ngrok", "version")
     install_url: str = "https://ngrok.com/download"
-    config_hint: str = "Authtoken"
+    config_fields = (ProviderConfigField("token", "Authtoken"),)
     default_url: str = "https://<domain>.ngrok-free.app/mcp"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
-        return build_ngrok_command(port, provider_token)
+        return build_ngrok_command(port, self.config_values(provider_token)["token"])
 
     def parse_line(self, line: str) -> str | None:
         return parse_ngrok_url(line)
 
     def extra_env(self, provider_token: str = "") -> dict[str, str]:
-        if not provider_token:
+        token = self.config_values(provider_token)["token"]
+        if not token:
             return {}
-        return {"NGROK_AUTHTOKEN": provider_token}
+        return {"NGROK_AUTHTOKEN": token}
 
     def detect_auth_error(self, line: str) -> Optional[str]:
         lower = line.lower()
@@ -511,8 +583,11 @@ def provider_uses_token(name: str) -> bool:
 def provider_config_hint(name: str) -> str:
     """What the shared Provider config field means for *name*; generic fallback when unhinted."""
     cls = _PROVIDER_BY_NAME.get(name.strip().lower())
-    if cls is not None and cls.config_hint:
-        return cls.config_hint
+    if cls is not None:
+        if cls.config_hint:
+            return cls.config_hint
+        if cls.config_fields:
+            return ", ".join(field.label for field in cls.config_fields)
     return "Provider config"
 
 

@@ -7,18 +7,23 @@ from unittest.mock import MagicMock, PropertyMock, patch
 import pytest
 
 from plugin.mcp_server.tunnel import (
+    BoreProvider,
+    CloudflareProvider,
     Provider,
+    ProviderConfigField,
     TailscaleProvider,
     TunnelManager,
     binary_available,
     build_ngrok_command,
     classify_tunnel_status,
     detect_tunnel_auth_error,
+    encode_provider_config,
     normalize_public_base,
     parse_bore_provider_config,
     parse_bore_url,
     parse_cloudflare_url,
     parse_ngrok_url,
+    parse_provider_config,
     parse_tailscale_url,
     provider_config_hint,
     provider_default_url,
@@ -82,6 +87,42 @@ def test_parse_bore_provider_config():
     # IPv6-looking values keep the whole string as server (no colon-split).
     assert parse_bore_provider_config("2001:db8::1") == ("2001:db8::1", "")
     assert parse_bore_provider_config("tok") == ("bore.pub", "tok")
+
+
+def test_provider_config_fields_parse_and_encode():
+    """Declared config fields share one whitespace-separated string encoding."""
+    fields = (
+        ProviderConfigField("server", "Server", default="bore.pub"),
+        ProviderConfigField("secret", "Secret"),
+    )
+    assert parse_provider_config(fields, "") == {"server": "bore.pub", "secret": ""}
+    assert parse_provider_config(fields, "relay.example") == {"server": "relay.example", "secret": ""}
+    # The last declared field takes the remaining words, so a secret can hold spaces.
+    assert parse_provider_config(fields, "relay.example sec ret") == {"server": "relay.example", "secret": "sec ret"}
+    assert encode_provider_config(fields, {"server": "relay.example", "secret": "sec"}) == "relay.example sec"
+    # A trailing field equal to its default is omitted from the token.
+    assert encode_provider_config(fields, {"server": "relay.example", "secret": ""}) == "relay.example"
+    assert encode_provider_config(fields, {"server": "", "secret": ""}) == "bore.pub"
+    # A provider that declares no fields keeps the whole string as one opaque token.
+    assert parse_provider_config((), "  host:secret  ") == {"token": "host:secret"}
+    assert encode_provider_config((), {"token": "host:secret"}) == "host:secret"
+
+
+def test_builtin_provider_config_fields():
+    """Built-ins declare named fields, and single-field tokens stay whole strings."""
+    assert CloudflareProvider.config_fields == (ProviderConfigField("token", "Tunnel token"),)
+    assert CloudflareProvider().config_values("  tok with spaces  ") == {"token": "tok with spaces"}
+
+    bore = BoreProvider()
+    assert bore.config_fields == (
+        ProviderConfigField("server", "Server", default="bore.pub"),
+        ProviderConfigField("secret", "Secret"),
+    )
+    assert bore.config_values("") == {"server": "bore.pub", "secret": ""}
+    assert bore.config_values("relay.example sec") == {"server": "relay.example", "secret": "sec"}
+    assert bore.config_values("relay.example:sec") == {"server": "relay.example", "secret": "sec"}
+    assert bore.config_values("tok") == {"server": "bore.pub", "secret": "tok"}
+    assert parse_bore_provider_config(bore.encode_config({"server": "relay.example", "secret": "sec"})) == ("relay.example", "sec")
 
 
 def test_build_ngrok_ignores_token():
@@ -1885,6 +1926,23 @@ def test_tunnel_provider_options_come_from_registry():
     assert provider_default_url("cloudflare") == "https://<subdomain>.trycloudflare.com/mcp"
     assert provider_default_url("options-test-tunnel") == "https://example.invalid/<tunnel>/mcp"
     assert provider_default_url("missing") == ""
+
+
+def test_provider_config_hint_derives_from_declared_fields():
+    """A provider with config_fields and no config_hint describes its fields."""
+
+    @register_provider
+    class _FieldsHintProvider(Provider):
+        name = "fields-hint-tunnel"
+        label = "Fields Hint"
+        config_fields = (
+            ProviderConfigField("host", "Host", default="127.0.0.1"),
+            ProviderConfigField("secret", "Secret"),
+        )
+
+    assert provider_config_hint("fields-hint-tunnel") == "Host, Secret"
+    assert provider_config_hint("cloudflare") == "Tunnel token"
+    assert provider_config_hint("ngrok") == "Authtoken"
 
 
 def test_custom_registered_provider_starts(monkeypatch):
