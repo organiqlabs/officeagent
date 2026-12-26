@@ -157,6 +157,8 @@ function snap(name) {{
     dataBinding: el("data-binding-input").value,
     selectValue: el("script-select").value,
     runLabel: el("btn-run").textContent,
+    modeRunScript: el("body").classList.contains("mode-run-script"),
+    runIsRunning: el("btn-run").classList.contains("is-running"),
     markers: lastMarkers,
     snaps,
   }}));
@@ -951,6 +953,25 @@ def test_editor_shell_run_button_is_stop_until_reply_and_stop_sends_stop_run(rep
     )
     assert out["sent"][:4] == [{"label": "Run"}, "run", {"label": "Stop"}, "stop_run"]
     assert out["runLabel"] == "Run"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_editor_shell_mode_and_running_classes_follow_load_and_run() -> None:
+    out = _run_shell_scenario(
+        """
+        await deliver({type: "load", mode: "calc_cell", code: "x", session_id: "s1"});
+        sent.push({modeRun: el("body").classList.contains("mode-run-script"), running: el("btn-run").classList.contains("is-running")});
+        await deliver({type: "load", mode: "run_script", code: "x", session_id: "s2"});
+        sent.push({modeRun: el("body").classList.contains("mode-run-script"), running: el("btn-run").classList.contains("is-running")});
+        el("btn-run").click();
+        sent.push({modeRun: el("body").classList.contains("mode-run-script"), running: el("btn-run").classList.contains("is-running")});
+        await deliver({type: "saved", action: "run", session_id: "s2"});
+        sent.push({modeRun: el("body").classList.contains("mode-run-script"), running: el("btn-run").classList.contains("is-running")});
+        """
+    )
+    assert out["sent"] == [{"modeRun": False, "running": False}, {"modeRun": True, "running": False}, "run", {"modeRun": True, "running": True}, {"modeRun": True, "running": False}]
+    assert out["modeRunScript"] is True
+    assert out["runIsRunning"] is False
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

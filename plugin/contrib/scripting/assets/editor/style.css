@@ -1,16 +1,99 @@
+/* =========================================================================================
+   OfficeAgent Python editor chrome (CodeMirror / Monaco host window).
+
+   Styles only the toolbar, status line and New Script dialog around the editor surface;
+   the backend draws the code area. Theme colors live in two token sets: light on :root,
+   dark under body.dark (set from LibreOffice StyleSettings by editor_shell.js applyTheme).
+   Keep control IDs, order and labels in step with the native XDL dialogs; see the parity
+   notice in index.html.
+   ========================================================================================= */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --oa-bg: #ffffff;
+  --oa-chrome: #f3f3f3;
+  --oa-chrome-border: #e0e0e0;
+  --oa-raised: #f6f8fa;
+  --oa-hover: #f3f4f6;
+  --oa-active: #ebecf0;
+  --oa-line: #d0d7de;
+  --oa-control-line: #6e7781;
+
+  /* Text */
+  --oa-ink: #1f2328;
+  --oa-ink-muted: #57606a;
+  --oa-ink-subtle: #6e7781;
+
+  /* Actions and state */
+  --oa-accent: #0969da;
+  --oa-accent-hover: #0860ca;
+  --oa-accent-active: #0756b8;
+  --oa-accent-ink: #ffffff;
+  --oa-ok: #1a7f37;
+  --oa-danger: #cf222e;
+  --oa-danger-fill: #cf222e;
+  --oa-danger-fill-hover: #b91c1c;
+  --oa-focus: #0969da;
+  --oa-focus-ring: rgba(9, 105, 218, 0.3);
+
+  /* Form */
+  --oa-radius: 6px;
+  --oa-control-h: 28px;
+  --oa-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+  --oa-font:
+    system-ui, -apple-system, "Segoe UI", Cantarell, Ubuntu, "Noto Sans",
+    sans-serif;
+  --oa-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+body.dark {
+  color-scheme: dark;
+
+  --oa-bg: #1e1e1e;
+  --oa-chrome: #252526;
+  --oa-chrome-border: #1e1e1e;
+  --oa-raised: #2d2d2d;
+  --oa-hover: #3c3c3c;
+  --oa-active: #454545;
+  --oa-line: #3c3c3c;
+  --oa-control-line: #8b949e;
+
+  --oa-ink: #e6edf3;
+  --oa-ink-muted: #9da5ae;
+  --oa-ink-subtle: #9da5ae;
+
+  --oa-accent: #1f6feb;
+  --oa-accent-hover: #1a63d6;
+  --oa-accent-active: #1659c2;
+  --oa-accent-ink: #ffffff;
+  --oa-ok: #3fb950;
+  --oa-danger: #ff7b72;
+  --oa-danger-fill: #da3633;
+  --oa-danger-fill-hover: #c9302c;
+  --oa-focus: #4a9eff;
+  --oa-focus-ring: rgba(74, 158, 255, 0.36);
+
+  --oa-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   height: 100%;
-  font-family: system-ui, sans-serif;
-  background: #ffffff;
-  color: #333333;
 }
 
 body {
   display: flex;
   flex-direction: column;
+  font-family: var(--oa-font);
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--oa-bg);
+  color: var(--oa-ink);
 }
 
 #toolbar {
@@ -19,163 +102,119 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  background: #f3f3f3;
-  border-bottom: 1px solid #e0e0e0;
+  padding: 8px 12px 6px;
+  background: var(--oa-chrome);
+  border-bottom: 1px solid var(--oa-chrome-border);
 }
 
 #toolbar.toolbar-loading {
   visibility: hidden;
 }
 
-#toolbar button {
-  padding: 4px 12px;
-  cursor: pointer;
-}
-
-.cell-addr {
-  display: inline-block;
-  box-sizing: border-box;
-  width: 6ch;
-  min-width: 6ch;
-  text-align: center;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  white-space: nowrap;
-  user-select: none;
-}
-
-.toolbar-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.toolbar-check input {
-  margin: 0;
-  cursor: pointer;
-}
-
-.data-binding-label {
-  font-size: 12px;
-  user-select: none;
-  white-space: nowrap;
-}
-
-.data-binding-label.disabled {
-  opacity: 0.55;
-}
-
-#data-binding-input {
-  flex: 1 1 140px;
-  min-width: 120px;
-  max-width: 320px;
-  font-size: 12px;
-  padding: 3px 6px;
-  border: 1px solid #6e7781;
-  border-radius: 3px;
-}
-
-#data-binding-input:disabled {
-  opacity: 0.55;
-  background: #eee;
-}
-
-#status {
-  flex-basis: 100%;
-  width: 100%;
-  font-size: 12px;
-  opacity: 0.85;
-  text-align: left;
-  border: none;
-  background: transparent;
-  color: inherit;
-  padding: 0;
-  outline: none;
-  cursor: text;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-#status:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.3);
-}
-
-#status.status-ok {
-  color: #1a7f37;
-  font-weight: 500;
-  opacity: 1;
-}
-
-#status.status-error {
-  color: #cf222e;
-  font-weight: 500;
-  opacity: 1;
-  white-space: normal;
-  word-break: break-word;
-}
-
 .toolbar-hidden {
   display: none !important;
 }
 
-#script-manager-container {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  border-left: 1px solid #d0d7de;
-  border-right: 1px solid #d0d7de;
-  padding: 0 10px;
-  margin: 0 4px;
-}
-
-#script-manager-container label {
-  font-size: 12px;
-  font-weight: 500;
-  color: #57606a;
-  white-space: nowrap;
-}
-
-#script-select {
-  padding: 3px 24px 3px 8px;
-  font-size: 12px;
-  font-family: inherit;
-  border: 1px solid #6e7781;
-  border-radius: 6px;
-  background-color: #f6f8fa;
-  cursor: pointer;
-  outline: none;
-  min-width: 130px;
-  max-width: 200px;
-}
-
-#script-select:focus {
-  border-color: #0969da;
-  box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.3);
-}
-
 .toolbar-disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-#btn-save-as {
-  padding: 4px 10px;
+/* Base button: zero-specificity so the ID-styled actions below stay authoritative. */
+:where(#toolbar button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--oa-control-h);
+  padding: 0 12px;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 500;
-  color: #24292f;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--oa-ink);
+  background: var(--oa-raised);
+  border: 1px solid var(--oa-control-line);
+  border-radius: var(--oa-radius);
+  box-shadow: var(--oa-shadow);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+:where(#toolbar button):hover {
+  background: var(--oa-hover);
+}
+
+:where(#toolbar button):active {
+  background: var(--oa-active);
+}
+
+:where(#toolbar button):focus-visible {
+  outline: 2px solid var(--oa-focus);
+  outline-offset: 2px;
+}
+
+:where(#toolbar button):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Primary actions: Run and Save. Save drops to secondary while Run is the primary action. */
+#btn-run,
+#btn-save {
+  color: var(--oa-accent-ink);
+  background: var(--oa-accent);
+  border-color: var(--oa-accent);
+}
+
+#btn-run:hover,
+#btn-save:hover {
+  background: var(--oa-accent-hover);
+  border-color: var(--oa-accent-hover);
+}
+
+#btn-run:active,
+#btn-save:active {
+  background: var(--oa-accent-active);
+  border-color: var(--oa-accent-active);
+}
+
+body.mode-run-script #btn-save {
+  color: var(--oa-ink);
+  background: var(--oa-raised);
+  border-color: var(--oa-control-line);
+}
+
+body.mode-run-script #btn-save:hover {
+  background: var(--oa-hover);
+}
+
+body.mode-run-script #btn-save:active {
+  background: var(--oa-active);
+}
+
+/* Run turns into a destructive Stop while a run is in flight. */
+#btn-run.is-running {
+  color: #ffffff;
+  background: var(--oa-danger-fill);
+  border-color: var(--oa-danger-fill);
+}
+
+#btn-run.is-running:hover,
+#btn-run.is-running:active {
+  background: var(--oa-danger-fill-hover);
+  border-color: var(--oa-danger-fill-hover);
+}
+
+#btn-save-as {
   background-color: #f6f8fa;
   border: 1px solid #6e7781;
-  border-radius: 6px;
-  box-shadow: 0 1px 0 rgba(27, 31, 36, 0.04);
-  cursor: pointer;
-  transition: 80ms cubic-bezier(0.33, 1, 0.68, 1);
+  color: var(--oa-ink);
 }
 
 #btn-save-as:hover {
@@ -187,109 +226,10 @@ body {
   background-color: #ebecf0;
 }
 
-#btn-delete-script {
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #cf222e;
-  background-color: #f6f8fa;
-  border: 1px solid #6e7781;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: 80ms cubic-bezier(0.33, 1, 0.68, 1);
-}
-
-#btn-delete-script:hover {
-  color: #ffffff;
-  background-color: #cf222e;
-  border-color: #cf222e;
-}
-
-#editor {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-}
-
-/* --- Automatic dark theme support (LO light/dark via class set from theme info) ---
-   Body gets .dark or .light from applyTheme in editor_shell.js when LO StyleSettings
-   indicate dark (luminance < 128 on FieldColor). Keeps the pywebview window
-   visually consistent with the LibreOffice chrome without any editor setting.
-*/
-:root {
-  --wa-toolbar-bg: #f3f3f3;
-  --wa-toolbar-border: #e0e0e0;
-  --wa-input-bg: #fff;
-  --wa-input-border: #6e7781;
-  --wa-text: #333;
-  --wa-text-muted: #57606a;
-}
-
-body.dark {
-  background: #1e1e1e;
-  color: #d4d4d4;
-}
-
-body.dark #toolbar {
-  background: #252526;
-  border-bottom: 1px solid #1e1e1e;
-}
-
-body.dark #status {
-  color: #aaa;
-}
-
-body.dark #status.status-ok {
-  color: #3fb950;
-}
-
-body.dark #status.status-error {
-  color: #f85149;
-}
-
-body.dark #status:focus-visible {
-  box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.35);
-}
-
-body.dark .data-binding-label {
-  color: #aaa;
-}
-
-body.dark #data-binding-input {
-  background: #2d2d2d;
-  color: #d4d4d4;
-  border-color: #8b949e;
-}
-
-body.dark #data-binding-input:disabled {
-  background: #252526;
-  color: #888;
-}
-
-body.dark #script-manager-container {
-  border-left-color: #3c3c3c;
-  border-right-color: #3c3c3c;
-}
-
-body.dark #script-manager-container label {
-  color: #aaa;
-}
-
-body.dark #script-select {
-  background-color: #2d2d2d;
-  color: #d4d4d4;
-  border-color: #8b949e;
-}
-
-body.dark #script-select:focus {
-  border-color: #4a9eff;
-  box-shadow: 0 0 0 3px rgba(74, 158, 255, 0.2);
-}
-
 body.dark #btn-save-as {
-  color: #d4d4d4;
   background-color: #2d2d2d;
   border-color: #8b949e;
+  color: var(--oa-ink);
 }
 
 body.dark #btn-save-as:hover {
@@ -298,7 +238,24 @@ body.dark #btn-save-as:hover {
 }
 
 body.dark #btn-save-as:active {
-  background-color: #1f1f1f;
+  background-color: #454545;
+}
+
+#btn-delete-script {
+  background-color: #f6f8fa;
+  border: 1px solid #6e7781;
+  color: var(--oa-danger);
+}
+
+#btn-delete-script:hover {
+  color: #ffffff;
+  background-color: var(--oa-danger-fill);
+  border-color: var(--oa-danger-fill);
+}
+
+#btn-delete-script:active {
+  background-color: var(--oa-danger-fill-hover);
+  border-color: var(--oa-danger-fill-hover);
 }
 
 body.dark #btn-delete-script {
@@ -308,83 +265,361 @@ body.dark #btn-delete-script {
 }
 
 body.dark #btn-delete-script:hover {
-  color: #fff;
-  background-color: #c72e2e;
-  border-color: #c72e2e;
+  color: #ffffff;
+  background-color: var(--oa-danger-fill);
+  border-color: var(--oa-danger-fill);
 }
 
-body.dark .toolbar-check {
-  color: #d4d4d4;
+body.dark #btn-delete-script:active {
+  background-color: var(--oa-danger-fill-hover);
+  border-color: var(--oa-danger-fill-hover);
 }
 
-/* Make the main editor container background follow body (Monaco draws its own) */
+.cell-addr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 5ch;
+  height: var(--oa-control-h);
+  padding: 0 8px;
+  font-family: var(--oa-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--oa-ink-muted);
+  background: var(--oa-raised);
+  border: 1px solid var(--oa-line);
+  border-radius: var(--oa-radius);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+
+.toolbar-check,
+.data-binding-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--oa-control-h);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oa-ink);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.toolbar-check {
+  cursor: pointer;
+}
+
+.data-binding-label.disabled {
+  opacity: 0.55;
+}
+
+.toolbar-check input,
+.modal-check-label input {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--oa-accent);
+  cursor: pointer;
+}
+
+.toolbar-check input:focus-visible,
+.modal-check-label input:focus-visible {
+  outline: 2px solid var(--oa-focus);
+  outline-offset: 2px;
+}
+
+#data-binding-input {
+  flex: 1 1 140px;
+  box-sizing: border-box;
+  min-width: 140px;
+  max-width: 320px;
+  height: var(--oa-control-h);
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--oa-ink);
+  background: var(--oa-bg);
+  border: 1px solid #6e7781;
+  border-radius: var(--oa-radius);
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+#data-binding-input::placeholder {
+  color: var(--oa-ink-subtle);
+  opacity: 1;
+}
+
+#data-binding-input:focus {
+  border-color: var(--oa-focus);
+  box-shadow: 0 0 0 3px var(--oa-focus-ring);
+}
+
+#data-binding-input:disabled {
+  color: var(--oa-ink-muted);
+  background: var(--oa-hover);
+  border-color: var(--oa-line);
+  cursor: not-allowed;
+}
+
+body.dark #data-binding-input {
+  color: var(--oa-ink);
+  background: var(--oa-raised);
+  border-color: #8b949e;
+}
+
+body.dark #data-binding-input::placeholder {
+  color: var(--oa-ink-subtle);
+}
+
+body.dark #data-binding-input:focus {
+  border-color: var(--oa-focus);
+  box-shadow: 0 0 0 3px var(--oa-focus-ring);
+}
+
+body.dark #data-binding-input:disabled {
+  background: var(--oa-chrome);
+  color: var(--oa-ink-muted);
+  border-color: var(--oa-line);
+}
+
+#script-select {
+  box-sizing: border-box;
+  height: var(--oa-control-h);
+  min-width: 130px;
+  max-width: 200px;
+  padding: 0 26px 0 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oa-ink);
+  background-color: #f6f8fa;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.75 6 7.75l3-3' fill='none' stroke='%2357606a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  border: 1px solid #6e7781;
+  border-radius: var(--oa-radius);
+  outline: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  -webkit-appearance: none;
+  appearance: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+
+#script-select:hover {
+  background-color: var(--oa-hover);
+}
+
+#script-select:focus {
+  border-color: var(--oa-focus);
+  box-shadow: 0 0 0 3px var(--oa-focus-ring);
+}
+
+#script-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+body.dark #script-select {
+  color: var(--oa-ink);
+  background-color: #2d2d2d;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.75 6 7.75l3-3' fill='none' stroke='%239da5ae' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  border-color: #8b949e;
+}
+
+body.dark #script-select:hover {
+  background-color: var(--oa-hover);
+}
+
+body.dark #script-select:focus {
+  border-color: var(--oa-focus);
+  box-shadow: 0 0 0 3px var(--oa-focus-ring);
+}
+
+#script-manager-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  margin-left: 2px;
+  padding-left: 12px;
+  border-left: 1px solid var(--oa-line);
+}
+
+#script-manager-container label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oa-ink-muted);
+  white-space: nowrap;
+}
+
+#status {
+  flex-basis: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 2px;
+  padding: 6px 0 0 16px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--oa-ink-muted);
+  background-color: transparent;
+  /* Status dot inherits the state color; the text itself still names the state. */
+  background-image: radial-gradient(
+    circle,
+    currentColor 0 2.5px,
+    transparent 3px
+  );
+  background-repeat: no-repeat;
+  background-position: 2px 10px;
+  background-size: 8px 8px;
+  border: none;
+  border-top: 1px solid var(--oa-line);
+  border-radius: 2px;
+  outline: none;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#status.status-ok {
+  color: var(--oa-ok);
+  font-weight: 500;
+}
+
+#status.status-error {
+  color: var(--oa-danger);
+  font-weight: 500;
+  white-space: normal;
+  word-break: break-word;
+}
+
+#status:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--oa-focus);
+}
+
+body.dark #status {
+  color: var(--oa-ink-muted);
+}
+
+body.dark #status.status-ok {
+  color: var(--oa-ok);
+}
+
+body.dark #status.status-error {
+  color: var(--oa-danger);
+}
+
+body.dark #status:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--oa-focus);
+}
+
+#editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
 body.dark #editor {
-  background: #1e1e1e;
+  background: var(--oa-bg);
 }
 
-/* Modal Dialog */
+/* New Script / Save As modal dialog */
 .modal-backdrop {
   position: fixed;
   top: 0;
-  left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.45);
+  left: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 16px;
+  background: rgba(31, 35, 40, 0.45);
   z-index: 1000;
 }
 
 .modal-card {
-  background: #ffffff;
-  color: #333333;
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  width: 340px;
-  max-width: 90vw;
-  padding: 16px;
   box-sizing: border-box;
+  width: 360px;
+  max-width: 100%;
+  padding: 18px 18px 16px;
+  color: var(--oa-ink);
+  background: var(--oa-bg);
+  border: 1px solid var(--oa-line);
+  border-radius: 10px;
+  box-shadow:
+    0 12px 32px rgba(31, 35, 40, 0.24),
+    0 2px 6px rgba(31, 35, 40, 0.12);
 }
 
 .modal-header {
-  font-size: 14px;
+  margin: 0 0 12px;
+  font-size: 15px;
   font-weight: 600;
-  margin-bottom: 12px;
+  line-height: 1.3;
 }
 
 .modal-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .modal-body label {
   font-size: 12px;
   font-weight: 500;
+  color: var(--oa-ink-muted);
 }
 
 #new-script-name-input {
-  padding: 6px 8px;
-  font-size: 13px;
-  border: 1px solid #6e7781;
-  border-radius: 4px;
   box-sizing: border-box;
   width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--oa-ink);
+  background: var(--oa-bg);
+  border: 1px solid #6e7781;
+  border-radius: var(--oa-radius);
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 #new-script-name-input:focus {
   outline: none;
-  border-color: #0969da;
-  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.2);
+  border-color: var(--oa-focus);
+  box-shadow: 0 0 0 3px var(--oa-focus-ring);
 }
 
 .modal-check-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  margin-top: 8px;
   font-size: 12px;
-  margin-top: 6px;
+  line-height: 1.4;
+  color: var(--oa-ink);
   cursor: pointer;
   user-select: none;
 }
@@ -393,58 +628,87 @@ body.dark #editor {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .modal-footer button {
-  padding: 5px 14px;
+  box-sizing: border-box;
+  min-width: 72px;
+  height: var(--oa-control-h);
+  padding: 0 14px;
+  font-family: inherit;
   font-size: 12px;
-  border-radius: 4px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--oa-ink);
+  background: var(--oa-raised);
+  border: 1px solid var(--oa-control-line);
+  border-radius: var(--oa-radius);
   cursor: pointer;
-  border: 1px solid #ccc;
-  background: #f6f8fa;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.modal-footer button:hover {
+  background: var(--oa-hover);
+}
+
+.modal-footer button:active {
+  background: var(--oa-active);
+}
+
+.modal-footer button:focus-visible {
+  outline: 2px solid var(--oa-focus);
+  outline-offset: 2px;
 }
 
 #btn-new-script-create {
-  background: #0969da;
-  color: #ffffff;
-  border-color: #0969da;
+  color: var(--oa-accent-ink);
+  background: var(--oa-accent);
+  border-color: var(--oa-accent);
 }
 
 #btn-new-script-create:hover {
-  background: #0858b8;
+  background: var(--oa-accent-hover);
+  border-color: var(--oa-accent-hover);
+}
+
+#btn-new-script-create:active {
+  background: var(--oa-accent-active);
+  border-color: var(--oa-accent-active);
+}
+
+body.dark .modal-backdrop {
+  background: rgba(0, 0, 0, 0.55);
 }
 
 body.dark .modal-card {
-  background: #252526;
-  color: #cccccc;
-  border: 1px solid #3c3c3c;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  background: var(--oa-chrome);
+  border-color: var(--oa-line);
+}
+
+body.dark .modal-body label {
+  color: var(--oa-ink-muted);
 }
 
 body.dark #new-script-name-input {
-  background: #3c3c3c;
   color: #ffffff;
+  background: var(--oa-hover);
   border-color: #8b949e;
 }
 
 body.dark #new-script-name-input:focus {
-  border-color: #4a9eff;
-  box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.2);
+  border-color: var(--oa-focus);
+  box-shadow: 0 0 0 3px var(--oa-focus-ring);
 }
 
-body.dark .modal-footer button {
-  background: #2d2d2d;
-  color: #cccccc;
-  border-color: #3c3c3c;
-}
-
-body.dark #btn-new-script-create {
-  background: #0078d4;
-  color: #ffffff;
-  border-color: #0078d4;
-}
-
-body.dark #btn-new-script-create:hover {
-  background: #006cc1;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

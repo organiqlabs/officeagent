@@ -293,7 +293,8 @@ def test_monaco_calc_cell_save_keeps_data_binding_in_follow_mode():
 
     js_file = Path(__file__).resolve().parents[3] / "plugin" / "contrib" / "scripting" / "assets" / "editor" / "editor_shell.js"
     assert js_file.is_file()
-    assert "var dataBinding = (followCodeRef || !saveAsPlain)" in js_file.read_text(encoding="utf-8")
+    source = " ".join(js_file.read_text(encoding="utf-8").split())
+    assert 'var dataBinding = followCodeRef || !saveAsPlain ? (input ? input.value.trim() : "") : "";' in source
 
 
 def test_native_follow_two_data_ranges_shown_and_saved():

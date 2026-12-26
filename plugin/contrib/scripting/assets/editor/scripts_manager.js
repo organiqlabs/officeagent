@@ -971,12 +971,29 @@
         if (e.key === "Enter") {
           e.preventDefault();
           onConfirmScriptModal();
-        } else if (e.key === "Escape") {
-          e.preventDefault();
+        }
+      });
+    }
+
+    var modal = getNewScriptModal();
+    if (modal) {
+      // Clicking the dim backdrop outside the card cancels, like Escape.
+      modal.addEventListener("click", function (e) {
+        if (e.target === modal) {
           closeScriptModal();
         }
       });
     }
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") {
+        return;
+      }
+      var open = getNewScriptModal();
+      if (open && !open.classList.contains("toolbar-hidden")) {
+        e.preventDefault();
+        closeScriptModal();
+      }
+    });
 
     var select = getSelectEl();
     if (select) {

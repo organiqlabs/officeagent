@@ -132,6 +132,7 @@
       runBtn.textContent = runInFlight
         ? t("stop_label", "Stop")
         : t("run_label", "Run");
+      runBtn.classList.toggle("is-running", runInFlight);
     }
   }
 
@@ -226,6 +227,9 @@
     var isRunScript = currentMode === "run_script";
     var isCalcCell = currentMode === "calc_cell";
     followCodeRef = !!msg.follow_code_ref;
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle("mode-run-script", isRunScript);
+    }
 
     setToolbarVisible("btn-run", isRunScript);
     setToolbarVisible("cell-addr", isCalcCell);
