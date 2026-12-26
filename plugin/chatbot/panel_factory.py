@@ -691,8 +691,8 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             is_image = getattr(self, "_current_mode", "") == "image"
             if agent_sel is not None:
                 if is_external and not is_image:
-                    self._populate_agent_selector(agent_sel)
-                    set_control_visible(agent_sel, True)
+                    # No placeholder: with nothing known to list, stay hidden.
+                    set_control_visible(agent_sel, self._populate_agent_selector(agent_sel))
                 else:
                     set_control_visible(agent_sel, False)
             if is_external:
@@ -713,43 +713,63 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         except Exception:
             log.exception("_update_backend_indicator failed")
 
-    def _populate_agent_selector(self, ctrl: Any) -> None:
-        """Fill the Agent combobox: named ``~/.config/opencode/agents`` for OpenCode, else advertised modes.
+    def _retained_acp_backend(self) -> Any:
+        """The live ACP backend retained by the send listener (None before the first send).
 
-        Before the first session there are no advertised modes yet: show the
-        configured mode (or a placeholder) disabled; the list fills in after
-        the first turn, when ``session/new`` has advertised them.
+        The retained instance lives on ``send_listener`` (``_retained_agent_backend``
+        in send_handlers), not on this factory element — reading it here instead
+        of off the element is what made the Agent list permanently empty.
         """
-        backend = getattr(self, "_acp_backend", None)
+        listener = getattr(self, "send_listener", None)
+        return getattr(listener, "_acp_backend", None) if listener is not None else None
+
+    def _populate_agent_selector(self, ctrl: Any) -> bool:
+        """Fill the Agent combobox. True when there is anything to list.
+
+        OpenCode lists only named agents from ``~/.config/opencode/agents`` —
+        pure filesystem, so it fills in with no session and no placeholder.
+        Other backends list the modes their session advertised, which needs
+        a first turn; until then (or with an empty agents dir) return False
+        and the caller hides the selector.
+        """
+        backend = self._retained_acp_backend()
+        from plugin.acp.registry import normalize_backend_id
+
+        configured_id = normalize_backend_id(get_config("agent_backend.backend_id"))
         modes = ()
         if backend is not None and getattr(backend, "backend_id", "") == "opencode":
-            # Only named agents from ~/.config/opencode/agents, by name.
             modes = backend.named_agents()
+        if not modes and configured_id == "opencode":
+            from plugin.acp.acp_backend import named_opencode_agents
+
+            modes = named_opencode_agents()
         if not modes and backend is not None:
             modes = backend.agent_modes()
+        if not modes:
+            return False
         current = backend.current_agent_mode() if backend is not None else None
         configured = str(get_config("agent_backend.mode") or "").strip()
         if configured and any(configured.casefold() in {mode_id.casefold(), name.casefold()} for mode_id, name in modes):
             current = configured
         elif not current:
             current = configured
-        labels = [name for _mode_id, name in modes] or [current or "Agent"]
-        selected_idx = next((i for i, (mode_id, _name) in enumerate(modes) if mode_id == current), -1)
-        selected_label = labels[selected_idx] if selected_idx >= 0 else (current or labels[0])
+        labels = [name for _mode_id, name in modes]
+        selected_idx = next((i for i, (mode_id, name) in enumerate(modes) if mode_id == current or name.casefold() == current.casefold()), 0)
         prior = self._in_refresh_controls
         self._in_refresh_controls = True
         try:
             with suppress_disposed("populate agent selector", logger=log, exc_info=True):
                 set_combo_items(ctrl, labels)
-                if selected_idx >= 0 and hasattr(ctrl, "selectItemPos"):
+                if hasattr(ctrl, "selectItemPos"):
                     ctrl.selectItemPos(selected_idx, True)
-                set_control_text(ctrl, selected_label)
-                set_control_enabled(ctrl, bool(modes))
+                set_control_text(ctrl, labels[selected_idx])
+                set_control_enabled(ctrl, True)
                 model = ctrl.getModel() if hasattr(ctrl, "getModel") else None
                 if model is not None and hasattr(model, "HelpText"):
                     model.HelpText = _("Switch agent (like OpenCode Tab)")
         finally:
             self._in_refresh_controls = prior
+        return True
 
     def get_document_model(self) -> Any | None:
         """Helper to get the current document model strictly from the frame."""
@@ -843,7 +863,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             def _sync_agent() -> None:
                 from plugin.chatbot.config_ui_helpers import sync_sidebar_agent_mode
 
-                backend = getattr(self, "_acp_backend", None)
+                backend = self._retained_acp_backend()
                 modes = backend.agent_modes() if backend is not None else ()
                 mode_id = sync_sidebar_agent_mode(agent_selector, modes)
                 if mode_id and backend is not None:

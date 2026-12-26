@@ -544,6 +544,24 @@ def _agent_file_parts(path: Path) -> tuple[str, str, str] | None:
     return path.stem, display, body
 
 
+def _named_agent_file_parts() -> tuple[tuple[str, str, str], ...]:
+    """(stem, display name, prompt body) for every agent file in the user OpenCode agents dir."""
+    agents_dir = _opencode_agents_dir()
+    if not agents_dir.is_dir():
+        return ()
+    parts: list[tuple[str, str, str]] = []
+    for path in sorted(agents_dir.glob("*.md")):
+        parsed = _agent_file_parts(path)
+        if parsed is not None:
+            parts.append(parsed)
+    return tuple(parts)
+
+
+def named_opencode_agents() -> tuple[tuple[str, str], ...]:
+    """(stem, display name) for ``~/.config/opencode/agents/*.md`` — pure filesystem, no session needed."""
+    return tuple((stem, display) for stem, display, _body in _named_agent_file_parts())
+
+
 def _mode_selection(choices: _ModelChoices, wanted: str) -> tuple[str, dict[str, str], str] | None:
     """Agent-mode pick like ``_model_selection``: ``mode`` config option first, else ``session/set_mode``.
 
@@ -1005,28 +1023,16 @@ class ACPBackend(AgentBackend):
         """(stem, display name) for agents in ``~/.config/opencode/agents`` (OpenCode backend only)."""
         if self.backend_id != "opencode":
             return ()
-        agents_dir = _opencode_agents_dir()
-        if not agents_dir.is_dir():
-            return ()
-        named: list[tuple[str, str]] = []
-        for path in sorted(agents_dir.glob("*.md")):
-            parts = _agent_file_parts(path)
-            if parts is not None:
-                named.append((parts[0], parts[1]))
-        return tuple(named)
+        return named_opencode_agents()
 
     def _named_agent_prompt(self, wanted: str) -> str:
         """Prompt body of the named agent matching *wanted* (stem, name, or label), else ""."""
         if self.backend_id != "opencode" or not wanted:
             return ""
-        agents_dir = _opencode_agents_dir()
-        if not agents_dir.is_dir():
-            return ""
         folded = wanted.casefold()
-        for path in sorted(agents_dir.glob("*.md")):
-            parts = _agent_file_parts(path)
-            if parts is not None and folded in {parts[0].casefold(), parts[1].casefold()}:
-                return parts[2]
+        for stem, display, body in _named_agent_file_parts():
+            if folded in {stem.casefold(), display.casefold()}:
+                return body
         return ""
 
     def agent_modes(self) -> tuple[tuple[str, str], ...]:
