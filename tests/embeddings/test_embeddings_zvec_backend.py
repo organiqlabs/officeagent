@@ -178,6 +178,34 @@ def test_maintain_zvec_dim_probe_failure_logs_and_falls_back(tmp_path, monkeypat
     assert str(meta["dim"]) == "384"
 
 
+def test_maintain_zvec_final_count_failure_logs_before_fallback(tmp_path, monkeypatch, caplog):
+    """A failed final count is logged before publishing the indexed fallback."""
+    import logging
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from plugin.embeddings import embeddings_fs
+
+    _patch_fake_zvec(monkeypatch, MagicMock())
+    entry = SimpleNamespace(name="broken.odt", path="/x/broken.odt", url="file:///x/broken.odt", modified=1.0)
+    monkeypatch.setattr(embeddings_fs, "guess_indexable_paths", lambda root: [entry])
+
+    def _boom(path, **kwargs):
+        raise RuntimeError("extract boom")
+
+    monkeypatch.setattr(embeddings_fs, "indexable_chunks_from_path", _boom)
+    monkeypatch.setattr(zv, "_open_for_search", MagicMock(side_effect=RuntimeError("count boom")))
+
+    with caplog.at_level(logging.WARNING, logger=zv.__name__):
+        out = maintain_folder_zvec(str(tmp_path), "test-model", mode="cold")
+
+    assert out["row_count"] == 0
+    assert "zvec final count failed" in caplog.text
+    assert "count boom" in caplog.text
+    meta = json.loads((tmp_path / "writeragent_embeddings" / "corpus_meta.json").read_text())
+    assert str(meta["chunk_count"]) == "0"
+
+
 def test_zvec_clear_cache_invalidates():
     """Verify zvec_clear_cache pops an item from _COLL_CACHE."""
     test_path = "/tmp/fake_collection"

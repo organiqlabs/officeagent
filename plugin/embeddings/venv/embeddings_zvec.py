@@ -462,7 +462,10 @@ def maintain_folder_zvec(listing_root: str, embedding_model: str, *, mode: str =
         except Exception as e:
             log.warning("zvec flush failed: %s", e)
         final_count = _doc_count(coll, indexed)
-    except Exception:
+    except Exception as e:
+        # The fallback publishes only this run's indexed count as the corpus
+        # total, so a failed open/count must stay visible next to that write.
+        log.warning("zvec final count failed, publishing indexed count: %s", e)
         final_count = indexed
 
     CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, embedding_model=embedding_model, dim=dim, chunk_count=final_count, storage_backend="zvec", updated_at=str(time.time())).save(meta_path)
