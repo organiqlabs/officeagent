@@ -557,3 +557,21 @@ def test_unused_static_helper(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert rc_range_with_msg == 1
     assert "sc/source/core/foo.cxx:1: [unused-static-helper]" in out_range_with_msg
     assert "[forbidden-trailer]" in out_range_with_msg
+
+
+def test_unused_static_helper_warns_when_git_show_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A candidate file git cannot show is skipped, but the skip is warned about on stderr."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init")
+    git(repo, "config", "user.name", "Keith Curtis")
+    git(repo, "config", "user.email", "keithcu@gmail.com")
+    (repo / "README").write_text("base\n", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "sc: base")
+
+    hunk = DiffHunk(path="sc/source/core/foo.cxx", lines=(AddedLine(line_no=1, text="static void unusedHelper(int x)"),))
+    findings = check_unused_static_helpers([hunk], repo, rev="no-such-rev")
+    assert findings == []
+    err = capsys.readouterr().err
+    assert "warning: git show failed for sc/source/core/foo.cxx at no-such-rev" in err

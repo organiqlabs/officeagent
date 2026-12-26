@@ -642,7 +642,11 @@ def check_unused_static_helpers(hunks: list[DiffHunk], repo: Path, *, rev: str |
             git_path = path.replace("\\", "/")
             try:
                 content = _run_git(repo, "show", f"{rev}:{git_path}")
-            except subprocess.CalledProcessError:
+            except subprocess.CalledProcessError as exc:
+                # Skipping this file keeps the other candidates checked, but
+                # silently would read as a clean pass for the skipped path.
+                stderr = exc.stderr.strip() if exc.stderr else str(exc)
+                print(f"warning: git show failed for {path} at {rev}: {stderr}", file=sys.stderr)
                 continue
         else:
             file_path = repo / path
