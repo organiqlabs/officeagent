@@ -295,17 +295,6 @@ def dispatch_command(command: str) -> None:
     from plugin import bootstrap as bootstrap_mod
 
     bootstrap()
-    if command.startswith("chatbot.debug_sidebar"):
-        # Dev/debug only. sidebar_test_hooks is omitted from release OXTs.
-        try:
-            from plugin.chatbot.sidebar_test_hooks import handle_debug_sidebar_command
-
-            handle_debug_sidebar_command(command)
-        except ImportError:
-            log.debug("debug_sidebar omitted (release)")
-        except Exception:
-            log.exception("chatbot.debug_sidebar failed")
-        return
     handler = get_action_handler(command)
     if handler:
         try:

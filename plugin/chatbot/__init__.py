@@ -41,6 +41,28 @@ class ChatbotModule(ModuleBase):
             except Exception:
                 log.exception("chatbot tool import failed: %s", name)
 
+    def on_action(self, action: str) -> None:
+        """Route ``chatbot.debug_sidebar.*`` commands to the dev-only test hooks.
+
+        The dispatcher reaches module actions only after the exact-match
+        handler registry misses, which suits these parameterized commands
+        (``debug_sidebar.<OP>``, ``debug_sidebar?<OP>&uid=<n>``): there is no
+        finite set of exact names to register. Release builds omit
+        sidebar_test_hooks, so the import simply misses there.
+        """
+        if not action.startswith("debug_sidebar"):
+            super().on_action(action)
+            return
+        try:
+            from plugin.chatbot.sidebar_test_hooks import handle_debug_sidebar_command
+        except ImportError:
+            log.debug("debug_sidebar omitted (release)")
+            return
+        try:
+            handle_debug_sidebar_command(f"chatbot.{action}")
+        except Exception:
+            log.exception("chatbot.debug_sidebar failed")
+
     def _register_selection_actions(self, services: Any) -> None:
         """Hamburger passes the sidebar frame. The menubar calls these with none."""
         # Lazy: cycle with selection.py and keeps plugin.chatbot UNO-free at import.

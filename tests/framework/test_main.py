@@ -443,6 +443,59 @@ def test_dispatch_command_module_on_action_propagates():
         app.dispatch_command("mod_prefix.run")
 
 
+def test_dispatch_command_debug_sidebar_routes_via_chatbot_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    """chatbot.debug_sidebar commands reach the hooks through ChatbotModule.on_action."""
+    from plugin.chatbot import ChatbotModule
+
+    seen: list[str] = []
+    monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.handle_debug_sidebar_command", seen.append)
+    mod = ChatbotModule()
+    mod.name = "chatbot"
+    prev_modules = list(app._modules)
+    app._modules = [mod]
+    try:
+        app.dispatch_command("chatbot.debug_sidebar.SNAPSHOT")
+        app.dispatch_command("chatbot.debug_sidebar?INFLATE_HISTORY&uid=34")
+    finally:
+        app._modules = prev_modules
+    assert seen == ["chatbot.debug_sidebar.SNAPSHOT", "chatbot.debug_sidebar?INFLATE_HISTORY&uid=34"]
+
+
+def test_chatbot_on_action_debug_sidebar_swallows_hook_failures(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failing debug hook is logged by the chatbot module, not propagated to dispatch."""
+    from plugin.chatbot import ChatbotModule
+
+    def boom(_command: str) -> None:
+        raise RuntimeError("hook exploded")
+
+    monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.handle_debug_sidebar_command", boom)
+    ChatbotModule().on_action("debug_sidebar.SNAPSHOT")
+
+
+def test_chatbot_on_action_debug_sidebar_omitted_when_hooks_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Release builds omit sidebar_test_hooks: the action is a quiet no-op."""
+    import sys
+
+    from plugin.chatbot import ChatbotModule
+
+    monkeypatch.setitem(sys.modules, "plugin.chatbot.sidebar_test_hooks", None)
+    ChatbotModule().on_action("debug_sidebar.SNAPSHOT")
+
+
+def test_chatbot_on_action_non_debug_falls_through_to_base(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    """Non-debug chatbot actions keep ModuleBase's unhandled-action warning."""
+    from plugin.chatbot import ChatbotModule
+
+    handled: list[str] = []
+    monkeypatch.setattr("plugin.chatbot.sidebar_test_hooks.handle_debug_sidebar_command", handled.append)
+    mod = ChatbotModule()
+    mod.name = "chatbot"
+    with caplog.at_level(logging.WARNING, logger="plugin.framework.module_base"):
+        mod.on_action("bogus_action")
+    assert handled == []
+    assert "Unhandled action 'bogus_action' on module 'chatbot'" in caplog.text
+
+
 def test_report_action_failure_survives_dialog_exceptions(monkeypatch):
     """report_action_failure survives both msgbox_with_report and msgbox raising."""
     monkeypatch.setattr("plugin.chatbot.dialogs.msgbox_with_report", MagicMock(side_effect=RuntimeError("msgbox_with_report failed")))
