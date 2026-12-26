@@ -714,17 +714,25 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             log.exception("_update_backend_indicator failed")
 
     def _populate_agent_selector(self, ctrl: Any) -> None:
-        """Fill the Agent combobox from the retained ACP backend's advertised modes.
+        """Fill the Agent combobox: named ``~/.config/opencode/agents`` for OpenCode, else advertised modes.
 
         Before the first session there are no advertised modes yet: show the
         configured mode (or a placeholder) disabled; the list fills in after
         the first turn, when ``session/new`` has advertised them.
         """
         backend = getattr(self, "_acp_backend", None)
-        modes = backend.agent_modes() if backend is not None else ()
+        modes = ()
+        if backend is not None and getattr(backend, "backend_id", "") == "opencode":
+            # Only named agents from ~/.config/opencode/agents, by name.
+            modes = backend.named_agents()
+        if not modes and backend is not None:
+            modes = backend.agent_modes()
         current = backend.current_agent_mode() if backend is not None else None
-        if not current:
-            current = str(get_config("agent_backend.mode") or "")
+        configured = str(get_config("agent_backend.mode") or "").strip()
+        if configured and any(configured.casefold() in {mode_id.casefold(), name.casefold()} for mode_id, name in modes):
+            current = configured
+        elif not current:
+            current = configured
         labels = [name for _mode_id, name in modes] or [current or "Agent"]
         selected_idx = next((i for i, (mode_id, _name) in enumerate(modes) if mode_id == current), -1)
         selected_label = labels[selected_idx] if selected_idx >= 0 else (current or labels[0])

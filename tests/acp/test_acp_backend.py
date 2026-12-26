@@ -2427,6 +2427,53 @@ class TestSessionModelSelection:
         backend._session_id = None
         assert backend.set_agent_mode("build") is False
 
+    def test_named_agents_lists_config_dir_by_name(self, tmp_path):
+        agents = tmp_path / "agents"
+        agents.mkdir()
+        (agents / "ResearchSoftwareEngineer.md").write_text('---\ndescription: "Research Software Engineer"\nmode: all\n---\nPERSONA BODY\n', encoding="utf-8")
+        (agents / "probabilist.md").write_text('---\nname: probabilist\ndescription: "A very long description that exceeds any reasonable label width for a dropdown"\n---\nBODY2\n', encoding="utf-8")
+        (agents / "CivilEngineer.md").write_text("# Civil Engineer\nbody\n", encoding="utf-8")
+        (agents / "notes.txt").write_text("ignore me", encoding="utf-8")
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        with patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents):
+            assert backend.named_agents() == (
+                ("CivilEngineer", "CivilEngineer"),
+                ("ResearchSoftwareEngineer", "Research Software Engineer"),
+                ("probabilist", "probabilist"),
+            )
+        backend.backend_id = "claude"
+        with patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents):
+            assert backend.named_agents() == ()
+
+    def test_named_agent_body_injected_only_when_not_advertised(self, tmp_path):
+        agents = tmp_path / "agents"
+        agents.mkdir()
+        (agents / "ResearchSoftwareEngineer.md").write_text('---\ndescription: "Research Software Engineer"\n---\nPERSONA BODY\n', encoding="utf-8")
+        (agents / "plan.md").write_text("PLANBODY\n", encoding="utf-8")
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        backend._model_choices = _model_choices(
+            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
+        )
+        with (
+            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
+            patch("plugin.framework.config.get_config", side_effect=lambda key: "ResearchSoftwareEngineer" if key == "agent_backend.mode" else ""),
+        ):
+            blocks, _included = backend._build_prompt_blocks("hi", system_prompt="SYS")
+            assert blocks[0]["text"].startswith("PERSONA BODY")
+            assert "SYS" in blocks[0]["text"]
+            assert backend.current_agent_mode() == "ResearchSoftwareEngineer"
+
+        # Advertised modes are applied by the server itself; do not duplicate their prompt.
+        with (
+            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
+            patch("plugin.framework.config.get_config", side_effect=lambda key: "plan" if key == "agent_backend.mode" else ""),
+        ):
+            blocks, _included = backend._build_prompt_blocks("hi", system_prompt="SYS")
+            assert blocks[0]["text"].startswith("SYS")
+            assert "PLANBODY" not in blocks[0]["text"]
+
     def test_stopped_during_model_switch_raises_turn_stopped_and_retries_next_send(self):
         backend = _antigravity_backend()
         conn = _mock_conn()

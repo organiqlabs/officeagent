@@ -896,6 +896,31 @@ def test_update_backend_indicator_builtin_restores_model_row_and_hides_agent():
     assert controls["model_label"].setText.call_args.args[0] == "AI Model:"
 
 
+def test_update_backend_indicator_opencode_lists_only_named_agents():
+    from unittest.mock import MagicMock, patch
+
+    el = _thin_panel_element()
+    el._current_mode = "chat"
+    root = MagicMock()
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+    backend = MagicMock()
+    backend.backend_id = "opencode"
+    backend.named_agents.return_value = (("ResearchSoftwareEngineer", "Research Software Engineer"), ("probabilist", "probabilist"))
+    backend.agent_modes.return_value = (("build", "Build"), ("plan", "Plan"))
+    backend.current_agent_mode.return_value = "ResearchSoftwareEngineer"
+    el._acp_backend = backend
+
+    with (
+        patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
+        patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
+    ):
+        el._update_backend_indicator(root)
+
+    mock_items.assert_called_once_with(controls["agent_selector"], ["Research Software Engineer", "probabilist"])
+    controls["agent_selector"].selectItemPos.assert_called_once_with(0, True)
+
+
 @pytest.mark.parametrize(
     ("initial_state", "model_side_effect", "expected_calls"), [pytest.param(0, None, [(1,)], id="syncs-stale-off-to-on"), pytest.param(1, None, [], id="skips-when-already-matched"), pytest.param(0, RuntimeError("model read fail"), [(1,)], id="continues-after-model-read-failure")]
 )

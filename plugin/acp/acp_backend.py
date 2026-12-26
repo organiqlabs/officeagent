@@ -29,6 +29,7 @@ import os
 import shlex
 import shutil
 import threading
+from pathlib import Path
 from typing import Any, Optional, List, Tuple, Mapping
 
 from plugin.acp.base import AgentBackend
@@ -505,6 +506,44 @@ def _model_selection(choices: _ModelChoices, wanted: str) -> tuple[str, dict[str
     return None
 
 
+def _opencode_agents_dir() -> Path:
+    """User-level OpenCode agent definitions directory."""
+    return Path.home() / ".config" / "opencode" / "agents"
+
+
+def _agent_file_parts(path: Path) -> tuple[str, str, str] | None:
+    """(stem, display name, prompt body) for one agent .md file, or None when unreadable.
+
+    Display name is the frontmatter ``name``, else a short ``description``,
+    else the file stem. The body is the file minus its frontmatter block
+    (the whole file when it has none) — OpenCode uses it as the agent's
+    system prompt, and so do we for agents the server does not advertise.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    name = ""
+    description = ""
+    body = text
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":
+        for idx in range(1, len(lines)):
+            if lines[idx].strip() == "---":
+                body = "\n".join(lines[idx + 1 :]).strip()
+                break
+            key, sep, value = lines[idx].partition(":")
+            if not sep:
+                continue
+            value = value.strip().strip('"').strip("'")
+            if key.strip() == "name":
+                name = value
+            elif key.strip() == "description":
+                description = value
+    display = name or (description if len(description) <= 80 else "") or path.stem
+    return path.stem, display, body
+
+
 def _mode_selection(choices: _ModelChoices, wanted: str) -> tuple[str, dict[str, str], str] | None:
     """Agent-mode pick like ``_model_selection``: ``mode`` config option first, else ``session/set_mode``.
 
@@ -962,6 +1001,34 @@ class ACPBackend(AgentBackend):
             if not self._slot_lost_locked(conn):
                 self._session_mode = chosen
 
+    def named_agents(self) -> tuple[tuple[str, str], ...]:
+        """(stem, display name) for agents in ``~/.config/opencode/agents`` (OpenCode backend only)."""
+        if self.backend_id != "opencode":
+            return ()
+        agents_dir = _opencode_agents_dir()
+        if not agents_dir.is_dir():
+            return ()
+        named: list[tuple[str, str]] = []
+        for path in sorted(agents_dir.glob("*.md")):
+            parts = _agent_file_parts(path)
+            if parts is not None:
+                named.append((parts[0], parts[1]))
+        return tuple(named)
+
+    def _named_agent_prompt(self, wanted: str) -> str:
+        """Prompt body of the named agent matching *wanted* (stem, name, or label), else ""."""
+        if self.backend_id != "opencode" or not wanted:
+            return ""
+        agents_dir = _opencode_agents_dir()
+        if not agents_dir.is_dir():
+            return ""
+        folded = wanted.casefold()
+        for path in sorted(agents_dir.glob("*.md")):
+            parts = _agent_file_parts(path)
+            if parts is not None and folded in {parts[0].casefold(), parts[1].casefold()}:
+                return parts[2]
+        return ""
+
     def agent_modes(self) -> tuple[tuple[str, str], ...]:
         """(mode id, label) pairs the current session advertised; empty before ``session/new``."""
         with self._state_lock:
@@ -970,11 +1037,21 @@ class ACPBackend(AgentBackend):
         return tuple((mode_id, name or mode_id) for mode_id, name in offered)
 
     def current_agent_mode(self) -> str | None:
-        """Mode id this session is on: the last applied pick, else the advertised current one."""
+        """Mode id this session is on: the last applied pick, else the advertised current one.
+
+        A configured named agent the server does not advertise still counts as
+        current — its file body rides along as system prompt (see
+        ``_build_prompt_blocks``), so the UI should show it selected.
+        """
         with self._state_lock:
             if self._session_mode is not None:
                 return self._session_mode
             choices = self._model_choices
+        from plugin.framework.config import get_config
+
+        configured = str(get_config("agent_backend.mode") or "").strip()
+        if configured and self._named_agent_prompt(configured):
+            return configured
         return choices.current_mode_config_value or choices.current_mode_id
 
     def set_agent_mode(self, wanted: str) -> bool:
@@ -1040,7 +1117,23 @@ class ACPBackend(AgentBackend):
             # Some agents concatenate text blocks with no separator, so our own blocks carry
             # the blank line and the user's text is sent unchanged.
             if include_system and system_prompt:
-                prompt_blocks.append({"type": "text", "text": f"{system_prompt}\n\n"})
+                effective_system = system_prompt
+                # Named OpenCode agents the server does not advertise as a
+                # switchable mode (e.g. subagent-mode files) still take effect:
+                # their file body becomes the system prompt prefix. Advertised
+                # modes skip this — the server applies that agent itself.
+                from plugin.framework.config import get_config
+
+                wanted_mode = str(get_config("agent_backend.mode") or "").strip()
+                if wanted_mode:
+                    with self._state_lock:
+                        choices = self._model_choices
+                    advertised = {value.casefold() for value, _name in (choices.mode_config_values or choices.modes)} | {name.casefold() for _value, name in (choices.mode_config_values or choices.modes)}
+                    if wanted_mode.casefold() not in advertised:
+                        agent_prompt = self._named_agent_prompt(wanted_mode)
+                        if agent_prompt:
+                            effective_system = f"{agent_prompt}\n\n{system_prompt}"
+                prompt_blocks.append({"type": "text", "text": f"{effective_system}\n\n"})
                 included_manual = True
             if document_url:
                 prompt_blocks.append({"type": "text", "text": f"Document URL: {document_url}\n\n"})
