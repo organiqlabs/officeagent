@@ -3,7 +3,7 @@
 # Copyright (c) 2026 KeithCu (modifications and relicensing)
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Sequential A/B prompt evaluation harness comparing origin/master (A) vs working tree (B).
+"""Sequential A/B prompt evaluation harness comparing origin/main (A) vs working tree (B).
 
 Runs one ``run_eval_multi.py`` invocation at a time in the foreground with safe
 memory settings (``-j 1 --lo-workers 2 --backend auto``), storing resumable
@@ -38,7 +38,7 @@ from run_eval_multi import details_path_for, parse_model_ids  # noqa: E402
 DEFAULT_MODELS = "openai/gpt-oss-20b:nitro,openai/gpt-oss-120b:nitro"
 DEFAULT_REPEATS = 3
 DEFAULT_OUT_ROOT = Path(tempfile.gettempdir()) / "wa-eval-ab"
-DEFAULT_WORKTREE_DIR = Path(tempfile.gettempdir()) / "wa-eval-ab-master"
+DEFAULT_WORKTREE_DIR = Path(tempfile.gettempdir()) / "wa-eval-ab-main"
 SUITE_NAMES = ("all", "calc", "writer", "draw", "string", "lo")
 
 
@@ -159,7 +159,7 @@ def _git_common_dir(path: Path) -> Path | None:
     return (p if p.is_absolute() else (path / p)).resolve()
 
 
-def ensure_side_a_worktree(repo_root: Path, worktree_dir: Path, ref: str = "origin/master") -> Path:
+def ensure_side_a_worktree(repo_root: Path, worktree_dir: Path, ref: str = "origin/main") -> Path:
     """Ensure ``worktree_dir`` is a detached worktree at ``ref``, reusing if valid."""
     repo_common = _git_common_dir(repo_root)
     if repo_common is None:
@@ -282,14 +282,14 @@ def format_ab_report(tally: dict[str, Any], *, suite: str, repeats: int, ref: st
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Run sequential A/B prompt eval (origin/master vs working tree).")
+    p = argparse.ArgumentParser(description="Run sequential A/B prompt eval (origin/main vs working tree).")
     p.add_argument("--suite", default="all", help=f"Task group ({', '.join(SUITE_NAMES)}). Default: all.")
     p.add_argument("--models", default=DEFAULT_MODELS, help=f"Comma-separated model IDs. Default: {DEFAULT_MODELS}.")
     p.add_argument("--repeats", type=int, default=DEFAULT_REPEATS, help=f"Number of repeats per side. Default: {DEFAULT_REPEATS}.")
     p.add_argument("--tasks", default="", help="Optional comma-separated task_id override.")
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_ROOT, help=f"Resumable output root directory. Default: {DEFAULT_OUT_ROOT}.")
     p.add_argument("--worktree-dir", type=Path, default=DEFAULT_WORKTREE_DIR, help=f"Reused detached worktree for Side A (--ref). Default: {DEFAULT_WORKTREE_DIR}.")
-    p.add_argument("--ref", default="origin/master", help="Git ref for Side A. Default: origin/master.")
+    p.add_argument("--ref", default="origin/main", help="Git ref for Side A. Default: origin/main.")
     return p.parse_args(argv)
 
 

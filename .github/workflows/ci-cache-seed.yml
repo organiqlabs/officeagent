@@ -5,7 +5,7 @@ on:
     # Weekly because GitHub evicts caches unused for 7 days and PRs no longer save.
     - cron: "0 6 * * 1"
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - ".github/actions/ubuntu-libreoffice-apt/**"
       - ".github/workflows/ci-cache-seed.yml"

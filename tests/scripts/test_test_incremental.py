@@ -26,7 +26,7 @@ def _touch(root: Path, rel: str) -> None:
 def _init_repo(root: Path) -> None:
     _touch(root, "plugin/base.py")
     _touch(root, "tests/test_base.py")
-    git(root, "init", "-b", "master")
+    git(root, "init", "-b", "main")
     git(root, "config", "user.name", "Test")
     git(root, "config", "user.email", "test@example.com")
     git(root, "add", ".")
@@ -256,7 +256,7 @@ def test_select_does_not_expand_importers_and_keeps_direct_test_edits(tmp_path: 
     assert tst.select_uno_files(["plugin/a/helper.py", "tests/b/test_edited_uno.py"], repo_root=tmp_path) == ["tests/a/test_helper_uno.py", "tests/b/test_edited_uno.py"]
 
 
-def test_main_includes_committed_branch_changes_vs_master_and_origin_master(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_includes_committed_branch_changes_vs_main_and_origin_main(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _init_repo(tmp_path)
     git(tmp_path, "checkout", "-b", "feature")
     _write(tmp_path, "plugin/branch_mod.py", "x = 1\n")
@@ -270,9 +270,9 @@ def test_main_includes_committed_branch_changes_vs_master_and_origin_master(tmp_
     assert captured.out.strip() == "tests/test_branch_mod.py"
     assert "running pytest on 1 file(s)" in captured.err
 
-    # origin/master is preferred over master when both exist.
+    # origin/main is preferred over main when both exist.
     head_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
-    git(tmp_path, "update-ref", "refs/remotes/origin/master", head_sha)
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", head_sha)
     rc2 = tst.main(["--print-filter"], repo_root=tmp_path)
     assert rc2 == 0
     assert capsys.readouterr().out == ""
@@ -291,6 +291,6 @@ def test_main_fallback_is_not_sticky_after_conftest_commit_and_handles_no_base_r
     assert rc == 0
     assert capsys.readouterr().out.strip() == "tests/test_alpha.py"
 
-    # When neither origin/master nor master exists, falls back to uncommitted changes.
-    git(tmp_path, "branch", "-D", "master")
+    # When neither origin/main nor main exists, falls back to uncommitted changes.
+    git(tmp_path, "branch", "-D", "main")
     assert tst.get_branch_changed_files(tmp_path) == ["plugin/alpha.py", "tests/test_alpha.py"]

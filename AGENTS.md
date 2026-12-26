@@ -15,7 +15,7 @@
 New features and bugfixes **must include tests**.
 
 - **No change-detector tests:** Do not assert on prompt or tool-description prose, log text, static config or catalog constants, removed-feature lists, signatures/exports already enforced by type checkers, or exact mock call order/choreography, unless the test cites a real bug. Keep structural guards (section order, uniqueness, routing) and bug-regression tests.
-- **Tests must pin the change:** A test must fail if the production line it pins is reverted (a test that passes on origin/master is not a test). No wall-clock asserts (`elapsed <`). Join every thread a test starts.
+- **Tests must pin the change:** A test must fail if the production line it pins is reverted (a test that passes on origin/main is not a test). No wall-clock asserts (`elapsed <`). Join every thread a test starts.
 - **Unit:** `tests/`, pytest, when logic can be mocked. Match the source module name (e.g. `foo.py` -> `test_foo.py`) and add new cases to the matching `test_` file.
 - **UNO / LibreOffice:** Collocated `*_uno.py` files run by `testing_runner.py` (not pytest; GitHub CI runs them on every PR)—use `@native_test`, `@setup`, `@teardown`; test functions take `ctx`. Follow the same module-matching rule (`foo.py` -> `test_foo_uno.py`).
 - **Enumerations:** All `XEnumeration` walks (portions, paragraphs, annotations, desktop components) must use `enum_has_more` (`plugin/framework/uno_context.py`) because `not enum.hasMoreElements()` does not terminate on mock objects.
@@ -24,7 +24,7 @@ New features and bugfixes **must include tests**.
 - **Running single tests** (from the worktree root):
   - Unit test: `.venv/bin/python -m pytest tests/test_foo.py::test_bar` (a test in a class: `tests/test_foo.py::TestFoo::test_bar`). Several at once: list each `file::test`, or add `-k "bar or baz"` to a file.
   - UNO test, same syntax: `~/Desktop/Python/wa-pipeline-scripts/uno-probe.sh test_foo_uno.py::test_bar` runs only that test; `uno-probe.sh test_foo_uno.py::test_bar,test_baz` runs several in one LibreOffice start; `uno-probe.sh test_foo_uno.py` runs the whole file. The file name alone is enough (the unique `tests/**/test_foo_uno.py` is found); pass a path like `tests/writer/test_foo_uno.py::test_bar` only when the name is not unique. Never use `make test-uno` for this.
-- **No second tree for master:** Don't make a second worktree or copy of origin/master to re-run tests on it. If origin/master must come in, merge it on this branch and let CI test the merged result; don't re-run tests just because master moved.
+- **No second tree for main:** Don't make a second worktree or copy of origin/main to re-run tests on it. If origin/main must come in, merge it on this branch and let CI test the merged result; don't re-run tests just because main moved.
 - **Inspect UNO directly:** When unsure of UNO API behavior, do not guess or add speculative fallbacks—write a throwaway `@native_test` probe (see `tests/chatbot/test_hamburger_menu_uno.py` as an example) and run only that file against an isolated LibreOffice (`~/Desktop/Python/wa-pipeline-scripts/uno-probe.sh <file>`; if the probe is absent, `.venv/bin/python plugin/testing_runner.py <file>`). Probes check LibreOffice behaviour; they are not a substitute for CI's UNO run. Never run `lo-kill`, `pkill`/`killall` soffice, or start soffice directly.
 
 ---

@@ -6,7 +6,7 @@
 """Run the branch's selected UNO tests through isolated uno-probe.sh.
 
 Used by ``make test-bot`` after incremental pytest. Collects files changed
-relative to the merge-base with ``origin/master`` (committed, staged, unstaged,
+relative to the merge-base with ``origin/main`` (committed, staged, unstaged,
 and untracked) and selects matching ``tests/**/test_*_uno.py`` files via
 ``select_uno_files`` (direct UNO test edits and stem-matched UNO tests),
 excluding user-profile and demo-only suites. Invokes ``UNO_PROBE`` (default

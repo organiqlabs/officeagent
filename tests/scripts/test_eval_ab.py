@@ -24,7 +24,7 @@ def _init_repo(root: Path) -> Path:
     (root / "plugin").mkdir(parents=True, exist_ok=True)
     (root / "plugin" / "a.py").write_text("x = 1\n", encoding="utf-8")
     (root / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
-    git(root, "init", "-b", "master")
+    git(root, "init", "-b", "main")
     git(root, "config", "user.name", "Test")
     git(root, "config", "user.email", "test@example.com")
     git(root, "add", ".")
@@ -90,7 +90,7 @@ def test_tally_and_format_ab_report_verdicts() -> None:
     report = eval_ab.format_ab_report(tally, suite="calc", repeats=2, ref="feature", a_source="aaa", b_source="bbb")
     assert "A=feature@aaa" in report
     assert "B=working-tree@bbb" in report
-    assert "origin/master" not in report
+    assert "origin/main" not in report
     assert "B better" in report
     assert "t_oracle" in report
     assert "n/a" in report
@@ -178,7 +178,7 @@ def test_is_repeat_done_and_resume_skips_completed(monkeypatch, tmp_path, capsys
     monkeypatch.setattr(eval_ab, "REPO_ROOT", repo)
     monkeypatch.setattr(eval_ab, "run_generate_manifest", lambda root: None)
 
-    def fake_ensure_worktree(repo_root: Path, worktree_dir: Path, ref: str = "origin/master") -> Path:
+    def fake_ensure_worktree(repo_root: Path, worktree_dir: Path, ref: str = "origin/main") -> Path:
         worktree_refs.append(ref)
         return tmp_path / "wt-a"
 
@@ -194,7 +194,7 @@ def test_is_repeat_done_and_resume_skips_completed(monkeypatch, tmp_path, capsys
     monkeypatch.setattr(eval_ab, "ensure_side_a_worktree", fake_ensure_worktree)
     monkeypatch.setattr(eval_ab, "run_one_eval", fake_run_one_eval)
 
-    base_args = ["--suite", "calc", "--models", "m1", "--repeats", "1", "--ref", "master", "--out-dir", str(out_dir)]
+    base_args = ["--suite", "calc", "--models", "m1", "--repeats", "1", "--ref", "main", "--out-dir", str(out_dir)]
 
     # (a) First run executes both A and B, checking out the resolved 40-char SHA.
     assert eval_ab.main([*base_args, "--tasks", "data_sorting"]) == 0
@@ -204,9 +204,9 @@ def test_is_repeat_done_and_resume_skips_completed(monkeypatch, tmp_path, capsys
     assert "B better" in out_a
     assert len(worktree_refs) == 1
     assert len(worktree_refs[0]) == 40
-    sha = eval_ab.resolve_commit(repo, "master")
+    sha = eval_ab.resolve_commit(repo, "main")
     assert worktree_refs[0] == sha
-    assert f"A=master@{sha[:12]}" in out_a
+    assert f"A=main@{sha[:12]}" in out_a
     files_after_a = {p.name for p in calc_dir.glob("*-r1.json")}
     assert len(files_after_a) == 2
 
@@ -236,7 +236,7 @@ def test_is_repeat_done_and_resume_skips_completed(monkeypatch, tmp_path, capsys
     files_after_d = {p.name for p in calc_dir.glob("*-r1.json")}
     assert len(files_after_d - files_after_c) == 2
 
-    # (e) Committing the edit moves master and B's HEAD, so rerunning original tasks runs both A and B.
+    # (e) Committing the edit moves main and B's HEAD, so rerunning original tasks runs both A and B.
     git(repo, "add", "plugin/a.py")
     git(repo, "commit", "-m", "second")
     assert eval_ab.main([*base_args, "--tasks", "data_sorting"]) == 0
@@ -257,7 +257,7 @@ def test_main_aborts_if_working_tree_changes_mid_run(monkeypatch, tmp_path, caps
 
     monkeypatch.setattr(eval_ab, "REPO_ROOT", repo)
     monkeypatch.setattr(eval_ab, "run_generate_manifest", lambda root: None)
-    monkeypatch.setattr(eval_ab, "ensure_side_a_worktree", lambda repo_root, worktree_dir, ref="origin/master": tmp_path / "wt-a")
+    monkeypatch.setattr(eval_ab, "ensure_side_a_worktree", lambda repo_root, worktree_dir, ref="origin/main": tmp_path / "wt-a")
 
     def fake_run_one_eval(root: Path, *, models, tasks, out_path: Path, jobs=1, lo_workers=2, backend="auto") -> None:
         # Simulate editing a tracked source file while Side A is running.
@@ -268,6 +268,6 @@ def test_main_aborts_if_working_tree_changes_mid_run(monkeypatch, tmp_path, caps
 
     monkeypatch.setattr(eval_ab, "run_one_eval", fake_run_one_eval)
 
-    rc = eval_ab.main(["--suite", "calc", "--tasks", "data_sorting", "--models", "m1", "--repeats", "1", "--ref", "master", "--out-dir", str(out_dir)])
+    rc = eval_ab.main(["--suite", "calc", "--tasks", "data_sorting", "--models", "m1", "--repeats", "1", "--ref", "main", "--out-dir", str(out_dir)])
     assert rc == 2
     assert "working tree changed during the run" in capsys.readouterr().err

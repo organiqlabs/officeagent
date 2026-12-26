@@ -165,11 +165,11 @@ def check_untouched(old_src: str, new_src: str, qual: str) -> bool:
 
 
 def main() -> int:
-    old_send = subprocess.check_output(["git", "show", "origin/master:plugin/chatbot/send_handlers.py"]).decode("utf-8")
+    old_send = subprocess.check_output(["git", "show", "origin/main:plugin/chatbot/send_handlers.py"]).decode("utf-8")
     with open("plugin/chatbot/send_handlers.py", encoding="utf-8") as f:
         new_send = f.read()
 
-    old_tool = subprocess.check_output(["git", "show", "origin/master:plugin/chatbot/tool_loop.py"]).decode("utf-8")
+    old_tool = subprocess.check_output(["git", "show", "origin/main:plugin/chatbot/tool_loop.py"]).decode("utf-8")
     with open("plugin/chatbot/tool_loop.py", encoding="utf-8") as f:
         new_tool = f.read()
 

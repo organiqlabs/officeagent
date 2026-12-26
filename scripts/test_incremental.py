@@ -6,8 +6,8 @@
 """Run pytest or UNO tests incrementally on changed test files and module-matched tests.
 
 Used by ``make test-bot``, ``make test-uno``, and ``make test`` to scope pytest (or ``--uno`` for
-``testing_runner.py``) to branch changes relative to ``origin/master`` (falling back to
-``master``, then uncommitted changes) plus staged, unstaged, and untracked files:
+``testing_runner.py``) to branch changes relative to ``origin/main`` (falling back to
+``main``, then uncommitted changes) plus staged, unstaged, and untracked files:
 - Changed ``test_*.py`` files under ``tests/`` (excluding ``*_uno.py`` in pytest
   mode; selecting only ``test_*_uno.py`` in ``--uno`` mode) run directly.
 - Changed non-test ``.py`` modules (e.g. ``plugin/a/b/foo.py``) map by filename
@@ -50,7 +50,7 @@ from scripts.typecheck_incremental import (  # noqa: E402
     get_changed_files,
 )
 
-_BASE_REFS = ("origin/master", "master")
+_BASE_REFS = ("origin/main", "main")
 
 _FULL_RUN_CONFIGS = frozenset({"pyproject.toml", "Makefile"})
 # Keep in sync with _USER_PROFILE_ONLY_UNO | _DEMO_ONLY_UNO in plugin/testing_runner.py:
@@ -203,7 +203,7 @@ def get_branch_changed_files(repo_root: Path = REPO_ROOT) -> list[str]:
     """Return repo-relative paths changed on this branch plus uncommitted/untracked files.
 
     Uses ``git diff --diff-filter=ACMR`` against the merge-base with
-    ``origin/master`` (falling back to ``master``, then to ``get_changed_files``
+    ``origin/main`` (falling back to ``main``, then to ``get_changed_files``
     for uncommitted/untracked files only) so branch diffs exclude later commits on
     the base ref and omit deleted paths.
     """

@@ -26,7 +26,7 @@ def extract_class_source(src: str, cls_name: str) -> str:
 
 
 def main() -> int:
-    old_src = subprocess.check_output(["git", "show", "origin/master:plugin/chatbot/panel.py"]).decode("utf-8")
+    old_src = subprocess.check_output(["git", "show", "origin/main:plugin/chatbot/panel.py"]).decode("utf-8")
     with open("plugin/chatbot/chat_session.py", encoding="utf-8") as f:
         new_src = f.read()
 
@@ -34,8 +34,8 @@ def main() -> int:
     new_class = extract_class_source(new_src, "ChatSession")
 
     if old_class != new_class:
-        print("MISMATCH: ChatSession class differs between origin/master:panel.py and chat_session.py")
-        sys.stdout.writelines(difflib.unified_diff(old_class.splitlines(True), new_class.splitlines(True), fromfile="origin/master:plugin/chatbot/panel.py:ChatSession", tofile="plugin/chatbot/chat_session.py:ChatSession"))
+        print("MISMATCH: ChatSession class differs between origin/main:panel.py and chat_session.py")
+        sys.stdout.writelines(difflib.unified_diff(old_class.splitlines(True), new_class.splitlines(True), fromfile="origin/main:plugin/chatbot/panel.py:ChatSession", tofile="plugin/chatbot/chat_session.py:ChatSession"))
         return 1
 
     # Verify that the four lazy imports inside refresh_document_context are present in order
