@@ -1058,15 +1058,15 @@ def generate_module(tools: list["ToolBase"]) -> str:
 def _config_in_scratch_dir(tmp_dir: str) -> None:
     """Point writeragent.json at *tmp_dir* before bootstrap runs.
 
-    get_tools() bootstraps the plugin, and init_config() resolves the config path from the UNO
+    bootstrap() inits config, and init_config() resolves the config path from the UNO
     context. Outside LibreOffice that context is a MagicMock, and since config.py started
     rejecting mock paths (CONFIG_PATH_ERROR) the generator crashed. ``make proxy-stubs`` then
-    redirected nothing into writeragent_api.py and left it empty. A path already set makes
-    init_config() return early; tests/conftest.py sets it the same way.
+    redirected nothing into writeragent_api.py and left it empty. Seed the path through the
+    public ``init_config(config_path=...)`` seam so init_config() returns it as-is.
     """
     from plugin.framework import config as config_mod
 
-    config_mod._resolved_config_path = os.path.join(tmp_dir, "writeragent.json")
+    config_mod.init_config(config_path=os.path.join(tmp_dir, "writeragent.json"))
 
 
 def validate_generated(code: str) -> None:
@@ -1111,10 +1111,13 @@ def main(argv: list[str] | None = None) -> None:
 
         bind()
 
-        from plugin.app import get_tools
+        from plugin.app import bootstrap, get_tools
 
         with tempfile.TemporaryDirectory(prefix="wa-proxies-") as tmp_dir:
             _config_in_scratch_dir(tmp_dir)
+            # get_tools() no longer bootstraps on the caller's behalf (explicit
+            # initialization only); this generator is an entry point, so boot here.
+            bootstrap()
             registry = get_tools()
             from plugin.framework.module_base import ModuleLoader
 
