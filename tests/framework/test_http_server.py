@@ -438,6 +438,39 @@ def test_drain_executor_abandons_after_timeout_and_warns(caplog) -> None:
         server.server_close()
 
 
+def test_pool_shutdown_timeout_returns_alive_count_promptly(caplog) -> None:
+    pool = _RequestThreads(max_workers=1, thread_name_prefix="test_shutdown_timeout")
+    hold = threading.Event()
+    started = threading.Event()
+
+    def _block() -> None:
+        started.set()
+        hold.wait(timeout=10)
+
+    pool.submit(_block)
+    assert started.wait(timeout=2)
+    caplog.set_level("WARNING", logger="plugin.framework.http_server")
+    try:
+        # A stuck handler must not hang shutdown: the bounded join returns
+        # promptly and reports the still-running thread instead.
+        shutdown_done = threading.Event()
+        alive_counts: list[int] = []
+
+        def _shutdown() -> None:
+            alive_counts.append(pool.shutdown(wait=True, timeout=0.5))
+            shutdown_done.set()
+
+        t = threading.Thread(target=_shutdown, daemon=True)
+        t.start()
+        assert shutdown_done.wait(timeout=5)
+        assert alive_counts == [1]
+        assert "shutdown timed out with 1 thread(s) still running" in caplog.text
+    finally:
+        hold.set()
+    t.join(timeout=5)
+    assert pool.shutdown(wait=True) == 0
+
+
 def test_server_close_after_drain_sentinels_skips_queued_handler() -> None:
     ran: list[object] = []
 

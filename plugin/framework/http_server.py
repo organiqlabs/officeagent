@@ -190,11 +190,14 @@ class _RequestThreads:
                 with self._lock:
                     self._pending -= 1
 
-    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False, timeout: float | None = None) -> int:
         """Stop the pool, cancelling any unstarted futures when ``cancel_futures`` is set.
 
         A second call is a no-op apart from ``wait``. ``drain_executor`` waits,
-        then ``server_close`` shuts the pool down again.
+        then ``server_close`` shuts the pool down again. With ``timeout`` the
+        joins share one deadline instead of blocking forever on a stuck
+        handler (threads are daemon, so abandoning them is safe); returns
+        how many threads were still running when the wait ended.
         """
         with self._lock:
             self._shutdown = True
@@ -223,9 +226,18 @@ class _RequestThreads:
                     self._work_queue.put(None)
                 self._sentinels = True
             threads = list(self._threads)
-        if wait:
-            for thread in threads:
-                thread.join()
+        if not wait:
+            return 0
+        deadline = None if timeout is None else time.monotonic() + timeout
+        alive = 0
+        for thread in threads:
+            remaining = None if deadline is None else max(0.0, deadline - time.monotonic())
+            thread.join(timeout=remaining)
+            if thread.is_alive():
+                alive += 1
+        if alive:
+            log.warning("HTTP request pool shutdown timed out with %d thread(s) still running", alive)
+        return alive
 
 
 def _close_quiet(sock: Socket | None) -> None:
@@ -414,13 +426,16 @@ class DualStackThreadPoolHTTPServer(HTTPServer):
     def drain_executor(self, timeout: float) -> None:
         """Wait until accepted requests finish, then return."""
         done = threading.Event()
+        abandoned: list[int] = []
 
         def _wait() -> None:
-            self.executor.shutdown(wait=True, cancel_futures=False)
+            # The pool bound is authoritative; the wait below only outlasts
+            # thread scheduling so a stuck handler cannot leak this waiter.
+            abandoned.append(self.executor.shutdown(wait=True, cancel_futures=False, timeout=timeout))
             done.set()
 
         run_in_background(_wait, name="http-drain", dedicated=True)
-        if not done.wait(timeout):
+        if not done.wait(timeout + 5.0) or (abandoned and abandoned[0] > 0):
             log.warning("HTTP request drain exceeded %.0fs; abandoning in-flight handlers", timeout)
 
     def _accept_warn_due(self, now: float) -> bool:
