@@ -10,6 +10,19 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import uno
+
+try:
+    from com.sun.star.ui.dialogs import TemplateDescription
+
+    _TEMPLATE_FILEOPEN = TemplateDescription.FILEOPEN_SIMPLE
+    _TEMPLATE_FILESAVE = TemplateDescription.FILESAVE_SIMPLE
+except ImportError:
+    # Test stubs replace com.sun.star.ui with a non-package mock, so the
+    # import fails there; the TemplateDescription.idl values are stable.
+    _TEMPLATE_FILEOPEN = 0
+    _TEMPLATE_FILESAVE = 1
+
 from plugin.chatbot.dialogs import DismissDialogListener, get_checkbox_state, get_control_text, load_writeragent_dialog, msgbox, set_checkbox_state, set_control_enabled, set_control_text, show_text_input_dialog
 from plugin.framework.i18n import _
 from plugin.framework.uno_listeners import BaseActionListener
@@ -22,16 +35,7 @@ log = logging.getLogger(__name__)
 def pick_script_file(ctx: Any, *, save: bool, suggested_name: str = "", title: str = "") -> str:
     """Native .py file picker via the UNO FilePicker service; "" when cancelled or unavailable."""
     try:
-        import uno
-
-        try:
-            from com.sun.star.ui.dialogs import TemplateDescription
-
-            template = TemplateDescription.FILESAVE_SIMPLE if save else TemplateDescription.FILEOPEN_SIMPLE
-        except ImportError:
-            # Test stubs replace com.sun.star.ui with a non-package mock; the
-            # IDL constant values (TemplateDescription.idl) are stable.
-            template = 1 if save else 0
+        template = _TEMPLATE_FILESAVE if save else _TEMPLATE_FILEOPEN
 
         picker = ctx.getServiceManager().createInstanceWithContext("com.sun.star.ui.dialogs.FilePicker", ctx)
         picker.setTemplateDescription(template)
