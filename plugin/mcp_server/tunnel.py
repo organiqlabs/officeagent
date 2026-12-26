@@ -418,10 +418,7 @@ class BoreProvider(Provider):
     label: str = "Bore"
     version_args: tuple[str, ...] = ("bore", "--version")
     install_url: str = "https://github.com/ekzhang/bore/releases"
-    config_fields = (
-        ProviderConfigField("server", "Server", default=DEFAULT_BORE_SERVER),
-        ProviderConfigField("secret", "Secret"),
-    )
+    config_fields = (ProviderConfigField("server", "Server", default=DEFAULT_BORE_SERVER), ProviderConfigField("secret", "Secret"))
     config_hint: str = "server[:secret]"
     default_url: str = "http://bore.pub:<remote-port>/mcp"
 

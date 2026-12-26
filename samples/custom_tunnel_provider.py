@@ -47,10 +47,7 @@ class EchoTunnelProvider(Provider):
     label = "Echo Tunnel"
     version_args = ("echo-tunnel", "--version")
     install_url = "https://example.invalid/echo-tunnel"
-    config_fields = (
-        ProviderConfigField("host", "Host", default="127.0.0.1"),
-        ProviderConfigField("secret", "Secret"),
-    )
+    config_fields = (ProviderConfigField("host", "Host", default="127.0.0.1"), ProviderConfigField("secret", "Secret"))
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
         host = self.config_values(provider_token)["host"]

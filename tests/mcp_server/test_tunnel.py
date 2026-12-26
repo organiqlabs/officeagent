@@ -91,10 +91,7 @@ def test_parse_bore_provider_config():
 
 def test_provider_config_fields_parse_and_encode():
     """Declared config fields share one whitespace-separated string encoding."""
-    fields = (
-        ProviderConfigField("server", "Server", default="bore.pub"),
-        ProviderConfigField("secret", "Secret"),
-    )
+    fields = (ProviderConfigField("server", "Server", default="bore.pub"), ProviderConfigField("secret", "Secret"))
     assert parse_provider_config(fields, "") == {"server": "bore.pub", "secret": ""}
     assert parse_provider_config(fields, "relay.example") == {"server": "relay.example", "secret": ""}
     # The last declared field takes the remaining words, so a secret can hold spaces.
@@ -114,10 +111,7 @@ def test_builtin_provider_config_fields():
     assert CloudflareProvider().config_values("  tok with spaces  ") == {"token": "tok with spaces"}
 
     bore = BoreProvider()
-    assert bore.config_fields == (
-        ProviderConfigField("server", "Server", default="bore.pub"),
-        ProviderConfigField("secret", "Secret"),
-    )
+    assert bore.config_fields == (ProviderConfigField("server", "Server", default="bore.pub"), ProviderConfigField("secret", "Secret"))
     assert bore.config_values("") == {"server": "bore.pub", "secret": ""}
     assert bore.config_values("relay.example sec") == {"server": "relay.example", "secret": "sec"}
     assert bore.config_values("relay.example:sec") == {"server": "relay.example", "secret": "sec"}
@@ -1935,10 +1929,7 @@ def test_provider_config_hint_derives_from_declared_fields():
     class _FieldsHintProvider(Provider):
         name = "fields-hint-tunnel"
         label = "Fields Hint"
-        config_fields = (
-            ProviderConfigField("host", "Host", default="127.0.0.1"),
-            ProviderConfigField("secret", "Secret"),
-        )
+        config_fields = (ProviderConfigField("host", "Host", default="127.0.0.1"), ProviderConfigField("secret", "Secret"))
 
     assert provider_config_hint("fields-hint-tunnel") == "Host, Secret"
     assert provider_config_hint("cloudflare") == "Tunnel token"
