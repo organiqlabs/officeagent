@@ -865,11 +865,10 @@ def test_decorators_raise_interpreter_error():
     assert "@dec" in str(exc_info.value)
 
 
-def test_slice6_class_scope_metaclass_super():
+def test_class_body_assignment_reads_class_local():
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
 
-    # 1. Class-body assignment and scope: y = x + 1 works
     code1 = """
 class A:
     x = 10
@@ -881,7 +880,11 @@ res_y = A.y
     assert executor.state["res_x"] == 10
     assert executor.state["res_y"] == 11
 
-    # 2. A method that reads a class-body local name fails (name error / undefined)
+
+def test_method_cannot_read_class_body_local():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code2 = """
 class B:
     x = 10
@@ -894,7 +897,11 @@ b.get_x()
         executor(code2)
     assert "x" in str(exc_info.value)
 
-    # 3. class A(metaclass=M) has type M
+
+def test_metaclass_argument_sets_type():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code3 = """
 class Meta(type):
     pass
@@ -905,7 +912,11 @@ t = type(MClass)
     executor(code3)
     assert executor.state["t"] is executor.state["Meta"]
 
-    # 4. class A(x=1) raises
+
+def test_class_keyword_argument_rejected():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code4 = """
 class BadClass(x=1):
     pass
@@ -914,7 +925,11 @@ class BadClass(x=1):
         executor(code4)
     assert "Unsupported class keyword argument 'x'" in str(exc_info.value)
 
-    # 5. Three classes each calling super().greet() do not recurse and return base string
+
+def test_zero_arg_super_chain_across_three_classes():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code5 = """
 class Base:
     def greet(self):
@@ -934,12 +949,20 @@ greeting = sub.greet()
     executor(code5)
     assert executor.state["greeting"] == "ABC"
 
-    # 6. Zero-arg super() outside a method raises error
+
+def test_zero_arg_super_outside_method_raises():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     with pytest.raises(InterpreterError) as exc_info:
         executor("super()")
     assert "RuntimeError" in str(exc_info.value)
 
-    # 7. Explicit super(Cls, obj) works
+
+def test_explicit_super_with_class_and_instance():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code7 = """
 class X:
     def f(self):
@@ -953,11 +976,10 @@ y_res = Y().f()
     assert executor.state["y_res"] == "XY"
 
 
-def test_slice7_syntax_and_unpacking():
+def test_for_else_runs_when_loop_completes():
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
 
-    # 1. for...else: loop finishes naturally -> else runs
     code_for_else = """
 res_for = 0
 for i in [1, 2, 3]:
@@ -969,7 +991,11 @@ else:
     assert executor.state["res_for"] == 6
     assert executor.state["for_else_ran"] is True
 
-    # 2. for...else: break prevents else from running
+
+def test_for_else_skipped_on_break():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_for_break = """
 for_break_else_ran = False
 for i in [1, 2, 3]:
@@ -981,7 +1007,11 @@ else:
     executor(code_for_break)
     assert executor.state["for_break_else_ran"] is False
 
-    # 3. while...else: loop finishes naturally -> else runs
+
+def test_while_else_runs_when_loop_completes():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_while_else = """
 n = 3
 while n > 0:
@@ -992,7 +1022,11 @@ else:
     executor(code_while_else)
     assert executor.state["while_else_ran"] is True
 
-    # 4. while...else: break prevents else from running
+
+def test_while_else_skipped_on_break():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_while_break = """
 while_break_else_ran = False
 m = 3
@@ -1004,7 +1038,11 @@ else:
     executor(code_while_break)
     assert executor.state["while_break_else_ran"] is False
 
-    # 5. Bare raise inside except re-raises matched exception
+
+def test_bare_raise_reraises_caught_exception():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_bare_raise = """
 caught = None
 try:
@@ -1018,17 +1056,29 @@ except ValueError as e:
     executor(code_bare_raise)
     assert executor.state["caught"] == "inner err"
 
-    # 6. Bare raise outside except errors
+
+def test_bare_raise_outside_except_raises():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     with pytest.raises(InterpreterError) as exc_info:
         executor("raise")
     assert "RuntimeError" in str(exc_info.value)
 
-    # 7. [a, b] = [1, 2] list assignment
+
+def test_list_unpacking_assignment():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     executor("[a, b] = [1, 2]")
     assert executor.state["a"] == 1
     assert executor.state["b"] == 2
 
-    # 8. a, *b = (1, 2, 3) and a, *b, c = (1, 2, 3, 4)
+
+def test_starred_unpacking_assignment():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     executor("x1, *x2 = (1, 2, 3)")
     assert executor.state["x1"] == 1
     assert executor.state["x2"] == [2, 3]
@@ -1038,7 +1088,11 @@ except ValueError as e:
     assert executor.state["y2"] == [2, 3]
     assert executor.state["y3"] == 4
 
-    # 9. a, b = "xy" string and bytes unpack
+
+def test_string_and_bytes_unpack():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     executor("s1, s2 = 'xy'")
     assert executor.state["s1"] == "x"
     assert executor.state["s2"] == "y"
@@ -1047,7 +1101,11 @@ except ValueError as e:
     assert executor.state["b1"] == ord(b"1")
     assert executor.state["b2"] == ord(b"2")
 
-    # 10. Starred literals in list, tuple, set
+
+def test_starred_literals_in_containers():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_starred_lits = """
 base_list = [2, 3]
 new_list = [1, *base_list, 4]
@@ -1059,7 +1117,11 @@ new_set = {1, *base_list, 4}
     assert executor.state["new_tuple"] == (1, 2, 3, 4)
     assert executor.state["new_set"] == {1, 2, 3, 4}
 
-    # 11. Dict unpack: {**d, "b": 2}
+
+def test_dict_unpacking_in_literal():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_dict_unpack = """
 d1 = {"a": 1, "b": 0}
 d2 = {**d1, "b": 2, "c": 3}
@@ -1067,7 +1129,11 @@ d2 = {**d1, "b": 2, "c": 3}
     executor(code_dict_unpack)
     assert executor.state["d2"] == {"a": 1, "b": 2, "c": 3}
 
-    # 12. f-string conversions: f"{x!r}", f"{x!s}", f"{x!a}"
+
+def test_fstring_conversions():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_fstring = """
 val = "hello"
 r_str = f"{val!r}"
@@ -1080,13 +1146,21 @@ a_str = f"{val_nonascii!a}"
     assert executor.state["s_str"] == "hello"
     assert executor.state["a_str"] == "'h\\xe9llo'"
 
-    # 13. x += 1 on missing x raises undefined name error
+
+def test_augmented_assign_to_missing_name_raises():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     with pytest.raises(InterpreterError) as exc_info:
         executor("missing_var += 1")
     assert "missing_var" in str(exc_info.value)
     assert "not defined" in str(exc_info.value)
 
-    # 14. a[k()] += 1 calls k once
+
+def test_subscript_augmented_assign_evaluates_key_once():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_subscript_once = """
 call_log = []
 def k():
@@ -1100,11 +1174,10 @@ arr[k()] += 1
     assert executor.state["arr"]["key"] == 11
 
 
-def test_slice8_operator_tables():
+def test_binary_operators():
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
 
-    # 1. Binary operators
     code_binop = """
 add_res = 10 + 2
 sub_res = 10 - 2
@@ -1133,7 +1206,11 @@ xor_res = 0b1100 ^ 0b1010
     assert executor.state["or_res"] == 0b1110
     assert executor.state["xor_res"] == 0b0110
 
-    # 2. AugAssign operators
+
+def test_augmented_assign_operators():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_aug = """
 v_add = 10; v_add += 2
 v_sub = 10; v_sub -= 2
@@ -1162,7 +1239,11 @@ v_xor = 0b1100; v_xor ^= 0b1010
     assert executor.state["v_or"] == 0b1110
     assert executor.state["v_xor"] == 0b0110
 
-    # 3. Comparison operators (==, !=, <, <=, >, >=, is, is not, in, not in)
+
+def test_comparison_operators():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_cmp = """
 c_eq = (1 == 1)
 c_ne = (1 != 2)
@@ -1188,7 +1269,11 @@ c_notin = (3 not in [1, 2])
     assert executor.state["c_in"] is True
     assert executor.state["c_notin"] is True
 
-    # 4. Matmul @ and @= with pure Python object
+
+def test_matmul_and_inplace_matmul():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_matmul = """
 class Matrix:
     def __init__(self, val):
@@ -1210,13 +1295,22 @@ m_aug_val = m1.val
     assert executor.state["m_val"] == 12
     assert executor.state["m_aug_val"] == 13
 
-    # 5. @= on missing name raises undefined name error
+
+def test_inplace_matmul_missing_name_raises():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
+    executor("m2 = 3")
     with pytest.raises(InterpreterError) as exc_info:
         executor("missing_mat @= m2")
     assert "missing_mat" in str(exc_info.value)
     assert "not defined" in str(exc_info.value)
 
-    # 6. list += non-list raises TypeError (Python operator.iadd behavior)
+
+def test_list_inplace_add_non_iterable_raises():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_type_err = """
 caught_type_error = False
 try:
@@ -1964,11 +2058,10 @@ for i in range(10):
                 assert executor.state[var] == expected_val, f"Mismatch for {var}: executor got {executor.state[var]!r}, exec got {expected_val!r} in snippet: {snippet}"
 
 
-def test_string_format_safe_formatter_and_wrapper_privates():
+def test_dunder_attribute_format_access_rejected():
     executor = SandboxExecutor(additional_authorized_imports=["operator", "string", "itertools", "functools"])
     executor.send_tools({})
 
-    # Dunder attribute access via format variations is rejected.
     dunder_calls = [
         '"{0.__class__}".format(5)',
         '"{0.__class__}".format_map({0: 5})',
@@ -1986,12 +2079,20 @@ def test_string_format_safe_formatter_and_wrapper_privates():
             executor(expr)
         assert "Forbidden access to dunder attribute" in str(exc.value)
 
-    # Wrapper private attributes are hidden.
+
+def test_wrapper_private_attributes_hidden():
+    executor = SandboxExecutor(additional_authorized_imports=["operator", "string", "itertools", "functools"])
+    executor.send_tools({})
+
     for expr in ["import operator\nx = operator._real_module", "import string\nx = string._real_module", "import string\nx = string._authorized_imports", "import string, operator\nx = string.Formatter().get_field('0._real_module', [operator], {})"]:
         with pytest.raises((InterpreterError, AttributeError)):
             executor(expr)
 
-    # Formatting __globals__ on a function defined in the cell raises.
+
+def test_function_globals_format_access_rejected():
+    executor = SandboxExecutor(additional_authorized_imports=["operator", "string", "itertools", "functools"])
+    executor.send_tools({})
+
     code_globals = """
 def my_func():
     pass
@@ -2001,7 +2102,11 @@ res = '{0.__globals__}'.format(my_func)
         executor(code_globals)
     assert "Forbidden access to dunder attribute" in str(exc.value)
 
-    # Standard format forms stay allowed.
+
+def test_standard_format_forms_allowed():
+    executor = SandboxExecutor(additional_authorized_imports=["operator", "string", "itertools", "functools"])
+    executor.send_tools({})
+
     allowed_code = """
 import operator, string
 
@@ -2023,7 +2128,8 @@ r5 = operator.methodcaller("upper")("hello")
     assert executor.state["r4"] == "gadget"
     assert executor.state["r5"] == "HELLO"
 
-    # Tip: cache one wrapper per raw module to avoid unbounded growth across executors.
+
+def test_safe_module_wrapper_cached_per_raw_module():
     from plugin.contrib.compiled_python_executor._gates import get_safe_module
     import operator
 
@@ -2269,11 +2375,10 @@ for i in range(100):
     assert "iter=99" in logs
 
 
-def test_cpython_divergences():
+def test_fstring_uses_str_and_format_hooks():
     executor = SandboxExecutor(additional_authorized_imports=[])
     executor.send_tools({})
 
-    # 1. f-strings call __format__
     code_fmt = """
 class Formatted:
     def __str__(self):
@@ -2288,6 +2393,11 @@ res = f"{obj!s}|{obj:spec}|{obj}|{obj:{width}}"
     executor(code_fmt)
     assert executor.state["res"] == "STR|FMTspec|FMT|FMT03d"
 
+
+def test_format_returning_non_str_raises_type_error():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_bad_fmt = """
 class BadFmt:
     def __format__(self, spec):
@@ -2299,7 +2409,11 @@ f"{BadFmt()}"
         executor(code_bad_fmt)
     assert "TypeError" in str(exc.value)
 
-    # 2. __init__ may not return a value
+
+def test_init_returning_value_raises_type_error():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_init_return = """
 class BadInit:
     def __init__(self):
@@ -2311,6 +2425,11 @@ b = BadInit()
         executor(code_init_return)
     assert "TypeError" in str(exc.value)
     assert "__init__() should return None" in str(exc.value)
+
+
+def test_init_with_trailing_expression_statements():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
 
     code_init_trailing = """
 class GoodInit:
@@ -2324,7 +2443,11 @@ res_x = g.x
     executor(code_init_trailing)
     assert executor.state["res_x"] == 42
 
-    # 3. del obj.attr
+
+def test_del_obj_attr_removes_attribute():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_del = """
 class Obj:
     def __init__(self):
@@ -2337,15 +2460,30 @@ has_attr = hasattr(o, "attr")
     executor(code_del)
     assert executor.state["has_attr"] is False
 
+
+def test_del_dunder_attr_rejected():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
+    executor("class Obj:\n    pass")
     with pytest.raises(InterpreterError) as exc:
         executor("o = Obj()\ndel o.__class__")
     assert "Forbidden access to dunder attribute" in str(exc.value)
+
+
+def test_del_class_attr_rejected():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
 
     with pytest.raises(InterpreterError) as exc:
         executor("class C: x = 1\ndel C.x")
     assert "Cannot delete attributes on a module or a type" in str(exc.value)
 
-    # 4. Expression callees
+
+def test_expression_callees():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
+
     code_expr_callee = """
 def add1(x): return x + 1
 def add2(x): return x + 2
@@ -2358,6 +2496,11 @@ r3 = (add1 or add2)(20)
     assert executor.state["r1"] == 11
     assert executor.state["r2"] == 12
     assert executor.state["r3"] == 21
+
+
+def test_non_callable_expression_callee_raises_type_error():
+    executor = SandboxExecutor(additional_authorized_imports=[])
+    executor.send_tools({})
 
     with pytest.raises(InterpreterError) as exc:
         executor("(123 if True else 456)()")
