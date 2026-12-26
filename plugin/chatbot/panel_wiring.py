@@ -194,6 +194,43 @@ def setup_rich_control_ready(
     best_effort(lambda: widget.reveal_caret(reason="on_ready"), "on_rich_control_ready reveal caret")
 
 
+def _wire_query_listeners(controls: dict[str, Any], send_listener: Any, root_window: Any) -> None:
+    """Attach Ask-field text/key listeners and the slash/skill completion popups."""
+    if not (controls.get("query") and controls.get("send")):
+        return
+    try:
+        from plugin.chatbot.panel import QueryKeyListener, QueryTextListener
+
+        query_ctrl = controls["query"]
+        query_ctrl.addTextListener(QueryTextListener(send_listener))
+        query_ctrl.addKeyListener(QueryKeyListener(send_listener))
+
+        slash_ctrl = controls.get("slash_popup")
+        if slash_ctrl is not None:
+            from plugin.chatbot.slash_popup import SlashPopupController
+
+            send_listener.slash_popup = SlashPopupController(
+                slash_ctrl,
+                send_listener,
+                query_ctrl,
+                overlay_parent=root_window,
+            )
+            log.info("slash popup attached to Ask field")
+
+        from plugin.chatbot.skill_popup import SkillPopupController
+
+        send_listener.skill_popup = SkillPopupController(send_listener, query_ctrl)
+        log.info("skill popup attached to Ask field")
+
+        # The state machine owns the label; one TEXT_UPDATED syncs it with the box.
+        has_text = bool(get_control_text(query_ctrl).strip())
+        from plugin.chatbot.send_state import SendEvent, SendEventKind
+
+        send_listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=has_text))
+    except Exception:
+        log.exception("QueryTextListener setup failed")
+
+
 def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
     """Main entry point to wire all controls for the panel."""
     log.debug("wire_chatpanel_controls entered")
@@ -292,38 +329,7 @@ def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
     send_listener = self._wire_buttons(controls, model, initial_mode, mode_flags)
 
     # Wire query listener to update Record/Send button label (fixed width captured in snapshot before relayout)
-    if controls.get("query") and controls.get("send"):
-        try:
-            from plugin.chatbot.panel import QueryKeyListener, QueryTextListener
-
-            query_ctrl = controls["query"]
-            query_ctrl.addTextListener(QueryTextListener(send_listener))
-            query_ctrl.addKeyListener(QueryKeyListener(send_listener))
-
-            slash_ctrl = controls.get("slash_popup")
-            if slash_ctrl is not None:
-                from plugin.chatbot.slash_popup import SlashPopupController
-
-                send_listener.slash_popup = SlashPopupController(
-                    slash_ctrl,
-                    send_listener,
-                    query_ctrl,
-                    overlay_parent=root_window,
-                )
-                log.info("slash popup attached to Ask field")
-
-            from plugin.chatbot.skill_popup import SkillPopupController
-
-            send_listener.skill_popup = SkillPopupController(send_listener, query_ctrl)
-            log.info("skill popup attached to Ask field")
-
-            # The state machine owns the label; one TEXT_UPDATED syncs it with the box.
-            has_text = bool(get_control_text(query_ctrl).strip())
-            from plugin.chatbot.send_state import SendEvent, SendEventKind
-
-            send_listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=has_text))
-        except Exception:
-            log.exception("QueryTextListener setup failed")
+    _wire_query_listeners(controls, send_listener, root_window)
 
     if self.frame_session is not None:
         _install_frame_session_listeners(
