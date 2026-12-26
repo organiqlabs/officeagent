@@ -36,6 +36,19 @@ def _set_send(pe: PersistentEditor, send: Callable[[dict[str, Any]], None]) -> N
     object.__setattr__(pe, "send", send)
 
 
+class _FakeClock:
+    """Deterministic monotonic clock advanced by fake waits (no wall-clock asserts)."""
+
+    def __init__(self, start: float = 1000.0) -> None:
+        self.now = start
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
 def test_editor_save_timeout_clears_the_token_and_reports():
     pe = PersistentEditor()
     pe.ctx = MagicMock()
@@ -2587,39 +2600,69 @@ def test_is_running_captures_proc_once():
         assert pe.wait_for_ready(MagicMock(), timeout_sec=0.1) is False
 
 
-def test_wait_for_ready_never_ready_live_child_returns_false() -> None:
+def test_wait_for_ready_never_ready_live_child_returns_false(monkeypatch: pytest.MonkeyPatch) -> None:
     pe = PersistentEditor()
     proc = MagicMock()
     proc.poll.return_value = None
     pe._proc = proc
-    t0 = time.monotonic()
+    clock = _FakeClock()
+    slices: list[float] = []
+
+    def fake_wait(_event: Any, _ctx: Any, *, timeout: float, poll_sec: float = 0.075) -> bool:
+        slices.append(timeout)
+        clock.advance(timeout)
+        return False
+
+    monkeypatch.setattr(time, "monotonic", clock.monotonic)
+    monkeypatch.setattr("plugin.scripting.editor_host.wait_while_pumping", fake_wait)
     assert pe.wait_for_ready(MagicMock(), timeout_sec=0.2) is False
-    assert time.monotonic() - t0 >= 0.15
+    # One slice of min(0.25, remaining): the whole 0.2s budget in a single wait.
+    assert slices == [pytest.approx(0.2)]
 
 
-def test_wait_for_ready_event_set_returns_true_immediately() -> None:
+def test_wait_for_ready_event_set_returns_true_immediately(monkeypatch: pytest.MonkeyPatch) -> None:
     pe = PersistentEditor()
     proc = MagicMock()
     proc.poll.return_value = None
     pe._proc = proc
     pe._ready_event.set()
-    t0 = time.monotonic()
+    slices: list[float] = []
+
+    def fake_wait(_event: Any, _ctx: Any, *, timeout: float, poll_sec: float = 0.075) -> bool:
+        slices.append(timeout)
+        return False
+
+    monkeypatch.setattr("plugin.scripting.editor_host.wait_while_pumping", fake_wait)
     assert pe.wait_for_ready(MagicMock(), timeout_sec=5.0) is True
-    assert time.monotonic() - t0 < 1.0
+    # Ready on the first check: no wait slice is consumed at all.
+    assert slices == []
 
 
-def test_wait_for_ready_under_drain_owner_returns_false_near_deadline() -> None:
-    from plugin.framework.async_drain_guard import drain_owner_scope
+def test_wait_for_ready_under_drain_owner_returns_false_at_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    from plugin.framework.async_drain_guard import drain_owner_scope, get_drain_owner
 
     pe = PersistentEditor()
     proc = MagicMock()
     proc.poll.return_value = None
     pe._proc = proc
-    t0 = time.monotonic()
+    clock = _FakeClock()
+    slices: list[float] = []
+    owners: list[str | None] = []
+
+    def fake_wait(_event: Any, _ctx: Any, *, timeout: float, poll_sec: float = 0.075) -> bool:
+        owners.append(get_drain_owner())
+        slices.append(timeout)
+        clock.advance(timeout)
+        return False
+
+    monkeypatch.setattr(time, "monotonic", clock.monotonic)
+    monkeypatch.setattr("plugin.scripting.editor_host.wait_while_pumping", fake_wait)
     with drain_owner_scope("test"):
         assert pe.wait_for_ready(MagicMock(), timeout_sec=0.3) is False
-    elapsed = time.monotonic() - t0
-    assert 0.25 <= elapsed < 1.0
+    # 0.25s pump slices under the owner until the 0.3s deadline, then False.
+    assert owners == ["test", "test"]
+    assert slices[0] == 0.25
+    assert slices[1] == pytest.approx(0.05)
 
 
 def test_queue_save_then_load_false_without_focused_session():
