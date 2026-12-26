@@ -710,12 +710,7 @@ class BaseProviderShim:
     def build_transcription_request(self, wav_path: str, model_name: str) -> tuple[str, str, bytes, dict[str, str]]:
         """Build a transcription request (standard OpenAI multipart format)."""
         boundary = "Boundary-%s" % uuid.uuid4().hex
-        parts = [
-            ("--%s" % boundary).encode("utf-8"),
-            ('Content-Disposition: form-data; name="file"; filename="%s"' % os.path.basename(wav_path)).encode("utf-8"),
-            b"Content-Type: audio/wav",
-            b"",
-        ]
+        parts = [("--%s" % boundary).encode("utf-8"), ('Content-Disposition: form-data; name="file"; filename="%s"' % os.path.basename(wav_path)).encode("utf-8"), b"Content-Type: audio/wav", b""]
         with open(wav_path, "rb") as f:
             parts.append(f.read())
         parts.append(("--%s" % boundary).encode("utf-8"))

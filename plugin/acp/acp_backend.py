@@ -398,6 +398,16 @@ class _ModelChoices:
     current_mode_config_value: str | None = None
 
 
+# Last model ids each backend advertised in a session/new reply, by backend id.
+# The Settings Model selector lists these; an agent with no session yet offers none.
+_KNOWN_SESSION_MODELS: dict[str, tuple[str, ...]] = {}
+
+
+def known_session_models(backend_id: str) -> tuple[str, ...]:
+    """Model ids *backend_id* last advertised to a session in this process (empty before its first turn)."""
+    return _KNOWN_SESSION_MODELS.get((backend_id or "").strip().lower(), ())
+
+
 def _choice_pairs(items: Any, id_key: str, *, _recurse: bool = True) -> tuple[tuple[str, str], ...]:
     """Extract ``(id, name)`` pairs from an ACP model or option list, flattening one group level."""
     if not isinstance(items, list):
@@ -893,6 +903,9 @@ class ACPBackend(AgentBackend):
                 self._session_mcp_url = effective_mcp
                 self._session_prompted = False
                 self._model_choices = choices
+                offered = choices.model_ids or choices.config_values
+                if offered:
+                    _KNOWN_SESSION_MODELS[self.backend_id] = tuple(mid for mid, _name in offered if mid)
                 self._session_model = None
                 self._model_warn_key = None
                 self._session_mode = None
@@ -1030,6 +1043,13 @@ class ACPBackend(AgentBackend):
             if folded in {stem.casefold(), display.casefold()}:
                 return body
         return ""
+
+    def session_models(self) -> tuple[tuple[str, str], ...]:
+        """(model id, label) pairs the current session advertised; empty before ``session/new``."""
+        with self._state_lock:
+            choices = self._model_choices
+        offered = choices.model_ids or choices.config_values
+        return tuple((mid, name or mid) for mid, name in offered)
 
     def agent_modes(self) -> tuple[tuple[str, str], ...]:
         """(mode id, label) pairs the current session advertised; empty before ``session/new``."""

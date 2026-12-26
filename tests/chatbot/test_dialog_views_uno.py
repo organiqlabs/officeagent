@@ -224,14 +224,7 @@ def test_acp_model_disabled_for_builtin_keeps_its_step(ctx):
     _add_fixed(model, "label_api_key", 1, 42, "API Key:")
     _add_combo(model, "agent_backend__backend_id", 4, 26)
     _add_fixed(model, "label_agent_backend__model", 4, 44, "Model:")
-    edit = model.createInstance("com.sun.star.awt.UnoControlEditModel")
-    edit.Name = "agent_backend__model"
-    edit.PositionX = 110
-    edit.PositionY = 42
-    edit.Width = 144
-    edit.Height = 14
-    edit.Step = 4
-    model.insertByName("agent_backend__model", edit)
+    _add_combo(model, "agent_backend__model", 4, 42)
     dlg = smgr.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", ctx)
     dlg.setModel(model)
     toolkit = smgr.createInstanceWithContext("com.sun.star.awt.Toolkit", ctx)

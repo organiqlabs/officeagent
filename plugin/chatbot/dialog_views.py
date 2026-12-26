@@ -70,7 +70,7 @@ from plugin.chatbot.history_db import HAS_SQLITE
 from plugin.scripting.venv_probe_ui import ScriptingVenvTestListener, VenvProbeProgressDialog
 
 from plugin.framework.uno_listeners import BaseActionListener, BaseListener, BaseTopWindowListener
-from .dialogs import TabListener, close_modeless_dialog, is_checkbox_control, get_checkbox_state, get_optional, set_control_enabled, set_control_text, get_control_text, load_writeragent_dialog, msgbox
+from .dialogs import TabListener, close_modeless_dialog, is_checkbox_control, get_checkbox_state, get_optional, set_combo_items, set_control_enabled, set_control_text, get_control_text, load_writeragent_dialog, msgbox
 
 log = logging.getLogger(__name__)
 
@@ -707,6 +707,18 @@ def sync_acp_model_ui(dlg: Any) -> None:
             ctrl = get_optional(dlg, name)
             if ctrl is not None:
                 set_control_enabled(ctrl, enabled)
+        # Model selector: list what the selected backend last advertised in a
+        # session, keeping the saved/typed text selectable even when the
+        # agent has not offered it (it may be a name, or from before a restart).
+        model_ctrl = get_optional(dlg, "agent_backend__model")
+        if model_ctrl is not None and hasattr(model_ctrl, "addItems"):
+            from plugin.acp.acp_backend import known_session_models
+
+            current = str(model_ctrl.getText() or "")
+            items = list(known_session_models(str(value).strip().lower()))
+            if current and current not in items:
+                items.insert(0, current)
+            set_combo_items(model_ctrl, items, current)
 
     best_effort(_sync, "Error syncing ACP model controls")
 

@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.acp.acp_backend import ACPBackend, _AGENT_TERMINATED, _ModelChoices, _TurnStopped, _is_terminated_banner, _match_choice, _mode_selection, _model_choices, _model_selection, _split_cli_args, _tool_stream_kind
+from plugin.acp.acp_backend import ACPBackend, _AGENT_TERMINATED, _ModelChoices, _TurnStopped, _is_terminated_banner, _match_choice, _mode_selection, _model_choices, _model_selection, _split_cli_args, _tool_stream_kind, known_session_models
 from plugin.acp.acp_connection import ACPTimeoutError
 from plugin.acp.registry import ClaudeBackend, GrokBackend, HermesBackend, OpenCodeBackend, AntigravityBackend
 from plugin.framework.errors import ToolExecutionError
@@ -2247,6 +2247,15 @@ class TestSessionModelSelection:
         conn = _mock_conn()
         calls, _events = self._run_send(backend, conn, model="gemini-4-argon-medium")
         assert "session/set_model" not in [m for m, _p in calls]
+
+    def test_session_models_remembered_for_settings_selector(self):
+        backend = _antigravity_backend()
+        conn = _mock_conn()
+        assert backend.session_models() == ()
+        self._run_send(backend, conn, model="")
+        assert [mid for mid, _name in backend.session_models()] == list(_AGY_AVAILABLE_MODELS)
+        assert known_session_models("antigravity") == _AGY_AVAILABLE_MODELS
+        assert known_session_models("hermes-no-such-turn") == ()
 
     def test_hermes_advertised_model_gets_set_model(self):
         backend = _bare_backend(HermesBackend, display_name="Hermes", binary_name="hermes")

@@ -1599,6 +1599,44 @@ def test_acp_model_field_enabled_only_for_acp_backend() -> None:
         model_label.setVisible.assert_not_called()
 
 
+def test_acp_model_selector_lists_remembered_models_and_keeps_typed_value() -> None:
+    """The ACP Model combo lists the selected backend's last advertised models.
+
+    A saved/typed value the agent has not offered stays first and selected,
+    so switching backends never silently rewrites the stored model.
+    """
+    from plugin.chatbot.dialog_views import sync_acp_model_ui
+
+    dlg = MagicMock()
+    backend_ctrl = MagicMock()
+    model_ctrl = MagicMock()
+    model_label = MagicMock()
+    model_ctrl.getText.return_value = "custom-typed"
+    controls = {"agent_backend__backend_id": backend_ctrl, "agent_backend__model": model_ctrl, "label_agent_backend__model": model_label}
+
+    def get_optional_side_effect(d, name):
+        del d
+        return controls.get(name)
+
+    combo_calls: list[tuple[Any, Any, Any]] = []
+
+    def fake_set_combo_items(ctrl, items, selected=""):
+        combo_calls.append((ctrl, list(items), selected))
+
+    with (
+        patch("plugin.chatbot.dialog_views.get_optional", side_effect=get_optional_side_effect),
+        patch("plugin.chatbot.dialog_views.set_combo_items", side_effect=fake_set_combo_items),
+        patch("plugin.acp.acp_backend.known_session_models", side_effect=lambda bid: ("offered-a", "offered-b") if bid == "hermes" else ()),
+    ):
+        backend_ctrl.getText.return_value = "Hermes"
+        sync_acp_model_ui(dlg)
+        assert combo_calls[-1] == (model_ctrl, ["custom-typed", "offered-a", "offered-b"], "custom-typed")
+
+        backend_ctrl.getText.return_value = "Built-in"
+        sync_acp_model_ui(dlg)
+        assert combo_calls[-1] == (model_ctrl, ["custom-typed"], "custom-typed")
+
+
 def test_api_key_keystroke_does_not_write_and_warm_open_does_not_fetch():
     """Typing the API key must not save it. A catalog already in memory is not fetched again.
 
