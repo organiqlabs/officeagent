@@ -505,3 +505,47 @@ def test_visit_webpage_browser_tool_reports_driver_errors(monkeypatch):
     out = VisitWebpageBrowserTool(driver).forward("https://bad.invalid")
     assert out == "Error visiting webpage via browser: NS_ERROR_UNKNOWN_HOST"
     driver.close_tab.assert_called_once_with("tab-1")
+
+
+def test_visit_webpage_returns_as_soon_as_page_text_settles(monkeypatch):
+    driver = MagicMock()
+    driver.open_tab.return_value = "tab-1"
+    driver.page_text.side_effect = ["", "hello page", "hello page"]
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+
+    out = VisitWebpageBrowserTool(driver).forward("https://example.com")
+
+    assert out == "hello page"
+    # Two equal reads settle the page: 3 polls, not the old fixed 12-slice wait.
+    assert driver.page_text.call_count == 3
+    driver.close_tab.assert_called_once_with("tab-1")
+
+
+def test_visit_webpage_stop_checker_aborts_the_settle_wait(monkeypatch):
+    driver = MagicMock()
+    driver.open_tab.return_value = "tab-1"
+    driver.page_text.return_value = "partial"
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    checks = {"n": 0}
+
+    def stop() -> bool:
+        checks["n"] += 1
+        return checks["n"] > 1
+
+    out = VisitWebpageBrowserTool(driver, stop_checker=stop).forward("https://example.com")
+
+    assert out == "Error visiting webpage via browser: stopped by user."
+    assert driver.page_text.call_count == 1
+    driver.close_tab.assert_called_once_with("tab-1")
+
+
+def test_visit_webpage_never_settling_page_keeps_the_full_budget(monkeypatch):
+    driver = MagicMock()
+    driver.open_tab.return_value = "tab-1"
+    driver.page_text.side_effect = [f"version {i}" for i in range(20)]
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+
+    out = VisitWebpageBrowserTool(driver).forward("https://example.com")
+
+    assert out == "version 11"
+    assert driver.page_text.call_count == 12

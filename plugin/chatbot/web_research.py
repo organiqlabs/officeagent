@@ -438,12 +438,9 @@ class VisitWebpageBrowserTool(Tool):
             tab = self.driver.open_tab()
             self.driver.navigate(tab, url)
 
-            for _unused in range(12):
-                if self.stop_checker and self.stop_checker():
-                    return f"{BROWSER_VISIT_ERROR_PREFIX} stopped by user."
-                time.sleep(0.25)
-
-            text = self.driver.page_text(tab)
+            text = self._wait_for_page_text(tab)
+            if text is None:
+                return f"{BROWSER_VISIT_ERROR_PREFIX} stopped by user."
             if len(text) > PAGE_TEXT_MAX_CHARS:
                 return (
                     text[:PAGE_TEXT_MAX_CHARS]
@@ -459,6 +456,26 @@ class VisitWebpageBrowserTool(Tool):
                     f"visit_webpage: close_tab failed for {tab}",
                 )
             _browser_refcount.visit_leave()
+
+    def _wait_for_page_text(self, tab: str) -> str | None:
+        """Poll page text until it settles (two equal reads) or the 3s budget ends.
+
+        Replaces the old fixed 12-slice sleep: a page that renders instantly
+        returns after two slices instead of always costing 3s, while the
+        slice count keeps the same worst-case budget. Returns None when the
+        stop checker fires; otherwise the last text read (may be empty for a
+        page that never renders).
+        """
+        last_text = ""
+        for _unused in range(12):
+            if self.stop_checker and self.stop_checker():
+                return None
+            time.sleep(0.25)
+            text = self.driver.page_text(tab)
+            if text and text == last_text:
+                return text
+            last_text = text
+        return last_text
 
 
 def _resolve_web_research_window(client: Any) -> int:

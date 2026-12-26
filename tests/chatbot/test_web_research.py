@@ -1650,9 +1650,12 @@ def test_cdp_visit_keeps_text_up_to_page_cap(monkeypatch):
     from plugin.chatbot.web_research import CdpPageDriver, VisitWebpageBrowserTool
 
     long_value = "A" * 250_000
+    # open_tab, navigate, then two equal page_text reads (the settle poll),
+    # then close_tab's response.
     responses = iter([
         json.dumps({"success": True, "result": {"targetId": "tab-cap"}}),
         json.dumps({"success": True}),
+        json.dumps({"success": True, "result": {"result": {"type": "string", "value": long_value}}}),
         json.dumps({"success": True, "result": {"result": {"type": "string", "value": long_value}}}),
         json.dumps({"success": True}),
     ])
