@@ -44,7 +44,8 @@ from plugin.doc.text_helpers import clone_text_range
 from plugin.doc.undo import commit_or_rollback_mutation
 from plugin.doc.visual_helpers import get_active_draw_page, remove_shapes
 from plugin.draw.tree import CONTROL_TYPE_MAP, coerce_control_state, control_snapshot, page_shape_names, readable_control_type
-from plugin.framework.config import get_api_config, get_config
+from plugin.framework.client.api_config import get_api_config
+from plugin.framework.config import get_config
 from plugin.framework.doc_type import is_calc, is_draw
 from plugin.framework.errors import format_error_payload, make_tool_error, ToolExecutionError, is_disposal, reraise_if_disposed
 from plugin.framework.html_stripper import HTML_TAG_RE

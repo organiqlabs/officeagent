@@ -17,7 +17,7 @@
 import time
 import traceback
 from plugin.framework.client.llm_client import LlmClient
-from plugin.framework.config import get_api_config
+from plugin.framework.client.api_config import get_api_config
 from plugin.framework.logging import log
 from plugin.doc.document_helpers import get_document_context_for_chat
 from plugin.framework.prompts import get_chat_system_prompt_for_document

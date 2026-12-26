@@ -108,7 +108,7 @@ class TestSyncSidebarTextModel:
             mock_get_text_model.side_effect = lambda: str(self.config_data.get("text_model") or "")
             sync_sidebar_text_model(ctrl)
 
-            from plugin.framework.config import get_api_config
+            from plugin.framework.client.api_config import get_api_config
 
             assert get_api_config()["model"] == "anthropic/claude-3.7-sonnet"
 

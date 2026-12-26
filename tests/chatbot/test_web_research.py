@@ -662,7 +662,7 @@ def test_firefox_import_error_warns_chat_while_runtime_error_is_silent(exc, expe
 
     with (
         patch("plugin.framework.config.get_config", side_effect=_cfg),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research.resolve_context_window", return_value=32_000),
         patch("plugin.chatbot.web_research._begin_shared_browser", side_effect=exc),
@@ -755,7 +755,7 @@ def test_web_research_caching_logic(tmp_path):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
@@ -808,7 +808,7 @@ def test_web_research_cache_lookup_uses_embedding_threshold(tmp_path):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
@@ -851,10 +851,10 @@ def test_web_research_caching_write(tmp_path):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec,
     ):
@@ -897,7 +897,7 @@ def test_web_research_empty_agent_result_is_an_error(tmp_path, agent_result):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
@@ -946,7 +946,7 @@ def test_deep_and_shallow_execute_do_not_share_cache_rows(tmp_path):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False),
@@ -963,7 +963,7 @@ def test_deep_and_shallow_execute_do_not_share_cache_rows(tmp_path):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research_cache._research_cache_embedding_configured", return_value=False),
@@ -1019,7 +1019,7 @@ def test_web_research_caching_disabled_bypasses_cache(tmp_path):
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int, cache_enabled=False)),
         patch("plugin.framework.client.response_normalizers.should_prepend_dev_llm_system_prefix", return_value=False),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.chatbot.smol_agent.SmolAgentExecutor") as mock_exec,
     ):
         mock_exec.return_value.execute_safe.return_value = "Live Searched Output"
@@ -1057,7 +1057,7 @@ def test_web_research_cache_max_zero_does_not_serve_a_stale_report(tmp_path):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int, cache_max_mb=0)),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research.lookup_research_cache") as lookup,
@@ -1198,7 +1198,7 @@ def test_web_research_tool_includes_instruction_in_result(tmp_path):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", return_value=30),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research._run_web_agent", return_value="Live research result text"),
@@ -1235,7 +1235,7 @@ def test_uncacheable_deep_notes_are_returned_and_not_stored(tmp_path, status):
 
     with (
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.config.get_config", side_effect=_research_config_side_effect(_cfg_int)),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=MagicMock()),
@@ -1285,7 +1285,7 @@ def test_chromium_cdp_enabled():
         patch("plugin.chatbot.web_research._begin_shared_browser", return_value=fake_driver) as mock_begin,
         patch.object(wr._browser_refcount, "finish") as mock_finish,
         patch("plugin.chatbot.web_research._run_web_agent", return_value={"status": "ok", "result": "done"}) as mock_run,
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.client.llm_client.LlmClient"),
     ):
         WebResearchTool().execute(ctx, query="test query")
@@ -1330,7 +1330,7 @@ def test_cdp_connection_leak_early_exception():
         patch("plugin.framework.config.get_config", side_effect=mock_get_config),
         patch("plugin.chatbot.web_research._begin_shared_browser", return_value=MagicMock()) as mock_begin,
         patch.object(wr._browser_refcount, "finish") as mock_finish,
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.chatbot.web_research._run_web_agent", side_effect=FakeException("Early crash")),
         patch("plugin.framework.client.llm_client.LlmClient"),
     ):
@@ -1365,7 +1365,7 @@ def test_web_research_uses_ctx_approval_callback_as_given():
             return 2048
         return 0
 
-    with patch("plugin.framework.config.get_config", side_effect=_cfg), patch("plugin.framework.config.get_api_config", return_value={}), patch("plugin.chatbot.web_research._run_web_agent", side_effect=_fake_run), patch("plugin.framework.client.llm_client.LlmClient"):
+    with patch("plugin.framework.config.get_config", side_effect=_cfg), patch("plugin.framework.client.api_config.get_api_config", return_value={}), patch("plugin.chatbot.web_research._run_web_agent", side_effect=_fake_run), patch("plugin.framework.client.llm_client.LlmClient"):
         res = WebResearchTool().execute(ctx, query="test query")
     assert res["status"] == "ok"
     assert captured["approval_callback"] is cb
@@ -1552,7 +1552,7 @@ def _execute_web_research_with_window(api_config: dict[str, Any], resolved_windo
 
     with (
         patch("plugin.framework.config.get_config", side_effect=_cfg),
-        patch("plugin.framework.config.get_api_config", return_value=api_config),
+        patch("plugin.framework.client.api_config.get_api_config", return_value=api_config),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research.resolve_context_window", return_value=resolved_window) as mock_resolve,
         patch("plugin.chatbot.web_research._run_web_agent", side_effect=_fake_shallow) as mock_shallow,
@@ -1623,7 +1623,7 @@ def test_web_research_small_window_result_is_not_cached(tmp_path, resolved_windo
 
     with (
         patch("plugin.framework.config.get_config", side_effect=_cfg),
-        patch("plugin.framework.config.get_api_config", return_value={"endpoint": "http://localhost:11434", "model": "gemma4"}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={"endpoint": "http://localhost:11434", "model": "gemma4"}),
         patch("plugin.framework.config.user_config_dir", return_value=str(tmp_path)),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research.resolve_context_window", return_value=resolved_window),
@@ -1813,7 +1813,7 @@ def test_web_research_step_cap_config_key(deep: bool, expected_steps: int) -> No
 
     with (
         patch("plugin.framework.config.get_config", side_effect=_cfg),
-        patch("plugin.framework.config.get_api_config", return_value={"endpoint": "https://example.invalid/v1", "model": "m"}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={"endpoint": "https://example.invalid/v1", "model": "m"}),
         patch("plugin.chatbot.web_research.resolve_research_locale", return_value=("en_US", "english")),
         patch("plugin.chatbot.web_research.resolve_context_window", return_value=32_768),
         patch("plugin.chatbot.web_research._run_web_agent", side_effect=_fake_shallow),

@@ -33,6 +33,7 @@ from plugin.chatbot import smol_examples
 from plugin.chatbot.sticky_reply import StickyReplyToUserTool, interpret_sticky_final_answer
 from plugin.chatbot.tool_loop_state import format_running_tool_line
 from plugin.chatbot.web_research_chat import clip_sub_agent_history, document_open_step_chat_text
+import plugin.framework.client.api_config as api_config
 import plugin.framework.config as config
 from plugin.framework.constants import READ_DELEGATE_TOOL_NAME
 from plugin.framework.errors import ToolExecutionError, make_tool_error, resolve_exception_message, format_error_payload
@@ -48,7 +49,7 @@ from plugin.doc.specialized_catalog import InnerToolCall
 
 # Test patch seam: tests patch plugin.chatbot.smol_agent.get_api_config / get_config.
 def get_api_config() -> dict[str, Any]:
-    return config.get_api_config()
+    return api_config.get_api_config()
 
 
 def get_config(key: str) -> Any:

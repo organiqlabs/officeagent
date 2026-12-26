@@ -19,8 +19,9 @@ log = logging.getLogger(__name__)
 
 def handle_llm_request(payload: dict[str, Any]) -> dict[str, Any]:
     """Run LlmClient.request_with_tools for a venv ppt-master turn (keys stay on host)."""
+    from plugin.framework.client.api_config import get_api_config
     from plugin.framework.client.llm_client import LlmClient
-    from plugin.framework.config import get_api_config, get_config
+    from plugin.framework.config import get_config
     from plugin.framework.uno_context import get_ctx
 
     messages = payload.get("messages")

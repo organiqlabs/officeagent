@@ -27,13 +27,14 @@ from plugin.framework.async_drain_guard import add_drain_idle_callback, get_drai
 from plugin.framework.queue_executor import main
 from plugin.framework.async_stream import run_stream_completion_async
 from plugin.framework.errors import format_error_message, suppress_disposed
+from plugin.framework.client.api_config import get_api_config, validate_api_config
 from plugin.framework.client.llm_client import LlmClient
 
 from plugin.framework.send_cancellation import SendCancellation
 from plugin.framework.uno_listeners import BaseDocumentEventListener
 from plugin.chatbot.send_state import HasSendCancellation, SendEvent, SendEventKind, spawn_scope
 from plugin.chatbot.tool_loop_actions import assign_send_outcome
-from plugin.framework.config import get_api_config, save, validate_api_config
+from plugin.framework.config import save
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import get_ctx, get_document_from_frame
 from .dialogs import msgbox

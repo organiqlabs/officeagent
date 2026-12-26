@@ -2295,7 +2295,8 @@ def test_google_catalog_ids_drop_models_prefix():
 def test_saved_prefixed_gemini_id_resolves_on_google(tmp_path):
     from plugin.framework.client.llm_client import LlmClient
     from plugin.framework.client.model_fetcher import get_grammar_model, get_text_model, resolve_context_window
-    from plugin.framework.config import get_api_config, reset_config_for_tests, save
+    from plugin.framework.client.api_config import get_api_config
+    from plugin.framework.config import reset_config_for_tests, save
     from plugin.framework.constants import ModelCapability
     from plugin.framework.default_models import get_model_capability
 

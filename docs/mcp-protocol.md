@@ -343,7 +343,7 @@ The outer MCP model never holds the specialized tool schemas in its context; it 
 
 ### LLM endpoint: the sub-agent still needs your API config
 
-Delegated work does **not** use the MCP host’s LLM. It uses OfficeAgent’s configured chat endpoint via [`get_api_config`](../plugin/framework/config.py) and [`WriterAgentSmolModel`](../plugin/chatbot/smol_agent.py) inside the LibreOffice process that is handling the MCP request.
+Delegated work does **not** use the MCP host’s LLM. It uses OfficeAgent’s configured chat endpoint via [`get_api_config`](../plugin/framework/client/api_config.py) and [`WriterAgentSmolModel`](../plugin/chatbot/smol_agent.py) inside the LibreOffice process that is handling the MCP request.
 
 Implications for integrators:
 

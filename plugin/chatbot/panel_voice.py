@@ -11,8 +11,9 @@ from plugin.chatbot.history_db import AUDIO_ATTACHED_PLACEHOLDER
 from plugin.chatbot.send_state import SendEvent, SendEventKind, StartSendEffect, spawn_scope
 from plugin.framework.async_stream import defer_until_drain_done
 from plugin.framework.blocking_wait import run_blocking_in_thread
-from plugin.framework.config import fill_api_key, get_api_config, get_current_endpoint, get_config
+from plugin.framework.client.api_config import fill_api_key, get_api_config
 from plugin.framework.client.llm_client import LlmClient
+from plugin.framework.config import get_config, get_current_endpoint
 from plugin.framework.errors import NetworkError, best_effort
 from plugin.framework.i18n import _
 from plugin.framework.queue_executor import main

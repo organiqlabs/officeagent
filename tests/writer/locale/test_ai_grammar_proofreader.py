@@ -168,7 +168,7 @@ def test_partial_sentence_adds_prompt_note() -> None:
     with (
         patch("plugin.framework.config.get_config", side_effect=_proofreader_get_config_side_effect),
         patch("plugin.framework.client.model_fetcher.get_text_model", return_value="m"),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.send_cancellation.is_agent_active", return_value=False),
         patch("plugin.framework.llm_lanes.grammar_llm_request_gate") as lane_ctx,
         patch("plugin.framework.client.llm_client.LlmClient") as client_cls,
@@ -194,7 +194,7 @@ def test_partial_sentence_adds_prompt_note() -> None:
 
 @pytest.fixture
 def mock_config_fixture():
-    with patch("plugin.framework.config.get_config") as mock_get_config, patch("plugin.framework.client.model_fetcher.get_text_model") as mock_get_model, patch("plugin.framework.config.get_api_config") as mock_get_api, patch("plugin.framework.logging.init_logging"):
+    with patch("plugin.framework.config.get_config") as mock_get_config, patch("plugin.framework.client.model_fetcher.get_text_model") as mock_get_model, patch("plugin.framework.client.api_config.get_api_config") as mock_get_api, patch("plugin.framework.logging.init_logging"):
         mock_get_config.side_effect = _proofreader_get_config_side_effect
         mock_get_model.return_value = "test-model"
         mock_get_api.return_value = {}

@@ -72,7 +72,7 @@ So a batch is a queue drained one call at a time. Exactly one tool worker exists
 
 - `BaseProviderShim._chat_payload` reads `parallel_tool_calls` (default `True`) and sends it when tools are present (`plugin/framework/client/base_provider_shim.py`). Omitting it is unsafe because OpenAI defaults to true.
 - `responses_shim.py` does the same for the Responses API (`responses_payload`).
-- `parallel_tool_calls` in `plugin/framework/config_schema.py` defaults to `True` and is copied into `get_api_config`; sub-agents follow the same key.
+- `parallel_tool_calls` in `plugin/framework/config_schema.py` defaults to `True` and is copied into `get_api_config` (`plugin/framework/client/api_config.py`); sub-agents follow the same key.
 
 ### 2.7 Existing coverage of multi-call turns
 

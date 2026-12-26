@@ -1555,7 +1555,7 @@ def test_do_send_calc_has_no_pin(test_instance, mock_get_tools):
 def _send_with_keystore(test_instance, mock_get_tools, fake_keystore, *, locked: bool, on_get=None):
     import threading
     from plugin.framework import config as fw_config, keystore
-    from plugin.framework.client import model_fetcher
+    from plugin.framework.client import api_config as client_api_config, model_fetcher
     from plugin.framework.queue_executor import main
 
     url = "https://openrouter.ai/api"
@@ -1584,7 +1584,7 @@ def _send_with_keystore(test_instance, mock_get_tools, fake_keystore, *, locked:
         return real_get_config(key)
 
     with (
-        patch("plugin.chatbot.tool_loop.get_api_config", side_effect=fw_config.get_api_config),
+        patch("plugin.chatbot.tool_loop.get_api_config", side_effect=client_api_config.get_api_config),
         patch("plugin.framework.config.get_config", side_effect=get_config_wrapper),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
         patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
@@ -1642,6 +1642,7 @@ def test_send_reads_unlocked_keyring_once_off_main_thread(test_instance, mock_ge
 def test_stop_during_unlock_prompt_ends_turn_stopped(test_instance, mock_get_tools, fake_keystore):
     import threading
     from plugin.framework import config as fw_config, keystore
+    from plugin.framework.client import api_config as client_api_config
 
     url = "https://openrouter.ai/api"
     fw_config.save({"endpoint": url, "text_model": "vendor/cold-vision-model"})
@@ -1667,7 +1668,7 @@ def test_stop_during_unlock_prompt_ends_turn_stopped(test_instance, mock_get_too
         return real_get_config(key)
 
     with (
-        patch("plugin.chatbot.tool_loop.get_api_config", side_effect=fw_config.get_api_config),
+        patch("plugin.chatbot.tool_loop.get_api_config", side_effect=client_api_config.get_api_config),
         patch("plugin.framework.config.get_config", side_effect=get_config_wrapper),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
         patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),

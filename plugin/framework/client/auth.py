@@ -118,7 +118,7 @@ def resolve_auth_for_config(api_config: dict[str, Any]) -> dict[str, Any]:
     If Hermes evolves its provider registry or detection heuristics, check
     that file when updating this helper so fixes can be ported across.
 
-    The config is expected to come from plugin.framework.config.get_api_config()
+    The config is expected to come from plugin.framework.client.api_config.get_api_config()
     and must contain at least:
       - endpoint: str
       - api_key: str (may be empty)

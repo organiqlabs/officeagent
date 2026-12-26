@@ -266,7 +266,7 @@ def test_run_llm_and_cache_batch_success() -> None:
         patch("plugin.framework.config.get_config", return_value=4),
         patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
         patch("plugin.framework.client.model_fetcher.get_grammar_model", return_value="test-model"),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"),
         patch("plugin.framework.client.llm_client.LlmClient") as mock_client_cls,
         patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None),
@@ -309,7 +309,7 @@ def test_run_llm_and_cache_batch_size_1() -> None:
         patch("plugin.framework.config.get_config", return_value=1),
         patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
         patch("plugin.framework.client.model_fetcher.get_grammar_model", return_value="test-model"),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"),
         patch("plugin.framework.client.llm_client.LlmClient") as mock_client_cls,
         patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None),
@@ -585,7 +585,7 @@ def test_grammar_batch_count_mismatch_retries_singles_without_requeue() -> None:
             patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
             patch("plugin.writer.locale.grammar_settings.detect_language_mode", return_value="off"),
             patch("plugin.framework.config.get_config", return_value=False),
-            patch("plugin.framework.config.get_api_config", return_value={}),
+            patch("plugin.framework.client.api_config.get_api_config", return_value={}),
             patch("plugin.framework.llm_lanes.grammar_llm_request_gate"),
             patch("plugin.framework.client.llm_client.LlmClient", return_value=mock_client),
             patch("plugin.writer.locale.grammar_proofread_cache.cache_get_sentence", return_value=None),
@@ -635,7 +635,7 @@ def test_batch_count_mismatch_rechecks_cache_and_retags_cached_sibling() -> None
     with (
         patch("plugin.writer.locale.grammar_settings.provider", return_value="llm"),
         patch("plugin.framework.config.get_config", return_value=False),
-        patch("plugin.framework.config.get_api_config", return_value={}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={}),
         patch("plugin.writer.locale.grammar_proofread_locale.grammar_batch_sentences", return_value=4),
         patch("plugin.writer.locale.grammar_settings.detect_language_mode", return_value="llm"),
         patch("plugin.framework.llm_lanes.grammar_llm_request_gate"),
@@ -1176,7 +1176,7 @@ def test_complete_sentence_reenqueued_during_llm_is_cached() -> None:
             patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
             patch("plugin.framework.config.get_config", return_value=False),
             patch("plugin.writer.locale.grammar_settings.detect_language_mode", return_value="off"),
-            patch("plugin.framework.config.get_api_config", return_value={}),
+            patch("plugin.framework.client.api_config.get_api_config", return_value={}),
             patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
         ):
             q.enqueue(first)
@@ -1222,7 +1222,7 @@ def test_complete_sentence_new_checker_during_llm_is_not_cached() -> None:
             patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
             patch("plugin.framework.config.get_config", return_value=False),
             patch("plugin.writer.locale.grammar_settings.detect_language_mode", return_value="off"),
-            patch("plugin.framework.config.get_api_config", return_value={}),
+            patch("plugin.framework.client.api_config.get_api_config", return_value={}),
             patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
         ):
             q.enqueue(first)

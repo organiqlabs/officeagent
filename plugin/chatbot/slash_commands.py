@@ -700,8 +700,9 @@ def run_slash_compact_sync(*, focus: str, session: Any, cancel: SendCancellation
     the UI thread; this worker must not touch UNO, ``msgbox``, or the document.
     """
     from plugin.chatbot.compaction import auth_line_for_client, auth_line_for_error, compact_session
-    from plugin.framework.config import fill_api_key, get_config
+    from plugin.framework.client.api_config import fill_api_key
     from plugin.framework.client.model_fetcher import resolve_context_window
+    from plugin.framework.config import get_config
     from plugin.framework.llm_lanes import llm_request_lane
 
     if not get_config("chat_compaction_enabled"):

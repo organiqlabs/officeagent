@@ -106,7 +106,7 @@ def test_handle_llm_request_uses_host_cancel():
     with (
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
         patch("plugin.framework.uno_context.get_ctx", return_value=MagicMock()),
-        patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client) as mock_llm,
     ):
         out = handle_llm_request({"messages": [{"role": "user", "content": "x"}], "max_tokens": 16, "_cancel": scope})
@@ -138,7 +138,7 @@ def test_dispatch_llm_request_keeps_user_stopped_code():
     with (
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
         patch("plugin.framework.uno_context.get_ctx", return_value=MagicMock()),
-        patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
     ):
         handled = dispatch_worker_response({"type": "llm_request", "id": "stop-1", "messages": [{"role": "user", "content": "x"}]}, stdin_write=written.append)
@@ -178,7 +178,7 @@ def test_handle_llm_request_returns_user_stopped():
     with (
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
         patch("plugin.framework.uno_context.get_ctx", return_value=MagicMock()),
-        patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
     ):
         out = handle_llm_request({"messages": [{"role": "user", "content": "x"}], "max_tokens": 16})
@@ -239,7 +239,7 @@ def test_handle_llm_request_returns_user_stopped_via_client_stopped():
     with (
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
         patch("plugin.framework.uno_context.get_ctx", return_value=MagicMock()),
-        patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
     ):
         out = handle_llm_request({"messages": [{"role": "user", "content": "x"}], "max_tokens": 16})
@@ -259,7 +259,7 @@ def test_handle_llm_request_returns_user_stopped_via_cancel():
     with (
         patch("plugin.framework.queue_executor.main.call", side_effect=lambda fn: fn()),
         patch("plugin.framework.uno_context.get_ctx", return_value=MagicMock()),
-        patch("plugin.framework.config.get_api_config", return_value={"model": "m"}),
+        patch("plugin.framework.client.api_config.get_api_config", return_value={"model": "m"}),
         patch("plugin.framework.client.llm_client.LlmClient", return_value=client),
     ):
         out = handle_llm_request({"messages": [{"role": "user", "content": "x"}], "max_tokens": 16, "_cancel": scope})

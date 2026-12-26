@@ -142,8 +142,6 @@ def test_librepy_shipped_function_level_imports_are_safe():
     """Verify that any function-level import of unbundled modules in shipped files is safely guarded."""
     shipped = _get_shipped_paths()
     known_special_cases = {
-        # WriterAgent-only API helper in config (get_api_config for LlmClient)
-        "plugin/framework/config.py",
         # WriterAgent-only core handler registration (register_core_handlers is not called in LibrePy)
         "plugin/framework/main_shared.py",
         # Venv worker trusted dispatch for domains only registered in WriterAgent

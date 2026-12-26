@@ -29,11 +29,12 @@ from plugin.framework.async_stream import DrainOutcome, StreamQueue, defer_until
 from plugin.framework.logging import agent_log, update_activity_state
 from plugin.framework.errors import BlockingWaitStopped, best_effort, format_error_payload, is_disposal, resolve_exception_message, suppress_disposed, UnoObjectError
 from plugin.framework.client.errors import is_local_model_server_crash, local_model_overflow_message, is_400_input_validation, is_audio_unsupported_error, is_image_unsupported_error
-from plugin.framework.config import fill_api_key, get_api_config, get_config, validate_api_config, get_current_endpoint
+from plugin.framework.client.api_config import fill_api_key, get_api_config, validate_api_config
 from plugin.framework.client.auth import resolve_auth_for_config
 from plugin.framework.client import model_fetcher
 from plugin.framework.client.model_fetcher import resolve_context_window, set_image_model, get_stt_model, set_native_audio_support, get_text_model, set_native_vision_support
 from plugin.chatbot.config_ui_helpers import sync_sidebar_text_model
+from plugin.framework.config import get_config, get_current_endpoint
 from plugin.framework.constants import CHAT_DOCUMENT_CONTEXT_MAX_CHARS
 from plugin.framework.i18n import _
 from plugin.framework.llm_lanes import llm_request_lane

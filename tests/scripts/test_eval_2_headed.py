@@ -96,6 +96,7 @@ from eval_2_headed import (  # noqa: E402
 def test_eval_env_overrides_apply_to_all_readers_without_touching_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.chatbot.smol_agent as smol_agent
     import plugin.chatbot.tool_loop as tool_loop
+    import plugin.framework.client.api_config as api_config_mod
     import plugin.framework.config as config_mod
 
     config = tmp_path / "writeragent.json"
@@ -118,7 +119,7 @@ def test_eval_env_overrides_apply_to_all_readers_without_touching_config(tmp_pat
     monkeypatch.setenv(ENV_CHAT_MAX_TOKENS, "32768")
     assert config_mod.get_config("chatbot.max_tool_rounds") == 150
     assert config_mod.get_config("chat_max_tokens") == 32768
-    assert config_mod.get_api_config(with_api_key=False)["chat_max_tool_rounds"] == 150
+    assert api_config_mod.get_api_config(with_api_key=False)["chat_max_tool_rounds"] == 150
     assert tool_loop.get_config("chat_max_tokens") == 32768
     assert tool_loop.get_api_config(with_api_key=False)["chat_max_tool_rounds"] == 150
     assert smol_agent.get_config("chat_max_tokens") == 32768

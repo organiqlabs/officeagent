@@ -47,7 +47,7 @@ _grammar_worker_tls = threading.local()
 
 
 def _client_module(name: str) -> Any:
-    # LibreHarper's plugin.framework.client omits llm_client and model_fetcher; resolve them at call time.
+    # LibreHarper's plugin.framework.client omits api_config, llm_client and model_fetcher; resolve them at call time.
     return importlib.import_module(name)
 
 
@@ -665,7 +665,8 @@ def run_llm_and_cache_batch(items: list[GrammarWorkItem], *, grammar_queue_insta
             if not model:
                 model_fetcher = _client_module("plugin.framework.client.model_fetcher")
                 model = model_fetcher.get_grammar_model()
-            client = _get_or_create_thread_llm_client(config.get_api_config(), ctx)
+            api_config_mod = _client_module("plugin.framework.client.api_config")
+            client = _get_or_create_thread_llm_client(api_config_mod.get_api_config(), ctx)
 
         batch_size = 1 if local_provider else grammar_proofread_locale.grammar_batch_sentences()
         detect_lang_mode = "off" if local_provider else grammar_settings.detect_language_mode()

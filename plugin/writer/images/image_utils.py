@@ -27,11 +27,12 @@ import tempfile
 from typing import Any
 import urllib.parse
 
+from plugin.framework.client.api_config import get_api_config
 from plugin.framework.client.base_provider_shim import canonical_aspect_ratio, canonical_resolution
 from plugin.framework.client.llm_client import LlmClient
 from plugin.framework.client.model_fetcher import get_image_model, is_image_only_model
 from plugin.framework.client.requests import sync_request
-from plugin.framework.config import get_api_config, get_config
+from plugin.framework.config import get_config
 from plugin.framework.config_schema import DEFAULT_IMAGE_BASE_SIZE
 from plugin.framework.errors import NetworkError, ToolExecutionError, resolve_exception_message
 from plugin.framework.send_cancellation import SendCancellation, is_cancelled

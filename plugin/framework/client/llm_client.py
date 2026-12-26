@@ -59,7 +59,7 @@ from .response_normalizers import normalize_message_content, prepare_chat_messag
 # accumulate_delta merges streaming deltas into message_snapshot; coalesce_split_tool_calls repairs OpenRouter empty-name split tool_calls.
 from plugin.framework.stream_delta import accumulate_delta, coalesce_split_tool_calls
 from plugin.framework.constants import USER_AGENT
-from plugin.framework.config import fill_api_key
+from plugin.framework.client.api_config import fill_api_key
 from plugin.framework.i18n import _
 from plugin.framework.send_cancellation import SendCancellation, get_current_send_cancellation, is_cancelled
 from plugin.framework.tool_schema import normalize_outbound_tool_calls

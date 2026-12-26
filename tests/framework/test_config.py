@@ -21,7 +21,6 @@ from plugin.framework.config import (
     reset_config_for_tests,
     save,
     update_config_mapping,
-    validate_api_config,
 )
 from plugin.framework.errors import ConfigError, ConfigValidationError
 from plugin.framework.client.model_fetcher import get_image_model, get_text_model, set_image_model, set_text_model
@@ -224,7 +223,8 @@ class TestConfigSyncFileIO:
         assert get_api_key_for_endpoint("http://api.openai.com") == "sk-1234"
 
     def test_reasoning_effort_is_per_endpoint_and_normalized(self):
-        from plugin.framework.config import get_api_config, get_reasoning_effort_for_endpoint, set_reasoning_effort_for_endpoint
+        from plugin.framework.client.api_config import get_api_config
+        from plugin.framework.config import get_reasoning_effort_for_endpoint, set_reasoning_effort_for_endpoint
 
         set_reasoning_effort_for_endpoint("https://api.openai.com/v1", "high")
         set_reasoning_effort_for_endpoint("https://openrouter.ai/api/v1", "medium")
@@ -656,7 +656,7 @@ class TestConfigSyncFileIO:
 
     def test_get_api_config_omits_default_temperature(self):
         """Schema default -1 means leave temperature out so the provider picks."""
-        from plugin.framework.config import get_api_config
+        from plugin.framework.client.api_config import get_api_config
 
         if os.path.exists(self.config_path):
             os.remove(self.config_path)
@@ -666,7 +666,7 @@ class TestConfigSyncFileIO:
         assert "temperature" not in cfg
 
     def test_get_api_config_includes_explicit_temperature(self):
-        from plugin.framework.config import get_api_config
+        from plugin.framework.client.api_config import get_api_config
 
         with open(self.config_path, "w", encoding="utf-8") as f:
             json.dump({"temperature": 0.3}, f)
@@ -675,7 +675,7 @@ class TestConfigSyncFileIO:
         assert cfg.get("temperature") == 0.3
 
     def test_get_api_config_carries_parallel_tool_calls(self):
-        from plugin.framework.config import get_api_config
+        from plugin.framework.client.api_config import get_api_config
 
         if os.path.exists(self.config_path):
             os.remove(self.config_path)
@@ -1315,12 +1315,6 @@ class TestConfigValidateTypeCasting:
         validated = validate({"endpoint": "OpenRouter"})
         assert validated["endpoint"] == "https://openrouter.ai/api"
 
-    def test_validate_api_config_without_model_lru(self):
-        with patch.dict(sys.modules, {"plugin.framework.model_lru": None}):
-            ok, err = validate_api_config({"endpoint": "https://example.invalid", "model": "glm-5.2"})
-        assert ok
-        assert err == ""
-
 
 def test_get_config_before_init_warns_once(caplog):
     reset_config_for_tests()
@@ -1567,18 +1561,6 @@ def test_save_one_write_one_emit_and_validation_writes_nothing(tmp_path):
             assert "python_venv_path" not in written
     finally:
         reset_config_for_tests()
-
-
-class TestValidateApiConfigPlaceholders:
-    def test_rejects_connection_failed_placeholder(self):
-        ok, err = validate_api_config({"endpoint": "https://api.z.ai/api/paas", "model": "(Connection failed)"})
-        assert not (ok)
-        assert "valid model" in err.lower()
-
-    def test_accepts_real_model(self):
-        ok, err = validate_api_config({"endpoint": "https://api.z.ai/api/paas", "model": "glm-5.2"})
-        assert ok
-        assert err == ""
 
 
 def test_resolve_config_path_from_ctx_wraps_uno_attribute_error_as_config_error():
@@ -1965,28 +1947,6 @@ def test_renaming_whitespace_entry_to_stripped_name_keeps_secret(fake_keystore):
     save({"mcp_client.servers": {"home": {"url": "http://localhost:8000/mcp", "token": "t"}}})
     servers = get_config("mcp_client.servers")
     assert resolve_entry_secret("mcp_client.servers", "home", "token", servers["home"]["token"]) == "t"
-
-
-def test_fill_api_key_reads_only_a_missing_key(fake_keystore):
-    from plugin.framework import keystore
-    from plugin.framework.config import fill_api_key, save
-    from plugin.framework.send_cancellation import SendCancellation
-
-    endpoint = "https://openrouter.ai/api"
-    save({"api_keys_by_endpoint": {endpoint: "sk-1"}})
-    keystore.reset_for_tests(fake_keystore)
-
-    scope = SendCancellation()
-    missing_cfg = {"endpoint": endpoint}
-    fill_api_key(missing_cfg, cancel=scope)
-    assert missing_cfg["api_key"] == "sk-1"
-    assert fake_keystore.get_calls == 1
-    assert fake_keystore.last_cancel is scope
-
-    present_cfg = {"endpoint": endpoint, "api_key": ""}
-    fill_api_key(present_cfg)
-    assert present_cfg["api_key"] == ""
-    assert fake_keystore.get_calls == 1
 
 
 def test_locked_keystore_reported_for_openwebui_flagged_endpoint(fake_keystore):

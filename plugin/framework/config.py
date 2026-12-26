@@ -18,8 +18,11 @@
 
 ``init_config(ctx)`` runs once at bootstrap (``MainBootstrapJob`` / ``bootstrap()``);
 the config path is cached. All other I/O — ``get_config``, ``get_config_dict``,
-``save``, ``get_api_config`` — does **not** take ``ctx``; use ``get_ctx()`` only for
-UNO operations.
+``save`` — does **not** take ``ctx``; use ``get_ctx()`` only for
+UNO operations. The bundled API config built for ``LlmClient`` lives in
+``plugin.framework.client.api_config`` so this module stays a leaf that
+``plugin.framework.client.model_fetcher`` and ``plugin.framework.model_lru``
+can import.
 
 ``writeragent.json`` lives under the LibreOffice user profile (Linux:
 ``~/.config/libreoffice/{4,24}/user/``; macOS: ``~/Library/Application Support/LibreOffice/4/user/``;
@@ -91,9 +94,8 @@ if TYPE_CHECKING:
 
     from plugin.framework.send_cancellation import SendCancellation
 
-from plugin.framework.client.provider_detection import canonical_model_id, is_openrouter_endpoint, is_openwebui_endpoint
+from plugin.framework.client.provider_detection import canonical_model_id
 from plugin.framework.errors import ConfigError, ConfigValidationError, UnoObjectError, uno_call
-from plugin.framework.i18n import _
 from plugin.framework.log_redaction import register_known_secret
 from plugin.framework.event_bus import get_event_bus
 from plugin.framework.json_utils import repair_json
@@ -1180,80 +1182,3 @@ def get_stored_grammar_model(endpoint: Any = None) -> str:
     """Return the stored grammar model id for *endpoint* (default: current endpoint)."""
     target = get_current_endpoint() if endpoint is None else endpoint
     return canonical_model_id(_get_endpoint_text_slot("doc.grammar_proofreader_model", target), target)
-
-
-# --- Bundled API config ---
-
-
-def get_api_config(*, with_api_key: bool = True) -> dict[str, Any]:
-    """Build API config dict for LlmClient. Pass to LlmClient(config, ctx).
-
-    ``with_api_key=False`` is for UI-thread callers. Reading a locked keyring
-    opens an unlock prompt and blocks until the user answers, and on the UI
-    thread LibreOffice stops repainting. The worker that sends the request
-    calls ``fill_api_key``.
-    """
-    # Cycle: model_fetcher imports config at module top.
-    from plugin.framework.client.model_fetcher import get_text_model
-
-    endpoint = get_current_endpoint().rstrip("/")
-
-    is_openwebui = is_openwebui_endpoint(endpoint, explicit_is_openwebui=get_config("is_openwebui"))
-    is_openrouter = is_openrouter_endpoint(endpoint, explicit_is_openrouter=get_config("is_openrouter"))
-    effort = get_reasoning_effort_for_endpoint(endpoint)
-
-    api_config: dict[str, Any] = {
-        "endpoint": endpoint,
-        "model": get_text_model(),
-        "is_openwebui": is_openwebui,
-        "is_openrouter": is_openrouter,
-        "seed": get_config("seed"),
-        "request_timeout": get_config("request_timeout"),
-        "chat_max_tool_rounds": get_config("chatbot.max_tool_rounds"),
-        "parallel_tool_calls": get_config("parallel_tool_calls"),
-    }
-    if with_api_key:
-        api_config["api_key"] = get_api_key_for_endpoint(endpoint)
-    if effort:
-        api_config["reasoning_effort"] = effort
-
-    temp = float(get_config("temperature"))
-    if temp >= 0:
-        api_config["temperature"] = temp
-
-    if is_openrouter:
-        ore = get_config("openrouter_chat_extra")
-        if isinstance(ore, dict) and ore:
-            api_config["openrouter_chat_extra"] = ore
-
-    return api_config
-
-
-def fill_api_key(api_config: dict[str, Any], cancel: SendCancellation | None = None) -> None:
-    """Read the key that ``get_api_config(with_api_key=False)`` left out; a key already present is kept.
-
-    Call on the worker that sends the request: reading a locked keyring blocks
-    until the user answers its unlock prompt. Takes the dict, not the client,
-    because a shared client's ``config`` can be replaced while the prompt is open.
-    """
-    if "api_key" not in api_config:
-        api_config["api_key"] = get_api_key_for_endpoint(api_config.get("endpoint"), cancel=cancel)
-
-
-def validate_api_config(api_config: dict[str, Any]) -> tuple[bool, str]:
-    """Validate API config dict (from get_api_config). Returns (ok: bool, error_message: str)."""
-    endpoint = (api_config.get("endpoint") or "").strip()
-    if not endpoint:
-        return (False, _("Please set Endpoint in Settings."))
-    model = (api_config.get("model") or "").strip()
-    if not model:
-        return (False, _("Please set Model in Settings."))
-    try:
-        # Bundle boundary: model_lru is absent from the LibrePy bundle.
-        from plugin.framework.model_lru import is_model_combobox_placeholder
-    except ImportError:
-        return (True, "")
-
-    if is_model_combobox_placeholder(model):
-        return (False, _("Please select a valid model in Settings (not a placeholder)."))
-    return (True, "")

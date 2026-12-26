@@ -708,7 +708,7 @@ def test_web_research_tool():
                 tool = DelegateToSubagent()
 
                 with patch("plugin.framework.config.get_config", side_effect=_web_research_cfg_get()):
-                    with patch("plugin.framework.config.get_api_config", return_value={}):
+                    with patch("plugin.framework.client.api_config.get_api_config", return_value={}):
                         result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
 
                 assert result["status"] == "ok"
@@ -734,7 +734,7 @@ def test_web_research_tool_stop():
                 tool = DelegateToSubagent()
 
                 with patch("plugin.framework.config.get_config", side_effect=_web_research_cfg_get()):
-                    with patch("plugin.framework.config.get_api_config", return_value={}):
+                    with patch("plugin.framework.client.api_config.get_api_config", return_value={}):
                         result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
 
                 assert result["status"] == "error"
@@ -779,7 +779,7 @@ def test_web_research_tool_approval():
 
                 tool = DelegateToSubagent()
                 with patch("plugin.framework.config.get_config", side_effect=_web_research_cfg_get(**{"chatbot.prompt_for_web_research": "true", "agent_backend.prompt_for_permission": "true"})):
-                    with patch("plugin.framework.config.get_api_config", return_value={}):
+                    with patch("plugin.framework.client.api_config.get_api_config", return_value={}):
                         result = tool.execute(ctx, domain="web_research", task="What is the latest Python release?")
 
                 assert result["status"] == "ok"
