@@ -2780,7 +2780,6 @@ def test_user_traceback_rerun_of_same_code_stays_sandbox() -> None:
     assert '  File "<sandbox>", line 2, in g' in exc_info.value.user_traceback
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM path; the thread-pool path has its own test")
 def _assert_spin_timeout_traceback() -> None:
     """Run an endless ``spin()`` call to its timeout and check the full user stack is printed."""
     from plugin.contrib.compiled_python_executor._gates import ExecutionTimeoutError
@@ -2796,6 +2795,7 @@ def _assert_spin_timeout_traceback() -> None:
     assert lines[-1].startswith("ExecutionTimeoutError: Code execution exceeded")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM path; the thread-pool path has its own test")
 def test_timeout_user_traceback_names_running_line() -> None:
     _assert_spin_timeout_traceback()
 
