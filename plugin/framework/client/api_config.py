@@ -20,6 +20,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from plugin.framework import config as fw_config
+from plugin.framework import config_schema
 from plugin.framework import model_lru
 from plugin.framework.client import model_fetcher
 from plugin.framework.client.provider_detection import is_openrouter_endpoint, is_openwebui_endpoint
@@ -41,7 +42,6 @@ def get_api_config(*, with_api_key: bool = True) -> dict[str, Any]:
 
     is_openwebui = is_openwebui_endpoint(endpoint, explicit_is_openwebui=fw_config.get_config("is_openwebui"))
     is_openrouter = is_openrouter_endpoint(endpoint, explicit_is_openrouter=fw_config.get_config("is_openrouter"))
-    effort = fw_config.get_reasoning_effort_for_endpoint(endpoint)
 
     api_config: dict[str, Any] = {
         "endpoint": endpoint,
@@ -55,8 +55,12 @@ def get_api_config(*, with_api_key: bool = True) -> dict[str, Any]:
     }
     if with_api_key:
         api_config["api_key"] = fw_config.get_api_key_for_endpoint(endpoint)
-    if effort:
-        api_config["reasoning_effort"] = effort
+    # Per-endpoint text slots ride along under their registry keys when set
+    # for this endpoint; a new registry slot is included with no edit here.
+    for slot_key in config_schema.ENDPOINT_TEXT_SLOT_KEYS:
+        slot_value = fw_config.get_endpoint_text_slot(slot_key, endpoint)
+        if slot_value:
+            api_config[slot_key] = slot_value
 
     temp = float(fw_config.get_config("temperature"))
     if temp >= 0:

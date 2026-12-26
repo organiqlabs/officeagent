@@ -299,6 +299,24 @@ class TestConfigSyncFileIO:
         reset_config_for_tests()
         assert get_stored_grammar_model("https://api.openai.com/v1") == ""
 
+    def test_endpoint_text_slot_generic_round_trip(self):
+        from plugin.framework.config import get_endpoint_text_slot, set_endpoint_text_slot
+
+        set_endpoint_text_slot("doc.grammar_proofreader_model", "https://api.openai.com/v1", "gpt-4o-mini")
+        assert get_endpoint_text_slot("doc.grammar_proofreader_model", "https://api.openai.com") == "gpt-4o-mini"
+        set_endpoint_text_slot("doc.grammar_proofreader_model", "https://api.openai.com/v1", None)
+        assert get_endpoint_text_slot("doc.grammar_proofreader_model", "https://api.openai.com") == ""
+
+    def test_get_api_config_includes_registered_text_slots(self):
+        from plugin.framework.client.api_config import get_api_config
+        from plugin.framework.config import set_endpoint_text_slot
+
+        save({"endpoint": "https://api.openai.com/v1"})
+        set_endpoint_text_slot("doc.grammar_proofreader_model", "https://api.openai.com/v1", "gpt-4o-mini")
+        cfg = get_api_config()
+        assert cfg.get("doc.grammar_proofreader_model") == "gpt-4o-mini"
+        assert "reasoning_effort" not in cfg
+
     def test_get_api_key_file_io_missing_file(self):
         if os.path.exists(self.config_path):
             os.remove(self.config_path)

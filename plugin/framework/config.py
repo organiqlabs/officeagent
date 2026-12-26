@@ -1156,29 +1156,35 @@ def migrate_secrets_to_keystore() -> None:
     _deliver_config_changed(effective, event_key=None)
 
 
-def _get_endpoint_text_slot(key: str, endpoint: Any, *, numbers: bool = False) -> str:
+def get_endpoint_text_slot(key: str, endpoint: Any) -> str:
+    """Return the per-endpoint text stored under registry slot *key* for *endpoint*."""
     data = get_config(key)
     if not isinstance(data, dict):
         return ""
     raw = data.get(normalize_endpoint_url(endpoint or ""))
     # Numbers are accepted only for reasoning effort, so the client can warn about
     # a hand-edited number; any other slot ignores a non-string value.
-    if not isinstance(raw, (str, int, float) if numbers else str):
+    if not isinstance(raw, (str, int, float) if key == "reasoning_effort" else str):
         return ""
     return str(raw).strip()
 
 
+def set_endpoint_text_slot(key: str, endpoint: Any, text: Any, *, event_key: str | None = None) -> None:
+    """Store *text* (stripped; ``None`` clears) in registry slot *key* for *endpoint*."""
+    normalized = normalize_endpoint_url(endpoint)
+    value = "" if text is None else str(text).strip()
+    save({key: {normalized: value}}, event_key=event_key)
+
+
 def get_reasoning_effort_for_endpoint(endpoint: Any) -> str:
-    return _get_endpoint_text_slot("reasoning_effort", endpoint, numbers=True)
+    return get_endpoint_text_slot("reasoning_effort", endpoint)
 
 
 def set_reasoning_effort_for_endpoint(endpoint: Any, effort: Any, *, event_key: str | None = None) -> None:
-    normalized = normalize_endpoint_url(endpoint)
-    text = "" if effort is None else str(effort).strip()
-    save({"reasoning_effort": {normalized: text}}, event_key=event_key)
+    set_endpoint_text_slot("reasoning_effort", endpoint, effort, event_key=event_key)
 
 
 def get_stored_grammar_model(endpoint: Any = None) -> str:
     """Return the stored grammar model id for *endpoint* (default: current endpoint)."""
     target = get_current_endpoint() if endpoint is None else endpoint
-    return canonical_model_id(_get_endpoint_text_slot("doc.grammar_proofreader_model", target), target)
+    return canonical_model_id(get_endpoint_text_slot("doc.grammar_proofreader_model", target), target)
