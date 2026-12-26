@@ -1052,6 +1052,10 @@ class ChatPanelElement(unohelper.Base, XUIElement):
 
             # Save it to the instance so panel_wiring can use it for QueryTextListener
             self.send_listener = send_listener
+            # Creation paint must not run inline: this wiring can execute
+            # reentrantly inside loadComponentFromURL, where a synchronous
+            # setText deadlocks while the document load is on the stack.
+            send_listener._defer_rich_ui = True
 
             send_listener.cached_doc_type = self._doc_type_label
             send_listener.initial_doc_type = self._doc_type_title
@@ -1145,6 +1149,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             chk_ctrl.addItemListener(_SelectorItemSyncListener(self, _sync_voice))
 
         self._apply_sidebar_mode(initial_mode, model, send_listener, clear_listener)
+        send_listener._defer_rich_ui = False
         self._wire_chat_mode_listener(controls["chat_mode_selector"], model, send_listener, clear_listener, mode_flags)
         return send_listener
 

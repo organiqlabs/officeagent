@@ -369,6 +369,7 @@ class SendButtonListener(BaseActionListener):
         self._skip_agent_undo_after = False
         self.clear_listener = None
         self.rich_text_widget = None
+        self._defer_rich_ui = False
         self._rich_plain_fallback_warned = False
         self.queue_executor = main
         self._voice = PanelVoiceController(self)
@@ -651,6 +652,13 @@ class SendButtonListener(BaseActionListener):
 
     def _run_rich_ui(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
         """Run rich-control UI work inline on the main thread; post from workers."""
+        if self._defer_rich_ui:
+            # Panel creation can run reentrantly inside loadComponentFromURL
+            # (a document-open tool already executing on the main thread);
+            # painting inline there deadlocks in the native setText call while
+            # the document load is still on the stack. Post to the next tick.
+            self.queue_executor.post(fn, *args, **kwargs)
+            return None
         return self.queue_executor.post_or_run(fn, *args, **kwargs)
 
     def render_session_messages(self, session: Any, greeting: str | None = None) -> None:

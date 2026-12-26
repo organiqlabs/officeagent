@@ -2815,3 +2815,26 @@ def test_skip_legacy_assistant_stream_chunk_preserves_chat_model_text():
     from plugin.chatbot.panel import skip_legacy_assistant_stream_chunk
 
     assert skip_legacy_assistant_stream_chunk("[Using chat model.]") is False
+
+
+def test_run_rich_ui_defers_paint_while_panel_creating() -> None:
+    """First paint during panel creation must post, not run inline.
+
+    Panel creation can run reentrantly inside loadComponentFromURL (a
+    document-open tool on the main thread); painting inline there deadlocks
+    in the native setText call while the document load is still on the stack.
+    """
+    listener = _make_send_listener()
+    listener.queue_executor = MagicMock()
+    ran: list[str] = []
+
+    listener._defer_rich_ui = True
+    listener._run_rich_ui(lambda: ran.append("painted"))
+    assert ran == []
+    listener.queue_executor.post.assert_called_once()
+
+    listener._defer_rich_ui = False
+    listener.queue_executor.reset_mock()
+    listener._run_rich_ui(lambda: ran.append("painted"))
+    listener.queue_executor.post_or_run.assert_called_once()
+    listener.queue_executor.post.assert_not_called()
