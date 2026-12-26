@@ -31,7 +31,8 @@ if _PROJECT_ROOT not in sys.path:
 
 from compute_service import __version__
 from compute_service import error_codes as ec
-from compute_service.config import DEFAULT_SETTINGS, FILE_PATH_DENIED_MESSAGE, ComputeSettings, ConfigError, clamp_timeout_ms, load_settings, ocr_path_is_allowed
+from compute_service.allowlist import FILE_PATH_DENIED_MESSAGE, ocr_path_is_allowed
+from compute_service.config import DEFAULT_SETTINGS, ComputeSettings, ConfigError, clamp_timeout_ms, load_settings
 from compute_service.wsgi_server import HTTP_DRAIN_SEC, REQUEST_READ_TIMEOUT_SEC, REQUEST_WRITE_TIMEOUT_SEC, WSGIDualStackServer, admission_permits, listener_thread_count, request_conn, results_poll_permits
 from plugin.framework.child_runtime import Deadline
 from plugin.framework.http_server import parse_content_length

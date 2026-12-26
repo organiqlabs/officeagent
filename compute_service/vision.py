@@ -24,7 +24,8 @@ if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
 from compute_service import error_codes as ec
-from compute_service.config import COMPUTE_MAX_PAYLOAD_BYTES, DEFAULT_SETTINGS, ComputeSettings, MAX_BODY_BYTES, read_allowlisted_file
+from compute_service.allowlist import read_allowlisted_file
+from compute_service.config import COMPUTE_MAX_PAYLOAD_BYTES, DEFAULT_SETTINGS, ComputeSettings, MAX_BODY_BYTES
 from compute_service.worker_base import BaseProcessPool, PoolSingleton, bind_pool_singleton
 from compute_service.worker_stdio import run_compute_worker
 from plugin.framework.child_runtime import Deadline, error_dict

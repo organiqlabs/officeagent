@@ -2601,7 +2601,7 @@ def test_dockerfile_runner_copy_can_import_worker_base(tmp_path) -> None:
 
 def test_ocr_path_is_allowed_nonexistent_file(tmp_path) -> None:
     """ocr_path_is_allowed checks prefix allowlist even if file does not exist yet."""
-    from compute_service.config import ocr_path_is_allowed
+    from compute_service.allowlist import ocr_path_is_allowed
 
     missing = tmp_path / "does_not_exist.png"
     assert ocr_path_is_allowed(str(missing), (str(tmp_path),)) is True
@@ -2610,7 +2610,7 @@ def test_ocr_path_is_allowed_nonexistent_file(tmp_path) -> None:
 
 def test_ocr_path_is_allowed_root_directory() -> None:
     """Allowlisted root directory '/' must not fail due to double slash '//'."""
-    from compute_service.config import ocr_path_is_allowed
+    from compute_service.allowlist import ocr_path_is_allowed
 
     assert ocr_path_is_allowed("/tmp/image.png", ("/",)) is True
     assert ocr_path_is_allowed("/var/data/doc.pdf", ("/",)) is True

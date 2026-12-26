@@ -18,7 +18,8 @@ from unittest.mock import patch
 
 import pytest
 
-from compute_service.config import ComputeSettings, MAX_BODY_BYTES, read_allowlisted_file
+from compute_service.allowlist import read_allowlisted_file
+from compute_service.config import ComputeSettings, MAX_BODY_BYTES
 from compute_service.server import WSGIDualStackServer, create_wsgi_app
 from plugin.framework.child_runtime import Deadline
 from compute_service.vision import VisionProcessPool, _handle_request, get_vision_pool, shutdown_vision_pool
@@ -114,7 +115,7 @@ def _hide_proc_fd(monkeypatch, platform: str) -> None:
     macOS and Windows ``realpath`` that path as the literal string. Patching
     the platform and that realpath lets the portable branch run on Linux.
     """
-    monkeypatch.setattr("compute_service.config.sys.platform", platform)
+    monkeypatch.setattr("compute_service.allowlist.sys.platform", platform)
     real_realpath = os.path.realpath
 
     def realpath(path, *args, **kwargs):
@@ -124,7 +125,7 @@ def _hide_proc_fd(monkeypatch, platform: str) -> None:
             return text
         return real_realpath(path, *args, **kwargs)
 
-    monkeypatch.setattr("compute_service.config.os.path.realpath", realpath)
+    monkeypatch.setattr("compute_service.allowlist.os.path.realpath", realpath)
 
 
 def test_vision_file_read_is_capped(tmp_path) -> None:
@@ -330,7 +331,7 @@ class TestVisionPoolSupervisor:
                 os.symlink(outside, path)
             return real_open(path, flags, *args, **kwargs)
 
-        with patch("compute_service.config.os.open", side_effect=open_after_swap):
+        with patch("compute_service.allowlist.os.open", side_effect=open_after_swap):
             data, err = read_allowlisted_file(str(inside), [str(allowed)], max_bytes=MAX_BODY_BYTES)
         assert swapped["done"] is True
         assert data != b"secret-bytes"
@@ -369,7 +370,7 @@ class TestVisionPoolSupervisor:
                 return fd
             return real_open(path, flags, *args, **kwargs)
 
-        with patch("compute_service.config.os.open", side_effect=open_swap_then_restore):
+        with patch("compute_service.allowlist.os.open", side_effect=open_swap_then_restore):
             data, err = read_allowlisted_file(str(inside), [str(allowed)], max_bytes=1024)
         assert state["phase"] == "done"
         assert data != b"secret-bytes"
@@ -414,7 +415,7 @@ class TestVisionPoolSupervisor:
             inside.symlink_to(secret)
             return fd
 
-        with patch("compute_service.config.os.open", side_effect=open_swap_to_secret):
+        with patch("compute_service.allowlist.os.open", side_effect=open_swap_to_secret):
             data, err = read_allowlisted_file(str(inside), [str(allowed)], max_bytes=1024)
         assert data is None
         assert err is not None
