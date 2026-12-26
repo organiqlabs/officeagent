@@ -331,6 +331,9 @@ allowed-unresolved-imports = [
   "psutil",
   "langdetect.**",
   "huggingface_hub.**",
+  "kokoro_onnx",
+  "soundfile",
+  "faster_whisper",
 ]
 
 [tool.ty.rules]

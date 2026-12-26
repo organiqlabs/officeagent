@@ -57,8 +57,8 @@ _loaded: tuple[tuple[str, str], Any, Any] | None = None
 def _import_audio() -> tuple[Any, Any]:
     # Keep lazy: child emits ready before importing kokoro_onnx and soundfile.
     try:
-        from kokoro_onnx import Kokoro  # type: ignore[import-not-found, ty:import-not-found]
-        import soundfile as sf  # type: ignore[import-not-found, ty:import-not-found]
+        from kokoro_onnx import Kokoro  # type: ignore[import-not-found]
+        import soundfile as sf  # type: ignore[import-not-found]
 
         return Kokoro, sf
     except ImportError as exc:

@@ -185,7 +185,7 @@ def _symbolic_helper(func: Callable[..., dict[str, Any]]) -> Callable[..., dict[
 
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> dict[str, Any]:
-        helper = func.__name__  # ty: ignore[missing-attribute]
+        helper = func.__name__  # ty: ignore[unresolved-attribute]
         sp = _require_sympy()
         if sp is None:
             return missing_package_error(helper, "sympy")

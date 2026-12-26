@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 13:33+0100\n"
+"POT-Creation-Date: 2026-12-26 16:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2554,6 +2554,18 @@ msgstr ""
 msgid "Anthropic model is not set. Choose a model in Settings."
 msgstr ""
 
+#: plugin/framework/client/api_config.py
+msgid "Please set Endpoint in Settings."
+msgstr ""
+
+#: plugin/framework/client/api_config.py
+msgid "Please set Model in Settings."
+msgstr ""
+
+#: plugin/framework/client/api_config.py
+msgid "Please select a valid model in Settings (not a placeholder)."
+msgstr ""
+
 #: plugin/framework/client/base_provider_shim.py
 #: plugin/framework/client/llm_client.py
 msgid "Stream ended with finish_reason=error"
@@ -2618,18 +2630,6 @@ msgstr ""
 #: plugin/framework/client/request_controls.py
 #, python-brace-format
 msgid "Spacing free-model requests, next send in {0}s…"
-msgstr ""
-
-#: plugin/framework/config.py
-msgid "Please set Endpoint in Settings."
-msgstr ""
-
-#: plugin/framework/config.py
-msgid "Please set Model in Settings."
-msgstr ""
-
-#: plugin/framework/config.py
-msgid "Please select a valid model in Settings (not a placeholder)."
 msgstr ""
 
 #: plugin/framework/errors.py
