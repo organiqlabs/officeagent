@@ -75,7 +75,7 @@ def _soffice_pids_win32() -> str:
     return ",".join(dict.fromkeys(pid for _image, pid in _tasklist_soffice_rows())) or "-"
 
 
-def _soffice_pids() -> str:
+def soffice_pids() -> str:
     """Best-effort soffice PIDs for correlating aborts with this run.
 
     Linux uses ``soffice.bin``; macOS Homebrew/app bundles name the process
@@ -137,7 +137,7 @@ def _win32_process_resources(pid: int) -> _ProcessResources:
         kernel32.CloseHandle(handle)
 
 
-def _soffice_resources_note() -> str:
+def soffice_resources_note() -> str:
     """Format per-process Win32 resource usage for running ``soffice.bin`` processes."""
     rows = [(image, pid) for image, pid in _tasklist_soffice_rows() if image == "soffice.bin"]
     if not rows:
@@ -152,7 +152,7 @@ def _soffice_resources_note() -> str:
     return " ".join(parts)
 
 
-def _windows_crash_event_lines(max_events: int = 5) -> list[str]:
+def windows_crash_event_lines(max_events: int = 5) -> list[str]:
     """Query recent Windows Application EventID 1000 entries mentioning soffice."""
     try:
         out = subprocess.check_output(["wevtutil", "qe", "Application", "/q:*[System[(EventID=1000)]]", "/c:%d" % max_events, "/rd:true", "/f:text"], timeout=10, text=True, errors="replace", stderr=subprocess.STDOUT)
@@ -170,7 +170,7 @@ def _windows_crash_event_lines(max_events: int = 5) -> list[str]:
     return lines
 
 
-def _format_exit_code(code: int | None, missing: str = "-") -> str:
+def format_exit_code(code: int | None, missing: str = "-") -> str:
     """Format an exit code, appending unsigned hex for large Windows status codes."""
     if code is None:
         return missing

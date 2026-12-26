@@ -21,13 +21,13 @@ from tests.harness.strip_bundle import skip_if_release_build
 
 from plugin.testing import platform_diag, shards
 
-from plugin.testing.cli_parse import _dotted_functions_for, _expand_bare_test_filters, _function_name_matches, _is_case_id, _module_matches_filters, _parse_dotted_selector, _test_function_filters, expand_soak_pair
+from plugin.testing.cli_parse import dotted_functions_for, expand_bare_test_filters, function_name_matches, _is_case_id, module_matches_filters, _parse_dotted_selector, function_name_filters, expand_soak_pair
 from plugin.testing_runner import _APPLICATION_ERROR_MARKER, _exit_after_summary, _native_suite_sort_key, collect_post_test_death, current_office, probe_uno_bridge, record_test_end, record_test_start
 
 
 def test_test_function_filters_skips_module_path_tokens() -> None:
-    assert _test_function_filters(["test_cells_uno", "tests/calc/foo.py"]) == []
-    assert _test_function_filters(["test_read_range_format_info_performance"]) == ["test_read_range_format_info_performance"]
+    assert function_name_filters(["test_cells_uno", "tests/calc/foo.py"]) == []
+    assert function_name_filters(["test_read_range_format_info_performance"]) == ["test_read_range_format_info_performance"]
 
 
 def test_parse_dotted_selector_forms() -> None:
@@ -42,19 +42,19 @@ def test_parse_dotted_selector_forms() -> None:
 
 
 def test_test_function_filters_skips_dotted_selectors() -> None:
-    assert _test_function_filters(["tests/writer/test_foo_uno.test_a_uno", "E"]) == ["E"]
-    assert _test_function_filters(["test_foo_uno.py.test_a_uno"]) == []
+    assert function_name_filters(["tests/writer/test_foo_uno.test_a_uno", "E"]) == ["E"]
+    assert function_name_filters(["test_foo_uno.py.test_a_uno"]) == []
 
 
 def test_module_matches_and_dotted_functions_for_file(tmp_path: Path) -> None:
     path = tmp_path / "test_foo_uno.py"
     path.write_text("def test_a_uno(ctx):\n    return\n\ndef test_b_uno(ctx):\n    return\n", encoding="utf-8")
     full = str(path)
-    assert _module_matches_filters(full, [f"{full[:-3]}.test_a_uno"]) is True
-    assert _module_matches_filters(full, [str(tmp_path / "test_other_uno.test_a_uno")]) is False
-    assert _module_matches_filters(full, ["test_foo_uno.test_a_uno"]) is True
-    assert _dotted_functions_for(full, [f"{full[:-3]}.test_a_uno,test_b_uno"]) == ["test_a_uno", "test_b_uno"]
-    assert _dotted_functions_for(full, ["tests/other/test_other_uno.test_a_uno"]) is None
+    assert module_matches_filters(full, [f"{full[:-3]}.test_a_uno"]) is True
+    assert module_matches_filters(full, [str(tmp_path / "test_other_uno.test_a_uno")]) is False
+    assert module_matches_filters(full, ["test_foo_uno.test_a_uno"]) is True
+    assert dotted_functions_for(full, [f"{full[:-3]}.test_a_uno,test_b_uno"]) == ["test_a_uno", "test_b_uno"]
+    assert dotted_functions_for(full, ["tests/other/test_other_uno.test_a_uno"]) is None
 
 
 def test_expand_bare_test_filters_unique_and_ambiguous(tmp_path: Path) -> None:
@@ -69,34 +69,34 @@ def test_expand_bare_test_filters_unique_and_ambiguous(tmp_path: Path) -> None:
     for path in (one, left, right):
         path.write_text("def test_a_uno(ctx):\n    return\n", encoding="utf-8")
     candidates = [str(one), str(left), str(right)]
-    expanded, err = _expand_bare_test_filters(["test_foo_uno.test_a_uno", "E"], candidates, str(repo))
+    expanded, err = expand_bare_test_filters(["test_foo_uno.test_a_uno", "E"], candidates, str(repo))
     assert err is None
     assert expanded == [f"{str(one)[:-3]}.test_a_uno", "E"]
-    expanded, err = _expand_bare_test_filters(["test_foo_uno.py"], candidates, str(repo))
+    expanded, err = expand_bare_test_filters(["test_foo_uno.py"], candidates, str(repo))
     assert err is None
     assert expanded == [str(one)]
-    expanded, err = _expand_bare_test_filters(["test_foo_uno"], candidates, str(repo))
+    expanded, err = expand_bare_test_filters(["test_foo_uno"], candidates, str(repo))
     assert err is None
     assert expanded == [str(one)]
-    expanded, err = _expand_bare_test_filters(["tests/writer/test_foo_uno.test_a_uno"], candidates, str(repo))
+    expanded, err = expand_bare_test_filters(["tests/writer/test_foo_uno.test_a_uno"], candidates, str(repo))
     assert err is None
     assert expanded == ["tests/writer/test_foo_uno.test_a_uno"]
-    _, err = _expand_bare_test_filters(["test_dup_uno.py"], candidates, str(repo))
+    _, err = expand_bare_test_filters(["test_dup_uno.py"], candidates, str(repo))
     assert err is not None
     assert "test_dup_uno.py matches more than one file; pass a path:" in err
     err_paths = err.replace(os.sep, "/")
     assert "tests/calc/test_dup_uno.py" in err_paths
     assert "tests/draw/test_dup_uno.py" in err_paths
-    _, err = _expand_bare_test_filters(["test_missing_uno.test_a_uno"], candidates, str(repo))
+    _, err = expand_bare_test_filters(["test_missing_uno.test_a_uno"], candidates, str(repo))
     assert err == "no test file named test_missing_uno.py under tests/"
-    expanded, err = _expand_bare_test_filters(["test_read_range_format_info_performance"], candidates, str(repo))
+    expanded, err = expand_bare_test_filters(["test_read_range_format_info_performance"], candidates, str(repo))
     assert err is None
     assert expanded == ["test_read_range_format_info_performance"]
 
 
 def test_test_function_filters_accepts_packet_letter_and_case_id() -> None:
-    assert _test_function_filters(["E", "f3a", "B"]) == ["E", "f3a", "B"]
-    assert _test_function_filters(["tests/chatbot/test_mock_llm_sidebar_uno.py", "E"]) == ["E"]
+    assert function_name_filters(["E", "f3a", "B"]) == ["E", "f3a", "B"]
+    assert function_name_filters(["tests/chatbot/test_mock_llm_sidebar_uno.py", "E"]) == ["E"]
 
 
 def test_is_case_id() -> None:
@@ -109,54 +109,54 @@ def test_is_case_id() -> None:
 
 
 def test_function_name_matches_packet_letter() -> None:
-    assert _function_name_matches("test_f18_event_ping_then_hello", ["F"]) is True
-    assert _function_name_matches("test_f3a_hang_the_stream_then_hello", ["f"]) is True
-    assert _function_name_matches("test_b1a_stop_ramble_then_hello", ["B"]) is True
-    assert _function_name_matches("test_e9c_hitl_change", ["E"]) is True
-    assert _function_name_matches("test_c1_say_nothing_truncated_then_hello", ["C"]) is True
-    assert _function_name_matches("test_d1_think_out_loud_thinking_then_html", ["D"]) is True
-    assert _function_name_matches("test_foo_bar", ["F"]) is False
-    assert _function_name_matches("test_e7_outline_delegate", ["B"]) is False
-    assert _function_name_matches("test_p1_total_row_peer_roundtrip", ["P"]) is True
-    assert _function_name_matches("test_p2_wait_after_accepted_deadlocks_peer", ["p"]) is True
-    assert _function_name_matches("test_p3_busy_then_queue_reply", ["P"]) is True
-    assert _function_name_matches("test_p3_writer_busy_queues_calc_reply", ["P"]) is True
-    assert _function_name_matches("test_p3_writer_busy_queues_calc_reply", ["p3"]) is True
-    assert _function_name_matches("test_panel_factory", ["P"]) is False
+    assert function_name_matches("test_f18_event_ping_then_hello", ["F"]) is True
+    assert function_name_matches("test_f3a_hang_the_stream_then_hello", ["f"]) is True
+    assert function_name_matches("test_b1a_stop_ramble_then_hello", ["B"]) is True
+    assert function_name_matches("test_e9c_hitl_change", ["E"]) is True
+    assert function_name_matches("test_c1_say_nothing_truncated_then_hello", ["C"]) is True
+    assert function_name_matches("test_d1_think_out_loud_thinking_then_html", ["D"]) is True
+    assert function_name_matches("test_foo_bar", ["F"]) is False
+    assert function_name_matches("test_e7_outline_delegate", ["B"]) is False
+    assert function_name_matches("test_p1_total_row_peer_roundtrip", ["P"]) is True
+    assert function_name_matches("test_p2_wait_after_accepted_deadlocks_peer", ["p"]) is True
+    assert function_name_matches("test_p3_busy_then_queue_reply", ["P"]) is True
+    assert function_name_matches("test_p3_writer_busy_queues_calc_reply", ["P"]) is True
+    assert function_name_matches("test_p3_writer_busy_queues_calc_reply", ["p3"]) is True
+    assert function_name_matches("test_panel_factory", ["P"]) is False
 
 
 def test_function_name_matches_case_id_no_prefix_bleed() -> None:
-    assert _function_name_matches("test_f1_crash_the_stream_then_hello", ["f1"]) is True
-    assert _function_name_matches("test_f10_truncated_json_then_hello", ["f1"]) is False
-    assert _function_name_matches("test_f10_truncated_json_then_hello", ["f10"]) is True
-    assert _function_name_matches("test_e9a_hitl_accept", ["e9"]) is False
-    assert _function_name_matches("test_e9a_hitl_accept", ["e9a"]) is True
+    assert function_name_matches("test_f1_crash_the_stream_then_hello", ["f1"]) is True
+    assert function_name_matches("test_f10_truncated_json_then_hello", ["f1"]) is False
+    assert function_name_matches("test_f10_truncated_json_then_hello", ["f10"]) is True
+    assert function_name_matches("test_e9a_hitl_accept", ["e9"]) is False
+    assert function_name_matches("test_e9a_hitl_accept", ["e9a"]) is True
 
 
 def test_function_name_matches_full_test_name() -> None:
     name = "test_e7_outline_delegate"
-    assert _function_name_matches(name, [name]) is True
-    assert _function_name_matches("test_e7_outline_delegate_extra", ["test_e7_outline_delegate"]) is True
-    assert _function_name_matches("test_e70_other", ["test_e7"]) is False
+    assert function_name_matches(name, [name]) is True
+    assert function_name_matches("test_e7_outline_delegate_extra", ["test_e7_outline_delegate"]) is True
+    assert function_name_matches("test_e70_other", ["test_e7"]) is False
 
 
 def test_module_matches_filters_by_path_or_def_name(tmp_path: Path) -> None:
     path = tmp_path / "test_cells_uno.py"
     path.write_text("def test_read_range_format_info_performance(ctx, doc):\n    return\n", encoding="utf-8")
     full = str(path)
-    assert _module_matches_filters(full, ["test_cells_uno"]) is True
-    assert _module_matches_filters(full, ["test_read_range_format_info_performance"]) is True
-    assert _module_matches_filters(full, ["test_unrelated_other"]) is False
+    assert module_matches_filters(full, ["test_cells_uno"]) is True
+    assert module_matches_filters(full, ["test_read_range_format_info_performance"]) is True
+    assert module_matches_filters(full, ["test_unrelated_other"]) is False
 
 
 def test_module_matches_filters_by_packet_letter(tmp_path: Path) -> None:
     path = tmp_path / "test_mock_llm_sidebar_uno.py"
     path.write_text("def test_f1_crash(ctx):\n    return\n\ndef test_e7_outline(ctx):\n    return\n", encoding="utf-8")
     full = str(path)
-    assert _module_matches_filters(full, ["E"]) is True
-    assert _module_matches_filters(full, ["B"]) is False
-    assert _module_matches_filters(full, ["f1"]) is True
-    assert _module_matches_filters(full, ["f10"]) is False
+    assert module_matches_filters(full, ["E"]) is True
+    assert module_matches_filters(full, ["B"]) is False
+    assert module_matches_filters(full, ["f1"]) is True
+    assert module_matches_filters(full, ["f10"]) is False
 
 
 def test_cli_filters_default_empty() -> None:
@@ -189,7 +189,7 @@ def test_probe_uno_bridge_states() -> None:
 
 def test_function_name_matches_draw_tree_prefix_bleed() -> None:
     """FILTER=test_get_draw_tree also selects the blank/label test; --pair must not."""
-    assert _function_name_matches("test_get_draw_tree_marks_blank_and_label_hint", ["test_get_draw_tree"]) is True
+    assert function_name_matches("test_get_draw_tree_marks_blank_and_label_hint", ["test_get_draw_tree"]) is True
     assert "test_get_draw_tree_marks_blank_and_label_hint" not in expand_soak_pair("tree-math")
 
 
@@ -313,7 +313,7 @@ def test_recycle_harness_office_forgets_old_office_and_logs_reason(monkeypatch) 
 
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: None)
     monkeypatch.setattr(tr.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "1234")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "1234")
     monkeypatch.setattr(tr, "_bootstrap_office", lambda: new_ctx)
     monkeypatch.setattr(tr, "_rebootstrap_ctx", lambda _ctx: None)
     monkeypatch.setattr(tr, "_open_keeper", lambda _ctx: keeper_sentinel)
@@ -428,7 +428,7 @@ def test_clean_test_does_not_probe_pids(monkeypatch) -> None:
         calls.append(1)
         return "1"
 
-    monkeypatch.setattr(tr, "_soffice_pids", counting_pids)
+    monkeypatch.setattr(tr, "soffice_pids", counting_pids)
     current_office().reset_death_signals(clear_proc=True)
     current_office().reset_lifecycle_breadcrumb()
     record_test_start("s.a")
@@ -453,7 +453,7 @@ def test_dead_office_still_probes_pids(monkeypatch) -> None:
         calls.append(1)
         return "1"
 
-    monkeypatch.setattr(tr, "_soffice_pids", counting_pids)
+    monkeypatch.setattr(tr, "soffice_pids", counting_pids)
 
     class DeadProc:
         def poll(self):
@@ -474,13 +474,13 @@ def test_soffice_pids_probe_passes_timeout(monkeypatch) -> None:
 
     monkeypatch.setattr(tr.subprocess, "check_output", fake_check_output)
     monkeypatch.setattr(tr.sys, "platform", "linux")
-    assert tr._soffice_pids() == "-"
+    assert tr.soffice_pids() == "-"
     assert len(recorded_calls) == 2
     assert all(kw.get("timeout") == 2 for kw in recorded_calls)
 
     recorded_calls.clear()
     monkeypatch.setattr(tr.sys, "platform", "win32")
-    assert tr._soffice_pids() == "-"
+    assert tr.soffice_pids() == "-"
     assert len(recorded_calls) == 1
     assert recorded_calls[0].get("timeout") == 2
 
@@ -547,7 +547,7 @@ def test_uno_shards_cover_every_suite_file() -> None:
     """Each discovered *_uno.py lands in exactly one shard, and no shard is empty."""
     repo_root = Path(__file__).resolve().parents[2]
     paths = sorted(p.relative_to(repo_root).as_posix() for p in (repo_root / "tests").rglob("test_*_uno.py"))
-    assigned = shards._uno_shards_for(paths)
+    assigned = shards.uno_shards_for(paths)
     assert set(assigned) == set(paths)
     assert set(assigned.values()) == set(range(1, shards.UNO_SHARD_COUNT + 1))
 
@@ -555,7 +555,7 @@ def test_uno_shards_cover_every_suite_file() -> None:
 def test_uno_shard_durations_pack_nearly_even() -> None:
     """Recorded durations should pack into nearly equal shards; refresh the file when they drift."""
     durations = shards._load_uno_shard_durations()
-    assigned = shards._uno_shards_for(list(durations))
+    assigned = shards.uno_shards_for(list(durations))
     totals = [0.0] * shards.UNO_SHARD_COUNT
     for path, seconds in durations.items():
         totals[assigned[path] - 1] += seconds
@@ -567,8 +567,8 @@ def test_new_suite_file_does_not_move_recorded_files() -> None:
     durations = shards._load_uno_shard_durations()
     new_paths = ["tests/writer/test_zz_new_suite_uno.py", "tests/calc/test_aa_new_suite_uno.py"]
     assert not set(new_paths) & set(durations)
-    before = shards._uno_shards_for(list(durations))
-    after = shards._uno_shards_for([*durations, *new_paths])
+    before = shards.uno_shards_for(list(durations))
+    after = shards.uno_shards_for([*durations, *new_paths])
     assert {path: after[path] for path in durations} == before
     assert all(after[path] in range(1, shards.UNO_SHARD_COUNT + 1) for path in new_paths)
 
@@ -599,8 +599,8 @@ def test_pack_uno_subset_balances_durations_and_fills_every_worker(monkeypatch: 
 def test_deleted_suite_file_does_not_move_the_rest() -> None:
     durations = shards._load_uno_shard_durations()
     paths = list(durations)
-    full = shards._uno_shards_for(paths)
-    without_one = shards._uno_shards_for(paths[1:])
+    full = shards.uno_shards_for(paths)
+    without_one = shards.uno_shards_for(paths[1:])
     assert {path: full[path] for path in paths[1:]} == without_one
 
 
@@ -623,7 +623,7 @@ def test_shard_option_limits_discovery_to_its_files(monkeypatch, tmp_path) -> No
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("from os import no_such_writeragent_pkg_shard\n", encoding="utf-8")
 
-    assigned = shards._uno_shards_for(list(rels))
+    assigned = shards.uno_shards_for(list(rels))
     chosen = rels[-1]
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
     monkeypatch.setattr(tr.current_office().options, "filters", [])
@@ -682,43 +682,43 @@ def test_run_all_tests_skips_wa_probe_dirs_unless_explicitly_filtered(monkeypatc
 
 def test_parse_cli_args_shard(monkeypatch) -> None:
     monkeypatch.setattr(tr.current_office().options, "shard", 0)
-    assert tr._parse_cli_args(["--shard", "2", "test_cells_uno"], tr.current_office().options) == ["test_cells_uno"]
+    assert tr.parse_cli_args(["--shard", "2", "test_cells_uno"], tr.current_office().options) == ["test_cells_uno"]
     assert tr.current_office().options.shard == 2
     with pytest.raises(SystemExit):
-        tr._parse_cli_args(["--shard", str(shards.UNO_SHARD_COUNT + 1)], tr.current_office().options)
+        tr.parse_cli_args(["--shard", str(shards.UNO_SHARD_COUNT + 1)], tr.current_office().options)
 
 
 def test_parse_cli_args_visible_and_filters(monkeypatch) -> None:
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
     monkeypatch.delenv("WRITERAGENT_UNO_SOAK", raising=False)
     monkeypatch.setattr(tr.current_office().options, "show_window", False)
-    assert tr._parse_cli_args(["--visible", "tests/x/test_cells_uno.py", "E"], tr.current_office().options) == ["tests/x/test_cells_uno.py", "E"]
+    assert tr.parse_cli_args(["--visible", "tests/x/test_cells_uno.py", "E"], tr.current_office().options) == ["tests/x/test_cells_uno.py", "E"]
     assert tr.current_office().options.show_window is True
 
 
 def test_parse_cli_args_repeat_forms() -> None:
-    assert tr._parse_cli_args(["--repeat", "3"], tr.current_office().options) == []
+    assert tr.parse_cli_args(["--repeat", "3"], tr.current_office().options) == []
     assert tr.current_office().options.soak_repeat == 3
-    assert tr._parse_cli_args(["--repeat=3"], tr.current_office().options) == []
+    assert tr.parse_cli_args(["--repeat=3"], tr.current_office().options) == []
     assert tr.current_office().options.soak_repeat == 3
 
 
 def test_parse_cli_args_rejects_bad_repeat() -> None:
     with pytest.raises(SystemExit):
-        tr._parse_cli_args(["--repeat", "abc"], tr.current_office().options)
+        tr.parse_cli_args(["--repeat", "abc"], tr.current_office().options)
 
 
 def test_parse_cli_args_pair_expands(monkeypatch) -> None:
-    # _parse_cli_args sets office options; restore it so later run_module_suite tests on the same xdist worker are not filtered.
+    # parse_cli_args sets office options; restore it so later run_module_suite tests on the same xdist worker are not filtered.
     monkeypatch.setattr(tr.current_office().options, "exact_function_names", [])
-    assert tr._parse_cli_args(["--pair", "tree-math"], tr.current_office().options) == ["test_get_draw_tree", "test_insert_math_draw"]
+    assert tr.parse_cli_args(["--pair", "tree-math"], tr.current_office().options) == ["test_get_draw_tree", "test_insert_math_draw"]
     assert tr.current_office().options.exact_function_names == ["test_get_draw_tree", "test_insert_math_draw"]
 
 
 def test_parse_cli_args_user_profile_sets_env(monkeypatch) -> None:
     monkeypatch.delenv("WRITERAGENT_UNO_USER_PROFILE", raising=False)
     monkeypatch.setattr(tr.current_office().options, "use_user_profile", False)
-    tr._parse_cli_args(["--user-profile"], tr.current_office().options)
+    tr.parse_cli_args(["--user-profile"], tr.current_office().options)
     assert tr.current_office().options.use_user_profile is True
     assert os.environ["WRITERAGENT_UNO_USER_PROFILE"] == "1"
 
@@ -825,7 +825,7 @@ def test_recycle_resets_and_reattaches_office_hooks(monkeypatch, tmp_path) -> No
     monkeypatch.setattr(app_mod, "bootstrap", lambda ctx=None: None)
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: None)
     monkeypatch.setattr(tr.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "4321")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "4321")
     monkeypatch.setattr(tr, "_bootstrap_office", lambda: ctx_b)
     monkeypatch.setattr(tr, "_open_keeper", lambda _ctx: None)
     monkeypatch.setattr(office.options, "use_user_profile", False)
@@ -937,7 +937,7 @@ def test_failed_recycle_fails_the_run(monkeypatch, tmp_path) -> None:
 
 @pytest.mark.parametrize(("code", "expected"), [(0, "0"), (255, "255"), (-11, "-11"), (3221225477, "3221225477 (0xC0000005)")])
 def test_format_exit_code_shows_windows_status_in_hex(code: int, expected: str) -> None:
-    assert tr._format_exit_code(code) == expected
+    assert tr.format_exit_code(code) == expected
 
 
 def test_dead_office_reports_exit_code_once(monkeypatch, tmp_path, capsys) -> None:
@@ -956,7 +956,7 @@ def test_dead_office_reports_exit_code_once(monkeypatch, tmp_path, capsys) -> No
         bootstrap_calls.append(1)
         return types.SimpleNamespace(getServiceManager=lambda: object())
 
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "-")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "-")
     monkeypatch.setattr(tr, "_bootstrap_office", _fake_bootstrap)
     monkeypatch.setattr(tr.time, "sleep", lambda _sec: None)
     suite_a = "from plugin.testing_runner import current_office, native_test\n@native_test\ndef test_boom(ctx):\n    current_office().soffice_proc = ctx.proc\n    raise RuntimeError('Binary URP bridge disposed during call')\n"
@@ -1022,7 +1022,7 @@ def test_office_abort_in_last_suite_reports_exit_and_skips_recycle(monkeypatch, 
 
     bootstrap_calls: list[int] = []
     terminate_calls: list[int] = []
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "-")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "-")
     monkeypatch.setattr(tr, "_bootstrap_office", lambda *_a, **_k: bootstrap_calls.append(1))
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: terminate_calls.append(1))
 
@@ -1062,7 +1062,7 @@ def test_office_abort_in_last_suite_of_soak_round_recycles_for_next_round(monkey
         bootstrap_calls.append(1)
         return types.SimpleNamespace(getServiceManager=lambda: object(), state=[1])
 
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "-")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "-")
     monkeypatch.setattr(tr, "_bootstrap_office", _fake_bootstrap)
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: None)
     monkeypatch.setattr(tr.time, "sleep", lambda _sec: None)
@@ -1086,12 +1086,12 @@ def test_soffice_resources_note_samples_only_soffice_bin(monkeypatch) -> None:
         return platform_diag._ProcessResources(gdi=10, gdi_peak=20, user=30, user_peak=40, handles=50, private_mb=128)
 
     monkeypatch.setattr(platform_diag, "_win32_process_resources", fake_resources)
-    note = tr._soffice_resources_note()
+    note = tr.soffice_resources_note()
     assert recorded_pids == [200]
     assert "pid=200 gdi=10/20 user=30/40 handles=50 private_mb=128" in note
 
     monkeypatch.setattr(tr.sys, "platform", "win32")
-    assert tr._soffice_pids() == "100,200"
+    assert tr.soffice_pids() == "100,200"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Win32 API test")
@@ -1105,14 +1105,14 @@ def test_win32_process_resources_reads_this_process() -> None:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Win32 event log test")
 def test_windows_crash_event_query_runs() -> None:
-    lines = tr._windows_crash_event_lines()
+    lines = tr.windows_crash_event_lines()
     assert all(not line.startswith("unavailable") for line in lines)
 
 
 def test_dead_office_after_last_suite_fails_the_run(monkeypatch, tmp_path, capsys) -> None:
     """An office that dies in the last suite's teardown must still fail the run and report exit."""
     monkeypatch.setattr(tr, "_bootstrap_office", lambda *_a, **_k: None)
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "-")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "-")
 
     class _FakeProc:
         def poll(self) -> int:
@@ -1193,7 +1193,7 @@ def _install_fake_recycle(monkeypatch, *, fail: bool = False) -> list[int]:
             raise RuntimeError("no office")
         return types.SimpleNamespace(getServiceManager=lambda: object())
 
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "-")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "-")
     monkeypatch.setattr(tr, "_bootstrap_office", _fake_bootstrap)
     monkeypatch.setattr(tr, "_terminate_bootstrap_soffice", lambda: None)
     monkeypatch.setattr(tr.time, "sleep", lambda _sec: None)

@@ -61,7 +61,7 @@ def _uno_shard_default_seconds(durations: dict[str, float]) -> float:
     return (values[mid - 1] + values[mid]) / 2.0
 
 
-def _uno_shards_for(rel_paths: list[str]) -> dict[str, int]:
+def uno_shards_for(rel_paths: list[str]) -> dict[str, int]:
     """Map repo-relative suite paths (``/`` separators) to a 1-based shard."""
     durations = _load_uno_shard_durations()
     totals = [0.0] * UNO_SHARD_COUNT
@@ -108,4 +108,4 @@ def pack_uno_subset(rel_paths: Sequence[str], workers: int = UNO_SHARD_COUNT) ->
     return [sorted(group) for group in groups]
 
 
-__all__ = ["UNO_SHARD_COUNT", "pack_uno_subset"]
+__all__ = ["UNO_SHARD_COUNT", "pack_uno_subset", "uno_shards_for"]

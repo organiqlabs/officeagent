@@ -197,7 +197,7 @@ def test_reraise_native_open_failure_names_previous_test(capsys, monkeypatch):
     import plugin.testing_runner as tr
     from plugin.tests.testing_utils import _reraise_native_open_failure
 
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "7")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "7")
     tr.current_office().reset_lifecycle_breadcrumb()
     tr.record_test_end("draw.test_draw_uno.test_duplicate_slide_copies_shapes", "OK")
     tr.record_test_start("draw.test_draw_uno.test_duplicate_rename_move_slide")
@@ -995,7 +995,7 @@ def test_close_doc_windows_untyped_mock_still_logs_dispose(capsys, monkeypatch):
     from plugin.tests.testing_utils import TestingFactory
 
     monkeypatch.setattr(tu.sys, "platform", "win32")
-    monkeypatch.setattr(tr, "_soffice_pids", lambda: "8")
+    monkeypatch.setattr(tr, "soffice_pids", lambda: "8")
     monkeypatch.setattr("gc.collect", lambda: None)
     monkeypatch.setattr("time.sleep", lambda _seconds: None)
     saved = tu._windows_leftover_open()

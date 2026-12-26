@@ -39,9 +39,9 @@ from typing import Any, Dict, List
 from plugin.framework.managed_subprocess import kill_process_tree
 from plugin.framework.venv_env import VENV_ENV_KEYS, path_without_venv_bins
 from plugin.framework.worker_pool import run_in_background
-from plugin.testing.cli_parse import RunOptions, _dotted_functions_for, _expand_bare_test_filters, _function_name_matches, _module_matches_filters, _parse_cli_args, _test_function_filters
-from plugin.testing.platform_diag import _format_exit_code, _soffice_pids, _soffice_resources_note, _windows_crash_event_lines
-from plugin.testing.shards import _uno_shards_for
+from plugin.testing.cli_parse import RunOptions, dotted_functions_for, expand_bare_test_filters, function_name_matches, module_matches_filters, parse_cli_args, function_name_filters
+from plugin.testing.platform_diag import format_exit_code, soffice_pids, soffice_resources_note, windows_crash_event_lines
+from plugin.testing.shards import uno_shards_for
 
 log = logging.getLogger(__name__)
 
@@ -300,9 +300,9 @@ def _report_office_exit() -> None:
         code: int | None = proc.wait(timeout=_OFFICE_EXIT_WAIT_SEC)
     except subprocess.TimeoutExpired:
         code = None
-    _progress("OFFICE EXIT soffice_exit=%s pids=%s" % (_format_exit_code(code, "running"), _soffice_pids()))
+    _progress("OFFICE EXIT soffice_exit=%s pids=%s" % (format_exit_code(code, "running"), soffice_pids()))
     if sys.platform == "win32":
-        for line in _windows_crash_event_lines():
+        for line in windows_crash_event_lines():
             _progress("OFFICE CRASH EVENT | %s" % line)
 
 
@@ -361,16 +361,16 @@ def collect_post_test_death(ctx: Any = None) -> str | None:
     bridge = probe_uno_bridge(ctx)
     if not app_err and exit_code is None and bridge != "disposed":
         return None
-    pids = _soffice_pids()
+    pids = soffice_pids()
     crumb = format_lifecycle_breadcrumb()
     tail = _office.office_stderr_tail()
     tail_note = ""
     if tail:
         tail_note = " stderr_tail=%s" % " | ".join(tail[-5:])
     if app_err:
-        return "Binary URP bridge disposed during call; Unspecified Application Error on office stderr (VCL SalAbort) soffice_exit=%s pids=%s bridge=%s %s%s" % (_format_exit_code(exit_code), pids, bridge, crumb, tail_note)
+        return "Binary URP bridge disposed during call; Unspecified Application Error on office stderr (VCL SalAbort) soffice_exit=%s pids=%s bridge=%s %s%s" % (format_exit_code(exit_code), pids, bridge, crumb, tail_note)
     if exit_code is not None:
-        return "Binary URP bridge disposed during call; soffice exited %s during TEST pids=%s bridge=%s %s%s" % (_format_exit_code(exit_code), pids, bridge, crumb, tail_note)
+        return "Binary URP bridge disposed during call; soffice exited %s during TEST pids=%s bridge=%s %s%s" % (format_exit_code(exit_code), pids, bridge, crumb, tail_note)
     return "Binary URP bridge disposed during call; office dead after TEST returned (teardown likely killed URP) %s" % crumb
 
 
@@ -397,7 +397,7 @@ def probe_uno_bridge(ctx: Any = None) -> str:
 def record_test_start(qual: str, ctx: Any = None) -> None:
     """Remember the test about to run, soffice PIDs, and a cheap bridge probe."""
     _office.lc.current_qual = qual
-    _office.lc.current_start_pids = _office.lc.last_end_pids or _soffice_pids()
+    _office.lc.current_start_pids = _office.lc.last_end_pids or soffice_pids()
     _office.lc.current_start_mono = time.monotonic()
     _office.lc.current_bridge = probe_uno_bridge(ctx)
 
@@ -406,7 +406,7 @@ def record_test_end(qual: str, result: str) -> None:
     """Promote the current test to 'previous' after TEST end (OK / FAIL / SKIP)."""
     _office.lc.last_qual = qual
     _office.lc.last_result = result
-    _office.lc.last_end_pids = _office.lc.current_start_pids or _soffice_pids()
+    _office.lc.last_end_pids = _office.lc.current_start_pids or soffice_pids()
     _office.lc.last_end_mono = time.monotonic()
     if result == "OK":
         _office.lc.last_ok_qual = qual
@@ -431,7 +431,7 @@ def format_lifecycle_breadcrumb() -> str:
     last_ok = _office.lc.last_ok_qual or "-"
     current = _office.lc.current_qual or "-"
     start_pids = _office.lc.current_start_pids or "-"
-    now_pids = _soffice_pids()
+    now_pids = soffice_pids()
     dt_ms = "-"
     if _office.lc.last_end_mono and _office.lc.current_start_mono:
         dt_ms = str(int(round((_office.lc.current_start_mono - _office.lc.last_end_mono) * 1000)))
@@ -613,7 +613,7 @@ def _libreoffice_user_lock_path() -> Path:
 
 
 def _soffice_bin_running() -> bool:
-    return _soffice_pids() != "-"
+    return soffice_pids() != "-"
 
 
 def _clear_stale_user_profile_ipc() -> None:
@@ -712,13 +712,13 @@ def _connect_uno_accept(proc: Any, accept: str, *, path_label: str, delays: tupl
             raise RuntimeError("%s soffice exited %s before UNO connect (crash recovery or mixed PYTHONPATH?)" % (path_label, code))
         try:
             ctx = resolver.resolve(url)
-            _progress_verbose("BOOTSTRAP path=%s connected=True attempt=%s/%s elapsed=%.1fs soffice_exit=%s pids=%s" % (path_label, i, n, elapsed, proc.poll(), _soffice_pids()))
+            _progress_verbose("BOOTSTRAP path=%s connected=True attempt=%s/%s elapsed=%.1fs soffice_exit=%s pids=%s" % (path_label, i, n, elapsed, proc.poll(), soffice_pids()))
             return ctx
         except NoConnectException as exc:
             last_exc = exc
-            _progress_verbose("BOOTSTRAP path=%s attempt=%s/%s elapsed=%.1fs no_connect=%s pids=%s" % (path_label, i, n, elapsed, exc, _soffice_pids()))
+            _progress_verbose("BOOTSTRAP path=%s attempt=%s/%s elapsed=%.1fs no_connect=%s pids=%s" % (path_label, i, n, elapsed, exc, soffice_pids()))
     tail = _office.office_stderr_tail()
-    _progress_verbose("BOOTSTRAP path=%s connected=False soffice_exit=%s pids=%s last=%s stderr_tail=%r" % (path_label, proc.poll(), _soffice_pids(), last_exc, tail[-30:]))
+    _progress_verbose("BOOTSTRAP path=%s connected=False soffice_exit=%s pids=%s last=%s stderr_tail=%r" % (path_label, proc.poll(), soffice_pids(), last_exc, tail[-30:]))
     raise RuntimeError("could not connect to %s soffice: %s" % (path_label, last_exc))
 
 
@@ -886,7 +886,7 @@ def _recycle_harness_office(old_ctx: Any, reason: str) -> tuple[Any, Any]:
         new_keeper = None
         if not _office.options.use_user_profile:
             new_keeper = _open_keeper(new_ctx)
-        _progress_verbose("LIFECYCLE recycle office done reason=%s pids=%s" % (reason, _soffice_pids()))
+        _progress_verbose("LIFECYCLE recycle office done reason=%s pids=%s" % (reason, soffice_pids()))
         return new_ctx, new_keeper
     except Exception as exc:
         _progress("LIFECYCLE recycle office failed reason=%s err=%s:%s" % (reason, type(exc).__name__, exc))
@@ -920,10 +920,10 @@ def _bootstrap_office() -> Any:
         try:
             proc = _spawn_soffice(cmd, child_env)
             ctx = _connect_uno_accept(proc, accept, path_label="headless", delays=_headless_connect_delays())
-            _progress_verbose("BOOTSTRAP path=headless returned=%s attempt=%s/%s pids=%s leftover_PYTHONPATH=%s" % (ctx is not None, attempt, attempts, _soffice_pids(), os.environ.get("PYTHONPATH")))
+            _progress_verbose("BOOTSTRAP path=headless returned=%s attempt=%s/%s pids=%s leftover_PYTHONPATH=%s" % (ctx is not None, attempt, attempts, soffice_pids(), os.environ.get("PYTHONPATH")))
             return ctx
         except Exception as exc:
-            _progress_verbose("BOOTSTRAP path=headless error=%s:%s attempt=%s/%s pids=%s stderr_tail=%r" % (type(exc).__name__, exc, attempt, attempts, _soffice_pids(), _office.office_stderr_tail()[-30:]))
+            _progress_verbose("BOOTSTRAP path=headless error=%s:%s attempt=%s/%s pids=%s stderr_tail=%r" % (type(exc).__name__, exc, attempt, attempts, soffice_pids(), _office.office_stderr_tail()[-30:]))
             _terminate_bootstrap_soffice()
             if attempt >= attempts:
                 raise
@@ -1061,13 +1061,13 @@ def run_module_suite(ctx: Any, module: Any, name: str) -> tuple[int, int, list[s
     # Do not reset the lifecycle trail here: the first test of this suite may
     # fail on factory open because the *previous suite's last test* killed URP.
     _progress(f"SUITE start {name}")
-    _progress_verbose("SUITE pids %s python_pid=%s soffice.bin=%s" % (name, os.getpid(), _soffice_pids()))
+    _progress_verbose("SUITE pids %s python_pid=%s soffice.bin=%s" % (name, os.getpid(), soffice_pids()))
     # Isolate notebook suites in their own soffice pool.
     from plugin.testing.harness_state import set_windows_notebook_host
 
     set_windows_notebook_host(name.endswith("test_notebook_runner_uno") or name.endswith("test_writer_importer_uno"))
-    name_filters = _test_function_filters(options.filters)
-    dotted_funcs = _dotted_functions_for(str(getattr(module, "__file__", "") or ""), options.filters)
+    name_filters = function_name_filters(options.filters)
+    dotted_funcs = dotted_functions_for(str(getattr(module, "__file__", "") or ""), options.filters)
     if dotted_funcs is not None:
         exact_dotted = set(dotted_funcs)
         selected = [tf for tf in test_funcs if tf.__name__ in exact_dotted]
@@ -1075,7 +1075,7 @@ def run_module_suite(ctx: Any, module: Any, name: str) -> tuple[int, int, list[s
         exact = set(options.exact_function_names)
         selected = [tf for tf in test_funcs if tf.__name__ in exact]
     elif name_filters:
-        selected = [tf for tf in test_funcs if _function_name_matches(tf.__name__, name_filters)]
+        selected = [tf for tf in test_funcs if function_name_matches(tf.__name__, name_filters)]
     else:
         selected = list(test_funcs)
     if (dotted_funcs is not None or name_filters or options.exact_function_names) and not selected:
@@ -1128,7 +1128,7 @@ def run_module_suite(ctx: Any, module: Any, name: str) -> tuple[int, int, list[s
                     gap_death = collect_post_test_death(ctx)
                     if gap_death:
                         dead_exc = RuntimeError(gap_death)
-                        msg = "LIFECYCLE office death before TEST call %s soffice_exit=%s %s" % (qual, _format_exit_code(_office.soffice_exit_code(), "None"), format_lifecycle_breadcrumb())
+                        msg = "LIFECYCLE office death before TEST call %s soffice_exit=%s %s" % (qual, format_exit_code(_office.soffice_exit_code(), "None"), format_lifecycle_breadcrumb())
                         _fail_dead_office(idx, qual, test_line, dead_exc, msg)
                         break
                     # GHA 33703959362: execute-done then 20min silence, no TEST end.
@@ -1150,7 +1150,7 @@ def run_module_suite(ctx: Any, module: Any, name: str) -> tuple[int, int, list[s
                     if death:
                         dead_exc = RuntimeError(death)
                         if _APPLICATION_ERROR_MARKER in death:
-                            msg = "LIFECYCLE application error after TEST returned %s soffice_exit=%s %s" % (qual, _format_exit_code(_office.soffice_exit_code(), "None"), format_lifecycle_breadcrumb())
+                            msg = "LIFECYCLE application error after TEST returned %s soffice_exit=%s %s" % (qual, format_exit_code(_office.soffice_exit_code(), "None"), format_lifecycle_breadcrumb())
                         else:
                             msg = "LIFECYCLE office dead after TEST returned %s %s" % (qual, format_lifecycle_breadcrumb())
                         _fail_dead_office(idx, qual, test_line, dead_exc, msg)
@@ -1260,10 +1260,10 @@ def run_all_tests(ctx: Any) -> str:
 
         if not options.use_user_profile:
             try:
-                _progress_verbose("KEEPER load start target=_blank hidden=True python_pid=%s soffice=%s" % (os.getpid(), _soffice_pids()))
+                _progress_verbose("KEEPER load start target=_blank hidden=True python_pid=%s soffice=%s" % (os.getpid(), soffice_pids()))
                 keeper_doc = _open_keeper(ctx)
                 keeper_uid = str(getattr(keeper_doc, "RuntimeUID", None) or "-")
-                _progress_verbose("KEEPER load done ok=%s uid=%s python_pid=%s soffice=%s" % (keeper_doc is not None, keeper_uid, os.getpid(), _soffice_pids()))
+                _progress_verbose("KEEPER load done ok=%s uid=%s python_pid=%s soffice=%s" % (keeper_doc is not None, keeper_uid, os.getpid(), soffice_pids()))
             except Exception as e:
                 log.warning("run_all_tests: could not create keeper document: %s", e)
                 if _is_uno_bridge_disposed(e):
@@ -1311,7 +1311,7 @@ def run_all_tests(ctx: Any) -> str:
 
             bare_err: str | None = None
             if options.filters:
-                expanded, bare_err = _expand_bare_test_filters(options.filters, test_candidates, repo_root)
+                expanded, bare_err = expand_bare_test_filters(options.filters, test_candidates, repo_root)
                 if bare_err:
                     test_candidates = []
                 else:
@@ -1320,9 +1320,9 @@ def run_all_tests(ctx: Any) -> str:
             if options.shard and test_candidates:
                 # Pack the full discovered set first so ``--shard N`` plus a name
                 # filter matches the CI assignment, then apply filters.
-                shard_of = _uno_shards_for([os.path.relpath(path, repo_root).replace(os.sep, "/") for path in test_candidates])
+                shard_of = uno_shards_for([os.path.relpath(path, repo_root).replace(os.sep, "/") for path in test_candidates])
                 test_candidates = [path for path in test_candidates if shard_of[os.path.relpath(path, repo_root).replace(os.sep, "/")] == options.shard]
-            test_candidates = [path for path in test_candidates if _module_matches_filters(path, options.filters)]
+            test_candidates = [path for path in test_candidates if module_matches_filters(path, options.filters)]
 
             if not test_candidates:
                 reason = bare_err or ("No native test suites matched filters %r" % (options.filters,) if options.filters else "No native test suites found under %s" % tests_root)
@@ -1394,7 +1394,7 @@ def run_all_tests(ctx: Any) -> str:
                         # Windows headless uses the "win" VCL plugin (real HWND/GDI quotas);
                         # sample before consume_recycle_request so this describes the office that ran the suite.
                         if sys.platform == "win32" and not office.urp_bridge_dead:
-                            _progress("OFFICE RESOURCES after %s %s" % (suite_name, _soffice_resources_note()))
+                            _progress("OFFICE RESOURCES after %s %s" % (suite_name, soffice_resources_note()))
                         aborted = _OFFICE_ABORT_RECYCLE in office.recycle_reasons
                         reason = office.consume_recycle_request()
                         if reason:
@@ -1544,7 +1544,7 @@ def main() -> int:
         print("  (%s: %s)" % (type(exc).__name__, exc), flush=True)
         return 1
 
-    _office.options.filters = _parse_cli_args(sys.argv[1:], _office.options)
+    _office.options.filters = parse_cli_args(sys.argv[1:], _office.options)
 
     # WRITERAGENT_TESTING only short-circuits MainThread inline execution; it does
     # NOT disable Layer A (WRITERAGENT_UNO_THREAD_GUARD). Use make lo-test-threadguard

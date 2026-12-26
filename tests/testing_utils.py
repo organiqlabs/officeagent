@@ -346,11 +346,11 @@ def _reraise_native_open_failure(exc: BaseException, factory_url: str, pre_open:
 
 def _log_close_doc_failure(exc: BaseException) -> None:
     """Log (do not re-raise) a dispose during ``close_doc`` so the trail is named."""
-    from plugin.testing_runner import _is_uno_bridge_disposed, _progress, _soffice_pids, format_lifecycle_breadcrumb
+    from plugin.testing_runner import _is_uno_bridge_disposed, _progress, soffice_pids, format_lifecycle_breadcrumb
 
     if not _is_uno_bridge_disposed(exc):
         return
-    _progress("LIFECYCLE close_doc dispose pids=%s %s" % (_soffice_pids(), format_lifecycle_breadcrumb()))
+    _progress("LIFECYCLE close_doc dispose pids=%s %s" % (soffice_pids(), format_lifecycle_breadcrumb()))
 
 
 def _log_office_health_after_close(ctx, doc_type: str) -> None:
@@ -360,7 +360,7 @@ def _log_office_health_after_close(ctx, doc_type: str) -> None:
     (or a delayed crash) kills URP, the next factory open is the named victim.
     This probe prints at close time. It does not restart office or skip tests.
     """
-    from plugin.testing_runner import _is_uno_bridge_disposed, _progress, _soffice_pids, format_lifecycle_breadcrumb
+    from plugin.testing_runner import _is_uno_bridge_disposed, _progress, soffice_pids, format_lifecycle_breadcrumb
 
     try:
         from plugin.framework.uno_context import get_desktop
@@ -369,7 +369,7 @@ def _log_office_health_after_close(ctx, doc_type: str) -> None:
         desktop.getComponents()
     except Exception as exc:
         if _is_uno_bridge_disposed(exc):
-            _progress("LIFECYCLE office dead after close doc_type=%s pids=%s %s" % (doc_type, _soffice_pids(), format_lifecycle_breadcrumb()))
+            _progress("LIFECYCLE office dead after close doc_type=%s pids=%s %s" % (doc_type, soffice_pids(), format_lifecycle_breadcrumb()))
 
 
 def _default_native_doc_reuse(doc_type: str) -> bool:
@@ -1238,11 +1238,11 @@ class TestingFactory:
                 uid = ""
             # Check Math OLE mark from RuntimeUID only because supportsService/getDrawPages killed soffice.
             if _windows_should_skip_math_ole_close(uid):
-                from plugin.testing_runner import _progress_verbose as _progress, _soffice_pids
+                from plugin.testing_runner import _progress_verbose as _progress, soffice_pids
 
                 leftover_open = _windows_leftover_open()
                 reactivate_harness_keeper()
-                _progress("close_doc: skip math ole close (windows) uid=%s leftovers=%s keeper=%s pids=%s" % (uid or "-", leftover_open, _STATE.keeper_uid or "-", _soffice_pids()))
+                _progress("close_doc: skip math ole close (windows) uid=%s leftovers=%s keeper=%s pids=%s" % (uid or "-", leftover_open, _STATE.keeper_uid or "-", soffice_pids()))
                 return
             try:
                 is_writer = bool(doc.supportsService("com.sun.star.text.TextDocument") is True)

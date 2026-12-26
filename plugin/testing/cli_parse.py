@@ -100,7 +100,7 @@ def _paths_refer_to_same_uno_file(full_path: str, file_token: str) -> bool:
     return norm.endswith("/" + tok) or norm.endswith(tok)
 
 
-def _dotted_functions_for(full_path: str, filters: Sequence[str]) -> list[str] | None:
+def dotted_functions_for(full_path: str, filters: Sequence[str]) -> list[str] | None:
     """Function names from dotted selectors that target full_path, else None."""
     if not full_path:
         return None
@@ -132,7 +132,7 @@ def _bare_name_error(basename: str, hits: Sequence[str], repo_root: str) -> str:
     return f"{basename} matches more than one file; pass a path:\n{listed}"
 
 
-def _expand_bare_test_filters(filters: Sequence[str], candidates: Sequence[str], repo_root: str) -> tuple[list[str], str | None]:
+def expand_bare_test_filters(filters: Sequence[str], candidates: Sequence[str], repo_root: str) -> tuple[list[str], str | None]:
     """Resolve bare test_foo, test_foo.py, and test_foo.func1,func2 under tests/.
 
     Path selectors are left unchanged. A bare stem with no matching file is
@@ -173,7 +173,7 @@ def _expand_bare_test_filters(filters: Sequence[str], candidates: Sequence[str],
     return expanded, None
 
 
-def _test_function_filters(filters: Sequence[str]) -> list[str]:
+def function_name_filters(filters: Sequence[str]) -> list[str]:
     """Return CLI tokens that select tests (packet letter, case id, or ``test_*``).
 
     Skips path / ``*_uno`` module tokens. Packet letters are single A–Z;
@@ -196,7 +196,7 @@ def _test_function_filters(filters: Sequence[str]) -> list[str]:
     return names
 
 
-def _function_name_matches(name: str, filters: Sequence[str]) -> bool:
+def function_name_matches(name: str, filters: Sequence[str]) -> bool:
     """True if ``name`` matches any packet letter, case id, or ``test_*`` filter.
 
     Packet ``F`` matches ``test_f18_…`` / ``test_f3a_…`` but not ``test_foo``.
@@ -225,13 +225,13 @@ def _function_name_matches(name: str, filters: Sequence[str]) -> bool:
     return False
 
 
-def _module_matches_filters(full_path: str, filters: Sequence[str]) -> bool:
+def module_matches_filters(full_path: str, filters: Sequence[str]) -> bool:
     """True if this UNO file should load given CLI filters (path or test selector)."""
     if not filters:
         return True
     if any((parsed := _parse_dotted_selector(token)) is not None and _paths_refer_to_same_uno_file(full_path, parsed[0]) for token in filters):
         return True
-    func_filters = _test_function_filters(filters)
+    func_filters = function_name_filters(filters)
     path_filters = [f for f in filters if f not in func_filters]
     norm_full_path = full_path.replace("\\", "/")
     if any(token.replace("\\", "/") in norm_full_path for token in path_filters):
@@ -243,7 +243,7 @@ def _module_matches_filters(full_path: str, filters: Sequence[str]) -> bool:
     except OSError:
         return False
     for def_name in re.findall(r"(?m)^\s*def (test_\w*)", source):
-        if _function_name_matches(def_name, func_filters):
+        if function_name_matches(def_name, func_filters):
             return True
     return False
 
@@ -263,7 +263,7 @@ _DEMO_ONLY_UNO = frozenset({"test_demo_video_uno.py"})
 PROBE_DIR_PREFIX = "_wa_probe_"
 
 
-def _parse_cli_args(argv: Sequence[str], options: RunOptions) -> list[str]:
+def parse_cli_args(argv: Sequence[str], options: RunOptions) -> list[str]:
     """Split runner flags from suite filters.
 
     Mirror ``--user-profile`` into ``WRITERAGENT_UNO_USER_PROFILE`` as well.
