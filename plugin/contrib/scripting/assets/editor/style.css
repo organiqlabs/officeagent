@@ -19,7 +19,7 @@
   --oa-hover: #f3f4f6;
   --oa-active: #ebecf0;
   --oa-line: #d0d7de;
-  --oa-control-line: #6e7781;
+  --oa-control-line: #5c6670;
 
   /* Text */
   --oa-ink: #1f2328;
@@ -59,7 +59,7 @@ body.dark {
   --oa-hover: #3c3c3c;
   --oa-active: #454545;
   --oa-line: #3c3c3c;
-  --oa-control-line: #8b949e;
+  --oa-control-line: #aeb9c2;
 
   --oa-ink: #e6edf3;
   --oa-ink-muted: #9da5ae;
@@ -213,13 +213,13 @@ body.mode-run-script #btn-save:active {
 
 #btn-save-as {
   background-color: #f6f8fa;
-  border: 1px solid #6e7781;
+  border: 1px solid #5c6670;
   color: var(--oa-ink);
 }
 
 #btn-save-as:hover {
   background-color: #f3f4f6;
-  border-color: #6e7781;
+  border-color: #5c6670;
 }
 
 #btn-save-as:active {
@@ -228,13 +228,13 @@ body.mode-run-script #btn-save:active {
 
 body.dark #btn-save-as {
   background-color: #2d2d2d;
-  border-color: #8b949e;
+  border-color: #aeb9c2;
   color: var(--oa-ink);
 }
 
 body.dark #btn-save-as:hover {
   background-color: #3c3c3c;
-  border-color: #8b949e;
+  border-color: #aeb9c2;
 }
 
 body.dark #btn-save-as:active {
@@ -243,7 +243,7 @@ body.dark #btn-save-as:active {
 
 #btn-delete-script {
   background-color: #f6f8fa;
-  border: 1px solid #6e7781;
+  border: 1px solid #5c6670;
   color: var(--oa-danger);
 }
 
@@ -261,7 +261,7 @@ body.dark #btn-save-as:active {
 body.dark #btn-delete-script {
   color: #ff7b72;
   background-color: #2d2d2d;
-  border-color: #8b949e;
+  border-color: #aeb9c2;
 }
 
 body.dark #btn-delete-script:hover {
@@ -346,7 +346,7 @@ body.dark #btn-delete-script:active {
   font-size: 12px;
   color: var(--oa-ink);
   background: var(--oa-bg);
-  border: 1px solid #6e7781;
+  border: 1px solid #5c6670;
   border-radius: var(--oa-radius);
   outline: none;
   transition:
@@ -374,7 +374,7 @@ body.dark #btn-delete-script:active {
 body.dark #data-binding-input {
   color: var(--oa-ink);
   background: var(--oa-raised);
-  border-color: #8b949e;
+  border-color: #aeb9c2;
 }
 
 body.dark #data-binding-input::placeholder {
@@ -406,7 +406,7 @@ body.dark #data-binding-input:disabled {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.75 6 7.75l3-3' fill='none' stroke='%2357606a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
-  border: 1px solid #6e7781;
+  border: 1px solid #5c6670;
   border-radius: var(--oa-radius);
   outline: none;
   cursor: pointer;
@@ -437,7 +437,7 @@ body.dark #script-select {
   color: var(--oa-ink);
   background-color: #2d2d2d;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.75 6 7.75l3-3' fill='none' stroke='%239da5ae' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  border-color: #8b949e;
+  border-color: #aeb9c2;
 }
 
 body.dark #script-select:hover {
@@ -598,7 +598,7 @@ body.dark #editor {
   font-size: 13px;
   color: var(--oa-ink);
   background: var(--oa-bg);
-  border: 1px solid #6e7781;
+  border: 1px solid #5c6670;
   border-radius: var(--oa-radius);
   outline: none;
   transition:
@@ -696,7 +696,7 @@ body.dark .modal-body label {
 body.dark #new-script-name-input {
   color: #ffffff;
   background: var(--oa-hover);
-  border-color: #8b949e;
+  border-color: #aeb9c2;
 }
 
 body.dark #new-script-name-input:focus {

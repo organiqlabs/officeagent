@@ -64,9 +64,22 @@ def test_every_color_token_in_declarations_is_valid_hex():
         assert re.fullmatch(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})", token), token
 
 
+def test_control_line_token_meets_thin_stroke_contrast():
+    # The token backs the 1px borders of the base toolbar/modal buttons. As an
+    # informative thin stroke it must reach 4.5:1 against every fill it can sit
+    # on (rest/hover/active) and the adjacent chrome/background, both themes.
+    css = STYLE.read_text(encoding="utf-8")
+    light = _hex(_block(css, ":root"), "--oa-control-line")
+    for surface in ("#ffffff", "#f3f3f3", "#f6f8fa", "#f3f4f6", "#ebecf0"):
+        assert contrast_ratio(light, surface) >= 4.5, surface
+    dark = _hex(_block(css, "body.dark"), "--oa-control-line")
+    for surface in ("#1e1e1e", "#252526", "#2d2d2d", "#3c3c3c", "#454545"):
+        assert contrast_ratio(dark, surface) >= 4.5, surface
+
+
 def test_input_and_select_borders_meet_nontext_contrast():
-    # Control boundaries must reach 3:1 against every adjacent surface:
-    # the surrounding toolbar/card and the control's own fill.
+    # These 1px control boundaries must reach 4.5:1 against every adjacent
+    # surface: the surrounding toolbar/card and the control's own fill.
     css = STYLE.read_text(encoding="utf-8")
     cases = [
         ("#data-binding-input", ["#f3f3f3", "#ffffff"]),
@@ -79,11 +92,11 @@ def test_input_and_select_borders_meet_nontext_contrast():
     for selector, adjacent in cases:
         border = _border_hex(_block(css, selector))
         for surface in adjacent:
-            assert contrast_ratio(border, surface) >= 3.0, (selector, border, surface)
+            assert contrast_ratio(border, surface) >= 4.5, (selector, border, surface)
 
 
 def test_save_as_and_delete_button_borders_meet_nontext_contrast():
-    # Button boundaries must reach 3:1 against the toolbar and the button's own fill.
+    # These 1px button boundaries must reach 4.5:1 against the toolbar and the button's own fill.
     css = STYLE.read_text(encoding="utf-8")
     cases = [
         ("#btn-save-as", ["#f3f3f3", "#f6f8fa"]),
@@ -96,7 +109,7 @@ def test_save_as_and_delete_button_borders_meet_nontext_contrast():
     for selector, adjacent in cases:
         border = _border_hex(_block(css, selector))
         for surface in adjacent:
-            assert contrast_ratio(border, surface) >= 3.0, (selector, border, surface)
+            assert contrast_ratio(border, surface) >= 4.5, (selector, border, surface)
 
 
 def test_script_manager_group_wraps_at_narrow_widths():
