@@ -122,7 +122,11 @@ def writeragent_finish(
         log.exception("bootstrap failed while loading modules")
         bootstrap_mod.set_bootstrap_error(exc)
         # Module load failure marks uninitialized when no module loaded, so bootstrap can retry.
+        # Drop the half-built registries too: get_services()/get_tools() only retry
+        # bootstrap while the globals are None, so publishing them here would
+        # serve the half-built pair instead of the retry this branch promises.
         if not modules:
+            _clear_published()
             bootstrap_mod.mark_uninitialized()
             return
 
@@ -182,10 +186,10 @@ def bootstrap(ctx: Any | None = None, *, config_path: str | Path | None = None) 
 
 
 def bootstrap_complete() -> bool:
-    """Return True if bootstrap has fully completed and initialized."""
+    """Return True if bootstrap has fully completed and initialized without recorded failure."""
     from plugin import bootstrap as bootstrap_mod
 
-    return bootstrap_mod.bootstrap_initialized()
+    return bootstrap_mod.bootstrap_initialized() and bootstrap_mod.bootstrap_error() is None
 
 
 def get_services() -> Any:
@@ -218,6 +222,19 @@ def set_services(services: ServiceRegistry) -> None:
     """Publish the service registry that ``plugin.main`` bootstrap finish builds."""
     global _services
     _services = services
+
+
+def _clear_published() -> None:
+    """Drop the published registries and loaded-module list after a failed load.
+
+    Nothing has started when module loading fails outright, so clearing is
+    safe: the next lookup sees None globals and retries bootstrap instead of
+    serving the half-built services/tools pair.
+    """
+    global _services, _tools
+    _services = None
+    _tools = None
+    _modules.clear()
 
 
 def set_tools(tools: ToolRegistry) -> None:
