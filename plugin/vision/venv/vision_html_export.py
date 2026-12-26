@@ -40,15 +40,15 @@ _HTML_FRAGMENT_STYLE = """<style>
 body { font-family: Arial, sans-serif; line-height: 1.6; }
 h2 { font-size: 1.25em; font-weight: bold; margin: 0.75em 0 0.35em; }
 p { margin: 0.35em 0; }
-table { border-collapse: collapse; margin: 0.5em 0; width: 100%; border: 1px solid #ccc; }
-th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+table { border-collapse: collapse; margin: 0.5em 0; width: 100%; border: 1px solid #656d76; }
+th, td { border: 1px solid #656d76; padding: 6px 8px; text-align: left; }
 th { background-color: #f0f0f0; font-weight: bold; }
 </style>"""
 
 # StarWriter often ignores stylesheet table rules; HTML border="1" plus these
 # inline decls make gridlines and header chrome survive css-inline + import.
-_LO_TABLE_INLINE = "border-collapse: collapse; border: 1px solid #ccc;"
-_LO_CELL_BORDER_INLINE = "border: 1px solid #ccc;"
+_LO_TABLE_INLINE = "border-collapse: collapse; border: 1px solid #656d76;"
+_LO_CELL_BORDER_INLINE = "border: 1px solid #656d76;"
 _LO_TH_INLINE = "background-color: #f0f0f0; font-weight: bold;"
 
 _TABLE_OPEN_RE = re.compile(r"<table(\s[^>]*)?>", re.IGNORECASE)

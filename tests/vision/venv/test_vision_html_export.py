@@ -11,7 +11,29 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from plugin.vision.venv import vision_html_export as vhe
 from plugin.vision.venv.vision_html_export import augment_lo_body_paragraph_styles, augment_lo_heading_styles, augment_lo_table_styles, blocks_from_vision_result, convert_latex_delimiters_to_mathml, finalize_fragment, prepare_html_for_lo_import, promote_table_header_rows, tables_to_html
+
+
+def _contrast_ratio(foreground: str, background: str) -> float:
+    def luminance(hex_color: str) -> float:
+        digits = hex_color.lstrip("#")
+        channels = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    hi, lo = sorted((luminance(foreground), luminance(background)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_table_grid_borders_meet_thin_stroke_contrast():
+    # 1px informative strokes need 4.5:1 against both cell fills they touch.
+    border = re.search(r"solid\s+(#[0-9a-fA-F]{6})", vhe._LO_CELL_BORDER_INLINE)
+    assert border is not None
+    assert _contrast_ratio(border.group(1), "#ffffff") >= 4.5
+    assert _contrast_ratio(border.group(1), "#f0f0f0") >= 4.5
+    fragment_borders = re.findall(r"solid\s+(#[0-9a-fA-F]{6})", vhe._HTML_FRAGMENT_STYLE)
+    assert fragment_borders and all(b == border.group(1) for b in fragment_borders)
 
 
 def test_prepare_html_for_lo_import_inlines():
@@ -233,7 +255,7 @@ def test_augment_lo_table_styles_adds_border_and_header_chrome():
     out = augment_lo_table_styles(raw)
     assert 'border="1"' in out
     assert "border-collapse: collapse" in out
-    assert "1px solid #ccc" in out
+    assert "1px solid #656d76" in out
     assert "background-color: #f0f0f0" in out
     assert "font-weight: bold" in out
 
