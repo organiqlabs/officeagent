@@ -619,6 +619,10 @@ class ACPBackend(AgentBackend):
         self._model_warn_key: tuple[str, str] | None = None
         self._session_mode: str | None = None
         self._mode_warn_key: tuple[str, str] | None = None
+        # Named agent whose file body this session already carries as prompt
+        # prefix (or whose advertised mode the server has). A switch changes
+        # it, and the next prompt re-injects — first prompt only is the bug.
+        self._agent_prompt_applied: str | None = None
         self._load_config()
 
     def _resolve_binary(self, path_setting: str, args_str: str) -> str | None:
@@ -901,6 +905,7 @@ class ACPBackend(AgentBackend):
                 self._model_warn_key = None
                 self._session_mode = None
                 self._mode_warn_key = None
+                self._agent_prompt_applied = None
             log.debug("ACP session created: %s", self._session_id)
             self._select_session_mode(conn)
             self._select_session_model(conn)
@@ -998,6 +1003,13 @@ class ACPBackend(AgentBackend):
 
         pick = _mode_selection(choices, wanted)
         if pick is None:
+            # Named file agent the server does not advertise: it takes effect
+            # as system prompt on this prompt (see _build_prompt_blocks).
+            if self._named_agent_prompt(wanted):
+                with self._state_lock:
+                    if not self._slot_lost_locked(conn):
+                        self._session_mode = wanted
+                return
             log.warning("agent_backend.mode %r is not offered by %s in this session; keeping its current agent", wanted, self.display_name)
             with self._state_lock:
                 if not self._slot_lost_locked(conn):
@@ -1083,6 +1095,13 @@ class ACPBackend(AgentBackend):
                 return False
             pick = _mode_selection(choices, wanted)
             if pick is None:
+                # Named file agents the server does not advertise still switch:
+                # their body rides along as system prompt on the next prompt.
+                if self._named_agent_prompt(wanted):
+                    with self._state_lock:
+                        if not self._slot_lost_locked(conn):
+                            self._session_mode = wanted
+                    return True
                 log.warning("agent mode %r is not offered by %s in this session", wanted, self.display_name)
                 return False
             method, params, chosen = pick
@@ -1122,24 +1141,35 @@ class ACPBackend(AgentBackend):
         else:
             # Some agents concatenate text blocks with no separator, so our own blocks carry
             # the blank line and the user's text is sent unchanged.
-            if include_system and system_prompt:
-                effective_system = system_prompt
-                # Named OpenCode agents the server does not advertise as a
-                # switchable mode (e.g. subagent-mode files) still take effect:
-                # their file body becomes the system prompt prefix. Advertised
-                # modes skip this — the server applies that agent itself.
-                from plugin.framework.config import get_config
+            # Named OpenCode agents the server does not advertise as a
+            # switchable mode (e.g. subagent-mode files) take effect through
+            # their file body as system prompt prefix. This rides on the
+            # first prompt with the manual, and again on any prompt after the
+            # configured agent changed — switching mid-session must change
+            # the prompt on the fly, not only at session start. Advertised
+            # modes skip the body: the server applies that agent itself.
+            from plugin.framework.config import get_config
 
-                wanted_mode = str(get_config("agent_backend.mode") or "").strip()
-                if wanted_mode:
-                    with self._state_lock:
-                        choices = self._model_choices
-                    advertised = {value.casefold() for value, _name in (choices.mode_config_values or choices.modes)} | {name.casefold() for _value, name in (choices.mode_config_values or choices.modes)}
-                    if wanted_mode.casefold() not in advertised:
-                        agent_prompt = self._named_agent_prompt(wanted_mode)
-                        if agent_prompt:
-                            effective_system = f"{agent_prompt}\n\n{system_prompt}"
-                prompt_blocks.append({"type": "text", "text": f"{effective_system}\n\n"})
+            wanted_mode = str(get_config("agent_backend.mode") or "").strip()
+            agent_prompt = ""
+            if wanted_mode and wanted_mode.casefold() != (self._agent_prompt_applied or "").casefold():
+                with self._state_lock:
+                    choices = self._model_choices
+                offered = choices.mode_config_values or choices.modes
+                advertised = {value.casefold() for value, _name in offered} | {name.casefold() for _value, name in offered}
+                if wanted_mode.casefold() in advertised:
+                    self._agent_prompt_applied = wanted_mode
+                else:
+                    agent_prompt = self._named_agent_prompt(wanted_mode)
+                    if agent_prompt:
+                        self._agent_prompt_applied = wanted_mode
+            if agent_prompt and include_system and system_prompt:
+                prompt_blocks.append({"type": "text", "text": f"{agent_prompt}\n\n{system_prompt}\n\n"})
+                included_manual = True
+            elif agent_prompt:
+                prompt_blocks.append({"type": "text", "text": f"{agent_prompt}\n\n"})
+            elif include_system and system_prompt:
+                prompt_blocks.append({"type": "text", "text": f"{system_prompt}\n\n"})
                 included_manual = True
             if document_url:
                 prompt_blocks.append({"type": "text", "text": f"Document URL: {document_url}\n\n"})
@@ -1342,6 +1372,7 @@ class ACPBackend(AgentBackend):
         self._model_warn_key = None
         self._session_mode = None
         self._mode_warn_key = None
+        self._agent_prompt_applied = None
 
     def _cancel_pending_permissions(self) -> None:
         """Answer every outstanding permission with the ACP ``cancelled`` outcome.

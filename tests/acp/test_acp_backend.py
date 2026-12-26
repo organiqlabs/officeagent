@@ -383,6 +383,7 @@ def _bare_backend(cls: type = ACPBackend, *, display_name: str = "Test", binary_
     backend._model_warn_key = None
     backend._session_mode = None
     backend._mode_warn_key = None
+    backend._agent_prompt_applied = None
     backend.display_name = display_name
     backend.binary_name = binary_name
     for key, value in attrs.items():
@@ -2473,6 +2474,68 @@ class TestSessionModelSelection:
             blocks, _included = backend._build_prompt_blocks("hi", system_prompt="SYS")
             assert blocks[0]["text"].startswith("SYS")
             assert "PLANBODY" not in blocks[0]["text"]
+
+    def test_named_agent_prompt_changes_on_mid_session_switch(self, tmp_path):
+        agents = tmp_path / "agents"
+        agents.mkdir()
+        (agents / "ResearchSoftwareEngineer.md").write_text('---\ndescription: "Research Software Engineer"\n---\nPERSONA BODY\n', encoding="utf-8")
+        (agents / "probabilist.md").write_text("---\nname: probabilist\n---\nPROBABILIST BODY\n", encoding="utf-8")
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        backend._model_choices = _model_choices(
+            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
+        )
+        cfg = {"mode": "ResearchSoftwareEngineer"}
+
+        def fake_get_config(key, default=None):
+            return cfg.get("mode", "") if key == "agent_backend.mode" else default
+
+        with (
+            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
+            patch("plugin.framework.config.get_config", side_effect=fake_get_config),
+        ):
+            blocks, _included = backend._build_prompt_blocks("hi", system_prompt="SYS", include_system=True)
+            assert blocks[0]["text"].startswith("PERSONA BODY")
+
+            # Mid-session switch: include_system is False now, but the new
+            # agent's prompt must still ride along on this very prompt.
+            cfg["mode"] = "probabilist"
+            blocks, _included = backend._build_prompt_blocks("again", system_prompt="SYS", include_system=False)
+            texts = [block["text"] for block in blocks]
+            assert any("PROBABILIST BODY" in text for text in texts)
+            assert not any("PERSONA BODY" in text for text in texts)
+
+            # Unchanged selection: no duplicate injection.
+            blocks, _included = backend._build_prompt_blocks("third", system_prompt="SYS", include_system=False)
+            assert not any("PROBABILIST BODY" in block["text"] for block in blocks)
+
+            # Advertised mode: the server applies it; no client-side body.
+            cfg["mode"] = "plan"
+            blocks, _included = backend._build_prompt_blocks("fourth", system_prompt="SYS", include_system=False)
+            assert not any("PROBABILIST BODY" in block["text"] for block in blocks)
+
+    def test_set_agent_mode_accepts_named_not_advertised_agent(self, tmp_path):
+        agents = tmp_path / "agents"
+        agents.mkdir()
+        (agents / "ResearchSoftwareEngineer.md").write_text('---\ndescription: "Research Software Engineer"\n---\nPERSONA BODY\n', encoding="utf-8")
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        backend._conn = conn
+        backend._session_id = "sess-oc"
+        backend._model_choices = _model_choices(
+            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
+        )
+        calls: list[tuple[str, dict]] = []
+        conn.send_request.side_effect = lambda method, params=None, timeout=120: calls.append((method, params or {})) or {}
+
+        with (
+            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
+            patch("plugin.framework.config.get_config", side_effect=lambda key: "ResearchSoftwareEngineer" if key == "agent_backend.mode" else ""),
+        ):
+            assert backend.set_agent_mode("ResearchSoftwareEngineer") is True
+            assert backend.current_agent_mode() == "ResearchSoftwareEngineer"
+        assert calls == []
 
     def test_stopped_during_model_switch_raises_turn_stopped_and_retries_next_send(self):
         backend = _antigravity_backend()
