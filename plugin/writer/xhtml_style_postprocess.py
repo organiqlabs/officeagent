@@ -1927,23 +1927,11 @@ class _SemanticTransformer(HtmlPassthroughParser):
             list_unnumbered = True
         return list_style, list_id, list_level, list_unnumbered, list_restart
 
-    def _rewrite_block(
-        self,
-        raw: str,
-        attrs: list[tuple[str, str | None]],
-        *,
-        in_list: bool = False,
-        list_continuation: bool = False,
-    ) -> str:
-        # crosshair: off
-        classes = _attr_value(attrs, "class")
-        cls_list = classes.split()
+    def _resolve_paragraph_style(self, suffix: str | None) -> tuple[str | None, str | None, str]:
+        """Dialog token, ambiguous-name fallback, and direct CSS overrides for one block suffix."""
         token = None
         ambig_odf_name = None
         para_css = ""
-        # A list paragraph in a cell has a bare class too, but no place in the body's list walk.
-        raw_suffix = _block_style_suffix(cls_list, in_list=in_list or self._block_stack[-1].in_list)
-        suffix = raw_suffix if self._table_depth == 0 else None
         if suffix is not None:
             token, ambig_odf_name = self._paragraph_token(suffix)
             # Only automatic styles carry direct overrides; a named style (including one
@@ -1959,6 +1947,23 @@ class _SemanticTransformer(HtmlPassthroughParser):
                     and "box" not in self._open
                 ):
                     para_css = self._resolve_para_char_bg(para_css)
+        return token, ambig_odf_name, para_css
+
+    def _rewrite_block(
+        self,
+        raw: str,
+        attrs: list[tuple[str, str | None]],
+        *,
+        in_list: bool = False,
+        list_continuation: bool = False,
+    ) -> str:
+        # crosshair: off
+        classes = _attr_value(attrs, "class")
+        cls_list = classes.split()
+        # A list paragraph in a cell has a bare class too, but no place in the body's list walk.
+        raw_suffix = _block_style_suffix(cls_list, in_list=in_list or self._block_stack[-1].in_list)
+        suffix = raw_suffix if self._table_depth == 0 else None
+        token, ambig_odf_name, para_css = self._resolve_paragraph_style(suffix)
         list_style, list_id, list_level, list_unnumbered, list_restart = self._resolve_list_metadata(
             classes, cls_list, raw, suffix=suffix, ambig_odf_name=ambig_odf_name,
             in_list=in_list, list_continuation=list_continuation,
