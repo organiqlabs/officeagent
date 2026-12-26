@@ -313,7 +313,7 @@ class IndexesUpdateAll(ToolWriterIndexBase):
 def _contained(text: Any, outer: Any, inner: Any) -> bool:
     """True when *inner* lies entirely inside *outer*."""
     # Probes degrade; a disposed document must not read as an empty result.
-    return uno_read(lambda: (int(text.compareRegionStarts(outer.getStart(), inner.getStart())) >= 0 and int(text.compareRegionEnds(inner.getEnd(), outer.getEnd())) != -1), False)
+    return uno_read(lambda: int(text.compareRegionStarts(outer.getStart(), inner.getStart())) >= 0 and int(text.compareRegionEnds(inner.getEnd(), outer.getEnd())) != -1, False)
 
 
 def _entry_before(found: Any, content: str) -> tuple[str, str]:

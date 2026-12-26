@@ -292,7 +292,7 @@ def restore_host_para_props(model: Any, new_elems: Iterable[Any], hosts: Sequenc
             to_reset = [name for name, stamp_val in stamped.items() if name not in target_props and name not in explicit_uno and name in current and current[name] == stamp_val]
             reset_set = set(to_reset)
             if to_reset:
-                reset_para_props_preserving_siblings(para, to_reset, should_keep=lambda sib, val: (sib not in target_props and (sib in explicit_uno or val != stamped.get(sib))))
+                reset_para_props_preserving_siblings(para, to_reset, should_keep=lambda sib, val: sib not in target_props and (sib in explicit_uno or val != stamped.get(sib)))
             shared_with_touched = {p for g in _SHARED_ITEM_GROUPS if g & (explicit_uno | reset_set) for p in g}
             writes: dict[str, Any] = {}
             style_values: dict[str, Any] | None = None

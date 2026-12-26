@@ -112,7 +112,7 @@ def jsonrpc_failure(req_id: RequestId, code: int, message: str, data: Any | None
     return {"jsonrpc": "2.0", "id": req_id, "error": err}
 
 
-@deal.pre(lambda protocol_version, server_version, instructions: ((not isinstance(protocol_version, str) or str_bounded(protocol_version, DEAL_MAX_TOKEN)) and str_bounded(server_version, DEAL_MAX_TOKEN) and str_bounded(instructions, DEAL_MAX_SOURCE)))
+@deal.pre(lambda protocol_version, server_version, instructions: (not isinstance(protocol_version, str) or str_bounded(protocol_version, DEAL_MAX_TOKEN)) and str_bounded(server_version, DEAL_MAX_TOKEN) and str_bounded(instructions, DEAL_MAX_SOURCE))
 @deal.post(lambda result: isinstance(result, dict) and "protocolVersion" in result and "capabilities" in result)
 def initialize_result(*, protocol_version: str, server_version: str, instructions: str) -> dict[str, Any]:
     return {

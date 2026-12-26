@@ -657,10 +657,12 @@ def _uniform_column_kind(kinds: list[str]) -> str | None:
 
 
 @deal.pre(
-    lambda envelope, *_unused, ncols=0, **__: _deal_wire_dict_ok(envelope)
-    and isinstance(ncols, int)
-    # Same Calc column cap as _deal_product_grid_ok (pack), so every width pack accepts is in domain here.
-    and 0 <= ncols <= DEAL_MAX_COL_INDEX + 1
+    lambda envelope, *_unused, ncols=0, **__: (
+        _deal_wire_dict_ok(envelope)
+        and isinstance(ncols, int)
+        # Same Calc column cap as _deal_product_grid_ok (pack), so every width pack accepts is in domain here.
+        and 0 <= ncols <= DEAL_MAX_COL_INDEX + 1
+    )
 )
 def envelope_column_kinds(envelope: dict[str, Any], *, ncols: int) -> list[str]:
     """Per-column unpack kinds from wire ``column_kinds``."""

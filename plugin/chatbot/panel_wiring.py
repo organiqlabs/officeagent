@@ -356,7 +356,7 @@ def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
             from plugin.chatbot.rich_text_control import RichTextControlListener, log_rich_control_context
 
             rich_control_listener = RichTextControlListener(
-                self.ctx, root_window, controls["response"], lambda rc: setup_rich_control_ready(self, root_window, controls, initial_mode, model, rc), restore_focus=_restore_focus, placeholder_rect_fn=lambda: (_resize.last_response_rect if _resize else None)
+                self.ctx, root_window, controls["response"], lambda rc: setup_rich_control_ready(self, root_window, controls, initial_mode, model, rc), restore_focus=_restore_focus, placeholder_rect_fn=lambda: _resize.last_response_rect if _resize else None
             )
             self._rich_control_listener = rich_control_listener
             root_window.addWindowListener(rich_control_listener)

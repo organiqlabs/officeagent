@@ -42,11 +42,9 @@ def detect_sandbox() -> str | None:
 # Hypothesis and venv-path tests pass Unicode argv/paths; ascii_bounded would reject them.
 # Argv uses DEAL_MAX_ARGV (venv -c probes are longer than DEAL_MAX_PATH filesystem caps).
 @deal.pre(
-    lambda cmd, env=None, cwd=None, watch_bus=False: isinstance(cmd, list)
-    and len(cmd) <= DEAL_MAX_CMD_ARGS
-    and all(str_bounded(x, DEAL_MAX_ARGV) for x in cmd)
-    and (env is None or (isinstance(env, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in env.items())))
-    and (cwd is None or isinstance(cwd, str))
+    lambda cmd, env=None, cwd=None, watch_bus=False: (
+        isinstance(cmd, list) and len(cmd) <= DEAL_MAX_CMD_ARGS and all(str_bounded(x, DEAL_MAX_ARGV) for x in cmd) and (env is None or (isinstance(env, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in env.items()))) and (cwd is None or isinstance(cwd, str))
+    )
 )
 @deal.post(lambda result: isinstance(result, list) and all(isinstance(x, str) for x in result))
 @deal.ensure(lambda cmd, env=None, cwd=None, watch_bus=False, result=None: isinstance(result, list) and len(result) >= len(cmd) and (result[-len(cmd) :] == cmd if cmd else True))

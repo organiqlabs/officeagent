@@ -798,7 +798,7 @@ def clear_stamped_style_attrs(model: Any, text_obj: Any, start: Any, end: Any | 
                             to_reset = [name for (name, val), cur_val in zip(direct_diff, para.getPropertyValues(direct_names)) if cur_val == val]
                             if to_reset:
                                 own_runs = _run_char_props(para, [n for n in to_reset if n.startswith("Char")])
-                                reset_para_props_preserving_siblings(para, to_reset, should_keep=lambda sib, val: (p_style is not None and val != p_style.getPropertyValue(sib)))
+                                reset_para_props_preserving_siblings(para, to_reset, should_keep=lambda sib, val: p_style is not None and val != p_style.getPropertyValue(sib))
                                 for run, props in own_runs:
                                     set_para_props(run, props)
 

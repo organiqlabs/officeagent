@@ -157,6 +157,10 @@ exclude = [
   "site-packages",
 ]
 extend-exclude = [
+  # Vendored copies and archived references are outside the gate paths
+  # (plugin tests scripts compute_service); keep bare `ruff check .` aligned.
+  "contrib",
+  "docs/archive",
   "plugin/contrib/calc_formula_parser",
   "plugin/contrib/cdp",
   "plugin/contrib/fstype_network",
