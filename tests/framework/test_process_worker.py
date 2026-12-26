@@ -23,14 +23,18 @@ from tests.harness.strip_bundle import skip_if_release_build
 
 
 class _Pipe:
-    def __init__(self, name: str, events: list[str]) -> None:
+    def __init__(self, name: str = "pipe", events: list[str] | None = None) -> None:
         self.name = name
         self.events = events
         self.closed = False
 
     def close(self) -> None:
         self.closed = True
-        self.events.append(self.name)
+        if self.events is not None:
+            self.events.append(self.name)
+
+
+_PIPE_UNSET = object()
 
 
 class _Proc:
@@ -41,15 +45,26 @@ class _Proc:
         stuck: bool = False,
         events: list[str] | None = None,
         on_kill: threading.Event | None = None,
+        returncode: int | None = None,
+        wait_returncode: int = -9,
+        kill_returncode: int | None = None,
+        on_wait: Any = None,
+        stdin: Any = _PIPE_UNSET,
+        stdout: Any = _PIPE_UNSET,
+        stderr: Any = _PIPE_UNSET,
     ) -> None:
         self.pid = pid
         self.stuck = stuck
         self.events: list[str] = [] if events is None else events
-        self.stdin = _Pipe("stdin", self.events)
-        self.stdout = _Pipe("stdout", self.events)
-        self.stderr = _Pipe("stderr", self.events)
-        self.returncode: int | None = None
+        self.stdin = _Pipe("stdin", self.events) if stdin is _PIPE_UNSET else stdin
+        self.stdout = _Pipe("stdout", self.events) if stdout is _PIPE_UNSET else stdout
+        self.stderr = _Pipe("stderr", self.events) if stderr is _PIPE_UNSET else stderr
+        self.returncode: int | None = returncode
+        self.wait_returncode = wait_returncode
+        self.kill_returncode = kill_returncode
+        self.on_wait = on_wait
         self.kills = 0
+        self.killed = False
         self.on_kill = on_kill
 
     def poll(self) -> int | None:
@@ -57,16 +72,22 @@ class _Proc:
 
     def kill(self) -> None:
         self.kills += 1
+        self.killed = True
         self.events.append("kill")
+        if self.kill_returncode is not None:
+            self.returncode = self.kill_returncode
         if self.on_kill is not None:
             self.on_kill.set()
 
     def wait(self, timeout: float | None = None) -> int:
         self.events.append("wait")
+        if self.on_wait is not None:
+            self.on_wait()
         if self.stuck:
             raise subprocess.TimeoutExpired(cmd=["proc"], timeout=timeout or 1.0)
-        self.returncode = -9
-        return -9
+        if self.returncode is None:
+            self.returncode = self.wait_returncode
+        return self.returncode
 
 
 def _child(
@@ -384,25 +405,7 @@ def test_respawn_discards_child_when_shutdown_wins_during_popen(monkeypatch: pyt
     worker = BaseProcessWorker(1, "unused.py")
     monkeypatch.setattr(BaseProcessWorker, "respawn", original_respawn)
 
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 4242
-            self.stdin = None
-            self.stdout = None
-            self.stderr = None
-            self.killed = False
-
-        def kill(self) -> None:
-            self.killed = True
-
-        def poll(self) -> int | None:
-            return 0 if self.killed else None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            return 0
-
-    proc = _Proc()
+    proc = _Proc(pid=4242, stdin=None, stdout=None, stderr=None, kill_returncode=0, wait_returncode=0)
     saw_pipe: list[bool] = []
 
     def _popen(*_args: object, **kwargs: object) -> _Proc:
@@ -842,25 +845,7 @@ def test_other_thread_kill_leaves_pipes_until_the_owner_leaves(monkeypatch: pyte
     """
     worker = _worker_without_spawn(monkeypatch)
 
-    class _Reaped:
-        def __init__(self) -> None:
-            self.pid = 3
-            self.stdin = _PipeEnd()
-            self.stdout = _PipeEnd()
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = 0
-            return 0
-
-    proc = _Reaped()
+    proc = _Proc(pid=3, wait_returncode=0)
     worker.process = proc  # type: ignore[assignment]
     child = worker.child
     assert child is not None
@@ -895,24 +880,7 @@ def test_abandoned_child_is_not_written_and_a_later_spawn_may_run(monkeypatch: p
     monkeypatch.setattr("plugin.framework.managed_subprocess._enqueue_reaper", lambda item: enqueued.append(item))
     worker = _worker_without_spawn(monkeypatch)
 
-    class _Stuck:
-        def __init__(self) -> None:
-            self.pid = 4
-            self.stdin = _PipeEnd()
-            self.stdout = _PipeEnd()
-            self.killed = False
-
-        def poll(self) -> None:
-            return None
-
-        def kill(self) -> None:
-            self.killed = True
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            raise subprocess.TimeoutExpired(cmd="stuck", timeout=1)
-
-    stuck = _Stuck()
+    stuck = _Proc(pid=4, stuck=True)
     worker.process = stuck  # type: ignore[assignment]
     assert worker.kill() is True
     assert stuck.killed
@@ -971,28 +939,6 @@ def _worker_without_spawn(monkeypatch: pytest.MonkeyPatch):
     return worker
 
 
-class _DeadChild:
-    """Already-exited child. ``wait`` is where a test spends the deadline."""
-
-    def __init__(self, on_wait) -> None:
-        self.pid = 9
-        self.stdin = None
-        self.stdout = None
-        self.stderr = None
-        self.on_wait = on_wait
-
-    def poll(self) -> int:
-        return 0
-
-    def kill(self) -> None:
-        return None
-
-    def wait(self, timeout: float | None = None) -> int:
-        del timeout
-        self.on_wait()
-        return 0
-
-
 def test_reap_past_deadline_does_not_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
     """A reap that leaves under a second does not start a new child.
 
@@ -1014,7 +960,7 @@ def test_reap_past_deadline_does_not_spawn(monkeypatch: pytest.MonkeyPatch) -> N
     def _spend() -> None:
         clock["t"] += 1.5
 
-    worker.process = _DeadChild(_spend)  # type: ignore[assignment]
+    worker.process = _Proc(pid=9, returncode=0, on_wait=_spend, stdin=None, stdout=None, stderr=None)  # type: ignore[assignment]
     res = worker.execute({"code": "result = 1"}, timeout_sec=2.0)
     assert res.get("code") == "EXECUTION_TIMEOUT"
     assert popen_calls == []
@@ -1029,28 +975,8 @@ def test_handshake_budget_is_time_left_after_reap(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", lambda: clock["t"])
     seen: list[float] = []
 
-    class _Proc:
-        pid = 4
-        stdin = object()
-        stdout = object()
-        stderr = None
-
-        def __init__(self) -> None:
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = 0
-            return 0
-
     def _popen(*_args: object, **_kwargs: object) -> _Proc:
-        return _Proc()
+        return _Proc(pid=4, stdin=object(), stdout=object(), stderr=None, wait_returncode=0)
 
     def _read(_stdout: object, timeout_sec: float, **_kwargs: object) -> dict[str, object]:
         seen.append(timeout_sec)
@@ -1064,7 +990,7 @@ def test_handshake_budget_is_time_left_after_reap(monkeypatch: pytest.MonkeyPatc
     def _spend() -> None:
         clock["t"] += 0.4
 
-    worker.process = _DeadChild(_spend)  # type: ignore[assignment]
+    worker.process = _Proc(pid=9, returncode=0, on_wait=_spend, stdin=None, stdout=None, stderr=None)  # type: ignore[assignment]
     deadline = Deadline(5.0)
     try:
         worker.respawn(deadline=deadline)
@@ -1085,27 +1011,7 @@ def test_popen_past_deadline_skips_handshake(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", lambda: clock["t"])
     reads: list[float] = []
 
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 4
-            self.stdin = object()
-            self.stdout = object()
-            self.stderr = None
-            self.killed = False
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.killed = True
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = -9
-            return -9
-
-    proc = _Proc()
+    proc = _Proc(pid=4, stdin=object(), stdout=object(), stderr=None)
 
     def _popen(*_args: object, **_kwargs: object) -> _Proc:
         clock["t"] += 3.0
@@ -1134,29 +1040,10 @@ def test_partial_handshake_timeout_logs_timeout(monkeypatch: pytest.MonkeyPatch,
     """
     from plugin.framework.ipc import IpcPartialFrameTimeout
 
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 7
-            self.stdin = object()
-            self.stdout = object()
-            self.stderr = None
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = -9
-            return -9
-
     def _read(*_args: object, **_kwargs: object) -> dict[str, object]:
         raise IpcPartialFrameTimeout("timeout mid-frame")
 
-    monkeypatch.setattr("plugin.framework.managed_subprocess.subprocess.Popen", lambda *_args, **_kwargs: _Proc())
+    monkeypatch.setattr("plugin.framework.managed_subprocess.subprocess.Popen", lambda *_args, **_kwargs: _Proc(pid=7, stdin=object(), stdout=object(), stderr=None))
     monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", _read)
     monkeypatch.setattr("plugin.framework.managed_subprocess.optimize_popen_pipes", lambda _proc: None)
     worker = _worker_without_spawn(monkeypatch)
@@ -1174,32 +1061,13 @@ def test_shutdown_handshake_is_not_a_spawn_error(monkeypatch: pytest.MonkeyPatch
     must log at INFO and emit no ERROR record.
     """
     skip_if_release_build("log.info stripped in release bundle")
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 7
-            self.stdin = object()
-            self.stdout = object()
-            self.stderr = None
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = -9
-            return -9
-
     worker = _worker_without_spawn(monkeypatch)
 
     def _read(*_args: object, **_kwargs: object) -> None:
         worker._shutting_down = True
         return None
 
-    monkeypatch.setattr("plugin.framework.managed_subprocess.subprocess.Popen", lambda *_args, **_kwargs: _Proc())
+    monkeypatch.setattr("plugin.framework.managed_subprocess.subprocess.Popen", lambda *_args, **_kwargs: _Proc(pid=7, stdin=object(), stdout=object(), stderr=None))
     monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", _read)
     monkeypatch.setattr("plugin.framework.managed_subprocess.optimize_popen_pipes", lambda _proc: None)
     with caplog.at_level(logging.INFO, logger="compute_service.worker"):
@@ -1220,49 +1088,12 @@ def test_reap_timeout_abandons_and_allows_another_spawn(monkeypatch: pytest.Monk
     enqueued: list[object] = []
     monkeypatch.setattr("plugin.framework.managed_subprocess._enqueue_reaper", lambda item: enqueued.append(item))
 
-    class _Stuck:
-        def __init__(self) -> None:
-            self.pid = 42
-            self.killed = False
-            self.stdin = None
-            self.stdout = None
-            self.stderr = None
-
-        def poll(self) -> None:
-            return None
-
-        def kill(self) -> None:
-            self.killed = True
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            raise subprocess.TimeoutExpired(cmd="stuck", timeout=1)
-
-    class _Ready:
-        def __init__(self) -> None:
-            self.pid = 43
-            self.stdin = object()
-            self.stdout = object()
-            self.stderr = None
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.returncode = -9
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = -9
-            return -9
-
     worker = _worker_without_spawn(monkeypatch)
-    stuck = _Stuck()
+    stuck = _Proc(pid=42, stuck=True, stdin=None, stdout=None, stderr=None)
     worker.process = stuck  # type: ignore[assignment]
-    ready = _Ready()
+    ready = _Proc(pid=43, stdin=object(), stdout=object(), stderr=None, kill_returncode=-9)
 
-    def _popen(*_args: object, **_kwargs: object) -> _Ready:
+    def _popen(*_args: object, **_kwargs: object) -> _Proc:
         return ready
 
     monkeypatch.setattr("plugin.framework.managed_subprocess.subprocess.Popen", _popen)
@@ -1287,37 +1118,11 @@ def test_reap_clears_the_slot_after_wait(monkeypatch: pytest.MonkeyPatch) -> Non
     """
     worker = _worker_without_spawn(monkeypatch)
 
-    class _Exited:
-        def __init__(self) -> None:
-            self.pid = 7
-            self.stdin = None
-            self.stdout = None
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = 0
-            return 0
-
-    child = _Exited()
+    child = _Proc(pid=7, stdin=None, stdout=None, stderr=None, wait_returncode=0)
     worker.process = child  # type: ignore[assignment]
     assert worker.kill() is True
     assert worker.process is None
     assert worker.child is None
-
-
-class _PipeEnd:
-    def __init__(self) -> None:
-        self.closed = False
-
-    def close(self) -> None:
-        self.closed = True
 
 
 def test_kill_closes_stdio_then_waits(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1332,26 +1137,7 @@ def test_kill_closes_stdio_then_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("plugin.framework.managed_subprocess._enqueue_reaper", lambda item: enqueued.append(item))
     worker = _worker_without_spawn(monkeypatch)
 
-    class _Reaped:
-        def __init__(self) -> None:
-            self.pid = 3
-            self.stdin = _PipeEnd()
-            self.stdout = _PipeEnd()
-            self.stderr = _PipeEnd()
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = 0
-            return 0
-
-    reaped = _Reaped()
+    reaped = _Proc(pid=3, wait_returncode=0)
     worker.process = reaped  # type: ignore[assignment]
     assert worker.kill() is True
     assert reaped.stdin.closed
@@ -1359,24 +1145,7 @@ def test_kill_closes_stdio_then_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     assert reaped.stderr.closed is False
     assert worker.process is None
 
-    class _Stuck:
-        def __init__(self) -> None:
-            self.pid = 4
-            self.stdin = _PipeEnd()
-            self.stdout = _PipeEnd()
-            self.stderr = _PipeEnd()
-
-        def poll(self) -> None:
-            return None
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            raise subprocess.TimeoutExpired(cmd="stuck", timeout=1)
-
-    stuck = _Stuck()
+    stuck = _Proc(pid=4, stuck=True)
     worker.process = stuck  # type: ignore[assignment]
     assert worker.kill() is True
     assert stuck.stdin.closed
@@ -1507,30 +1276,9 @@ def test_concurrent_respawn_keeps_one_child(monkeypatch: pytest.MonkeyPatch) -> 
     children: list[object] = []
     children_lock = threading.Lock()
 
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = id(self) & 0x7FFFFFFF
-            self.stdin = None
-            self.stdout = object()
-            self.stderr = None
-            self.killed = False
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.killed = True
-            self.returncode = -9
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            if self.returncode is None:
-                self.returncode = -9
-            return self.returncode
-
     def _popen(*_args: object, **_kwargs: object) -> _Proc:
-        proc = _Proc()
+        proc = _Proc(stdin=None, stdout=object(), stderr=None, kill_returncode=-9)
+        proc.pid = id(proc) & 0x7FFFFFFF
         with children_lock:
             children.append(proc)
             if len(children) == 1:
@@ -1582,28 +1330,8 @@ def test_handshake_crash_logs_the_drain_tail(monkeypatch: pytest.MonkeyPatch, ca
     worker = _worker_without_spawn(monkeypatch)
     tail = StderrTail()
 
-    class _Dead:
-        def __init__(self) -> None:
-            self.pid = 41
-            self.stdin = None
-            self.stdout = object()
-            self.stderr = object()
-            self.returncode: int | None = 1
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.returncode = -9
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            if self.returncode is None:
-                self.returncode = -9
-            return self.returncode
-
-    def _popen(*_args: object, **_kwargs: object) -> _Dead:
-        return _Dead()
+    def _popen(*_args: object, **_kwargs: object) -> _Proc:
+        return _Proc(pid=41, stdin=None, stdout=object(), stderr=object(), returncode=1, kill_returncode=-9)
 
     def _drain(_stream: object, **_kwargs: object) -> StderrTail:
         return tail
@@ -1642,35 +1370,13 @@ def test_respawn_failure_before_publish_leaves_the_other_child(monkeypatch: pyte
     calls_lock = threading.Lock()
     winner: dict[str, Any] = {}
 
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 77
-            self.stdin = None
-            self.stdout = object()
-            self.stderr = None
-            self.killed = False
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.killed = True
-            self.returncode = -9
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            if self.returncode is None:
-                self.returncode = -9
-            return self.returncode
-
     def _popen(*_args: object, **_kwargs: object) -> _Proc:
         with calls_lock:
             calls["n"] += 1
             mine = calls["n"]
         if mine == 1:
             assert second_queued.wait(timeout=2)
-            proc = _Proc()
+            proc = _Proc(pid=77, stdin=None, stdout=object(), stderr=None, kill_returncode=-9)
             winner["proc"] = proc
             return proc
         deadline = time.monotonic() + 2.0
@@ -1780,42 +1486,9 @@ def test_unpublished_child_that_survives_kill_is_abandoned(monkeypatch: pytest.M
     monkeypatch.setattr("plugin.framework.managed_subprocess._enqueue_reaper", lambda item: enqueued.append(item))
     worker = _worker_without_spawn(monkeypatch)
 
-    class _Live:
-        def __init__(self) -> None:
-            self.pid = 1
-            self.killed = False
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.killed = True
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            self.returncode = 0
-            return 0
-
-    class _Stuck:
-        def __init__(self) -> None:
-            self.pid = 99
-            self.stdin = None
-            self.stdout = None
-
-        def poll(self) -> None:
-            return None
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            raise subprocess.TimeoutExpired(cmd="stuck", timeout=1)
-
-    published = _Live()
+    published = _Proc(pid=1, wait_returncode=0)
     worker.process = published  # type: ignore[assignment]
-    loser = _child(_Stuck(), worker_name=worker.worker_name, worker_id=worker.worker_id)
+    loser = _child(_Proc(pid=99, stuck=True, stdin=None, stdout=None, stderr=None), worker_name=worker.worker_name, worker_id=worker.worker_id)
     assert worker._publish(loser) is not None
     assert loser.signal_from() is True
     assert enqueued == [loser.managed]
@@ -1831,15 +1504,9 @@ def test_fail_request_skips_stderr_when_it_does_not_kill(monkeypatch: pytest.Mon
     """
     worker = _worker_without_spawn(monkeypatch)
 
-    class _Proc:
-        pid = 3
-
-        def poll(self) -> None:
-            return None
-
     tail = StderrTail()
     tail._append("previous-child-tail\n")
-    worker.child = _child(_Proc(), worker_name=worker.worker_name, worker_id=worker.worker_id, tail=tail)
+    worker.child = _child(_Proc(pid=3), worker_name=worker.worker_name, worker_id=worker.worker_id, tail=tail)
     killed: list[bool] = []
 
     def _kill() -> bool:
@@ -1965,27 +1632,11 @@ def test_abandoned_diagnostic_does_not_join_the_drain(monkeypatch: pytest.Monkey
         def is_alive(self) -> bool:
             return True
 
-    class _Stuck:
-        def __init__(self) -> None:
-            self.pid = 42
-            self.stdin = None
-            self.stdout = None
-
-        def poll(self) -> None:
-            return None
-
-        def kill(self) -> None:
-            return None
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            raise subprocess.TimeoutExpired(cmd="stuck", timeout=1)
-
     tail = StderrTail()
     tail._append("still-running\n")
     tail.attach_thread(_Blocked())  # type: ignore[arg-type]
     worker = _worker_without_spawn(monkeypatch)
-    child = _child(_Stuck(), tail=tail, worker_name=worker.worker_name, worker_id=worker.worker_id)
+    child = _child(_Proc(pid=42, stuck=True, stdin=None, stdout=None, stderr=None), tail=tail, worker_name=worker.worker_name, worker_id=worker.worker_id)
     worker.child = child
     assert worker.kill() is True
     assert worker.child is None
@@ -2013,10 +1664,6 @@ def test_is_alive_snapshots_the_child(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     worker = _worker_without_spawn(monkeypatch)
 
-    class _Proc:
-        def poll(self) -> None:
-            return None
-
     worker.process = _Proc()  # type: ignore[assignment]
     loads = {"n": 0}
 
@@ -2033,20 +1680,10 @@ def test_is_alive_snapshots_the_child(monkeypatch: pytest.MonkeyPatch) -> None:
     assert loads["n"] == 1
 
 
-class _PolledDead:
-    """Child whose poll() already reaped it. is_alive must not clear process."""
-
-    def __init__(self) -> None:
-        self.pid = 4
-
-    def poll(self) -> int:
-        return 1
-
-
 def _dead_slot(monkeypatch: pytest.MonkeyPatch):
     """A published child whose poll() has already reaped it."""
     worker = _worker_without_spawn(monkeypatch)
-    child = _PolledDead()
+    child = _Proc(pid=4, returncode=1, stdin=None, stdout=None, stderr=None)
     worker.process = child  # type: ignore[assignment]
     return worker, child
 
@@ -2222,25 +1859,8 @@ def test_stuck_kill_drops_the_slot_after_one_signal(monkeypatch: pytest.MonkeyPa
     enqueued: list[object] = []
     monkeypatch.setattr("plugin.framework.managed_subprocess._enqueue_reaper", lambda item: enqueued.append(item))
 
-    class _Stuck:
-        def __init__(self) -> None:
-            self.pid = 42
-            self.kills = 0
-            self.stdin = None
-            self.stdout = None
-
-        def poll(self) -> None:
-            return None
-
-        def kill(self) -> None:
-            self.kills += 1
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            raise subprocess.TimeoutExpired(cmd="stuck", timeout=1)
-
     worker = _worker_without_spawn(monkeypatch)
-    child = _Stuck()
+    child = _Proc(pid=42, stuck=True, stdin=None, stdout=None, stderr=None)
     worker.process = child  # type: ignore[assignment]
     assert worker.kill() is True
     assert child.kills == 1
@@ -2274,29 +1894,9 @@ def test_unpicklable_payload_does_not_spawn(monkeypatch: pytest.MonkeyPatch) -> 
 def test_respawn_popen_kwargs_scrub_session_and_drain(monkeypatch: pytest.MonkeyPatch) -> None:
     recorded_kwargs: dict[str, Any] = {}
 
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 1
-            self.stdin = object()
-            self.stdout = object()
-            self.stderr = object()
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.returncode = -9
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            if self.returncode is None:
-                self.returncode = -9
-            return self.returncode
-
     def _fake_popen(_args: object, **kwargs: Any) -> _Proc:
         recorded_kwargs.update(kwargs)
-        return _Proc()
+        return _Proc(pid=1, stdin=object(), stdout=object(), stderr=object(), kill_returncode=-9)
 
     drain_calls: list[dict[str, Any]] = []
 
@@ -2331,30 +1931,10 @@ def test_respawn_popen_kwargs_scrub_session_and_drain(monkeypatch: pytest.Monkey
 
 
 def test_respawn_killed_after_ready_leaves_slot_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 1
-            self.stdin = object()
-            self.stdout = object()
-            self.stderr = object()
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.returncode = -9
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            if self.returncode is None:
-                self.returncode = -9
-            return self.returncode
-
     worker = BaseProcessWorker(1, "fake_script.py", worker_name="Budget", start=False)
 
     def _fake_popen(_args: object, **_kwargs: Any) -> _Proc:
-        return _Proc()
+        return _Proc(pid=1, stdin=object(), stdout=object(), stderr=object(), kill_returncode=-9)
 
     def _kill_on_ready(child: Child, *_args: Any, **_kwargs: Any) -> tuple[str, Any]:
         del child
@@ -2383,28 +1963,8 @@ def test_execute_checks_child_was_signaled_after_begin_io(monkeypatch: pytest.Mo
     from plugin.framework.managed_subprocess import ManagedSubprocess
     from plugin.framework.warm_child import Child
 
-    class _Proc:
-        def __init__(self) -> None:
-            self.pid = 4242
-            self.stdin = object()
-            self.stdout = object()
-            self.stderr = None
-            self.returncode: int | None = None
-
-        def poll(self) -> int | None:
-            return self.returncode
-
-        def kill(self) -> None:
-            self.returncode = -9
-
-        def wait(self, timeout: float | None = None) -> int:
-            del timeout
-            if self.returncode is None:
-                self.returncode = -9
-            return self.returncode
-
     worker = BaseProcessWorker(1, "fake_script.py", worker_name="Budget", start=False)
-    proc = _Proc()
+    proc = _Proc(pid=4242, stdin=object(), stdout=object(), stderr=None, kill_returncode=-9)
     managed = ManagedSubprocess(["fake"])
     managed._proc = proc  # type: ignore[assignment]
     child = Child(managed, worker_name="Budget", worker_id=1)
