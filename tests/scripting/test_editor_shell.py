@@ -533,18 +533,42 @@ def test_new_script_failure_keeps_script_and_text() -> None:
     assert saves == [("B", '# A simple script\nresult = "Hello from Python!"\n'), ("A", "a_edit")]
 
 
+_SCRIPT_TEMPLATE = '# A simple script\nresult = "Hello from Python!"\n'
+_FOCUS_JS = "backend.focus = () => {};\n"
+_HIDE_MODAL_JS = 'el("new-script-modal").classList.add("toolbar-hidden");\n'
+
+
+def _user_sections(scripts: dict) -> list:
+    return [{"id": "user", "title": "My Scripts", "scripts": scripts}]
+
+
+def _sent(out: dict, kind: str) -> list:
+    """Sent messages of one type from a shell scenario result."""
+    return [m for m in out["sent"] if isinstance(m, dict) and m.get("type") == kind]
+
+
+def _save_script_calls(out: dict) -> list:
+    return [(m["name"], m["code"]) for m in _sent(out, "save_script")]
+
+
+def _js_load_list_a(sections: list) -> str:
+    """Standard open-script-A preamble: load a0 selected as A, then the list that selects A."""
+    return (
+        'await deliver({type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"});\n'
+        f'await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections)}, selected_script_name: "A"}});\n'
+    )
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_new_script_shows_template_only_after_list() -> None:
-    template = '# A simple script\nresult = "Hello from Python!"\n'
-    sections_a = [{"id": "user", "title": "My Scripts", "scripts": {"A": "a0"}}]
-    sections_ab = [{"id": "user", "title": "My Scripts", "scripts": {"A": "a0", "B": template}}]
+    template = _SCRIPT_TEMPLATE
+    sections_a = _user_sections({"A": "a0"})
+    sections_ab = _user_sections({"A": "a0", "B": template})
 
     # 1. Success list switches to B with the template.
     ok_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_js_load_list_a(sections_a)}
         el("btn-new-script").click();
         el("new-script-name-input").value = "B";
         el("btn-new-script-create").click();
@@ -554,15 +578,20 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in ok_out["sent"] if isinstance(m, dict) and m.get("type") == "before"] == [{"type": "before", "value": "a0"}]
-    assert [m for m in ok_out["sent"] if isinstance(m, dict) and m.get("type") == "after"] == [{"type": "after", "value": template, "selected": "B"}]
+    assert _sent(ok_out, "before") == [{"type": "before", "value": "a0"}]
+    assert _sent(ok_out, "after") == [{"type": "after", "value": template, "selected": "B"}]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_typing_keeps_text_and_selection() -> None:
+    template = _SCRIPT_TEMPLATE
+    sections_a = _user_sections({"A": "a0"})
+    sections_ab = _user_sections({"A": "a0", "B": template})
 
     # 2. Typing while New is in flight keeps the typed text and leaves A selected.
     typed_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_js_load_list_a(sections_a)}
         el("btn-new-script").click();
         el("new-script-name-input").value = "B";
         el("btn-new-script-create").click();
@@ -572,14 +601,19 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in typed_out["sent"] if isinstance(m, dict) and m.get("type") == "after"] == [{"type": "after", "value": "a_typing", "selected": "A"}]
+    assert _sent(typed_out, "after") == [{"type": "after", "value": "a_typing", "selected": "A"}]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_unrelated_list_ignored_until_b_list() -> None:
+    template = _SCRIPT_TEMPLATE
+    sections_a = _user_sections({"A": "a0"})
+    sections_ab = _user_sections({"A": "a0", "B": template})
 
     # 3. Unrelated list first is ignored; later B list switches.
     unrelated_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_js_load_list_a(sections_a)}
         el("btn-new-script").click();
         el("new-script-name-input").value = "B";
         el("btn-new-script-create").click();
@@ -590,15 +624,19 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in unrelated_out["sent"] if isinstance(m, dict) and m.get("type") == "mid"] == [{"type": "mid", "value": "a0", "selected": "A"}]
-    assert [m for m in unrelated_out["sent"] if isinstance(m, dict) and m.get("type") == "after"] == [{"type": "after", "value": template, "selected": "B"}]
+    assert _sent(unrelated_out, "mid") == [{"type": "mid", "value": "a0", "selected": "A"}]
+    assert _sent(unrelated_out, "after") == [{"type": "after", "value": template, "selected": "B"}]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_timeout_save_targets_a() -> None:
+    template = _SCRIPT_TEMPLATE
+    sections_a = _user_sections({"A": "a0"})
 
     # 4. Error frame (timeout) then Save targets A with its own text.
     timeout_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_js_load_list_a(sections_a)}
         type("a_before_timeout");
         el("btn-new-script").click();
         await deliver({{type: "unsaved_choice", choice: "discard"}});
@@ -609,16 +647,18 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    timeout_saves = [(m["name"], m["code"]) for m in timeout_out["sent"] if isinstance(m, dict) and m.get("type") == "save_script"]
+    timeout_saves = _save_script_calls(timeout_out)
     assert timeout_saves == [("B", template), ("A", "a_before_timeout")]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_save_timeout_clears_pending_new() -> None:
+    sections_a = _user_sections({"A": "a0"})
 
     # 4b. Error frame during Yes-before-New save clears the pending slot so later New asks and late Save does not open New.
     save_timeout_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        el("new-script-modal").classList.add("toolbar-hidden");
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_HIDE_MODAL_JS}{_js_load_list_a(sections_a)}
         type("a_edit");
         el("btn-new-script").click();
         await deliver({{type: "unsaved_choice", choice: "save"}});
@@ -631,15 +671,20 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in save_timeout_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_after_save"] == [
+    assert _sent(save_timeout_out, "modal_after_save") == [
         {"type": "modal_after_save", "hidden": True}
     ]
-    assert len([m for m in save_timeout_out["sent"] if isinstance(m, dict) and m.get("type") == "ask_unsaved"]) == 2
+    assert len(_sent(save_timeout_out, "ask_unsaved")) == 2
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_empty_first_list_switches_on_success() -> None:
+    template = _SCRIPT_TEMPLATE
 
     # 5. Empty first list (no script selected) still switches to B on success.
     empty_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
+        {_FOCUS_JS}
         await deliver({{type: "load", mode: "run_script", code: "", selected_script_name: "", session_id: "s1"}});
         await deliver({{type: "scripts_list", session_id: "s1", sections: [], selected_script_name: ""}});
         el("btn-new-script").click();
@@ -650,14 +695,19 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in empty_out["sent"] if isinstance(m, dict) and m.get("type") == "after"] == [{"type": "after", "value": template, "selected": "B"}]
+    assert _sent(empty_out, "after") == [{"type": "after", "value": template, "selected": "B"}]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_load_follows_clears_pending() -> None:
+    template = _SCRIPT_TEMPLATE
+    sections_a = _user_sections({"A": "a0"})
+    sections_ab = _user_sections({"A": "a0", "B": template})
 
     # 6. load_follows (without load) and load (without load_follows) each clear pendingNew.
     lf_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_js_load_list_a(sections_a)}
         el("btn-new-script").click();
         el("new-script-name-input").value = "B";
         el("btn-new-script-create").click();
@@ -667,13 +717,18 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in lf_out["sent"] if isinstance(m, dict) and m.get("type") == "after"] == [{"type": "after", "value": "a0", "selected": "A"}]
+    assert _sent(lf_out, "after") == [{"type": "after", "value": "a0", "selected": "A"}]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_load_clears_pending() -> None:
+    template = _SCRIPT_TEMPLATE
+    sections_a = _user_sections({"A": "a0"})
+    sections_ab = _user_sections({"A": "a0", "B": template})
 
     load_clear_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_js_load_list_a(sections_a)}
         el("btn-new-script").click();
         el("new-script-name-input").value = "B";
         el("btn-new-script-create").click();
@@ -683,23 +738,17 @@ def test_new_script_shows_template_only_after_list() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in load_clear_out["sent"] if isinstance(m, dict) and m.get("type") == "after"] == [{"type": "after", "value": "a0", "selected": "A"}]
+    assert _sent(load_clear_out, "after") == [{"type": "after", "value": "a0", "selected": "A"}]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_new_script_prompts_when_dirty() -> None:
-    template = '# A simple script\nresult = "Hello from Python!"\n'
-    sections_a = [{"id": "user", "title": "My Scripts", "scripts": {"A": "a0"}}]
-    sections_a_saved = [{"id": "user", "title": "My Scripts", "scripts": {"A": "a_edit"}}]
-    sections_ab = [{"id": "user", "title": "My Scripts", "scripts": {"A": "a_edit", "B": template}}]
+    sections_a = _user_sections({"A": "a0"})
 
     # 1. Cancel keeps dirty edits and does not open the modal.
     cancel_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        el("new-script-modal").classList.add("toolbar-hidden");
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_HIDE_MODAL_JS}{_js_load_list_a(sections_a)}
         type("a_edit");
         el("btn-new-script").click();
         sent.push({{type: "modal_before", hidden: el("new-script-modal").classList.contains("toolbar-hidden")}});
@@ -708,25 +757,30 @@ def test_new_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in cancel_out["sent"] if isinstance(m, dict) and m.get("type") == "ask_unsaved"] == [
+    assert _sent(cancel_out, "ask_unsaved") == [
         {"type": "ask_unsaved", "name": "A"}
     ]
-    assert [m for m in cancel_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_before"] == [
+    assert _sent(cancel_out, "modal_before") == [
         {"type": "modal_before", "hidden": True}
     ]
-    assert [m for m in cancel_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_after"] == [
+    assert _sent(cancel_out, "modal_after") == [
         {"type": "modal_after", "hidden": True}
     ]
     assert cancel_out["dirty"] is True
     assert cancel_out["text"] == "a_edit"
 
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_dirty_save_opens_modal_then_creates() -> None:
+    template = _SCRIPT_TEMPLATE
+    sections_a = _user_sections({"A": "a0"})
+    sections_a_saved = _user_sections({"A": "a_edit"})
+    sections_ab = _user_sections({"A": "a_edit", "B": template})
+
     # 2. Save saves A first, opens modal once scripts_list confirms, then creates B.
     save_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        el("new-script-modal").classList.add("toolbar-hidden");
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_HIDE_MODAL_JS}{_js_load_list_a(sections_a)}
         type("a_edit");
         el("btn-new-script").click();
         await deliver({{type: "unsaved_choice", choice: "save"}});
@@ -739,25 +793,27 @@ def test_new_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in save_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_while_saving"] == [
+    assert _sent(save_out, "modal_while_saving") == [
         {"type": "modal_while_saving", "hidden": True}
     ]
-    assert [m for m in save_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_after_save"] == [
+    assert _sent(save_out, "modal_after_save") == [
         {"type": "modal_after_save", "hidden": False}
     ]
-    saves = [(m["name"], m["code"]) for m in save_out["sent"] if isinstance(m, dict) and m.get("type") == "save_script"]
+    saves = _save_script_calls(save_out)
     assert saves == [("A", "a_edit"), ("B", template)]
     assert save_out["text"] == template
     assert save_out["selectValue"] == "B"
     assert save_out["dirty"] is False
 
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_dirty_failed_save_keeps_modal_closed() -> None:
+    sections_a = _user_sections({"A": "a0"})
+
     # 3. Failed Save keeps modal closed and buffer dirty.
     fail_save_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        el("new-script-modal").classList.add("toolbar-hidden");
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_HIDE_MODAL_JS}{_js_load_list_a(sections_a)}
         type("a_edit");
         el("btn-new-script").click();
         await deliver({{type: "unsaved_choice", choice: "save"}});
@@ -766,19 +822,21 @@ def test_new_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in fail_save_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_after_fail"] == [
+    assert _sent(fail_save_out, "modal_after_fail") == [
         {"type": "modal_after_fail", "hidden": True}
     ]
     assert fail_save_out["dirty"] is True
     assert fail_save_out["text"] == "a_edit"
 
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_discard_then_cancel_keeps_edits() -> None:
+    sections_a = _user_sections({"A": "a0"})
+
     # 4. Discard then modal Cancel keeps edits and dirty state.
     discard_cancel_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        el("new-script-modal").classList.add("toolbar-hidden");
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_HIDE_MODAL_JS}{_js_load_list_a(sections_a)}
         type("a_edit");
         el("btn-new-script").click();
         await deliver({{type: "unsaved_choice", choice: "discard"}});
@@ -788,31 +846,37 @@ def test_new_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in discard_cancel_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_open"] == [
+    assert _sent(discard_cancel_out, "modal_open") == [
         {"type": "modal_open", "hidden": False}
     ]
-    assert [m for m in discard_cancel_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_closed"] == [
+    assert _sent(discard_cancel_out, "modal_closed") == [
         {"type": "modal_closed", "hidden": True}
     ]
     assert discard_cancel_out["dirty"] is True
     assert discard_cancel_out["text"] == "a_edit"
 
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_clean_opens_modal_directly() -> None:
+    sections_a = _user_sections({"A": "a0"})
+
     # 5. Clean buffer opens modal directly without ask_unsaved.
     clean_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        el("new-script-modal").classList.add("toolbar-hidden");
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_HIDE_MODAL_JS}{_js_load_list_a(sections_a)}
         el("btn-new-script").click();
         sent.push({{type: "modal_clean", hidden: el("new-script-modal").classList.contains("toolbar-hidden")}});
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in clean_out["sent"] if isinstance(m, dict) and m.get("type") == "ask_unsaved"] == []
-    assert [m for m in clean_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_clean"] == [
+    assert _sent(clean_out, "ask_unsaved") == []
+    assert _sent(clean_out, "modal_clean") == [
         {"type": "modal_clean", "hidden": False}
     ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_empty_yes_sets_error_status() -> None:
 
     # 6. Yes with no selected script sets an error status, keeps modal closed, and leaves New usable.
     empty_yes_out = _run_shell_scenario(
@@ -833,19 +897,22 @@ def test_new_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [m for m in empty_yes_out["sent"] if isinstance(m, dict) and m.get("type") == "after_empty_yes"] == [
+    assert _sent(empty_yes_out, "after_empty_yes") == [
         {"type": "after_empty_yes", "hidden": True, "isError": True}
     ]
-    assert [m for m in empty_yes_out["sent"] if isinstance(m, dict) and m.get("type") == "save_script"] == []
-    assert len([m for m in empty_yes_out["sent"] if isinstance(m, dict) and m.get("type") == "ask_unsaved"]) == 2
+    assert _sent(empty_yes_out, "save_script") == []
+    assert len(_sent(empty_yes_out, "ask_unsaved")) == 2
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_new_script_error_while_prompt_open_keeps_pending() -> None:
+    sections_a = _user_sections({"A": "a0"})
+    sections_a_saved = _user_sections({"A": "a_edit"})
 
     # 7. Unrelated error while ask_unsaved is open does not drop the pending action.
     open_box_error_out = _run_shell_scenario(
         f"""
-        backend.focus = () => {{}};
-        el("new-script-modal").classList.add("toolbar-hidden");
-        await deliver({{type: "load", mode: "run_script", code: "a0", selected_script_name: "A", session_id: "s1"}});
-        await deliver({{type: "scripts_list", session_id: "s1", sections: {json.dumps(sections_a)}, selected_script_name: "A"}});
+        {_FOCUS_JS}{_HIDE_MODAL_JS}{_js_load_list_a(sections_a)}
         type("a_edit");
         el("btn-new-script").click();
         await deliver({{type: "error", message: "run failed"}});
@@ -855,10 +922,10 @@ def test_new_script_prompts_when_dirty() -> None:
         """,
         include_scripts_manager=True,
     )
-    assert [(m["name"], m["code"]) for m in open_box_error_out["sent"] if isinstance(m, dict) and m.get("type") == "save_script"] == [
+    assert _save_script_calls(open_box_error_out) == [
         ("A", "a_edit")
     ]
-    assert [m for m in open_box_error_out["sent"] if isinstance(m, dict) and m.get("type") == "modal_after_err"] == [
+    assert _sent(open_box_error_out, "modal_after_err") == [
         {"type": "modal_after_err", "hidden": False}
     ]
 
