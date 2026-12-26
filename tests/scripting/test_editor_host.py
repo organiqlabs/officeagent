@@ -2451,6 +2451,40 @@ def test_terminate_during_send_does_not_raise_attributeerror():
     poll_started = threading.Event()
     unblock_poll = threading.Event()
 
+    class _SignalingLock:
+        """stdin lock that signals when an acquire actually contends for it.
+
+        send() holds the lock across poll(), so terminate() queues on
+        acquire() while send is blocked in poll: that contention event is
+        the deterministic proof the two operations overlap.
+        """
+
+        def __init__(self) -> None:
+            self._real = threading.Lock()
+            self.contended = threading.Event()
+
+        def acquire(self, *args: Any, **kwargs: Any) -> bool:
+            if self._real.locked():
+                self.contended.set()
+            return self._real.acquire(*args, **kwargs)
+
+        def release(self) -> None:
+            self._real.release()
+
+        def locked(self) -> bool:
+            return self._real.locked()
+
+        def __enter__(self) -> _SignalingLock:
+            self.acquire()
+            return self
+
+        def __exit__(self, *_args: Any) -> bool:
+            self.release()
+            return False
+
+    stdin_lock = _SignalingLock()
+    pe._stdin_lock = stdin_lock
+
     proc = MagicMock()
 
     def fake_poll():
@@ -2479,7 +2513,7 @@ def test_terminate_during_send_does_not_raise_attributeerror():
     t_send.start()
     assert poll_started.wait(timeout=5.0)
     t_term.start()
-    time.sleep(0.05)
+    assert stdin_lock.contended.wait(timeout=5.0)
     unblock_poll.set()
 
     t_send.join(timeout=5.0)
