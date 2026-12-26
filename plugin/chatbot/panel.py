@@ -401,11 +401,11 @@ class SendButtonListener(BaseActionListener):
         try:
             from plugin.framework.event_bus import get_event_bus
 
-            # get_tools() may have to bootstrap, and bootstrap only runs on the
-            # Python main thread. A Chat deck opened by an outside URP dispatch
-            # builds this listener on a PyUNO Dummy thread before bootstrap has
-            # run, and get_tools() raised BOOTSTRAP_OFF_THREAD here. Defer the
-            # MCP subscription to the main thread in that case.
+            # subscribe_mcp_events bootstraps explicitly, and bootstrap only
+            # runs on the Python main thread. A Chat deck opened by an outside
+            # URP dispatch builds this listener on a PyUNO Dummy thread before
+            # bootstrap has run; deferring the subscription to the main thread
+            # keeps that bootstrap legal.
             if self._events.mcp_subscribe_must_defer():
                 self._events.post_to_main(self._events.subscribe_mcp_events)
             else:

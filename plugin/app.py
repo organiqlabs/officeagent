@@ -2,8 +2,11 @@
 
 ``bind_writeragent`` stores the finish hook from the pythonloader exec module.
 ``plugin.main.bind()`` runs at pythonloader import and from the pytest autouse
-fixture in ``tests/conftest.py``. ``bootstrap()`` and ``get_tools()`` raise
-``WriterAgentException`` with code ``BOOTSTRAP_FAILED`` until that bind.
+fixture in ``tests/conftest.py``. ``bootstrap()`` raises
+``WriterAgentException`` with code ``BOOTSTRAP_FAILED`` until that bind, and
+``get_services()``/``get_tools()`` raise the same code until ``bootstrap()``
+has run: bootstrapping is explicit at entry points (Jobs.xcu, dispatch,
+panel/test hosts), never a getter side effect.
 
 Out-of-office hosts that run outside LibreOffice bind ``writeragent_finish``
 instead: it builds the same services, tools and modules with no UNO-only
@@ -193,17 +196,20 @@ def bootstrap_complete() -> bool:
 
 
 def get_services() -> Any:
+    """Return the published service registry.
+
+    Raises ``BOOTSTRAP_FAILED`` when ``bootstrap()`` has not run yet; this
+    getter never bootstraps on the caller's behalf.
+    """
     if _services is None:
-        bootstrap()
-    if _services is None:
-        raise WriterAgentException("Service registry is unavailable because bootstrap did not finish.", code="BOOTSTRAP_FAILED")
+        raise WriterAgentException("Service registry is unavailable because bootstrap has not run. Call bootstrap() first.", code="BOOTSTRAP_FAILED")
     return _services
 
 
 def services_or_none() -> ServiceRegistry | None:
     """Return the service registry if bootstrap has already built it, else None.
 
-    Unlike get_services(), this never starts bootstrap. Use it from code that has
+    Unlike get_services(), this never raises. Use it from code that has
     its own answer for "not bootstrapped yet" (pytest, or a module that loads
     before the writer module), so a lookup does not start the whole extension.
     """
@@ -211,10 +217,13 @@ def services_or_none() -> ServiceRegistry | None:
 
 
 def get_tools() -> ToolRegistry:
+    """Return the published tool registry.
+
+    Raises ``BOOTSTRAP_FAILED`` when ``bootstrap()`` has not run yet; this
+    getter never bootstraps on the caller's behalf.
+    """
     if _tools is None:
-        bootstrap()
-    if _tools is None:
-        raise WriterAgentException("Tool registry is unavailable because bootstrap did not finish.", code="BOOTSTRAP_FAILED")
+        raise WriterAgentException("Tool registry is unavailable because bootstrap has not run. Call bootstrap() first.", code="BOOTSTRAP_FAILED")
     return _tools
 
 
@@ -318,8 +327,11 @@ def dispatch_command(command: str) -> None:
 
 
 def get_menu_text(command: str) -> str | None:
-    """Get dynamic menu text for a command, or None for default."""
-    bootstrap()
+    """Get dynamic menu text for a command, or None for default.
+
+    Never bootstraps: before bootstrap no modules are loaded, so this
+    resolves to the static label (or None) immediately.
+    """
     mod, mod_name, action = _module_for_command(command)
     if not mod_name:
         return None
@@ -331,8 +343,7 @@ def get_menu_text(command: str) -> str | None:
 
 
 def get_menu_icon(command: str) -> str | None:
-    """Get dynamic icon prefix for a command, or None."""
-    bootstrap()
+    """Get dynamic icon prefix for a command, or None. Never bootstraps (see get_menu_text)."""
     mod, _mod_name, action = _module_for_command(command)
     if mod is None:
         return None

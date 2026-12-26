@@ -48,9 +48,11 @@ def call_options_provider(provider_path: str) -> Any:
     services = None
     try:
         # Lazy: LibrePy bundle boundary (LibrePy does not ship plugin.app).
-        from plugin.app import get_services
+        # services_or_none (never bootstraps): dialogs open after dispatch
+        # bootstrap, and providers that need services skip when it is None.
+        from plugin.app import services_or_none
 
-        services = get_services()
+        services = services_or_none()
     except ImportError:
         # LibrePy does not ship plugin.app; providers that need services skip.
         pass

@@ -46,7 +46,7 @@ def test_bootstrap_same_thread_reentry_returns(monkeypatch):
 
     called_reentrant = False
 
-    def mock_init_config(ctx=None):
+    def mock_init_config(ctx=None, config_path=None):
         nonlocal called_reentrant
         if not called_reentrant:
             called_reentrant = True
@@ -73,7 +73,7 @@ def test_bootstrap_load_modules_failure_resets_initialized(monkeypatch):
     """When load_modules raises, _bootstrap_state resets to UNINITIALIZED so bootstrap can be retried."""
     monkeypatch.setattr(main_thread, "is_current", lambda: True)
     monkeypatch.setattr("plugin.bootstrap.get_ctx", lambda: MagicMock())
-    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None: "")
+    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None, config_path=None: "")
     monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda ctx: None)
     monkeypatch.setattr("plugin.main.register_core_handlers", lambda: None)
     monkeypatch.setattr("plugin.bootstrap.set_package_extension_id", lambda extension_id: None)
@@ -108,7 +108,7 @@ def test_bootstrap_start_background_failure_keeps_initialized(monkeypatch):
     """When start_background raises after modules are loaded, _bootstrap_state stays INITIALIZED."""
     monkeypatch.setattr(main_thread, "is_current", lambda: True)
     monkeypatch.setattr("plugin.bootstrap.get_ctx", lambda: MagicMock())
-    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None: "")
+    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None, config_path=None: "")
     monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda ctx: None)
     core_handlers_mock = MagicMock()
     monkeypatch.setattr("plugin.main.register_core_handlers", core_handlers_mock)
@@ -137,7 +137,7 @@ def test_bootstrap_start_background_failure_isolates_modules(monkeypatch):
     """When one module's start_background raises, later modules still start their background work."""
     monkeypatch.setattr("plugin.framework.queue_executor.MainThread.on_python_main_thread", lambda: True)
     monkeypatch.setattr("plugin.bootstrap.get_ctx", lambda: MagicMock())
-    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None: "")
+    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None, config_path=None: "")
     monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda ctx: None)
     monkeypatch.setattr("plugin.bootstrap.set_package_extension_id", lambda extension_id: None)
     core_handlers_mock = MagicMock()
@@ -171,7 +171,7 @@ def test_bootstrap_eval_harness_skips_terminate_listener(monkeypatch):
     monkeypatch.setattr(main_thread, "is_current", lambda: True)
     fake_ctx = MagicMock()
     monkeypatch.setattr("plugin.bootstrap.get_ctx", lambda: fake_ctx)
-    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None: "")
+    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None, config_path=None: "")
     monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda ctx: None)
     monkeypatch.setattr("plugin.main.register_core_handlers", lambda: None)
     monkeypatch.setattr("plugin.bootstrap.set_package_extension_id", lambda extension_id: None)
@@ -385,7 +385,7 @@ def test_menu_update_subscriber_runs_in_background(monkeypatch):
     """menu:update subscriber must use run_in_background, not main.call."""
     monkeypatch.setattr(main_thread, "is_current", lambda: True)
     monkeypatch.setattr("plugin.bootstrap.get_ctx", lambda: MagicMock())
-    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None: "")
+    monkeypatch.setattr("plugin.framework.config.init_config", lambda ctx=None, config_path=None: "")
     monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda ctx: None)
     monkeypatch.setattr("plugin.framework.module_base.ModuleLoader.load_modules", lambda services: [])
     monkeypatch.setattr("plugin.main.register_core_handlers", lambda: None)

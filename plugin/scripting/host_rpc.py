@@ -402,7 +402,7 @@ def execute_tool(tool_name: str, args: dict[str, Any] | None = None, *, caller: 
         try:
             # Lazy (LibrePy bundle): plugin.app and ToolContext are omitted in LibrePy builds.
             from plugin.framework.tool import ToolContext
-            from plugin.app import get_tools
+            from plugin.app import bootstrap, get_tools
         except ImportError as exc:
             raise RuntimeError("Document tool RPC is not available in this extension build.") from exc
 
@@ -412,6 +412,7 @@ def execute_tool(tool_name: str, args: dict[str, Any] | None = None, *, caller: 
             raise RuntimeError("No active document found to run tool")
         family = doc_type.doc_type_family_label(doc_type.get_document_type(doc))
         doc_family = "" if family == "unknown" else family
+        bootstrap()
         registry = get_tools()
         # Copy send_cancellation onto ToolContext so script-started HTTP tools honor Stop instead of finishing the request after cancellation.
         tctx = ToolContext(doc=doc, ctx=uno_ctx, doc_type=doc_family, uno_services_supported=doc_type.uno_services_for_document(doc, doc_family), services=registry.services, caller=caller, send_cancellation=send_cancellation)

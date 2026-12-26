@@ -36,8 +36,12 @@ python3 samples/out_of_office_host.py
 Rules that matter:
 
 - **Bind before bootstrap.** `bind_writeragent` is first-call-wins per
-  process; `bootstrap()` and `get_tools()` raise `BOOTSTRAP_FAILED` until a
-  finish hook is bound.
+  process; `bootstrap()` raises `BOOTSTRAP_FAILED` until a finish hook is
+  bound, and `get_services()`/`get_tools()` raise the same code until
+  `bootstrap()` has run — neither getter bootstraps for you. Entry points
+  (Jobs.xcu `OnStartApp`, `dispatch_command`, panel MCP subscription, host
+  RPC) call `bootstrap()` explicitly first; menu text/icon queries never
+  bootstrap and fall back to the static label/`None` before it.
 - **The host owns `sys.path`.** Put the extension root (repo checkout or
   unpacked OXT) on `sys.path` before importing `plugin.app`. The sample does
   this for a checkout.

@@ -61,8 +61,9 @@ def bootstrap_extension(ctx: Any | None = None, *, extension_id: str, register_p
     global _bootstrap_state
     # One process, one flag in this module — shared by the pythonloader exec
     # namespace and by plugin.app (importers must not use a second globals() dict).
-    # plugin.app.get_menu_text / get_menu_icon depend on returning early when
-    # initialized, before the on_python_main_thread check raises BOOTSTRAP_OFF_THREAD.
+    # Callers that may run off the Python main thread after startup
+    # (dispatch_command, panel event subscription) depend on returning early
+    # when initialized, before the on_python_main_thread check raises BOOTSTRAP_OFF_THREAD.
     if _bootstrap_state is BootstrapState.INITIALIZED:
         return
 

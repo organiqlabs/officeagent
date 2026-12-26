@@ -139,7 +139,13 @@ def _reset_main_thread_policy_for_tests():
 
 @pytest.fixture(autouse=True)
 def _writeragent_bootstrap_isolation(request):
-    """Save/restore bootstrap flag, app registries and event-bus subscriptions; bind OfficeAgent for headless pytest."""
+    """Save/restore bootstrap flag, app registries and event-bus subscriptions; bind OfficeAgent for headless pytest.
+
+    get_services()/get_tools() no longer bootstrap lazily, so the first
+    non-UNO test in a worker bootstraps explicitly here (the test entry
+    point) and that bootstrapped state becomes the restore baseline for
+    every later test: the full module load is paid once per worker.
+    """
     mod_file = getattr(request.module, "__file__", "") or ""
     if mod_file.endswith("_uno.py"):
         yield
@@ -173,26 +179,49 @@ def _writeragent_bootstrap_isolation(request):
 
     bind()
 
+    if prev_services is None:
+        app_module.bootstrap()
+        with bus._lock:
+            baseline_subscribers = {event: list(entries) for event, entries in bus._subscribers.items()}
+        baseline_initialized = bootstrap_mod.bootstrap_initialized()
+        baseline_err = bootstrap_mod.bootstrap_error()
+        baseline_services = app_module._services
+        baseline_tools = app_module._tools
+        baseline_modules = list(app_module._modules)
+        baseline_listener = app_module._terminate_listener
+        baseline_finish = app_module._finish
+        baseline_prompt_hooks = app_module._prompt_hooks
+    else:
+        baseline_subscribers = prev_subscribers
+        baseline_initialized = prev_initialized
+        baseline_err = prev_err
+        baseline_services = prev_services
+        baseline_tools = prev_tools
+        baseline_modules = prev_modules
+        baseline_listener = prev_listener
+        baseline_finish = prev_finish
+        baseline_prompt_hooks = prev_prompt_hooks
+
     try:
         yield
     finally:
         with bus._lock:
             bus._subscribers.clear()
-            bus._subscribers.update(prev_subscribers)
-        if prev_initialized:
+            bus._subscribers.update(baseline_subscribers)
+        if baseline_initialized:
             bootstrap_mod.mark_initialized()
         else:
             bootstrap_mod.mark_uninitialized()
-        if prev_err is not None:
-            bootstrap_mod.set_bootstrap_error(prev_err)
+        if baseline_err is not None:
+            bootstrap_mod.set_bootstrap_error(baseline_err)
         else:
             bootstrap_mod.clear_bootstrap_error()
-        app_module._services = prev_services
-        app_module._tools = prev_tools
-        app_module._modules[:] = prev_modules
-        app_module._terminate_listener = prev_listener
-        app_module._finish = prev_finish
-        app_module._prompt_hooks = prev_prompt_hooks
+        app_module._services = baseline_services
+        app_module._tools = baseline_tools
+        app_module._modules[:] = baseline_modules
+        app_module._terminate_listener = baseline_listener
+        app_module._finish = baseline_finish
+        app_module._prompt_hooks = baseline_prompt_hooks
 
 
 @pytest.fixture(autouse=True)

@@ -68,3 +68,48 @@ print("RETRY_OK")
     result = subprocess.run([sys.executable, "-c", program], cwd=str(_ROOT), capture_output=True, text=True, timeout=120, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "RETRY_OK" in result.stdout
+
+
+def test_getters_raise_without_bootstrap_and_never_load_modules() -> None:
+    """Unbootstrapped get_services()/get_tools() raise BOOTSTRAP_FAILED; menu getters stay static.
+
+    Pins the explicit-bootstrap contract: no getter may start the extension
+    (module loading must not even be attempted), and menu label/icon queries
+    resolve from the static catalog / None before bootstrap.
+    """
+    program = """
+import sys
+
+sys.path.insert(0, ".")
+import plugin.app as app
+from plugin.framework.errors import WriterAgentException
+from plugin.framework.module_base import ModuleLoader
+
+calls = []
+
+def boom(cls, services):
+    calls.append(1)
+    raise AssertionError("getters must not bootstrap")
+
+ModuleLoader.load_modules = classmethod(boom)
+app.bind_writeragent(finish=app.writeragent_finish)
+
+for getter in (app.get_services, app.get_tools):
+    try:
+        getter()
+    except WriterAgentException as exc:
+        assert exc.code == "BOOTSTRAP_FAILED", exc.code
+    else:
+        raise SystemExit("expected BOOTSTRAP_FAILED")
+assert calls == [], calls
+assert not app.bootstrap_complete()
+assert app.services_or_none() is None
+assert "OCR" in (app.get_menu_text("vision.open_settings") or "")
+assert app.get_menu_text("unknown.missing_command") is None
+assert app.get_menu_icon("mcp.server_status") is None
+assert calls == [], calls
+print("GETTERS_OK")
+"""
+    result = subprocess.run([sys.executable, "-c", program], cwd=str(_ROOT), capture_output=True, text=True, timeout=120, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "GETTERS_OK" in result.stdout
