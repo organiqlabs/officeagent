@@ -689,12 +689,17 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             agent_sel = get_optional_control(root, "agent_selector")
             model_label = get_optional_control(root, "model_label")
             is_image = getattr(self, "_current_mode", "") == "image"
+            populated = False
             if agent_sel is not None:
                 if is_external and not is_image:
                     # No placeholder: with nothing known to list, stay hidden.
-                    set_control_visible(agent_sel, self._populate_agent_selector(agent_sel))
+                    populated = self._populate_agent_selector(agent_sel)
+                    set_control_visible(agent_sel, populated)
                 else:
                     set_control_visible(agent_sel, False)
+            btn_new = get_optional_control(root, "btn_new_session")
+            if btn_new is not None:
+                set_control_visible(btn_new, bool(is_external and not is_image and populated))
             if is_external:
                 for name in ("model_selector", "reasoning_effort_selector"):
                     sel = get_optional_control(root, name)
@@ -1095,7 +1100,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
 
     def _wire_buttons(self, controls: dict[str, Any], model: Any, initial_mode: str, mode_flags: SidebarModeFlags) -> Any:
         """Wires up the Send, Stop, Clear, Settings, Python, LaTeX, Search, and chat mode selector."""
-        from plugin.chatbot.panel import ActionHandlerButtonListener, ClearButtonListener, HamburgerButtonListener, SendButtonListener, SettingsButtonListener, StopButtonListener, attach_record_mouse_listener, attach_stop_mouse_listener
+        from plugin.chatbot.panel import ActionHandlerButtonListener, ClearButtonListener, HamburgerButtonListener, NewSessionButtonListener, SendButtonListener, SettingsButtonListener, StopButtonListener, attach_record_mouse_listener, attach_stop_mouse_listener
 
         ext_url = get_extension_url(self.ctx)
 
@@ -1211,6 +1216,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             for btn_id, tip in (
                 ("send", _("Send. Record: click to record one message, hold 2 seconds for hands-free. Stop Rec: send the recording (hands-free keeps listening).")),
                 ("stop", _("Stop the reply or speech (also ends hands-free). While recording: the first click leaves hands-free, the next click cancels the recording.")),
+                ("btn_new_session", _("Start a new empty session with the external agent.")),
             ):
                 ctrl = controls.get(btn_id)
                 btn_model = ctrl.getModel() if ctrl and hasattr(ctrl, "getModel") else None
@@ -1227,6 +1233,9 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             clear_listener = ClearButtonListener(self.session, controls["status"], send_listener, greeting=active_greeting)
             controls["clear"].addActionListener(clear_listener)
             send_listener.clear_listener = clear_listener
+
+        if controls.get("btn_new_session") and clear_listener is not None:
+            controls["btn_new_session"].addActionListener(NewSessionButtonListener(send_listener, clear_listener))
 
         if controls.get("chk_voice"):
             chk_ctrl = controls["chk_voice"]

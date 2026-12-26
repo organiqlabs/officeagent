@@ -169,27 +169,18 @@ def test_sync_sidebar_agent_mode_resolves_selection_and_saves():
     ctrl = MagicMock()
     ctrl.getSelectedItemPos.return_value = 1
     ctrl.getText.return_value = "Plan"
-    with (
-        patch("plugin.chatbot.config_ui_helpers.get_config", return_value="build"),
-        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
-    ):
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value="build"), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
         assert sync_sidebar_agent_mode(ctrl, modes) == "plan"
         mock_save.assert_called_once_with({"agent_backend.mode": "plan"})
 
     # Typed display name resolves case-insensitively when no position matches.
     ctrl.getSelectedItemPos.return_value = -1
     ctrl.getText.return_value = "PLAN"
-    with (
-        patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""),
-        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
-    ):
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
         assert sync_sidebar_agent_mode(ctrl, modes) == "plan"
 
     # Already stored: no rewrite.
-    with (
-        patch("plugin.chatbot.config_ui_helpers.get_config", return_value="plan"),
-        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
-    ):
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value="plan"), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
         assert sync_sidebar_agent_mode(ctrl, modes) == "plan"
         mock_save.assert_not_called()
 
@@ -198,19 +189,13 @@ def test_sync_sidebar_agent_mode_typed_without_modes_and_ambiguous_name():
     ctrl = MagicMock()
     ctrl.getSelectedItemPos.return_value = -1
     ctrl.getText.return_value = "plan"
-    with (
-        patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""),
-        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
-    ):
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
         assert sync_sidebar_agent_mode(ctrl) == "plan"
         mock_save.assert_called_once_with({"agent_backend.mode": "plan"})
 
     dup_modes = (("a-mode", "Same"), ("b-mode", "Same"))
     ctrl.getText.return_value = "same"
-    with (
-        patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""),
-        patch("plugin.chatbot.config_ui_helpers.save") as mock_save,
-    ):
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
         assert sync_sidebar_agent_mode(ctrl, dup_modes) is None
         mock_save.assert_not_called()
 

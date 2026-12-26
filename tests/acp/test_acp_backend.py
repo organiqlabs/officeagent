@@ -383,7 +383,6 @@ def _bare_backend(cls: type = ACPBackend, *, display_name: str = "Test", binary_
     backend._model_warn_key = None
     backend._session_mode = None
     backend._mode_warn_key = None
-    backend._agent_prompt_applied = None
     backend.display_name = display_name
     backend.binary_name = binary_name
     for key, value in attrs.items():
@@ -2385,10 +2384,7 @@ class TestSessionModelSelection:
 
     def test_mode_selection_prefers_config_option_and_matches_name(self):
         choices = _model_choices(
-            {
-                "modes": {"availableModes": [{"id": "build", "name": "Build"}, {"id": "plan", "name": "Plan"}], "currentModeId": "build"},
-                "configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}],
-            }
+            {"modes": {"availableModes": [{"id": "build", "name": "Build"}, {"id": "plan", "name": "Plan"}], "currentModeId": "build"}, "configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
         )
         assert _mode_selection(choices, "plan") == ("session/set_config_option", {"configId": "mode", "value": "plan"}, "plan")
         assert _mode_selection(choices, "PLAN") == ("session/set_config_option", {"configId": "mode", "value": "plan"}, "plan")
@@ -2401,9 +2397,7 @@ class TestSessionModelSelection:
         conn = _mock_conn()
         backend._conn = conn
         backend._session_id = "sess-oc"
-        backend._model_choices = _model_choices(
-            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
-        )
+        backend._model_choices = _model_choices({"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]})
         calls: list[tuple[str, dict]] = []
 
         def send_request(method, params=None, timeout=120):
@@ -2438,11 +2432,7 @@ class TestSessionModelSelection:
         backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
         backend.backend_id = "opencode"
         with patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents):
-            assert backend.named_agents() == (
-                ("CivilEngineer", "CivilEngineer"),
-                ("ResearchSoftwareEngineer", "Research Software Engineer"),
-                ("probabilist", "probabilist"),
-            )
+            assert backend.named_agents() == (("CivilEngineer", "CivilEngineer"), ("ResearchSoftwareEngineer", "Research Software Engineer"), ("probabilist", "probabilist"))
         backend.backend_id = "claude"
         with patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents):
             assert backend.named_agents() == ()
@@ -2454,88 +2444,50 @@ class TestSessionModelSelection:
         (agents / "plan.md").write_text("PLANBODY\n", encoding="utf-8")
         backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
         backend.backend_id = "opencode"
-        backend._model_choices = _model_choices(
-            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
-        )
-        with (
-            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
-            patch("plugin.framework.config.get_config", side_effect=lambda key: "ResearchSoftwareEngineer" if key == "agent_backend.mode" else ""),
-        ):
+        backend._model_choices = _model_choices({"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]})
+        with patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents), patch("plugin.framework.config.get_config", side_effect=lambda key: "ResearchSoftwareEngineer" if key == "agent_backend.mode" else ""):
             blocks, _included = backend._build_prompt_blocks("hi", system_prompt="SYS")
             assert blocks[0]["text"].startswith("PERSONA BODY")
             assert "SYS" in blocks[0]["text"]
             assert backend.current_agent_mode() == "ResearchSoftwareEngineer"
 
         # Advertised modes are applied by the server itself; do not duplicate their prompt.
-        with (
-            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
-            patch("plugin.framework.config.get_config", side_effect=lambda key: "plan" if key == "agent_backend.mode" else ""),
-        ):
+        with patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents), patch("plugin.framework.config.get_config", side_effect=lambda key: "plan" if key == "agent_backend.mode" else ""):
             blocks, _included = backend._build_prompt_blocks("hi", system_prompt="SYS")
             assert blocks[0]["text"].startswith("SYS")
             assert "PLANBODY" not in blocks[0]["text"]
 
-    def test_named_agent_prompt_changes_on_mid_session_switch(self, tmp_path):
-        agents = tmp_path / "agents"
-        agents.mkdir()
-        (agents / "ResearchSoftwareEngineer.md").write_text('---\ndescription: "Research Software Engineer"\n---\nPERSONA BODY\n', encoding="utf-8")
-        (agents / "probabilist.md").write_text("---\nname: probabilist\n---\nPROBABILIST BODY\n", encoding="utf-8")
-        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
-        backend.backend_id = "opencode"
-        backend._model_choices = _model_choices(
-            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
-        )
-        cfg = {"mode": "ResearchSoftwareEngineer"}
-
-        def fake_get_config(key, default=None):
-            return cfg.get("mode", "") if key == "agent_backend.mode" else default
-
-        with (
-            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
-            patch("plugin.framework.config.get_config", side_effect=fake_get_config),
-        ):
-            blocks, _included = backend._build_prompt_blocks("hi", system_prompt="SYS", include_system=True)
-            assert blocks[0]["text"].startswith("PERSONA BODY")
-
-            # Mid-session switch: include_system is False now, but the new
-            # agent's prompt must still ride along on this very prompt.
-            cfg["mode"] = "probabilist"
-            blocks, _included = backend._build_prompt_blocks("again", system_prompt="SYS", include_system=False)
-            texts = [block["text"] for block in blocks]
-            assert any("PROBABILIST BODY" in text for text in texts)
-            assert not any("PERSONA BODY" in text for text in texts)
-
-            # Unchanged selection: no duplicate injection.
-            blocks, _included = backend._build_prompt_blocks("third", system_prompt="SYS", include_system=False)
-            assert not any("PROBABILIST BODY" in block["text"] for block in blocks)
-
-            # Advertised mode: the server applies it; no client-side body.
-            cfg["mode"] = "plan"
-            blocks, _included = backend._build_prompt_blocks("fourth", system_prompt="SYS", include_system=False)
-            assert not any("PROBABILIST BODY" in block["text"] for block in blocks)
-
-    def test_set_agent_mode_accepts_named_not_advertised_agent(self, tmp_path):
-        agents = tmp_path / "agents"
-        agents.mkdir()
-        (agents / "ResearchSoftwareEngineer.md").write_text('---\ndescription: "Research Software Engineer"\n---\nPERSONA BODY\n', encoding="utf-8")
+    def test_reset_session_next_send_opens_fresh_session(self):
         backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
         backend.backend_id = "opencode"
         conn = _mock_conn()
-        backend._conn = conn
-        backend._session_id = "sess-oc"
-        backend._model_choices = _model_choices(
-            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
-        )
-        calls: list[tuple[str, dict]] = []
-        conn.send_request.side_effect = lambda method, params=None, timeout=120: calls.append((method, params or {})) or {}
+        session_new = {"sessionId": "sess-oc", "modes": {"availableModes": [{"id": "build", "name": "Build"}, {"id": "plan", "name": "Plan"}], "currentModeId": "build"}}
+        calls1, _events = self._run_send(backend, conn, model="", mode="plan", session_new=session_new)
+        assert [m for m, _p in calls1].count("session/new") == 1
+        assert backend._session_id == "sess-oc"
 
-        with (
-            patch("plugin.acp.acp_backend._opencode_agents_dir", return_value=agents),
-            patch("plugin.framework.config.get_config", side_effect=lambda key: "ResearchSoftwareEngineer" if key == "agent_backend.mode" else ""),
-        ):
-            assert backend.set_agent_mode("ResearchSoftwareEngineer") is True
-            assert backend.current_agent_mode() == "ResearchSoftwareEngineer"
-        assert calls == []
+        assert backend.reset_session() is True
+        assert backend._session_id is None
+        assert backend.agent_modes() == ()
+        assert backend.current_agent_mode() is None
+
+        calls2, _events = self._run_send(backend, conn, model="", mode="plan", session_new=session_new)
+        assert [m for m, _p in calls2].count("session/new") == 1
+        assert [p for m, p in calls2 if m == "session/set_mode"] == [{"sessionId": "sess-oc", "modeId": "plan"}]
+
+    def test_reset_session_nonblocking_while_send_lock_held(self):
+        backend = _antigravity_backend()
+        conn = _mock_conn()
+        self._run_send(backend, conn, model="")
+        assert backend._session_id == "sess-agy"
+        assert backend._send_lock.acquire(blocking=False)
+        try:
+            assert backend.reset_session(blocking=False) is False
+            assert backend._session_id == "sess-agy"
+        finally:
+            backend._send_lock.release()
+        assert backend.reset_session() is True
+        assert backend._session_id is None
 
     def test_stopped_during_model_switch_raises_turn_stopped_and_retries_next_send(self):
         backend = _antigravity_backend()

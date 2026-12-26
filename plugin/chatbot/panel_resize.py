@@ -30,7 +30,9 @@ _RIGHT_MARGIN = 4
 _BUTTON_ROW = ("send", "stop", "clear")
 
 # Controls below the chat transcript — anchored as one block toward the panel bottom.
-_BOTTOM_CLUSTER = frozenset({"status", "query_label", "query", "send", "stop", "clear", "chk_voice", "chat_mode_selector", "model_label", "model_selector", "agent_selector", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"})
+_BOTTOM_CLUSTER = frozenset(
+    {"status", "query_label", "query", "send", "stop", "clear", "chk_voice", "chat_mode_selector", "model_label", "model_selector", "agent_selector", "btn_new_session", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"}
+)
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,12 @@ def _fit_model_selector_row(layouts: dict[str, ControlRect], snapshot: dict[str,
     mw = max(20, re_x - gap - ms.x)
     layouts["model_selector"] = ControlRect(ms.x, ms.y, mw, ms.height)
     layouts[re_name] = ControlRect(re_x, ms.y, re_w, ms.height)
+    # The Agent dropdown shares the model selector's fitted rect, and the New
+    # session button shares the reasoning slot on its right.
+    if "agent_selector" in layouts:
+        layouts["agent_selector"] = layouts["model_selector"]
+    if "btn_new_session" in layouts:
+        layouts["btn_new_session"] = layouts[re_name]
 
 
 def _place_voice_checkbox_after_label(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int, label_text_w: int) -> None:

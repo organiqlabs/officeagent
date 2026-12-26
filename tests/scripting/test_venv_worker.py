@@ -1780,6 +1780,7 @@ def test_execute_serialized_after_pipe_lock_release(monkeypatch):
 def test_io_session_starts_new_session_without_preexec(monkeypatch: pytest.MonkeyPatch) -> None:
     """setsid belongs on the C spawn path, not a Python preexec_fn."""
     import plugin.framework.managed_subprocess as ms
+
     popen = MagicMock()
     proc = MagicMock()
     proc.pid = 7

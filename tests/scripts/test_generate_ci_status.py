@@ -772,26 +772,7 @@ def test_every_known_conclusion_has_an_explicit_style() -> None:
     """Every value job_conclusion can emit is styled in both renderers; timed_out reads as failure."""
     from scripts.generate_ci_status import _CONCLUSION_STYLE, _conclusion_style
 
-    known = {
-        "success",
-        "failure",
-        "timed_out",
-        "startup_failure",
-        "cancelled",
-        "skipped",
-        "neutral",
-        "stale",
-        "action_required",
-        "in_progress",
-        "in-progress",
-        "queued",
-        "waiting",
-        "requested",
-        "pending",
-        "completed",
-        "unknown",
-        "no run",
-    }
+    known = {"success", "failure", "timed_out", "startup_failure", "cancelled", "skipped", "neutral", "stale", "action_required", "in_progress", "in-progress", "queued", "waiting", "requested", "pending", "completed", "unknown", "no run"}
     assert known <= _CONCLUSION_STYLE.keys()
     assert _conclusion_style("timed_out") == _conclusion_style("failure")
     html = render_html([], repo="KeithCu/writeragent", generated_at="2026-09-03T00:00:00Z")

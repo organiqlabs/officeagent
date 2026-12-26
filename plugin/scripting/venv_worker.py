@@ -302,17 +302,7 @@ class PythonWorkerManager:
     _warm: WarmChild | None
     _warm_lock: threading.Lock
 
-    def __init__(
-        self,
-        exe: str,
-        env: dict[str, str],
-        *,
-        pool: str = WORKER_POOL_DEFAULT,
-        harness_path: str | None = None,
-        command_wrapper: Callable[..., list[str]] | None = None,
-        warm_timeout_sec: float | None = None,
-        host_read_grace_sec: float | None = None,
-    ) -> None:
+    def __init__(self, exe: str, env: dict[str, str], *, pool: str = WORKER_POOL_DEFAULT, harness_path: str | None = None, command_wrapper: Callable[..., list[str]] | None = None, warm_timeout_sec: float | None = None, host_read_grace_sec: float | None = None) -> None:
         self.exe = exe
         self.env = _worker_env(env)
         self.pool = pool

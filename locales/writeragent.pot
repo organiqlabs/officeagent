@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 11:50+0100\n"
+"POT-Creation-Date: 2026-12-26 13:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1297,6 +1297,18 @@ msgid "[MCP Result]"
 msgstr ""
 
 #: plugin/chatbot/panel_factory.py
+msgid "Agent:"
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py plugin/xdl_strings.py
+msgid "AI Model:"
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
+msgid "Switch agent (like OpenCode Tab)"
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
 msgid "Size:"
 msgstr ""
 
@@ -1322,6 +1334,10 @@ msgstr ""
 msgid ""
 "Stop the reply or speech (also ends hands-free). While recording: the first "
 "click leaves hands-free, the next click cancels the recording."
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
+msgid "Start a new empty session with the external agent."
 msgstr ""
 
 #: plugin/chatbot/panel_factory.py
@@ -4865,10 +4881,6 @@ msgstr ""
 
 #: plugin/xdl_strings.py
 msgid "-1"
-msgstr ""
-
-#: plugin/xdl_strings.py
-msgid "AI Model:"
 msgstr ""
 
 #: plugin/xdl_strings.py

@@ -1704,6 +1704,45 @@ class ClearButtonListener(BaseActionListener):
                 self.status_control.setText("")
 
 
+class NewSessionButtonListener(BaseActionListener):
+    """New button beside the Agent dropdown: clear the transcript and start a fresh ACP session.
+
+    Clearing runs first (it stops/aborts any busy turn and wipes the local
+    transcript); the retained backend's session is then dropped so the next
+    message opens an empty ``session/new`` on the same CLI process. While a
+    turn is still unwinding, the reset runs on a background worker instead
+    of blocking the UI thread on the send lock.
+    """
+
+    send_listener: SendButtonListener
+    clear_listener: Any
+
+    def __init__(self, send_listener: SendButtonListener, clear_listener: Any) -> None:
+        self.send_listener = send_listener
+        self.clear_listener = clear_listener
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        sl = self.send_listener
+        backend = getattr(sl, "_acp_backend", None)
+        if backend is None:
+            return
+        if self.clear_listener is not None:
+            self.clear_listener.on_action_performed(rEvent)
+
+        def _reset() -> None:
+            try:
+                backend.reset_session()
+            except Exception:
+                log.exception("ACP new-session reset failed")
+
+        if sl.sidebar_state.send.is_busy:
+            from plugin.framework.worker_pool import run_in_background
+
+            run_in_background(_reset, name="acp-new-session")
+        else:
+            _reset()
+
+
 # ---------------------------------------------------------------------------
 # SettingsButtonListener - opens Settings dialog from sidebar
 # ---------------------------------------------------------------------------

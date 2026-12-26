@@ -55,13 +55,13 @@ Top-level keys from the config dataclass (Settings dialog, chat, images).
 
 ## Agent Communication Protocol (`agent_backend`)
 
-| Key                     | Type      | Default     | Range | Description                                                                                                                                                             |
-| ----------------------- | --------- | ----------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend_id`            | `string`  | `"builtin"` |       | Backend Options: builtin (Built-in), hermes (Hermes), claude (Claude Code), vibe (Mistral Vibe), grok (Grok Build), opencode (OpenCode), antigravity (Antigravity)      |
-| `path`                  | `string`  | `""`        |       | Internal. Path to the backend CLI. Empty = search PATH.                                                                                                                 |
-| `args`                  | `string`  | `""`        |       | Internal. Optional arguments for the selected backend (space-separated).                                                                                                |
-| `prompt_for_permission` | `boolean` | `true`      |       | Ask for confirmation before allowing the agent to use tools (read files, execute commands, etc.)                                                                        |
-| `model`                 | `string`  | `""`        |       | Model id or name the selected agent offers, for example gemini-4-argon-medium, grok-4.6 or devstral-small. Empty keeps the agent's current model. Not used by Built-in. |
+| Key                     | Type      | Default     | Range | Description                                                                                                                                                                                                                   |
+| ----------------------- | --------- | ----------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend_id`            | `string`  | `"builtin"` |       | Backend Options: builtin (Built-in), hermes (Hermes), claude (Claude Code), vibe (Mistral Vibe), grok (Grok Build), opencode (OpenCode), antigravity (Antigravity)                                                            |
+| `path`                  | `string`  | `""`        |       | Internal. Path to the backend CLI. Empty = search PATH.                                                                                                                                                                       |
+| `args`                  | `string`  | `""`        |       | Internal. Optional arguments for the selected backend (space-separated).                                                                                                                                                      |
+| `prompt_for_permission` | `boolean` | `true`      |       | Ask for confirmation before allowing the agent to use tools (read files, execute commands, etc.)                                                                                                                              |
+| `model`                 | `string`  | `""`        |       | Model id or name the selected agent offers, for example gemini-4-argon-medium, grok-4.6 or devstral-small. Empty keeps the agent's current model. Not used by Built-in.                                                       |
 | `mode`                  | `string`  | `""`        |       | Internal. Primary agent id or name the selected backend offers (for example build or plan in OpenCode). Empty keeps the agent's current mode. The sidebar Agent dropdown is the usual way to change it. Not used by Built-in. |
 
 ## Speech (`audio`)

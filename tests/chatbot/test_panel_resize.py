@@ -49,6 +49,7 @@ def _xdl_snapshot():
         "model_selector": (4, 229, 104, 14),
         "agent_selector": (4, 229, 104, 14),
         "reasoning_effort_selector": (111, 229, 35, 14),
+        "btn_new_session": (111, 229, 35, 14),
         "image_model_selector": (4, 217, 142, 14),
         "base_size_label": (4, 233, 20, 10),
         "base_size_input": (25, 231, 40, 14),
@@ -126,14 +127,11 @@ class TestComputeChatPanelLayout:
             assert re.x + re.width == right
             assert re.width == 35
 
-    def test_agent_selector_shares_model_row_and_stretches_full_width(self):
+    def test_agent_selector_shares_model_rect_and_new_button_shares_reasoning_rect(self):
         for w in (250, 900):
             layouts = compute_chat_panel_layout(w, 500, _xdl_snapshot())
-            right = w - column_right_margin(_xdl_snapshot())
-            agent = layouts["agent_selector"]
-            assert agent.x == layouts["model_selector"].x
-            assert agent.y == layouts["model_selector"].y
-            assert agent.x + agent.width == right
+            assert layouts["agent_selector"] == layouts["model_selector"]
+            assert layouts["btn_new_session"] == layouts["reasoning_effort_selector"]
 
     def test_narrow_panel_no_child_overflows(self):
         layouts = compute_chat_panel_layout(180, 500, _xdl_snapshot())

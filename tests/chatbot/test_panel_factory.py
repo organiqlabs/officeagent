@@ -855,7 +855,7 @@ def test_update_backend_indicator_external_swaps_model_row_for_agent_selector():
     el = _thin_panel_element()
     el._current_mode = "chat"
     root = MagicMock()
-    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "btn_new_session", "model_label")}
     backend = MagicMock()
     backend.backend_id = "claude"
     backend.agent_modes.return_value = (("build", "Build"), ("plan", "Plan"))
@@ -874,6 +874,7 @@ def test_update_backend_indicator_external_swaps_model_row_for_agent_selector():
     mock_items.assert_called_once_with(controls["agent_selector"], ["Build", "Plan"])
     controls["agent_selector"].selectItemPos.assert_called_once_with(1, True)
     controls["agent_selector"].setVisible.assert_called_once_with(True)
+    controls["btn_new_session"].setVisible.assert_called_once_with(True)
     controls["model_selector"].setVisible.assert_called_once_with(False)
     controls["reasoning_effort_selector"].setVisible.assert_called_once_with(False)
     assert controls["model_label"].setText.call_args.args[0] == "Agent:"
@@ -886,15 +887,13 @@ def test_update_backend_indicator_builtin_restores_model_row_and_hides_agent():
     el._current_mode = "chat"
     el._acp_backend = None
     root = MagicMock()
-    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "btn_new_session", "model_label")}
 
-    with (
-        patch("plugin.chatbot.panel_factory.get_config", return_value="builtin"),
-        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
-    ):
+    with patch("plugin.chatbot.panel_factory.get_config", return_value="builtin"), patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)):
         el._update_backend_indicator(root)
 
     controls["agent_selector"].setVisible.assert_called_once_with(False)
+    controls["btn_new_session"].setVisible.assert_called_once_with(False)
     controls["model_selector"].setVisible.assert_called_once_with(True)
     assert controls["model_label"].setText.call_args.args[0] == "AI Model:"
 
@@ -915,11 +914,7 @@ def test_update_backend_indicator_opencode_lists_only_named_agents():
     listener._acp_backend = backend
     el.send_listener = listener
 
-    with (
-        patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"),
-        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
-        patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
-    ):
+    with patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"), patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)), patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items:
         el._update_backend_indicator(root)
 
     mock_items.assert_called_once_with(controls["agent_selector"], ["Research Software Engineer", "probabilist"])
@@ -982,10 +977,7 @@ def test_agent_selector_sync_applies_to_retained_backend_on_send_listener():
     captured = {}
     agent_ctrl.addItemListener.side_effect = lambda lst: captured.update(listener=lst)
 
-    with (
-        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_agent_mode", return_value="plan") as mock_sync,
-        patch("plugin.framework.worker_pool.run_in_background") as mock_bg,
-    ):
+    with patch("plugin.chatbot.config_ui_helpers.sync_sidebar_agent_mode", return_value="plan") as mock_sync, patch("plugin.framework.worker_pool.run_in_background") as mock_bg:
         el._wire_model_selectors({"agent_selector": agent_ctrl})
         captured["listener"].on_item_state_changed(MagicMock())
         assert mock_bg.call_count == 1

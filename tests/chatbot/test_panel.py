@@ -2838,3 +2838,38 @@ def test_run_rich_ui_defers_paint_while_panel_creating() -> None:
     listener._run_rich_ui(lambda: ran.append("painted"))
     listener.queue_executor.post_or_run.assert_called_once()
     listener.queue_executor.post.assert_not_called()
+
+
+def test_new_session_button_clears_transcript_and_resets_backend_session():
+    from plugin.chatbot.panel import NewSessionButtonListener
+
+    backend = MagicMock()
+    sl = MagicMock()
+    sl._acp_backend = backend
+    sl.sidebar_state.send.is_busy = False
+    clear = MagicMock()
+
+    NewSessionButtonListener(sl, clear).on_action_performed(MagicMock())
+
+    clear.on_action_performed.assert_called_once()
+    backend.reset_session.assert_called_once_with()
+
+
+def test_new_session_button_defers_reset_to_background_while_busy():
+    from plugin.chatbot.panel import NewSessionButtonListener
+
+    backend = MagicMock()
+    sl = MagicMock()
+    sl._acp_backend = backend
+    sl.sidebar_state.send.is_busy = True
+    clear = MagicMock()
+    deferred = []
+
+    with patch("plugin.framework.worker_pool.run_in_background", side_effect=lambda fn, **_kw: deferred.append(fn)):
+        NewSessionButtonListener(sl, clear).on_action_performed(MagicMock())
+
+    clear.on_action_performed.assert_called_once()
+    backend.reset_session.assert_not_called()
+    assert len(deferred) == 1
+    deferred[0]()
+    backend.reset_session.assert_called_once_with()
