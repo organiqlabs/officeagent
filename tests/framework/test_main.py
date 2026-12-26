@@ -996,6 +996,27 @@ def test_menu_text_translates_vision_ocr_and_debug(monkeypatch) -> None:
     assert get_static_menu_text("nodot") is None
 
 
+def test_register_bundled_test_handlers_guarded_by_tests_bundled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bundled test commands register only in builds that ship plugin.tests."""
+    orig_handlers = dict(_ACTION_HANDLERS)
+    actions = ("main.RunFormatTests", "main.RunCalcTests", "main.RunCalcIntegrationTests", "main.RunDrawTests")
+    try:
+        for action in actions:
+            _ACTION_HANDLERS.pop(action, None)
+        monkeypatch.setattr("plugin.app.tests_bundled", lambda: False)
+        main.register_bundled_test_handlers()
+        for action in actions:
+            assert get_action_handler(action) is None, action
+
+        monkeypatch.setattr("plugin.app.tests_bundled", lambda: True)
+        main.register_bundled_test_handlers()
+        for action in actions:
+            assert get_action_handler(action) is not None, action
+    finally:
+        _ACTION_HANDLERS.clear()
+        _ACTION_HANDLERS.update(orig_handlers)
+
+
 def test_run_test_suite_unavailable_does_not_print_or_import() -> None:
     """When tests are not bundled, _run_test_suite shows a dialog and does not print or import."""
     fake_ctx = MagicMock()

@@ -18,7 +18,7 @@ from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.errors import is_disposal
 from plugin.framework.queue_executor import main
 from plugin.framework.scratch_writer import is_scratch_document, run_after_scratch_loads
-from plugin.framework.uno_context import get_desktop, get_runtime_uid, uno_same
+from plugin.framework.uno_context import get_active_document, get_ctx, get_desktop, get_runtime_uid, uno_same
 from plugin.framework.uno_listeners import BaseModifyListener, controller_alive, install_view_doc_listener
 from plugin.writer import change_context_menu, review_click_popup
 from plugin.writer.review_scan import agent_change_presence
@@ -380,6 +380,67 @@ def install(ctx: Any) -> None:
     if listener is not None:
         with _lock:
             _doc_listener = listener
+
+
+def register_review_handlers() -> None:
+    """Register the writer inline-review action handlers and install the view attachment.
+
+    Called from ``plugin.main.register_core_handlers`` during bootstrap. The
+    closures resolve the active document at dispatch time and import the
+    inline-review operations lazily, so registration stays cheap.
+    """
+    from plugin.framework.main_shared import register_action_handler
+
+    def _resolve_change_at_cursor(accept: bool) -> None:
+        from plugin.writer.inline_review import resolve_change_at_cursor, show_review_message
+
+        c = get_ctx()
+        model = get_active_document(c)
+        if model is not None:
+            ok, msg = resolve_change_at_cursor(model, c, accept)
+            log.debug("inline review: accept=%s -> ok=%s msg=%s", accept, ok, msg)
+            if not ok:
+                show_review_message(c, msg)
+            refresh_review_toolbar(model)
+        else:
+            log.debug("inline review: no current component")
+
+    register_action_handler("writer", "accept_change", lambda frame=None: _resolve_change_at_cursor(True))
+    register_action_handler("writer", "reject_change", lambda frame=None: _resolve_change_at_cursor(False))
+
+    def _resolve_all_agent(accept: bool) -> None:
+        from plugin.writer.inline_review import resolve_all_with_feedback, show_review_message
+
+        c = get_ctx()
+        model = get_active_document(c)
+        if model is not None:
+            n, msg = resolve_all_with_feedback(model, c, accept)
+            log.debug("inline review: resolve-all accept=%s -> %d changes", accept, n)
+            show_review_message(c, msg)
+            refresh_review_toolbar(model)
+
+    register_action_handler("writer", "review_accept_all", lambda frame=None: _resolve_all_agent(True))
+    register_action_handler("writer", "review_reject_all", lambda frame=None: _resolve_all_agent(False))
+
+    def _goto_adjacent_change(forward: bool) -> None:
+        """Move the cursor to the next/previous pending agent change, in document order, cycling."""
+        from plugin.writer.inline_review import goto_adjacent_agent_change
+
+        c = get_ctx()
+        model = get_active_document(c)
+        if model is None:
+            return
+        token = goto_adjacent_agent_change(model, forward)
+        log.debug("review nav: forward=%s -> token=%s", forward, token)
+        refresh_review_toolbar(model)
+
+    register_action_handler("writer", "review_next", lambda frame=None: _goto_adjacent_change(True))
+    register_action_handler("writer", "review_prev", lambda frame=None: _goto_adjacent_change(False))
+
+    try:
+        install(get_ctx())
+    except Exception:
+        log.exception("Review UI install failed")
 
 
 def reset_for_tests() -> None:

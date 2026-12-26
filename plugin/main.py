@@ -171,6 +171,20 @@ def _run_test_suite(module_name: str, test_name: str) -> None:
         msgbox(ctx, test_name, _("Tests failed to run: {0}").format(e))
 
 
+def register_bundled_test_handlers() -> None:
+    """Register bundled test-suite commands, only in builds that ship plugin.tests."""
+    if not app.tests_bundled():
+        return
+    test_suites = (
+        ("RunFormatTests", "plugin.tests.writer.test_format_uno", "writer.format_tests"),
+        ("RunCalcTests", "plugin.tests.calc.test_calc_uno", "calc.tests"),
+        ("RunCalcIntegrationTests", "plugin.tests.calc.test_calc_uno", "calc.integration_tests"),
+        ("RunDrawTests", "plugin.tests.draw.test_draw_uno", "draw.tests"),
+    )
+    for action, mod_name, test_name in test_suites:
+        register_action_handler("main", action, lambda frame=None, m=mod_name, t=test_name: _run_test_suite(m, t))
+
+
 def register_core_handlers() -> None:
     """Register core application handlers during bootstrap."""
     from plugin.chatbot.dialog_views import settings_box
@@ -182,14 +196,7 @@ def register_core_handlers() -> None:
     register_action_handler("main", "settings", _open_settings)
     register_action_handler("main", "EvaluationDashboard", lambda frame=None: open_dialog_safely(show_eval_dashboard, "Failed to show eval dashboard"))
 
-    test_suites = (
-        ("RunFormatTests", "plugin.tests.writer.test_format_uno", "writer.format_tests"),
-        ("RunCalcTests", "plugin.tests.calc.test_calc_uno", "calc.tests"),
-        ("RunCalcIntegrationTests", "plugin.tests.calc.test_calc_uno", "calc.integration_tests"),
-        ("RunDrawTests", "plugin.tests.draw.test_draw_uno", "draw.tests"),
-    )
-    for action, mod_name, test_name in test_suites:
-        register_action_handler("main", action, lambda frame=None, m=mod_name, t=test_name: _run_test_suite(m, t))
+    register_bundled_test_handlers()
     register_action_handler("main", "NoOp", lambda frame=None: None)
 
     from plugin.menu_handlers import register_common_handlers
@@ -203,60 +210,9 @@ def register_core_handlers() -> None:
 
     register_action_handler("embeddings", "search_dialog", _open_search_dialog)
 
-    from plugin.writer.review_view_attachment import refresh_review_toolbar
+    from plugin.writer.review_view_attachment import register_review_handlers
 
-    def _resolve_change_at_cursor(accept: bool) -> None:
-        from plugin.writer.inline_review import resolve_change_at_cursor, show_review_message
-
-        c = get_ctx()
-        model = get_active_document(c)
-        if model is not None:
-            ok, msg = resolve_change_at_cursor(model, c, accept)
-            log.debug("inline review: accept=%s -> ok=%s msg=%s", accept, ok, msg)
-            if not ok:
-                show_review_message(c, msg)
-            refresh_review_toolbar(model)
-        else:
-            log.debug("inline review: no current component")
-
-    register_action_handler("writer", "accept_change", lambda frame=None: _resolve_change_at_cursor(True))
-    register_action_handler("writer", "reject_change", lambda frame=None: _resolve_change_at_cursor(False))
-
-    def _resolve_all_agent(accept: bool) -> None:
-        from plugin.writer.inline_review import resolve_all_with_feedback, show_review_message
-
-        c = get_ctx()
-        model = get_active_document(c)
-        if model is not None:
-            n, msg = resolve_all_with_feedback(model, c, accept)
-            log.debug("inline review: resolve-all accept=%s -> %d changes", accept, n)
-            show_review_message(c, msg)
-            refresh_review_toolbar(model)
-
-    register_action_handler("writer", "review_accept_all", lambda frame=None: _resolve_all_agent(True))
-    register_action_handler("writer", "review_reject_all", lambda frame=None: _resolve_all_agent(False))
-
-    def _goto_adjacent_change(forward: bool) -> None:
-        """Move the cursor to the next/previous pending agent change, in document order, cycling."""
-        from plugin.writer.inline_review import goto_adjacent_agent_change
-
-        c = get_ctx()
-        model = get_active_document(c)
-        if model is None:
-            return
-        token = goto_adjacent_agent_change(model, forward)
-        log.debug("review nav: forward=%s -> token=%s", forward, token)
-        refresh_review_toolbar(model)
-
-    register_action_handler("writer", "review_next", lambda frame=None: _goto_adjacent_change(True))
-    register_action_handler("writer", "review_prev", lambda frame=None: _goto_adjacent_change(False))
-
-    try:
-        from plugin.writer.review_view_attachment import install
-
-        install(get_ctx())
-    except Exception:
-        log.exception("Review UI install failed")
+    register_review_handlers()
 
 
 # ── Dynamic menu text infrastructure ─────────────────────────────────
