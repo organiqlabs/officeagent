@@ -1938,3 +1938,42 @@ def test_custom_registered_provider_starts(monkeypatch):
         assert started_envs[0].get("CUSTOM_TUNNEL_SECRET") == "sekret"
         mgr.stop()
         _join_recorded_background(background)
+
+
+def test_provider_registered_after_manager_construction_starts(monkeypatch):
+    """Registration after construction is startable, matching what Settings offers."""
+    monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)
+    mgr = TunnelManager()
+
+    @register_provider
+    class _LateProvider(Provider):
+        name = "late-test-tunnel"
+        label = "Late Test"
+        version_args = ("late-tunnel", "--version")
+        install_url = "https://example.invalid/late-tunnel"
+
+        def build_command(self, port: int, provider_token: str = "") -> list[str]:
+            return ["late-tunnel", "--port", str(int(port))]
+
+        def parse_line(self, line: str) -> str | None:
+            return "https://late.example.test" if line.strip() == "ready" else None
+
+    assert {"value": "late-test-tunnel", "label": "Late Test"} in tunnel_provider_options()
+    started_cmds: list = []
+    background: list = []
+
+    def _on_start(cmd, stdout_cb, _stderr_cb):
+        if stdout_cb and cmd[0] == "late-tunnel":
+            stdout_cb("ready")
+
+    with (
+        patch("plugin.mcp_server.tunnel.binary_available", return_value=None),
+        patch("plugin.framework.worker_pool.AsyncProcess", side_effect=_make_fake_async_process(cmds=started_cmds, on_start=_on_start)),
+        patch("plugin.framework.worker_pool.run_in_background", side_effect=_track_background(background)),
+    ):
+        assert mgr.start(18765, "late-test-tunnel") is True
+        assert mgr.public_url == "https://late.example.test"
+        assert mgr.provider == "late-test-tunnel"
+        assert started_cmds[0] == ["late-tunnel", "--port", "18765"]
+        mgr.stop()
+        _join_recorded_background(background)

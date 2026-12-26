@@ -20,8 +20,9 @@ Registers an ``echo-tunnel`` provider whose CLI is shaped like the built-ins:
 output, and ``detect_auth_error`` turns auth lines into a user-facing reason.
 Its Provider config token encodes two fields, ``host:secret`` — the opaque
 string every provider defines for itself (Bore's ``server:secret`` is the
-built-in example). Register before constructing the TunnelManager (or
-starting the MCP server); registration is process-global and first-wins.
+built-in example). Registration is process-global and first-wins, and may
+happen after the TunnelManager is constructed: the manager instantiates a
+missing provider on first start.
 """
 
 from __future__ import annotations

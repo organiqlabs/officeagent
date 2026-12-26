@@ -16,8 +16,9 @@
 """Lightweight public tunnel for MCP, with a provider registry.
 
 Built-in providers: cloudflare, bore, ngrok, tailscale. Builders register
-additional providers with :func:`register_provider` before constructing a
-``TunnelManager``; see ``samples/custom_tunnel_provider.py``. Settings expose
+additional providers with :func:`register_provider`; a manager instantiates
+a provider registered after its construction on first start. See
+``samples/custom_tunnel_provider.py``. Settings expose
 enable, provider select, and one shared ``mcp.tunnel_provider_token``
 (“Provider config”) whose meaning depends on the selected provider (ngrok
 authtoken, Cloudflare tunnel token, Bore server / optional secret). The
@@ -466,8 +467,9 @@ def register_provider(cls: type[Provider]) -> type[Provider]:
 
     Registration is process-global and first wins per name: re-registering
     the same class is a no-op, a different class under a taken name raises
-    ``ValueError``. Register before constructing a ``TunnelManager`` (it
-    snapshots the registry) or starting the MCP server.
+    ``ValueError``. It may happen at any time before start: a
+    ``TunnelManager`` instantiates a provider registered after its
+    construction on first use.
     """
     global PROVIDER_CLASSES
     name = (cls.name or "").strip().lower()
@@ -587,6 +589,19 @@ class TunnelManager:
         self._session = object()
         self._pending_start = None
         self._providers = {name: cls() for name, cls in _PROVIDER_BY_NAME.items()}
+
+    def _provider_instance(self, provider_name: str) -> Provider:
+        """Return the cached instance for *provider_name*, creating it on first use.
+
+        A provider registered after this manager was constructed is picked up
+        here, so every name in the registry can start. The caller holds
+        ``_lock`` and knows the name is registered; the registry only grows.
+        """
+        provider = self._providers.get(provider_name)
+        if provider is None:
+            provider = _PROVIDER_BY_NAME[provider_name]()
+            self._providers[provider_name] = provider
+        return provider
 
     @property
     def public_url(self) -> Optional[str]:
@@ -939,10 +954,9 @@ class TunnelManager:
 
         provider = normalize_provider(provider)
         token = (provider_token or "").strip()
-        provider_obj = self._providers.get(provider)
-        if provider_obj is None or provider_token is None:
+        if provider_token is None or provider not in _PROVIDER_BY_NAME:
             # Without its token Cloudflare opens an anonymous public tunnel and Bore drops its server and secret.
-            refusal = "unknown tunnel provider: %s" % provider if provider_obj is None else _("the tunnel token could not be read (keyring locked?). Unlock it, then stop and start the MCP server.")
+            refusal = "unknown tunnel provider: %s" % provider if provider not in _PROVIDER_BY_NAME else _("the tunnel token could not be read (keyring locked?). Unlock it, then stop and start the MCP server.")
             with self._lock:
                 if start_token is not None and self._pending_start is not start_token:
                     log.info("Ignoring superseded MCP tunnel start (%s)", provider)
@@ -959,6 +973,7 @@ class TunnelManager:
             if start_token is not None and self._pending_start is not start_token:
                 log.info("Ignoring superseded MCP tunnel start (%s)", provider)
                 return False
+            provider_obj = self._provider_instance(provider)
             session = self._replace_session()
             if self.is_running and self._state.port == int(port) and self._state.provider == provider and self._state.provider_token == token:
                 log.info("Tunnel already running (%s)", provider)
