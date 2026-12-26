@@ -1736,10 +1736,18 @@ def test_is_alive_does_not_wait_on_the_lifecycle_lock(monkeypatch: pytest.Monkey
     holder = threading.Thread(target=_hold)
     holder.start()
     assert held.wait(timeout=2)
+    result: list[bool] = []
+
+    def _probe() -> None:
+        result.append(worker.is_alive())
+
+    prober = threading.Thread(target=_probe)
     try:
-        started = time.monotonic()
-        assert worker.is_alive() is False
-        assert time.monotonic() - started < 0.5
+        prober.start()
+        prober.join(timeout=2)
+        # Finished while the holder still owns the lock: is_alive did not block on it.
+        assert not prober.is_alive(), "is_alive blocked on _lifecycle_lock"
+        assert result == [False]
     finally:
         release.set()
         holder.join(timeout=2)
