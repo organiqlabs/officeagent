@@ -55,7 +55,7 @@ ensure_plugin_on_path(__file__, levels_up=3, also_add_contrib=True)
 
 from plugin.framework.logging import start_watchdog_thread, init_logging
 from plugin.framework.menu_icon_dpi import apply_deck_icons, STOCK_ICON_PLAY, STOCK_ICON_SEARCH, STOCK_ICON_SETTINGS, menu_icon_asset_url, menu_icon_filename
-from plugin.chatbot.dialogs import get_optional as get_optional_control, set_control_text, set_control_enabled, set_control_visible
+from plugin.chatbot.dialogs import get_optional as get_optional_control, set_combo_items, set_control_text, set_control_enabled, set_control_visible
 from plugin.framework.queue_executor import main
 from plugin.framework.uno_context import get_extension_path, get_extension_url, property_arg, get_document_from_frame, get_runtime_uid, document_id_for_frame
 from plugin.chatbot.panel_wiring import wire_chatpanel_controls
@@ -683,8 +683,65 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                 if sel and hasattr(sel, "getModel"):
                     set_control_enabled(sel, not is_external)
 
+            # Agent switch (OpenCode-style): the Agent dropdown takes the model
+            # row's place for external backends; the built-in model row returns
+            # otherwise. Image mode keeps both rows hidden.
+            agent_sel = get_optional_control(root, "agent_selector")
+            model_label = get_optional_control(root, "model_label")
+            is_image = getattr(self, "_current_mode", "") == "image"
+            if agent_sel is not None:
+                if is_external and not is_image:
+                    self._populate_agent_selector(agent_sel)
+                    set_control_visible(agent_sel, True)
+                else:
+                    set_control_visible(agent_sel, False)
+            if is_external:
+                for name in ("model_selector", "reasoning_effort_selector"):
+                    sel = get_optional_control(root, name)
+                    if sel is not None:
+                        set_control_visible(sel, False)
+                if model_label is not None and not is_image:
+                    set_control_text(model_label, _("Agent:"))
+            elif not is_image:
+                for name in ("model_selector", "reasoning_effort_selector"):
+                    sel = get_optional_control(root, name)
+                    if sel is not None:
+                        set_control_visible(sel, True)
+                if model_label is not None:
+                    set_control_text(model_label, _("AI Model:"))
+
         except Exception:
             log.exception("_update_backend_indicator failed")
+
+    def _populate_agent_selector(self, ctrl: Any) -> None:
+        """Fill the Agent combobox from the retained ACP backend's advertised modes.
+
+        Before the first session there are no advertised modes yet: show the
+        configured mode (or a placeholder) disabled; the list fills in after
+        the first turn, when ``session/new`` has advertised them.
+        """
+        backend = getattr(self, "_acp_backend", None)
+        modes = backend.agent_modes() if backend is not None else ()
+        current = backend.current_agent_mode() if backend is not None else None
+        if not current:
+            current = str(get_config("agent_backend.mode") or "")
+        labels = [name for _mode_id, name in modes] or [current or "Agent"]
+        selected_idx = next((i for i, (mode_id, _name) in enumerate(modes) if mode_id == current), -1)
+        selected_label = labels[selected_idx] if selected_idx >= 0 else (current or labels[0])
+        prior = self._in_refresh_controls
+        self._in_refresh_controls = True
+        try:
+            with suppress_disposed("populate agent selector", logger=log, exc_info=True):
+                set_combo_items(ctrl, labels)
+                if selected_idx >= 0 and hasattr(ctrl, "selectItemPos"):
+                    ctrl.selectItemPos(selected_idx, True)
+                set_control_text(ctrl, selected_label)
+                set_control_enabled(ctrl, bool(modes))
+                model = ctrl.getModel() if hasattr(ctrl, "getModel") else None
+                if model is not None and hasattr(model, "HelpText"):
+                    model.HelpText = _("Switch agent (like OpenCode Tab)")
+        finally:
+            self._in_refresh_controls = prior
 
     def get_document_model(self) -> Any | None:
         """Helper to get the current document model strictly from the frame."""
@@ -772,6 +829,24 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             populate_reasoning_effort_selector(effort_selector)
             _wire_selector_sync_listeners(self, effort_selector, lambda: sync_sidebar_reasoning_effort(effort_selector))
 
+        agent_selector = controls.get("agent_selector")
+        if agent_selector:
+
+            def _sync_agent() -> None:
+                from plugin.chatbot.config_ui_helpers import sync_sidebar_agent_mode
+
+                backend = getattr(self, "_acp_backend", None)
+                modes = backend.agent_modes() if backend is not None else ()
+                mode_id = sync_sidebar_agent_mode(agent_selector, modes)
+                if mode_id and backend is not None:
+                    # Persisted above, so the next send applies it anyway; switch
+                    # the live session now without blocking the UI thread on the RPC.
+                    from plugin.framework.worker_pool import run_in_background
+
+                    run_in_background(lambda: backend.set_agent_mode(mode_id), name="acp-agent-switch")
+
+            _wire_selector_sync_listeners(self, agent_selector, _sync_agent, commit_on_focus_lost=True)
+
     def _sidebar_mode_flags(self) -> SidebarModeFlags:
         from plugin.chatbot.chat_sidebar_mode import sidebar_mode_flags_for_doc_type
 
@@ -781,6 +856,8 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         root = self.m_panelRootWindow
         for name, visible in (("model_label", not is_image), ("model_selector", not is_image), ("reasoning_effort_selector", not is_image), ("image_model_selector", is_image), ("aspect_ratio_selector", is_image), ("base_size_input", is_image), ("base_size_label", is_image)):
             set_control_visible(get_optional_control(root, name), visible)
+        with suppress_disposed("agent selector visibility after mode toggle", logger=log, exc_info=True):
+            self._update_backend_indicator(root)
         tp = self.toolpanel
         rl = tp.resize_listener if tp else None
         if rl and root:
@@ -1044,6 +1121,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                 controls["status"],
                 self.session,
                 chat_mode_selector=controls["chat_mode_selector"],
+                agent_selector=controls.get("agent_selector"),
                 aspect_ratio_selector=controls["aspect_ratio_selector"],
                 base_size_input=controls["base_size_input"],
                 ensure_path_fn=initialize_extension_paths,

@@ -195,6 +195,7 @@ def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
         "chk_voice": get_optional_control(root_window, "chk_voice"),
         "image_model_selector": get_optional_control(root_window, "image_model_selector"),
         "model_selector": get_optional_control(root_window, "model_selector"),
+        "agent_selector": get_optional_control(root_window, "agent_selector"),
         "reasoning_effort_selector": get_optional_control(root_window, "reasoning_effort_selector"),
         "model_label": get_optional_control(root_window, "model_label"),
         "status": get_optional_control(root_window, "status"),

@@ -318,6 +318,43 @@ def sync_sidebar_text_model(ctrl: Any) -> str | None:
     return _sync_sidebar_model(ctrl, "text_model", "model_lru", get_text_model)
 
 
+def sync_sidebar_agent_mode(ctrl: Any, modes: tuple[tuple[str, str], ...] = ()) -> str | None:
+    """Commit the sidebar Agent combobox selection to ``agent_backend.mode``.
+
+    ``modes`` is the retained ACP backend's advertised (id, label) pairs: the
+    selected position wins, else the typed text resolves exact-id, exact-label,
+    then a unique case-insensitive match. With no advertised modes yet (no
+    session), typed text is stored as the id and validated on the next send.
+    Returns the stored mode id, or None when nothing resolvable was chosen.
+    """
+    if not ctrl:
+        return None
+    mode_id: str | None = None
+    if modes and hasattr(ctrl, "getSelectedItemPos"):
+        try:
+            pos = int(ctrl.getSelectedItemPos())
+        except Exception:
+            pos = -1
+        if 0 <= pos < len(modes):
+            mode_id = modes[pos][0]
+    if mode_id is None:
+        if not hasattr(ctrl, "getText"):
+            return None
+        txt = str(ctrl.getText() or "").strip()
+        if not txt:
+            return None
+        exact_id = next((mid for mid, _name in modes if mid == txt), None)
+        exact_label = next((mid for mid, name in modes if name == txt), None)
+        folded = txt.casefold()
+        folded_matches = {mid for mid, name in modes if mid.casefold() == folded or name.casefold() == folded}
+        mode_id = exact_id or exact_label or (next(iter(folded_matches)) if len(folded_matches) == 1 else None) or (txt if not modes else None)
+    if not mode_id:
+        return None
+    if mode_id != str(get_config("agent_backend.mode") or ""):
+        save({"agent_backend.mode": mode_id})
+    return mode_id
+
+
 def endpoint_from_selector_text(text: Any) -> str:
     """Resolve combobox text to endpoint URL. If text is a preset label, return its URL; else return normalized text."""
     if not text or not isinstance(text, str):

@@ -333,6 +333,9 @@ class SendHandlersMixin:
     def _finalize_terminal_ready(self) -> None:
         if not send_outcome_is_error(self._panel) and not send_outcome_is_stopped(self._panel):
             assign_send_outcome(self._panel, "ready")
+        # A first ACP turn advertised the backend's agent modes on session/new;
+        # refresh the indicator so the Agent dropdown fills in.
+        best_effort(lambda: self._panel._update_backend_indicator(), "refresh agent selector after turn")
 
     def _do_send_via_agent_backend(self, query_text: str, model: Any, doc_type_str: str) -> None:
         """Send via external agent backend. No fallback to built-in on failure."""

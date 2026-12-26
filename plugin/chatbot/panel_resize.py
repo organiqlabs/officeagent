@@ -8,7 +8,7 @@ from plugin.framework.uno_listeners import BaseWindowListener
 
 log = logging.getLogger(__name__)
 
-_STRETCH_CONTROLS = frozenset({"response", "query", "status", "chat_mode_selector", "model_selector", "image_model_selector", "aspect_ratio_selector"})
+_STRETCH_CONTROLS = frozenset({"response", "query", "status", "chat_mode_selector", "model_selector", "agent_selector", "image_model_selector", "aspect_ratio_selector"})
 
 # Completion menu overlays the transcript; do not park it in the bottom band.
 _OVERLAY_CONTROLS = frozenset({"slash_popup", "response_rich"})
@@ -30,7 +30,7 @@ _RIGHT_MARGIN = 4
 _BUTTON_ROW = ("send", "stop", "clear")
 
 # Controls below the chat transcript — anchored as one block toward the panel bottom.
-_BOTTOM_CLUSTER = frozenset({"status", "query_label", "query", "send", "stop", "clear", "chk_voice", "chat_mode_selector", "model_label", "model_selector", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"})
+_BOTTOM_CLUSTER = frozenset({"status", "query_label", "query", "send", "stop", "clear", "chk_voice", "chat_mode_selector", "model_label", "model_selector", "agent_selector", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"})
 
 
 @dataclass(frozen=True)

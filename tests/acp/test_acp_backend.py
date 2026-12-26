@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.acp.acp_backend import ACPBackend, _AGENT_TERMINATED, _ModelChoices, _TurnStopped, _is_terminated_banner, _match_choice, _model_choices, _model_selection, _split_cli_args, _tool_stream_kind
+from plugin.acp.acp_backend import ACPBackend, _AGENT_TERMINATED, _ModelChoices, _TurnStopped, _is_terminated_banner, _match_choice, _mode_selection, _model_choices, _model_selection, _split_cli_args, _tool_stream_kind
 from plugin.acp.acp_connection import ACPTimeoutError
 from plugin.acp.registry import ClaudeBackend, GrokBackend, HermesBackend, OpenCodeBackend, AntigravityBackend
 from plugin.framework.errors import ToolExecutionError
@@ -381,6 +381,8 @@ def _bare_backend(cls: type = ACPBackend, *, display_name: str = "Test", binary_
     backend._model_choices = _ModelChoices()
     backend._session_model = None
     backend._model_warn_key = None
+    backend._session_mode = None
+    backend._mode_warn_key = None
     backend.display_name = display_name
     backend.binary_name = binary_name
     for key, value in attrs.items():
@@ -2168,7 +2170,7 @@ def _antigravity_backend():
 
 
 class TestSessionModelSelection:
-    def _run_send(self, backend, conn, *, model: str, session_new: dict | None = None, set_exc: Exception | None = None):
+    def _run_send(self, backend, conn, *, model: str, mode: str = "", session_new: dict | None = None, set_exc: Exception | None = None):
         calls: list[tuple[str, dict]] = []
         session_new_reply = _agy_session_new_result() if session_new is None else session_new
 
@@ -2176,7 +2178,7 @@ class TestSessionModelSelection:
             calls.append((method, params or {}))
             if method == "session/new":
                 return session_new_reply
-            if method in ("session/set_model", "session/set_config_option"):
+            if method in ("session/set_model", "session/set_config_option", "session/set_mode"):
                 if set_exc is not None:
                     raise set_exc
                 return {}
@@ -2197,6 +2199,8 @@ class TestSessionModelSelection:
                 return "false"
             if key == "agent_backend.model":
                 return model
+            if key == "agent_backend.mode":
+                return mode
             return default
 
         q = queue.Queue()
@@ -2327,6 +2331,101 @@ class TestSessionModelSelection:
         assert [m for m, _p in calls1].count("session/set_model") == 0
         assert [p for m, p in calls2 if m == "session/set_model"] == [{"sessionId": "sess-agy", "modelId": "gemini-3.8-flash-medium"}]
         assert [p for m, p in calls3 if m == "session/set_model"] == [{"sessionId": "sess-agy", "modelId": "gemini-4-argon-medium"}]
+
+    def test_mode_config_option_applied_after_session_new(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        session_new = {
+            "sessionId": "sess-oc",
+            "configOptions": [
+                {"id": "model", "category": "model", "currentValue": "anthropic/claude-sonnet-5-5", "options": [{"value": "anthropic/claude-sonnet-5-5", "name": "Claude Sonnet 5.5"}]},
+                {"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]},
+            ],
+        }
+        calls, _events = self._run_send(backend, conn, model="", mode="plan", session_new=session_new)
+        assert "session/set_mode" not in [m for m, _p in calls]
+        set_calls = [p for m, p in calls if m == "session/set_config_option"]
+        assert set_calls == [{"sessionId": "sess-oc", "configId": "mode", "value": "plan"}]
+        assert backend._session_mode == "plan"
+        assert backend.agent_modes() == (("build", "Build"), ("plan", "Plan"))
+        assert backend.current_agent_mode() == "plan"
+
+    def test_mode_falls_back_to_set_mode_without_config_option(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        session_new = {"sessionId": "sess-oc", "modes": {"availableModes": [{"id": "build", "name": "Build"}, {"id": "plan", "name": "Plan"}], "currentModeId": "build"}}
+        calls, _events = self._run_send(backend, conn, model="", mode="plan", session_new=session_new)
+        set_calls = [p for m, p in calls if m == "session/set_mode"]
+        assert set_calls == [{"sessionId": "sess-oc", "modeId": "plan"}]
+        assert backend.current_agent_mode() == "plan"
+
+    def test_mode_current_matches_setting_skips_and_unknown_skips(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        session_new = {"sessionId": "sess-oc", "modes": {"availableModes": [{"id": "build", "name": "Build"}], "currentModeId": "build"}}
+        calls, _events = self._run_send(backend, conn, model="", mode="build", session_new=session_new)
+        assert "session/set_mode" not in [m for m, _p in calls]
+        calls, _events = self._run_send(backend, conn, model="", mode="nope", session_new=session_new)
+        assert "session/set_mode" not in [m for m, _p in calls]
+
+    def test_rejected_mode_not_retried_in_same_session(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        session_new = {"sessionId": "sess-oc", "modes": {"availableModes": [{"id": "build", "name": "Build"}, {"id": "plan", "name": "Plan"}], "currentModeId": "build"}}
+        exc = ToolExecutionError("ACP error: unknown mode", details={"rpc_code": -32602})
+        calls1, _ = self._run_send(backend, conn, model="", mode="plan", session_new=session_new, set_exc=exc)
+        calls2, _ = self._run_send(backend, conn, model="", mode="plan", session_new=session_new, set_exc=exc)
+        assert [m for m, _p in calls1].count("session/set_mode") == 1
+        assert [m for m, _p in calls2].count("session/set_mode") == 0
+
+    def test_mode_selection_prefers_config_option_and_matches_name(self):
+        choices = _model_choices(
+            {
+                "modes": {"availableModes": [{"id": "build", "name": "Build"}, {"id": "plan", "name": "Plan"}], "currentModeId": "build"},
+                "configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}],
+            }
+        )
+        assert _mode_selection(choices, "plan") == ("session/set_config_option", {"configId": "mode", "value": "plan"}, "plan")
+        assert _mode_selection(choices, "PLAN") == ("session/set_config_option", {"configId": "mode", "value": "plan"}, "plan")
+        assert choices.current_mode_id == "build"
+        assert choices.current_mode_config_value == "build"
+
+    def test_set_agent_mode_applies_now_and_defers_while_sending(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        backend._conn = conn
+        backend._session_id = "sess-oc"
+        backend._model_choices = _model_choices(
+            {"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
+        )
+        calls: list[tuple[str, dict]] = []
+
+        def send_request(method, params=None, timeout=120):
+            calls.append((method, params or {}))
+            return {}
+
+        conn.send_request.side_effect = send_request
+        assert backend.set_agent_mode("plan") is True
+        assert calls == [("session/set_config_option", {"sessionId": "sess-oc", "configId": "mode", "value": "plan"})]
+        assert backend.current_agent_mode() == "plan"
+        # Re-selecting the current mode is a no-op success.
+        assert backend.set_agent_mode("plan") is True
+        assert len(calls) == 1
+        # While a turn holds the send lock, switching defers to the next send.
+        assert backend._send_lock.acquire(blocking=False)
+        try:
+            assert backend.set_agent_mode("build") is False
+        finally:
+            backend._send_lock.release()
+        assert len(calls) == 1
+        # No live session: nothing to switch.
+        backend._session_id = None
+        assert backend.set_agent_mode("build") is False
 
     def test_stopped_during_model_switch_raises_turn_stopped_and_retries_next_send(self):
         backend = _antigravity_backend()

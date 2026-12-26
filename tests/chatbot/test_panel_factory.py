@@ -849,6 +849,53 @@ def test_refresh_mode_selector_disposed_still_updates_backend_indicator():
     el._update_backend_indicator.assert_called_once_with(root)
 
 
+def test_update_backend_indicator_external_swaps_model_row_for_agent_selector():
+    from unittest.mock import MagicMock, patch
+
+    el = _thin_panel_element()
+    el._current_mode = "chat"
+    root = MagicMock()
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+    backend = MagicMock()
+    backend.agent_modes.return_value = (("build", "Build"), ("plan", "Plan"))
+    backend.current_agent_mode.return_value = "plan"
+    el._acp_backend = backend
+
+    with (
+        patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
+        patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
+    ):
+        el._update_backend_indicator(root)
+
+    mock_items.assert_called_once_with(controls["agent_selector"], ["Build", "Plan"])
+    controls["agent_selector"].selectItemPos.assert_called_once_with(1, True)
+    controls["agent_selector"].setVisible.assert_called_once_with(True)
+    controls["model_selector"].setVisible.assert_called_once_with(False)
+    controls["reasoning_effort_selector"].setVisible.assert_called_once_with(False)
+    assert controls["model_label"].setText.call_args.args[0] == "Agent:"
+
+
+def test_update_backend_indicator_builtin_restores_model_row_and_hides_agent():
+    from unittest.mock import MagicMock, patch
+
+    el = _thin_panel_element()
+    el._current_mode = "chat"
+    el._acp_backend = None
+    root = MagicMock()
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+
+    with (
+        patch("plugin.chatbot.panel_factory.get_config", return_value="builtin"),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
+    ):
+        el._update_backend_indicator(root)
+
+    controls["agent_selector"].setVisible.assert_called_once_with(False)
+    controls["model_selector"].setVisible.assert_called_once_with(True)
+    assert controls["model_label"].setText.call_args.args[0] == "AI Model:"
+
+
 @pytest.mark.parametrize(
     ("initial_state", "model_side_effect", "expected_calls"), [pytest.param(0, None, [(1,)], id="syncs-stale-off-to-on"), pytest.param(1, None, [], id="skips-when-already-matched"), pytest.param(0, RuntimeError("model read fail"), [(1,)], id="continues-after-model-read-failure")]
 )

@@ -1248,7 +1248,7 @@ def _control_container(window: Any) -> Any:
     return _query_uno_interface(window, "com.sun.star.awt.XControlContainer") or window
 
 
-_CHAT_CONTROL_NAMES = ("query", "send", "stop", "clear", "response", "response_rich", "status", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "slash_popup")
+_CHAT_CONTROL_NAMES = ("query", "send", "stop", "clear", "response", "response_rich", "status", "model_selector", "agent_selector", "reasoning_effort_selector", "chat_mode_selector", "slash_popup")
 
 
 def _controls_from_window(window: Any) -> dict[str, Any] | None:

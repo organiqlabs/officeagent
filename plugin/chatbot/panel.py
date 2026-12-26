@@ -242,6 +242,7 @@ class SendButtonListener(BaseActionListener):
     response_control: Any
     image_model_selector: Any
     model_selector: Any
+    agent_selector: Any
     status_control: Any
     session: ChatSession
     chat_mode_selector: Any
@@ -305,6 +306,7 @@ class SendButtonListener(BaseActionListener):
         status_control: Any,
         session: Any,
         chat_mode_selector: Any = None,
+        agent_selector: Any = None,
         aspect_ratio_selector: Any = None,
         base_size_input: Any = None,
         ensure_path_fn: Any = None,
@@ -320,6 +322,7 @@ class SendButtonListener(BaseActionListener):
         self.response_control = response_control
         self.image_model_selector = image_model_selector
         self.model_selector = model_selector
+        self.agent_selector = agent_selector
         self.status_control = status_control
         self.session = session
         self.chat_mode_selector = chat_mode_selector

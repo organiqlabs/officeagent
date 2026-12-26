@@ -383,13 +383,18 @@ def _agent_backend_settings() -> tuple[str, str]:
 
 @dataclass(frozen=True)
 class _ModelChoices:
-    """Model choices one session/new reply advertised. Empty when it advertised none."""
+    """Model and agent-mode choices one session/new reply advertised. Empty when it advertised none."""
 
     model_ids: tuple[tuple[str, str], ...] = ()
     current_model_id: str | None = None
     config_id: str | None = None
     config_values: tuple[tuple[str, str], ...] = ()
     current_config_value: str | None = None
+    modes: tuple[tuple[str, str], ...] = ()
+    current_mode_id: str | None = None
+    mode_config_id: str | None = None
+    mode_config_values: tuple[tuple[str, str], ...] = ()
+    current_mode_config_value: str | None = None
 
 
 def _choice_pairs(items: Any, id_key: str, *, _recurse: bool = True) -> tuple[tuple[str, str], ...]:
@@ -411,8 +416,28 @@ def _choice_pairs(items: Any, id_key: str, *, _recurse: bool = True) -> tuple[tu
     return tuple(pairs)
 
 
+def _config_option(options: Any, category: str) -> dict[str, Any] | None:
+    """The ``configOptions`` entry for *category* (by category, else by id)."""
+    if not isinstance(options, list):
+        return None
+    return next((e for e in options if isinstance(e, dict) and e.get("category") == category), None) or next((e for e in options if isinstance(e, dict) and e.get("id") == category), None)
+
+
+def _option_fields(opt: dict[str, Any] | None) -> tuple[str | None, tuple[tuple[str, str], ...], str | None]:
+    """(config id, (value, name) pairs, current value) from one configOptions entry."""
+    if opt is None:
+        return None, (), None
+    cid = opt.get("id")
+    cur_val = opt.get("currentValue")
+    return (
+        cid if isinstance(cid, str) and cid else None,
+        _choice_pairs(opt.get("options"), "value"),
+        cur_val if isinstance(cur_val, str) else None,
+    )
+
+
 def _model_choices(result: Any) -> _ModelChoices:
-    """Parse ``models`` and model ``configOptions`` from a ``session/new`` reply."""
+    """Parse ``models``, ``modes``, and model/mode ``configOptions`` from a ``session/new`` reply."""
     if not isinstance(result, dict):
         return _ModelChoices()
 
@@ -425,22 +450,31 @@ def _model_choices(result: Any) -> _ModelChoices:
         if isinstance(current, str):
             current_model_id = current
 
-    config_id: str | None = None
-    config_values: tuple[tuple[str, str], ...] = ()
-    current_config_value: str | None = None
-    config_options = result.get("configOptions")
-    if isinstance(config_options, list):
-        model_opt = next((e for e in config_options if isinstance(e, dict) and e.get("category") == "model"), None) or next((e for e in config_options if isinstance(e, dict) and e.get("id") == "model"), None)
-        if model_opt is not None:
-            cid = model_opt.get("id")
-            if isinstance(cid, str) and cid:
-                config_id = cid
-            cur_val = model_opt.get("currentValue")
-            if isinstance(cur_val, str):
-                current_config_value = cur_val
-            config_values = _choice_pairs(model_opt.get("options"), "value")
+    modes: tuple[tuple[str, str], ...] = ()
+    current_mode_id: str | None = None
+    modes_raw = result.get("modes")
+    if isinstance(modes_raw, dict):
+        modes = _choice_pairs(modes_raw.get("availableModes"), "id")
+        current_mode = modes_raw.get("currentModeId")
+        if isinstance(current_mode, str):
+            current_mode_id = current_mode
 
-    return _ModelChoices(model_ids=model_ids, current_model_id=current_model_id, config_id=config_id, config_values=config_values, current_config_value=current_config_value)
+    config_options = result.get("configOptions")
+    config_id, config_values, current_config_value = _option_fields(_config_option(config_options, "model"))
+    mode_config_id, mode_config_values, current_mode_config_value = _option_fields(_config_option(config_options, "mode"))
+
+    return _ModelChoices(
+        model_ids=model_ids,
+        current_model_id=current_model_id,
+        config_id=config_id,
+        config_values=config_values,
+        current_config_value=current_config_value,
+        modes=modes,
+        current_mode_id=current_mode_id,
+        mode_config_id=mode_config_id,
+        mode_config_values=mode_config_values,
+        current_mode_config_value=current_mode_config_value,
+    )
 
 
 def _match_choice(wanted: str, choices: tuple[tuple[str, str], ...]) -> str | None:
@@ -468,6 +502,23 @@ def _model_selection(choices: _ModelChoices, wanted: str) -> tuple[str, dict[str
         config_val = _match_choice(wanted, choices.config_values)
         if config_val is not None:
             return ("session/set_config_option", {"configId": choices.config_id, "value": config_val}, config_val)
+    return None
+
+
+def _mode_selection(choices: _ModelChoices, wanted: str) -> tuple[str, dict[str, str], str] | None:
+    """Agent-mode pick like ``_model_selection``: ``mode`` config option first, else ``session/set_mode``.
+
+    OpenCode advertises primary agents (build/plan/custom) as the ``mode``
+    config option; older ACP servers advertise ``modes`` instead. The config
+    option is preferred because ACP is folding dedicated mode methods into it.
+    """
+    if choices.mode_config_id:
+        config_val = _match_choice(wanted, choices.mode_config_values)
+        if config_val is not None:
+            return ("session/set_config_option", {"configId": choices.mode_config_id, "value": config_val}, config_val)
+    mode_id = _match_choice(wanted, choices.modes)
+    if mode_id is not None:
+        return ("session/set_mode", {"modeId": mode_id}, mode_id)
     return None
 
 
@@ -509,6 +560,8 @@ class ACPBackend(AgentBackend):
         self._model_choices: _ModelChoices = _ModelChoices()
         self._session_model: str | None = None
         self._model_warn_key: tuple[str, str] | None = None
+        self._session_mode: str | None = None
+        self._mode_warn_key: tuple[str, str] | None = None
         self._load_config()
 
     def _resolve_binary(self, path_setting: str, args_str: str) -> str | None:
@@ -760,6 +813,7 @@ class ACPBackend(AgentBackend):
                 raise RuntimeError(f"{self.display_name} ACP process is not running.")
 
         if reuse_session:
+            self._select_session_mode(conn)
             self._select_session_model(conn)
             return
 
@@ -788,7 +842,10 @@ class ACPBackend(AgentBackend):
                 self._model_choices = choices
                 self._session_model = None
                 self._model_warn_key = None
+                self._session_mode = None
+                self._mode_warn_key = None
             log.debug("ACP session created: %s", self._session_id)
+            self._select_session_mode(conn)
             self._select_session_model(conn)
         except _TurnStopped:
             # Stop won before session/new was sent. Not a session failure,
@@ -837,14 +894,7 @@ class ACPBackend(AgentBackend):
         if chosen == current:
             return
 
-        try:
-            self._request(conn, method, {"sessionId": session_id, **params}, _SESSION_NEW_TIMEOUT_SEC)
-        except _TurnStopped:
-            raise
-        except Exception as exc:
-            if self._user_stopped():
-                raise _TurnStopped() from exc
-            log.warning("%s %s failed: %s", self.display_name, method, exc, exc_info=True)
+        if not self._send_choice_request(conn, session_id, method, params):
             with self._state_lock:
                 if not self._slot_lost_locked(conn):
                     # Remember the failure for this session so a rejected or
@@ -855,6 +905,122 @@ class ACPBackend(AgentBackend):
         with self._state_lock:
             if not self._slot_lost_locked(conn):
                 self._session_model = chosen
+
+    def _send_choice_request(self, conn: ACPConnection, session_id: str, method: str, params: dict[str, str]) -> bool:
+        """Send one model/mode switch request. False (already logged) on rejection or timeout."""
+        try:
+            self._request(conn, method, {"sessionId": session_id, **params}, _SESSION_NEW_TIMEOUT_SEC)
+        except _TurnStopped:
+            raise
+        except Exception as exc:
+            if self._user_stopped():
+                raise _TurnStopped() from exc
+            log.warning("%s %s failed: %s", self.display_name, method, exc, exc_info=True)
+            return False
+        return True
+
+    def _select_session_mode(self, conn: ACPConnection) -> None:
+        """Apply ``agent_backend.mode`` after ``session/new`` and before each prompt, like the model.
+
+        Runs before the model pick: switching agents may reset the model to
+        that agent's configured one, so the configured model still wins.
+        """
+        from plugin.framework.config import get_config
+
+        wanted = str(get_config("agent_backend.mode") or "").strip()
+        if not wanted:
+            return
+        with self._state_lock:
+            if self._slot_lost_locked(conn):
+                return
+            session_id = self._session_id or ""
+            choices = self._model_choices
+            applied = self._session_mode
+            if self._mode_warn_key == (session_id, wanted):
+                return
+
+        pick = _mode_selection(choices, wanted)
+        if pick is None:
+            log.warning("agent_backend.mode %r is not offered by %s in this session; keeping its current agent", wanted, self.display_name)
+            with self._state_lock:
+                if not self._slot_lost_locked(conn):
+                    self._mode_warn_key = (session_id, wanted)
+            return
+
+        method, params, chosen = pick
+        current = applied if applied is not None else (choices.current_mode_config_value if method == "session/set_config_option" else choices.current_mode_id)
+        if chosen == current:
+            return
+
+        if not self._send_choice_request(conn, session_id, method, params):
+            with self._state_lock:
+                if not self._slot_lost_locked(conn):
+                    self._mode_warn_key = (session_id, wanted)
+            return
+
+        with self._state_lock:
+            if not self._slot_lost_locked(conn):
+                self._session_mode = chosen
+
+    def agent_modes(self) -> tuple[tuple[str, str], ...]:
+        """(mode id, label) pairs the current session advertised; empty before ``session/new``."""
+        with self._state_lock:
+            choices = self._model_choices
+        offered = choices.mode_config_values or choices.modes
+        return tuple((mode_id, name or mode_id) for mode_id, name in offered)
+
+    def current_agent_mode(self) -> str | None:
+        """Mode id this session is on: the last applied pick, else the advertised current one."""
+        with self._state_lock:
+            if self._session_mode is not None:
+                return self._session_mode
+            choices = self._model_choices
+        return choices.current_mode_config_value or choices.current_mode_id
+
+    def set_agent_mode(self, wanted: str) -> bool:
+        """Switch the live session's agent (mode) now, like OpenCode's Tab cycle.
+
+        Non-blocking: returns False without waiting when a turn is in flight
+        (the persisted ``agent_backend.mode`` then applies on the next send)
+        or when there is no live session to switch. Callers persist the
+        choice first, so the next prompt is the backstop.
+        """
+        wanted = (wanted or "").strip()
+        if not wanted or not self._send_lock.acquire(blocking=False):
+            return False
+        try:
+            with self._state_lock:
+                if self._slot_lost_locked():
+                    return False
+                conn = self._conn
+                session_id = self._session_id or ""
+                choices = self._model_choices
+                applied = self._session_mode
+            if conn is None or not session_id:
+                return False
+            pick = _mode_selection(choices, wanted)
+            if pick is None:
+                log.warning("agent mode %r is not offered by %s in this session", wanted, self.display_name)
+                return False
+            method, params, chosen = pick
+            current = applied if applied is not None else (choices.current_mode_config_value if method == "session/set_config_option" else choices.current_mode_id)
+            if chosen == current:
+                with self._state_lock:
+                    if not self._slot_lost_locked(conn):
+                        self._session_mode = chosen
+                return True
+            try:
+                sent = self._send_choice_request(conn, session_id, method, params)
+            except _TurnStopped:
+                return False
+            if not sent:
+                return False
+            with self._state_lock:
+                if not self._slot_lost_locked(conn):
+                    self._session_mode = chosen
+            return True
+        finally:
+            self._send_lock.release()
 
     def _build_prompt_blocks(self, user_message: str, document_context: Optional[str] = None, system_prompt: Optional[str] = None, document_url: Optional[str] = None, *, include_system: bool = True) -> tuple[list[dict[str, Any]], bool]:
         """Build ACP prompt content blocks.
@@ -918,8 +1084,20 @@ class ACPBackend(AgentBackend):
                 # The update object itself is the tool event; it has no ``content`` list of
                 # ``type: tool_call`` blocks, so it is queued directly.
                 queue.put((_tool_stream_kind(update), _tool_activity_payload(update)))
-            # user_message_chunk is already the user turn. plan / usage / mode
-            # updates are not the assistant answer, so they are not queued.
+            elif session_update == "current_mode_update":
+                mode_id = update.get("currentModeId")
+                if isinstance(mode_id, str) and mode_id:
+                    with self._state_lock:
+                        self._session_mode = mode_id
+            elif session_update == "config_option_update":
+                # Another client changed this session's options; adopt the mode it reports.
+                parsed = _model_choices(update)
+                mode_id = parsed.current_mode_config_value or parsed.current_mode_id
+                if mode_id:
+                    with self._state_lock:
+                        self._session_mode = mode_id
+            # user_message_chunk is already the user turn. plan / usage updates
+            # are not the assistant answer, so they are not queued.
             return
         self._handle_legacy_content(update, queue)
 
@@ -1063,6 +1241,8 @@ class ACPBackend(AgentBackend):
         self._model_choices = _ModelChoices()
         self._session_model = None
         self._model_warn_key = None
+        self._session_mode = None
+        self._mode_warn_key = None
 
     def _cancel_pending_permissions(self) -> None:
         """Answer every outstanding permission with the ACP ``cancelled`` outcome.
