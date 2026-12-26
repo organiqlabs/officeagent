@@ -163,7 +163,8 @@ class _FunctionAnalysis:
         self.translator = translator
         self.module = module
         self.procedure = procedure
-        self.cells = {variable_key(s.variable) for s in statements(procedure.body) if isinstance(s, ForEach) and variable_key(s.items) in self.ranges}
+        body_statements = list(statements(procedure.body))
+        self.cells = {variable_key(s.variable) for s in body_statements if isinstance(s, ForEach) and variable_key(s.items) in self.ranges}
         self.me = key(procedure.name)
         self.line = procedure.line
         self.constants: dict[str, str] = {}  # key(): the line that defines it
@@ -171,6 +172,9 @@ class _FunctionAnalysis:
         self.params = {key(p.name): p for p in procedure.params}
         self.declared: dict[str, str | None] = {}
         self.kinds: dict[str, Kind | None] = {}
+        self._kind_cache: dict[int, Kind | None] = {}
+        self._possible_cache: dict[int, set[Kind]] = {}
+        self._memo_ready = False
         self.elements: dict[str, Kind] = {}  # of the arrays
         self.held: dict[str, set[Kind]] = {}  # every kind that a variable without a type can hold
         self.names: dict[str, str] = {}  # in Python
@@ -184,7 +188,7 @@ class _FunctionAnalysis:
         self.local_constants: dict[str, Variable] = {}
         self.writes_numbers = False  # as text, here or in a function that it calls
         project = translator.project
-        self.called = {python_name(project.functions[name][0].name) for s in statements(procedure.body) for name in names_in(*read_expressions(s)) if project.sees(name, module)}
+        self.called = {python_name(project.functions[name][0].name) for s in body_statements for name in names_in(*read_expressions(s)) if project.sees(name, module)}
         self.collect_names()
         returning = with_returns(procedure.body, self.me)
         self.keeps_result = returning is None  # a variable holds the answer
@@ -199,8 +203,11 @@ class _FunctionAnalysis:
         self.can_be_empty = self.is_untyped(self.me) and (no_answer or Kind.ANY in self.held.get(self.me, ()))
         # For zero_for_empty, the answer's kind is known, so only writing it as text or passing it as text/Variant is refused.
         copied_unset = any(self.is_untyped(name) and self.me in self.copies(name) for name in self.unset if name in self.names)
-        copied_empty = any(self.empty_callee(s.value) is not None for s in statements(self.procedure.body) if isinstance(s, Assign) and assigned_name(s) == self.me)
+        copied_empty = any(self.empty_callee(s.value) is not None for s in body_statements if isinstance(s, Assign) and assigned_name(s) == self.me)
         self.zero_for_empty = self.is_untyped(self.me) and (copied_unset or copied_empty)
+        # Analysis state (kinds/held/elements) is frozen from here on: settle
+        # only runs inside find_kinds above. Code generation may memoize.
+        self._memo_ready = True
 
 
     def declare(self, name: str, declared: str | None, *, is_array: bool = False) -> None:
@@ -356,6 +363,16 @@ class _FunctionAnalysis:
 
     def possible(self, node: Expr) -> set[Kind]:
         """Every kind that *node* can have; `kind` gives the one that covers them."""
+        if not self._memo_ready:
+            return self._possible_uncached(node)
+        cache_key = id(node)
+        cached = self._possible_cache.get(cache_key)
+        if cached is None:
+            cached = self._possible_uncached(node)
+            self._possible_cache[cache_key] = cached
+        return cached
+
+    def _possible_uncached(self, node: Expr) -> set[Kind]:
         name = function_name(node.target) if isinstance(node, Call) else names_in(node)[0] if isinstance(node, Name) else None
         if name in self.held and self.kinds[name] is not Kind.ARRAY:
             return self.held[name]
@@ -494,6 +511,16 @@ class _FunctionAnalysis:
 
     def kind(self, node: Expr) -> Kind | None:
         """What *node* gives; None while a variable in it is not settled."""
+        if not self._memo_ready:
+            return self._kind_uncached(node)
+        cache_key = id(node)
+        if cache_key in self._kind_cache:
+            return self._kind_cache[cache_key]
+        result = self._kind_uncached(node)
+        self._kind_cache[cache_key] = result
+        return result
+
+    def _kind_uncached(self, node: Expr) -> Kind | None:
         if isinstance(node, Number):
             if node.text[-1] == "!":
                 return Kind.SINGLE
