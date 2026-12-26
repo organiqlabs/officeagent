@@ -210,6 +210,12 @@ def test_request_with_tools_receives_smol_generated_tools():
     assert tools and tools[0]["type"] == "function"
     assert tools[0]["function"]["name"] == "reply_to_user"
     assert client.request_with_tools.call_args.kwargs.get("model") == "test/local"
+    # Sticky-routing session token is sent and stable across generate calls
+    # within one delegation (some providers reject session-less requests).
+    session_id = client.request_with_tools.call_args.kwargs.get("cache_session_id")
+    assert session_id
+    model.generate(msgs, tools_to_call_from=[_ReplyTool()])
+    assert client.request_with_tools.call_args_list[1].kwargs.get("cache_session_id") == session_id
 
 
 def test_native_tool_calls_are_converted_by_chatmessage():

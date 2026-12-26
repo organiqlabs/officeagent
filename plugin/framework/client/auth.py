@@ -59,6 +59,9 @@ class ProviderConfig:
 
 PROVIDERS: dict[str, ProviderConfig] = {
     "openrouter": ProviderConfig(id="openrouter", model_id_style="slug", extra_headers={"HTTP-Referer": APP_REFERER, "X-Title": APP_TITLE}),
+    # OpenCode Go/Zen endpoints are OpenAI-compatible; routing needs the
+    # x-opencode-session header (see cache_route in base_provider_shim).
+    "opencode": ProviderConfig(id="opencode"),
     "together": ProviderConfig(id="together", model_id_style="slug"),
     "mistral": ProviderConfig(id="mistral"),
     "openai": ProviderConfig(id="openai"),

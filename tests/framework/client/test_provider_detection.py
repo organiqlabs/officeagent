@@ -6,6 +6,7 @@ from plugin.framework.client.provider_detection import canonical_model_id, get_p
 def test_get_provider_from_endpoint():
     assert get_provider_from_endpoint("https://api.together.xyz/v1") == "together"
     assert get_provider_from_endpoint("https://api.together.ai/v1") == "together"
+    assert get_provider_from_endpoint("https://opencode.ai/inference/go/openai") == "opencode"
 
 
 def test_huggingface_router_host_only():

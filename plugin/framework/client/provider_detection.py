@@ -30,6 +30,7 @@ _GOOGLE_HOST = "generativelanguage.googleapis.com"
 # The "ollama" hostname is here; port 11434 / 1234 are extra rules below it.
 _PROVIDER_HOSTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("openrouter", ("openrouter.ai",)),
+    ("opencode", ("opencode.ai",)),
     ("together", ("together.ai", "together.xyz")),
     ("ollama", ("ollama",)),
     ("mistral", ("api.mistral.ai",)),

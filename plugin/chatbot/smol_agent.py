@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import uuid
 from typing import TYPE_CHECKING, Any, Callable, Literal, cast
 
 from plugin.contrib.smolagents.agents import ToolCallingAgent
@@ -224,6 +225,7 @@ class WriterAgentSmolModel(Model):
     model_id: str | None
     _status_callback: Callable[[str], None] | None
     _cancel: SendCancellation | None
+    _cache_session_id: str
 
     def __init__(self, llm_client: LlmClient, max_tokens: int = 1024, status_callback: Callable[[str], None] | None = None, cancel: SendCancellation | None = None) -> None:
         # Note: Model.kwargs are intentionally ignored; request_with_tools defines wire keys.
@@ -233,6 +235,9 @@ class WriterAgentSmolModel(Model):
         self.model_id = self.api.config.get("model")
         self._status_callback = status_callback
         self._cancel = cancel
+        # One sticky-routing session per delegation (some providers, e.g.
+        # OpenCode Go, reject requests without a session routing token).
+        self._cache_session_id = uuid.uuid4().hex
 
     def generate(self, messages: list[ChatMessage], stop_sequences: list[str] | None = None, response_format: dict[str, str] | None = None, tools_to_call_from: list[SmolTool] | None = None, **kwargs: Any) -> ChatMessage:
         completion_kwargs = self._prepare_completion_kwargs(messages=cast("list[ChatMessage | dict[str, Any]]", messages), stop_sequences=stop_sequences, tools_to_call_from=tools_to_call_from, **kwargs)
@@ -247,7 +252,7 @@ class WriterAgentSmolModel(Model):
         # Preserve the known-good smolagents request shape: schemas are both in the
         # smol prompt and on the wire. Some local backends select a different parser
         # path when OpenAI-style tools are present.
-        result = self.api.request_with_tools(msg_dicts, max_tokens=self.max_tokens, tools=tools, model=self.model_id, response_format=fmt, prepend_dev_build_system_prefix=False, cancel=self._cancel)
+        result = self.api.request_with_tools(msg_dicts, max_tokens=self.max_tokens, tools=tools, model=self.model_id, response_format=fmt, prepend_dev_build_system_prefix=False, cancel=self._cancel, cache_session_id=self._cache_session_id)
 
         if self._status_callback:
             self._status_callback("Model responded, processing...")

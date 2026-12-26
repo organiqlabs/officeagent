@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import uuid
 from typing import Any
 
 from plugin.framework.config_schema import WriterAgentConfig
@@ -268,6 +269,9 @@ def merge_openrouter_chat_extra(base: dict[str, Any], extra: dict[str, Any] | No
             base[key] = val
 
 
+_OPENCODE_SESSION_ID = uuid.uuid4().hex
+
+
 def cache_route(provider: str, session_id: str | None) -> tuple[dict[str, Any], dict[str, str]]:
     """(body fields, extra headers) for sticky routing. ({}, {}) when unset or undocumented.
 
@@ -276,10 +280,17 @@ def cache_route(provider: str, session_id: str | None) -> tuple[dict[str, Any], 
     - xAI: https://docs.x.ai/developers/advanced-api-usage/prompt-caching/maximizing-cache-hits
     - OpenAI: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/
     - Cerebras: https://inference-docs.cerebras.ai/api-reference/chat-completions
+    - OpenCode Go: https://opencode.ai/docs/console/go/#where-can-i-use-it (x-opencode-session header)
 
     Unknown or unlisted providers return ({}, {}) because undocumented routing fields
     can cause HTTP 400 rejection or are not supported for sticky cache routing.
     """
+    if provider == "opencode":
+        # The Go/Zen router rejects requests without x-opencode-session
+        # (HTTP 400); callers that pass no session id (sub-agent, summarizer)
+        # share one process-stable token so routing still sticks per process.
+        token = session_id.strip()[:256] if isinstance(session_id, str) and session_id.strip() else _OPENCODE_SESSION_ID
+        return {}, {"x-opencode-session": token}
     if not isinstance(session_id, str):
         return {}, {}
     token = session_id.strip()

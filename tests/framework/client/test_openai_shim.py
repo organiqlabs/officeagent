@@ -367,6 +367,29 @@ def test_cache_route_xai_header():
     assert "messages" in data_bad
 
 
+def test_cache_route_opencode_session_header():
+    # OpenCode Go rejects requests without x-opencode-session (HTTP 400).
+    client = _DummyClient(provider="opencode")
+    shim = BaseProviderShim(client)
+    _method, _url, body, headers = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "default-model", None, cache_session_id="conv-1")
+    assert headers.get("x-opencode-session") == "conv-1"
+    assert headers["Authorization"] == "Bearer test"
+    data = json.loads(body)
+    assert "session_id" not in data
+    assert "prompt_cache_key" not in data
+
+
+def test_cache_route_opencode_fallback_session_when_unset():
+    # Callers without a session id (sub-agent, summarizer) still send a stable token.
+    client = _DummyClient(provider="opencode")
+    shim = BaseProviderShim(client)
+    _m, _u, _b, headers1 = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "default-model", None)
+    _m, _u, _b, headers2 = shim.build_chat_request([{"role": "user", "content": "hi"}], 100, None, None, False, "default-model", None, cache_session_id="   ")
+    token1 = headers1.get("x-opencode-session")
+    assert token1
+    assert headers2.get("x-opencode-session") == token1
+
+
 def test_cache_route_absent_when_unset():
     for prov, shim_cls in [("openrouter", OpenRouterShim), ("openai", OpenAIShim), ("cerebras", BaseProviderShim), ("xai", GrokShim)]:
         client = _DummyClient(provider=prov)
